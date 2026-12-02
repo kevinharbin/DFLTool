@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Renderer comparison (M2)</title>
+<style>
+:root{--bg:#12161a;--panel:#1b2127;--line:#323c46;--text:#dfe4e8;--mute:#9aa6b0;--acc:#7fc4cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header,main{padding:12px 16px;max-width:980px}
+h1{margin:0 0 4px;font-size:20px}
+h2{margin:0 0 8px;font-size:15px}
+p{margin:4px 0;color:var(--mute);font-size:13px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0}
+label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);flex:1 1 120px}
+select,input,button{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:#26303a;color:var(--text);padding:0 10px}
+button.p{background:var(--acc);border-color:var(--acc);color:#0b1114;font-weight:650}
+button:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:500;text-align:left}
+td,th{padding:3px 8px 3px 0;border-bottom:1px solid var(--line)}
+#stage{position:fixed;inset:0;background:#000;display:none;z-index:9;flex-direction:column;align-items:center;justify-content:center}
+#stage canvas{width:100%;height:auto;max-height:92vh;object-fit:contain}
+#stage p{margin:4px;color:#888}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/pixi.js@8.16.0/dist/pixi.min.js"></script>
+</head>
+<body>
+<header>
+<h1>Renderer comparison (M2)</h1>
+<p>The same scene drawn with plain Canvas 2D and PixiJS 8.16.0: three scrolling layers, animated sprites scaled by depth, and additive particles. Run it in Chrome on the Pixel 8 with the phone mirrored to the TV, as in a real session.</p>
+</header>
+<main>
+<section><h2>Settings</h2>
+<div class="row">
+<label>Resolution<select id="res"><option value="1280x720">1280 x 720</option><option value="1920x1080">1920 x 1080</option></select></label>
+<label>Sprites<input id="spr" type="number" min="1" max="300" step="1" value="40"></label>
+<label>Particles per frame<input id="par" type="number" min="0" max="40" step="1" value="6"></label>
+<label>Detector load (ms per frame)<input id="load" type="number" min="0" max="30" step="1" value="0"></label>
+<label>Seconds<input id="secs" type="number" min="5" max="120" step="1" value="20"></label>
+</div>
+<div class="row"><button class="p" id="rc">Run Canvas 2D</button><button class="p" id="rp">Run PixiJS</button><button id="rb">Run both</button></div>
+<p>Detector load adds a busy-wait each frame to stand in for laser detection sharing the CPU. Try 0, then 4, then 8.</p>
+</section>
+<section><h2>Results</h2>
+<div style="overflow-x:auto"><table><thead><tr><th>Renderer</th><th>Res</th><th>Sprites</th><th>Load ms</th><th>fps</th><th>Mean ms</th><th>p95 ms</th><th>p99 ms</th><th>Frames over 20 ms</th><th>JS ms mean</th><th>JS ms p95</th></tr></thead><tbody id="out"></tbody></table></div>
+<div class="row"><button id="exp">Export JSON</button><button id="clr">Clear</button></div>
+<p id="env"></p></section>
+</main>
+<div id="stage"><p id="msg"></p></div>
+<script>
+const $=id=>document.getElementById(id);
+const results=[];let W=1280,H=720;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function buildAssets(){
+const r=rng(7),layers=[],sp=[30,70,140];
+for(let i=0;i<3;i++){const c=mk(2*W,H),x=c.getContext('2d');x.fillStyle=['#1d242b','#2a343d','#3a4651'][i];x.fillRect(0,0,2*W,H);
+for(let k=0;k<40;k++){x.fillStyle=['#232c34','#323d47','#44525e'][i];const w=40+r()*200,h=60+r()*(H*(0.3+0.2*i));x.fillRect(r()*2*W,H-h,w,h)}
+layers.push({c,s:sp[i]*W/1280})}
+const atlas=mk(96*8,144),a=atlas.getContext('2d');
+for(let f=0;f<8;f++){const ox=f*96,sw=Math.sin(f/8*Math.PI*2)*8;a.strokeStyle='#dfe4e8';a.fillStyle='#4b5a67';a.lineWidth=3;
+a.beginPath();a.arc(ox+48,28,18,0,7);a.fill();a.stroke();a.fillRect(ox+24,50,48,70);a.strokeRect(ox+24,50,48,70);
+a.beginPath();a.moveTo(ox+24,60);a.lineTo(ox+8+sw,100);a.moveTo(ox+72,60);a.lineTo(ox+88-sw,100);a.moveTo(ox+36,120);a.lineTo(ox+30+sw,142);a.moveTo(ox+60,120);a.lineTo(ox+66-sw,142);a.stroke()}
+const spark=mk(16,16),s=spark.getContext('2d'),g=s.createRadialGradient(8,8,0,8,8,8);g.addColorStop(0,'rgba(255,220,160,1)');g.addColorStop(1,'rgba(255,220,160,0)');s.fillStyle=g;s.fillRect(0,0,16,16);
+return{layers,atlas,spark}}
+function buildState(n){const r=rng(11),k=H/720,sp=[];
+for(let i=0;i<n;i++)sp.push({x:r()*W,y:H*(0.3+0.4*r()),d:r(),vx:(r()-.5)*120*k,f:r()*8});
+sp.sort((a,b)=>b.d-a.d);return{sp,parts:Array.from({length:600},()=>({x:0,y:0,vx:0,vy:0,l:0})),pi:0,r,k}}
+function update(S,dt,t){S.sp.forEach(o=>{o.x+=o.vx*dt;if(o.x<-100)o.x=W+50;if(o.x>W+100)o.x=-50;o.f+=dt*10});
+const n=+$('par').value;for(let i=0;i<n;i++){const o=S.sp[(S.r()*S.sp.length)|0],p=S.parts[S.pi++%600];p.x=o.x+30;p.y=o.y+30;p.vx=(S.r()-.5)*200*S.k;p.vy=-S.r()*160*S.k;p.l=1}
+S.parts.forEach(p=>{if(p.l>0){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*S.k*dt;p.l-=dt*1.6}})}
+function sz(o){const s=(0.35+0.65*(1-o.d))*1.5*(H/720);return[96*s,144*s]}
+function mkC2D(A,host){const c=mk(W,H);host.appendChild(c);const x=c.getContext('2d');
+return{name:'Canvas 2D',draw(S,t){x.clearRect(0,0,W,H);A.layers.forEach(L=>x.drawImage(L.c,-((t*L.s)%W),0));
+S.sp.forEach(o=>{const[w,h]=sz(o);x.drawImage(A.atlas,((o.f|0)%8)*96,0,96,144,o.x,o.y,w,h)});
+x.globalCompositeOperation='lighter';S.parts.forEach(p=>{if(p.l>0){x.globalAlpha=Math.max(0,p.l);x.drawImage(A.spark,p.x-8,p.y-8)}});x.globalAlpha=1;x.globalCompositeOperation='source-over'},destroy(){c.remove()}}}
+async function mkPixi(A,host,S){const app=new PIXI.Application();
+await app.init({width:W,height:H,background:'#12161a',antialias:false,resolution:1,autoDensity:false,preference:'webgl'});app.ticker.stop();host.appendChild(app.canvas);
+const L=A.layers.map(l=>{const sp=new PIXI.Sprite(PIXI.Texture.from(l.c));app.stage.addChild(sp);return{sp,s:l.s}});
+const base=PIXI.Texture.from(A.atlas),fr=[...Array(8)].map((_,i)=>new PIXI.Texture({source:base.source,frame:new PIXI.Rectangle(i*96,0,96,144)}));
+const ss=S.sp.map(()=>{const sp=new PIXI.Sprite(fr[0]);app.stage.addChild(sp);return sp});
+const st=PIXI.Texture.from(A.spark),ps=S.parts.map(()=>{const sp=new PIXI.Sprite(st);sp.anchor.set(.5);sp.blendMode='add';sp.visible=false;app.stage.addChild(sp);return sp});
+return{name:'PixiJS 8.16.0 ('+(app.renderer.name||'?')+')',draw(S,t){L.forEach(l=>{l.sp.x=-((t*l.s)%W)});
+S.sp.forEach((o,i)=>{const sp=ss[i],[w,h]=sz(o);sp.texture=fr[(o.f|0)%8];sp.x=o.x;sp.y=o.y;sp.width=w;sp.height=h});
+S.parts.forEach((p,i)=>{const sp=ps[i];if(p.l>0){sp.visible=true;sp.x=p.x;sp.y=p.y;sp.alpha=Math.max(0,p.l)}else sp.visible=false});app.render()},
+destroy(){try{app.destroy(true,{children:true})}catch(e){}app.canvas&&app.canvas.remove&&app.canvas.remove()}}}
+function stats(a){const s=[...a].sort((x,y)=>x-y),m=a.reduce((x,y)=>x+y,0)/a.length,q=p=>s[Math.min(s.length-1,Math.floor(p*s.length))];return{mean:m,p95:q(.95),p99:q(.99)}}
+function spin(ms){if(ms<=0)return;const e=performance.now()+ms;while(performance.now()<e){}}
+async function run(kind){
+if(kind=='pixi'&&!window.PIXI){alert('PixiJS did not load. Check the connection.');return}
+[W,H]=$('res').value.split('x').map(Number);const stage=$('stage'),secs=+$('secs').value,load=+$('load').value,n=+$('spr').value;
+stage.style.display='flex';$('msg').textContent='Running '+(kind=='pixi'?'PixiJS':'Canvas 2D')+' for '+secs+' s';
+const A=buildAssets(),S=buildState(n),R=kind=='pixi'?await mkPixi(A,stage,S):mkC2D(A,stage);
+await new Promise(done=>{let last=0,start=0,cnt=0;const ints=[],js=[];
+function f(ts){const t0=performance.now();if(!start)start=ts;const dt=last?Math.min(.05,(ts-last)/1000):.016;cnt++;if(last&&cnt>60)ints.push(ts-last);last=ts;
+spin(load);const t1=performance.now();update(S,dt,(ts-start)/1000);R.draw(S,(ts-start)/1000);if(cnt>60)js.push(performance.now()-t1);
+if(ts-start<secs*1000)requestAnimationFrame(f);else{const a=stats(ints),b=stats(js);
+const row={renderer:R.name,res:W+'x'+H,sprites:n,particles:+$('par').value,load,fps:+(1000/a.mean).toFixed(1),mean:+a.mean.toFixed(2),p95:+a.p95.toFixed(2),p99:+a.p99.toFixed(2),over20:ints.filter(v=>v>20).length,frames:ints.length,jsMean:+b.mean.toFixed(2),jsP95:+b.p95.toFixed(2)};
+results.push(row);show();done()}}
+requestAnimationFrame(f)});
+R.destroy();stage.style.display='none'}
+function show(){$('out').innerHTML=results.map(r=>'<tr><td>'+r.renderer+'</td><td>'+r.res+'</td><td>'+r.sprites+'</td><td>'+r.load+'</td><td>'+r.fps+'</td><td>'+r.mean+'</td><td>'+r.p95+'</td><td>'+r.p99+'</td><td>'+r.over20+' of '+r.frames+'</td><td>'+r.jsMean+'</td><td>'+r.jsP95+'</td></tr>').join('')}
+$('rc').onclick=()=>run('c2d');$('rp').onclick=()=>run('pixi');
+$('rb').onclick=async()=>{await run('c2d');await run('pixi')};
+$('clr').onclick=()=>{results.length=0;show()};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({when:new Date().toISOString(),ua:navigator.userAgent,dpr:devicePixelRatio,screen:[screen.width,screen.height],results},null,1)],{type:'application/json'}));a.download='renderer-results-'+Date.now()+'.json';a.click()};
+$('env').textContent='Browser: '+navigator.userAgent+' | device pixel ratio '+devicePixelRatio;
+</script>
+</body>
+</html>
