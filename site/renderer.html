@@ -86,7 +86,7 @@ const st=PIXI.Texture.from(A.spark),ps=S.parts.map(()=>{const sp=new PIXI.Sprite
 return{name:'PixiJS 8.16.0 ('+(app.renderer.name||'?')+')',draw(S,t){L.forEach(l=>{l.sp.x=-((t*l.s)%W)});
 S.sp.forEach((o,i)=>{const sp=ss[i],[w,h]=sz(o);sp.texture=fr[(o.f|0)%8];sp.x=o.x;sp.y=o.y;sp.width=w;sp.height=h});
 S.parts.forEach((p,i)=>{const sp=ps[i];if(p.l>0){sp.visible=true;sp.x=p.x;sp.y=p.y;sp.alpha=Math.max(0,p.l)}else sp.visible=false});app.render()},
-destroy(){try{app.destroy(true,{children:true})}catch(e){}app.canvas&&app.canvas.remove&&app.canvas.remove()}}}
+destroy(){const cv=app.canvas;try{app.destroy(true,{children:true})}catch(e){}try{cv.remove()}catch(e){}}}}
 function stats(a){const s=[...a].sort((x,y)=>x-y),m=a.reduce((x,y)=>x+y,0)/a.length,q=p=>s[Math.min(s.length-1,Math.floor(p*s.length))];return{mean:m,p95:q(.95),p99:q(.99)}}
 function spin(ms){if(ms<=0)return;const e=performance.now()+ms;while(performance.now()<e){}}
 async function run(kind){
