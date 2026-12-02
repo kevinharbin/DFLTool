@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laser detection test (M0)</title>
+<style>
+:root{--bg:#12161a;--panel:#1b2127;--line:#323c46;--text:#dfe4e8;--mute:#9aa6b0;--acc:#7fc4cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 16px 4px}
+h1{margin:0;font-size:20px;font-weight:650}
+.safe{margin:4px 0 0;color:var(--mute);font-size:13px}
+.warn{color:#e3b66b;font-size:13px;margin:6px 0 0}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:14px;padding:12px 16px 24px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.stage{position:relative;width:100%;background:#000;aspect-ratio:16/9;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage canvas{touch-action:none}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:15px;font-weight:650}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);flex:1 1 130px}
+input[type=range]{width:100%;min-height:32px}
+select,button{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:#26303a;color:var(--text);padding:0 12px}
+button.p{background:var(--acc);border-color:var(--acc);color:#0b1114;font-weight:650}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-variant-numeric:tabular-nums}
+.kv span:nth-child(odd){color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th{color:var(--mute);font-weight:500;text-align:left}
+td,th{padding:2px 6px 2px 0}
+pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mute);white-space:pre-wrap}
+#tg{position:fixed;inset:0;background:#000;display:none;z-index:9}
+#tg i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#b8b8b8}
+#tg p{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#555;margin:0;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>Laser detection test (M0)</h1>
+<p class="safe">Dry-fire safety: firearm unloaded, no live ammunition in the room, laser trainer only. Dim the room.</p>
+<p class="warn" id="sec" hidden>Camera access needs HTTPS or localhost. Serve this file from GitHub Pages or a local server.</p>
+</header>
+<main>
+<div>
+<div class="stage" id="stage"><video id="v" muted playsinline></video><canvas id="ov"></canvas></div>
+<p class="safe">Drag the four corner handles onto the corners of the screen as the camera sees it, in this order: top left, top right, bottom right, bottom left.</p>
+<section><h2>Strike log</h2>
+<table><thead><tr><th>#</th><th>Screen x, y</th><th>Conf</th><th>Area</th><th>Pulse frames</th><th>Pulse ms</th></tr></thead><tbody id="log"></tbody></table>
+<div class="row"><button id="exp">Export JSON</button><button id="clr">Clear log</button></div></section>
+</div>
+<div>
+<section><h2>Camera</h2>
+<div class="row"><button class="p" id="go">Start camera</button><button id="rec" disabled>Record clip</button></div>
+<div class="row"><label>Camera<select id="cam"></select></label><label>Mode<select id="mode"><option value="1280x720x30">720p, 30 fps</option><option value="1280x720x60">720p, 60 fps</option><option value="1920x1080x30">1080p, 30 fps</option></select></label></div>
+<div class="kv"><span>Actual</span><span id="act">-</span></div></section>
+<section id="expo" hidden><h2>Exposure</h2>
+<div class="row"><button id="ea">Auto</button><button id="em">Manual</button></div>
+<label>Exposure value <input type="range" id="es"></label>
+<div class="kv"><span>Value</span><span id="ev">-</span></div></section>
+<section><h2>Detector</h2>
+<div class="row"><label>Threshold <span id="tv">50</span><input type="range" id="thr" min="10" max="150" value="50"></label><label>Debounce ms <span id="dv">80</span><input type="range" id="deb" min="0" max="300" value="80"></label></div>
+<div class="row"><label>Min area <span id="av">2</span><input type="range" id="mina" min="1" max="40" value="2"></label><label>Max area <span id="bv">200</span><input type="range" id="maxa" min="20" max="600" value="200"></label></div>
+<div class="row"><label>Color<select id="col"><option value="any">Any</option><option value="red">Red</option><option value="green">Green</option></select></label><button id="rb">Reset background</button><button id="tgb">Target screen</button></div></section>
+<section><h2>Live stats</h2>
+<div class="kv"><span>Frame rate</span><span id="s1">-</span><span>Longest gap</span><span id="s2">-</span><span>Detector time</span><span id="s3">-</span><span>Strikes</span><span id="s4">0</span><span>Flash frames</span><span id="s5">0</span><span>Last pulse</span><span id="s6">-</span></div></section>
+<section><details><summary>Camera capabilities</summary><pre id="caps"></pre></details></section>
+</div>
+</main>
+<div id="tg"><p>Tap or press Escape to leave the target screen</p></div>
+<script>
+const $=id=>document.getElementById(id);
+const video=$('v'),ov=$('ov'),oc=ov.getContext('2d'),W=320;
+let H=180,stream,track,wk=document.createElement('canvas'),wc,bg=null,dArr=null,running=false,drag=-1;
+let lit=false,litN=0,litT0=0,litTL=0,cur=null,lastT=-1e9,t00=0,flash=0,rec=null,chunks=[],lastHit=null,hitAt=0;
+const strikes=[],ints=[],procs=[];let prev=0;
+let quad=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]];
+try{const q=JSON.parse(localStorage.getItem('m0quad'));if(q&&q.length==4)quad=q}catch(e){}
+if(!window.isSecureContext)$('sec').hidden=false;
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function homog(src,dst){const A=[],b=[];for(let i=0;i<4;i++){const[x,y]=src[i],[u,v]=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}return[...solve(A,b),1]}
+function applyH(h,x,y){const w=h[6]*x+h[7]*y+1;return[(h[0]*x+h[1]*y+h[2])/w,(h[3]*x+h[4]*y+h[5])/w]}
+let Hm=homog(quad,[[0,0],[1,0],[1,1],[0,1]]);
+function inside(x,y){let s=0;for(let i=0;i<4;i++){const a=quad[i],b=quad[(i+1)%4],c=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);if(c!==0){if(s&&Math.sign(c)!==s)return false;s=Math.sign(c)}}return true}
+function detect(){
+wc.drawImage(video,0,0,W,H);const im=wc.getImageData(0,0,W,H).data,n=W*H;
+if(!bg){bg=new Float32Array(n);for(let i=0;i<n;i++){const p=i*4;bg[i]=.299*im[p]+.587*im[p+1]+.114*im[p+2]}return{}}
+const T=+$('thr').value,cand=[];
+for(let i=0;i<n;i++){const p=i*4,d=.299*im[p]+.587*im[p+1]+.114*im[p+2]-bg[i];if(d>T){cand.push(i);dArr[i]=d;bg[i]+=.01*d}else bg[i]+=.1*d}
+if(cand.length>3000)return{flash:true};
+const minA=+$('mina').value,maxA=+$('maxa').value,mode=$('col').value,mask=new Uint8Array(n),seen=new Uint8Array(n);
+for(const i of cand)mask[i]=1;
+let best=null;
+for(const s of cand){if(seen[s])continue;const st=[s];seen[s]=1;let a=0,sw=0,sx=0,sy=0,x0=W,y0=H,x1=0,y1=0,rc=0,gc=0,pk=0;
+while(st.length){const i=st.pop(),x=i%W,y=(i/W)|0,p=i*4,d=dArr[i],r=im[p],g=im[p+1],b=im[p+2];a++;sw+=d;sx+=d*x;sy+=d*y;if(d>pk)pk=d;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(r-(g+b)/2>25)rc++;if(g-(r+b)/2>25)gc++;
+if(x>0&&mask[i-1]&&!seen[i-1]){seen[i-1]=1;st.push(i-1)}if(x<W-1&&mask[i+1]&&!seen[i+1]){seen[i+1]=1;st.push(i+1)}
+if(y>0&&mask[i-W]&&!seen[i-W]){seen[i-W]=1;st.push(i-W)}if(y<H-1&&mask[i+W]&&!seen[i+W]){seen[i+W]=1;st.push(i+W)}}
+if(a<minA||a>maxA||(mode=='red'&&!rc)||(mode=='green'&&!gc))continue;
+const round=Math.min(x1-x0+1,y1-y0+1)/Math.max(x1-x0+1,y1-y0+1);if(round<.4)continue;
+const nx=sx/sw/W,ny=sy/sw/H;if(!inside(nx,ny))continue;
+if(!best||sw>best.sw)best={sw,nx,ny,a,conf:Math.min(1,.5*round+.5*Math.min(1,pk/(2*T)))}}
+return{c:best}}
+function frame(now,meta){
+if(!running)return;const t0=performance.now(),r=detect(),pt=performance.now()-t0;
+if(prev){ints.push(now-prev);if(ints.length>120)ints.shift()}prev=now;procs.push(pt);if(procs.length>120)procs.shift();
+if(r.flash)flash++;
+if(r.c){const c=r.c;lastHit=c;hitAt=now;
+if(!lit){lit=true;litN=1;litT0=now;litTL=now;cur=null;
+if(now-lastT>=+$('deb').value){lastT=now;const s=screenPt(c);cur={n:strikes.length+1,t:Math.round(now-t00),captureTime:meta&&meta.captureTime||null,cam:[Math.round(c.nx*video.videoWidth),Math.round(c.ny*video.videoHeight)],screen:s.map(v=>+v.toFixed(4)),conf:+c.conf.toFixed(2),area:c.a,pulseFrames:null,pulseMs:null};strikes.push(cur);beep()}}
+else{litN++;litTL=now}}
+else if(lit){lit=false;if(cur){const avg=ints.length?ints.reduce((a,b)=>a+b)/ints.length:33;cur.pulseFrames=litN;cur.pulseMs=Math.round(litTL-litT0+avg)}}
+draw();next()}
+function screenPt(c){return applyH(Hm,c.nx,c.ny)}
+function next(){video.requestVideoFrameCallback?video.requestVideoFrameCallback(frame):requestAnimationFrame(t=>frame(t,null))}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=660;g.gain.value=.05;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.06)}catch(e){}}
+function draw(){const w=ov.width,h=ov.height;oc.clearRect(0,0,w,h);oc.lineWidth=2;oc.strokeStyle='#7fc4cf';oc.beginPath();quad.forEach((q,i)=>i?oc.lineTo(q[0]*w,q[1]*h):oc.moveTo(q[0]*w,q[1]*h));oc.closePath();oc.stroke();
+quad.forEach((q,i)=>{oc.fillStyle=i==drag?'#7fc4cf':'rgba(18,22,26,.85)';oc.beginPath();oc.arc(q[0]*w,q[1]*h,13,0,7);oc.fill();oc.stroke();oc.fillStyle=i==drag?'#0b1114':'#dfe4e8';oc.font='13px system-ui';oc.textAlign='center';oc.fillText(i+1,q[0]*w,q[1]*h+5)});
+if(lastHit&&performance.now()-hitAt<500){oc.strokeStyle='#e3b66b';oc.beginPath();oc.arc(lastHit.nx*w,lastHit.ny*h,16,0,7);oc.stroke()}}
+function pos(e){const r=ov.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,r]}
+ov.addEventListener('pointerdown',e=>{const[x,y,r]=pos(e);let bd=1e9;quad.forEach((q,i)=>{const d=Math.hypot((q[0]-x)*r.width,(q[1]-y)*r.height);if(d<bd&&d<34){bd=d;drag=i}});if(drag>=0)ov.setPointerCapture(e.pointerId)});
+ov.addEventListener('pointermove',e=>{if(drag<0)return;const[x,y]=pos(e);quad[drag]=[Math.min(1,Math.max(0,x)),Math.min(1,Math.max(0,y))];Hm=homog(quad,[[0,0],[1,0],[1,1],[0,1]]);if(!running)draw()});
+ov.addEventListener('pointerup',()=>{if(drag>=0){drag=-1;try{localStorage.setItem('m0quad',JSON.stringify(quad))}catch(e){}if(!running)draw()}});
+function hint(e){return e.name=='NotAllowedError'?' Allow the camera for this page (lock icon, Site settings). If this page is inside a preview or an app, open it in a normal browser tab from the HTTPS or localhost address.':e.name=='NotFoundError'?' No camera found.':e.name=='NotReadableError'?' Another app is using the camera. Close it and try again.':e.name=='OverconstrainedError'?' This camera does not support that mode. Pick another mode.':''}
+async function start(){
+stop();const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};
+try{stream=await navigator.mediaDevices.getUserMedia(c)}catch(e){$('act').textContent='Error ('+e.name+'): '+e.message+hint(e);return}
+track=stream.getVideoTracks()[0];video.srcObject=stream;await video.play();
+const vw=video.videoWidth,vh=video.videoHeight;H=Math.round(W*vh/vw);wk.width=W;wk.height=H;wc=wk.getContext('2d',{willReadFrequently:true});bg=null;dArr=new Float32Array(W*H);
+$('stage').style.aspectRatio=vw+'/'+vh;ov.width=960;ov.height=Math.round(960*vh/vw);
+const s=track.getSettings();$('act').textContent=vw+'x'+vh+' at '+(s.frameRate?Math.round(s.frameRate):'?')+' fps';
+const caps=track.getCapabilities?track.getCapabilities():{};$('caps').textContent=JSON.stringify({settings:s,capabilities:caps},null,1);
+const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),cs=$('cam');if(cs.options.length!=ds.length){cs.innerHTML=ds.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||'Camera '+(i+1))+'</option>').join('')}
+if(s.deviceId)cs.value=s.deviceId;
+const ex=caps.exposureTime;$('expo').hidden=!(ex&&caps.exposureMode&&caps.exposureMode.includes('manual'));
+if(ex){const sl=$('es');sl.min=ex.min;sl.max=ex.max;sl.step=ex.step||1;sl.value=s.exposureTime||ex.min;$('ev').textContent=sl.value+' (raw units; if 100 microsecond units, '+(sl.value/10).toFixed(1)+' ms)'}
+$('rec').disabled=false;running=true;t00=performance.now();prev=0;next()}
+function stop(){running=false;if(stream)stream.getTracks().forEach(t=>t.stop())}
+$('go').onclick=start;$('cam').onchange=start;$('mode').onchange=()=>{if(stream)start()};
+$('ea').onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous'}]}).catch(e=>$('ev').textContent=e.message);
+$('em').onclick=()=>setExp();$('es').oninput=()=>{$('ev').textContent=$('es').value+' (raw units; if 100 microsecond units, '+($('es').value/10).toFixed(1)+' ms)';setExp()};
+function setExp(){track.applyConstraints({advanced:[{exposureMode:'manual',exposureTime:+$('es').value}]}).catch(e=>$('ev').textContent=e.message)}
+[['thr','tv'],['deb','dv'],['mina','av'],['maxa','bv']].forEach(([a,b])=>$(a).oninput=()=>$(b).textContent=$(a).value);
+$('rb').onclick=()=>{bg=null};
+$('rec').onclick=()=>{if(rec&&rec.state=='recording'){rec.stop();$('rec').textContent='Record clip';return}chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>save(new Blob(chunks,{type:'video/webm'}),'laser-clip-'+Date.now()+'.webm');rec.start();$('rec').textContent='Stop recording'};
+function save(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
+$('exp').onclick=()=>save(new Blob([JSON.stringify({when:new Date().toISOString(),ua:navigator.userAgent,video:track?[video.videoWidth,video.videoHeight]:null,settings:track&&track.getSettings(),params:{thr:+$('thr').value,deb:+$('deb').value,mina:+$('mina').value,maxa:+$('maxa').value,color:$('col').value},quad,strikes},null,1)],{type:'application/json'}),'laser-log-'+Date.now()+'.json');
+$('clr').onclick=()=>{strikes.length=0};
+const tg=$('tg');[[.1,.1],[.5,.1],[.9,.1],[.1,.5],[.5,.5],[.9,.5],[.1,.9],[.5,.9],[.9,.9]].forEach(([x,y])=>{const i=document.createElement('i');i.style.left=x*100+'%';i.style.top=y*100+'%';tg.appendChild(i)});
+$('tgb').onclick=()=>{tg.style.display='block';if(tg.requestFullscreen)tg.requestFullscreen().catch(()=>{})};
+tg.onclick=()=>{tg.style.display='none';if(document.fullscreenElement)document.exitFullscreen()};
+addEventListener('keydown',e=>{if(e.key=='Escape')tg.onclick()});
+setInterval(()=>{const m=a=>a.length?a.reduce((x,y)=>x+y)/a.length:0;
+$('s1').textContent=ints.length?(1000/m(ints)).toFixed(1)+' fps':'-';$('s2').textContent=ints.length?Math.max(...ints).toFixed(0)+' ms':'-';$('s3').textContent=procs.length?m(procs).toFixed(1)+' ms avg, '+Math.max(...procs).toFixed(1)+' max':'-';
+$('s4').textContent=strikes.length;$('s5').textContent=flash;const l=strikes[strikes.length-1];$('s6').textContent=l&&l.pulseFrames?l.pulseFrames+' frames, about '+l.pulseMs+' ms':'-';
+$('log').innerHTML=strikes.slice(-8).reverse().map(s=>'<tr><td>'+s.n+'</td><td>'+s.screen[0].toFixed(3)+', '+s.screen[1].toFixed(3)+'</td><td>'+s.conf+'</td><td>'+s.area+'</td><td>'+(s.pulseFrames??'')+'</td><td>'+(s.pulseMs??'')+'</td></tr>').join('')},250);
+draw();
+</script>
+</body>
+</html>
