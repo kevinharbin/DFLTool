@@ -5,22 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Renderer comparison (M2)</title>
 <style>
-:root{--bg:#12161a;--panel:#1b2127;--line:#323c46;--text:#dfe4e8;--mute:#9aa6b0;--acc:#7fc4cf}
+:root{--bg:#12161a;--panel:#1b2127;--line:#323c46;--text:#dfe4e8;--mute:#9aa6b0;--acc:#7fc4cf;--warn:#e3b66b}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header,main{padding:12px 16px;max-width:980px}
+header,main{padding:12px 16px;max-width:1100px}
 h1{margin:0 0 4px;font-size:20px}
 h2{margin:0 0 8px;font-size:15px}
 p{margin:4px 0;color:var(--mute);font-size:13px}
+p.warn{color:var(--warn)}
 section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0}
 label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);flex:1 1 120px}
+label.chk{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:44px}
+label.chk input{width:20px;height:20px;min-height:0}
+label.wide{flex:1 1 100%}
 select,input,button{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:#26303a;color:var(--text);padding:0 10px}
 button.p{background:var(--acc);border-color:var(--acc);color:#0b1114;font-weight:650}
 button:disabled{opacity:.5}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
 th{color:var(--mute);font-weight:500;text-align:left}
-td,th{padding:3px 8px 3px 0;border-bottom:1px solid var(--line)}
+td,th{padding:3px 8px 3px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+td.flag{color:var(--warn)}
 #stage{position:fixed;inset:0;background:#000;display:none;z-index:9;flex-direction:column;align-items:center;justify-content:center}
 #stage canvas{width:100%;height:auto;max-height:92vh;object-fit:contain}
 #stage p{margin:4px;color:#888}
@@ -30,84 +36,176 @@ td,th{padding:3px 8px 3px 0;border-bottom:1px solid var(--line)}
 <body>
 <header>
 <h1>Renderer comparison (M2)</h1>
-<p>The same scene drawn with plain Canvas 2D and PixiJS 8.16.0: three scrolling layers, animated sprites scaled by depth, and additive particles. Run it in Chrome on the Pixel 8 with the phone mirrored to the TV, as in a real session.</p>
+<p>The same scene drawn with plain Canvas 2D and PixiJS 8.16.0: a camera that pans and zooms along a path, three parallax background layers, animated sprites scaled by depth that walk behind and in front of cover, foreground pillars, and additive particles. Run it in Chrome on the Pixel 8 with the phone mirrored to the TV, as in a real session.</p>
 </header>
 <main>
 <section><h2>Settings</h2>
 <div class="row">
 <label>Resolution<select id="res"><option value="1280x720">1280 x 720</option><option value="1920x1080">1920 x 1080</option></select></label>
+<label>Camera path<select id="path"><option value="zoom">Pan and zoom</option><option value="pan">Pan only</option><option value="static">Static</option></select></label>
 <label>Sprites<input id="spr" type="number" min="1" max="300" step="1" value="40"></label>
+<label>Cover objects<input id="props" type="number" min="0" max="120" step="1" value="30"></label>
 <label>Particles per frame<input id="par" type="number" min="0" max="40" step="1" value="6"></label>
 <label>Detector load (ms per frame)<input id="load" type="number" min="0" max="30" step="1" value="0"></label>
 <label>Seconds<input id="secs" type="number" min="5" max="120" step="1" value="20"></label>
 </div>
+<div class="row">
+<label class="chk"><input type="checkbox" id="fs" checked>Fullscreen while running</label>
+<label class="wide">Notes saved with the export (device, browser, display, connection)<input id="note" type="text" placeholder="Pixel 8, Chrome, USB-C to HDMI, 55-inch TV"></label>
+</div>
 <div class="row"><button class="p" id="rc">Run Canvas 2D</button><button class="p" id="rp">Run PixiJS</button><button id="rb">Run both</button></div>
-<p>Detector load adds a busy-wait each frame to stand in for laser detection sharing the CPU. Try 0, then 4, then 8.</p>
+<p>Cover objects are crates and barriers placed among the sprites, plus one foreground pillar for every eight. Set it to 0 for a scene without occlusion.</p>
+<p>Detector load adds a busy-wait each frame to stand in for laser detection sharing the CPU. Try 0, then 4, then 8. Each run starts with one second of warm-up that is not measured.</p>
 </section>
 <section><h2>Results</h2>
-<div style="overflow-x:auto"><table><thead><tr><th>Renderer</th><th>Res</th><th>Sprites</th><th>Load ms</th><th>fps</th><th>Mean ms</th><th>p95 ms</th><th>p99 ms</th><th>Frames over 20 ms</th><th>JS ms mean</th><th>JS ms p95</th></tr></thead><tbody id="out"></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Renderer</th><th>Res</th><th>Path</th><th>Sprites</th><th>Cover</th><th>Load ms</th><th>fps</th><th>Mean ms</th><th>p95 ms</th><th>p99 ms</th><th>Max ms</th><th>Frames over 20 ms</th><th>JS ms mean</th><th>JS ms p95</th><th>Note</th></tr></thead><tbody id="out"></tbody></table></div>
 <div class="row"><button id="exp">Export JSON</button><button id="clr">Clear</button></div>
-<p id="env"></p></section>
+<p id="env"></p>
+<p class="warn" id="tw" hidden></p>
+</section>
 </main>
 <div id="stage"><p id="msg"></p></div>
 <script>
 const $=id=>document.getElementById(id);
-const results=[];let W=1280,H=720;
+const results=[];
+let W=1280,H=720,K=1,M=60;
+const WARM=1000;
+// Debug aid: ?still=6 freezes the camera and actors at 6 s so screenshots of both renderers can be compared.
+const STILL=(()=>{const v=new URLSearchParams(location.search).get('still');return v==null||isNaN(+v)?null:+v})();
+
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function mk(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function mk(w,h){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);return c}
+
+// Scene geometry. Depth d runs from 0 (near) to 1 (far); a negative depth is foreground, in front of everything.
+// Each depth has a parallax factor p: how fast it moves with the camera (1 = full speed).
+const WORLD=3;                              // the world is three screens wide at parallax 1
+const par=d=>1-0.6*d;
+const scl=d=>(0.35+0.65*(1-d))*1.5;         // sprite scale at 720p before zoom
+const base=d=>H*(0.55+0.35*(1-d));          // ground line on screen at zoom 1
+const span=p=>W+(WORLD-1)*W*p;              // width of a layer at parallax p
+const zoomAt=(C,p)=>1+(C.z-1)*p;            // far layers zoom less than near ones
+const camX=(C,p)=>W/2+(C.cx-W/2)*p;         // camera center in a layer's own x
+
+// Camera path: x runs 0..1 across the travel range, y is in 720p pixels, z is zoom. Loops every 18 s.
+const KEYS=[{t:0,x:0,y:0,z:1},{t:3,x:.25,y:-15,z:1.1},{t:6,x:.4,y:0,z:1.35},{t:8,x:.45,y:10,z:1.35},{t:11,x:.75,y:20,z:1.05},{t:14,x:1,y:0,z:1.2},{t:18,x:0,y:0,z:1}];
+function cam(t,mode){
+if(mode=='static')return{cx:W*WORLD/2,cy:0,z:1};
+const T=KEYS[KEYS.length-1].t,u=((t%T)+T)%T;let i=0;while(u>KEYS[i+1].t)i++;
+const a=KEYS[i],b=KEYS[i+1],f=(u-a.t)/(b.t-a.t),e=f*f*(3-2*f);
+return{cx:W/2+(a.x+(b.x-a.x)*e)*(WORLD-1)*W,cy:(a.y+(b.y-a.y)*e)*K,z:mode=='pan'?1:a.z+(b.z-a.z)*e}}
+
 function buildAssets(){
-const r=rng(7),layers=[],sp=[30,70,140];
-for(let i=0;i<3;i++){const c=mk(2*W,H),x=c.getContext('2d');x.fillStyle=['#1d242b','#2a343d','#3a4651'][i];x.fillRect(0,0,2*W,H);
-for(let k=0;k<40;k++){x.fillStyle=['#232c34','#323d47','#44525e'][i];const w=40+r()*200,h=60+r()*(H*(0.3+0.2*i));x.fillRect(r()*2*W,H-h,w,h)}
-layers.push({c,s:sp[i]*W/1280})}
+const r=rng(7),k=K,layers=[];
+{const p=.05,c=mk(span(p),H+2*M),x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,c.height);
+g.addColorStop(0,'#0d1420');g.addColorStop(1,'#2a3442');x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+x.fillStyle='#c9d4dd';for(let i=0;i<160;i++)x.fillRect(r()*c.width,r()*c.height*.45,1.5*k,1.5*k);layers.push({c,p})}
+{const p=.2,c=mk(span(p),H+2*M),x=c.getContext('2d');x.fillStyle='#1f2a33';x.beginPath();x.moveTo(0,c.height);
+for(let X=0;X<=c.width+40*k;X+=40*k)x.lineTo(X,M+H*(.36+.07*Math.sin(X/(170*k))+.04*r()));
+x.lineTo(c.width,c.height);x.closePath();x.fill();layers.push({c,p})}
+{const p=.4,c=mk(span(p),H+2*M),x=c.getContext('2d');
+for(let X=0;X<c.width;){const w=(120+r()*220)*k,h=H*(.12+r()*.22),top=M+H*.52-h;x.fillStyle='#2c3843';x.fillRect(X,top,w,h);
+x.fillStyle='#4c5a66';for(let wy=top+12*k;wy<top+h-20*k;wy+=26*k)for(let wx=X+10*k;wx<X+w-18*k;wx+=24*k)if(r()<.5)x.fillRect(wx,wy,10*k,12*k);X+=w+r()*60*k}
+x.fillStyle='#262f37';x.fillRect(0,M+H*.52,c.width,c.height-(M+H*.52));layers.push({c,p})}
 const atlas=mk(96*8,144),a=atlas.getContext('2d');
 for(let f=0;f<8;f++){const ox=f*96,sw=Math.sin(f/8*Math.PI*2)*8;a.strokeStyle='#dfe4e8';a.fillStyle='#4b5a67';a.lineWidth=3;
 a.beginPath();a.arc(ox+48,28,18,0,7);a.fill();a.stroke();a.fillRect(ox+24,50,48,70);a.strokeRect(ox+24,50,48,70);
 a.beginPath();a.moveTo(ox+24,60);a.lineTo(ox+8+sw,100);a.moveTo(ox+72,60);a.lineTo(ox+88-sw,100);a.moveTo(ox+36,120);a.lineTo(ox+30+sw,142);a.moveTo(ox+60,120);a.lineTo(ox+66-sw,142);a.stroke()}
+const crate=mk(120,110),cx=crate.getContext('2d');cx.fillStyle='#5a4a36';cx.fillRect(0,0,120,110);cx.strokeStyle='#2b231a';cx.lineWidth=6;cx.strokeRect(3,3,114,104);
+cx.beginPath();cx.moveTo(6,6);cx.lineTo(114,104);cx.moveTo(114,6);cx.lineTo(6,104);cx.stroke();
+const barrier=mk(260,90),bx=barrier.getContext('2d');bx.fillStyle='#5d666e';bx.fillRect(0,10,260,80);bx.fillStyle='#727c85';bx.fillRect(0,0,260,14);
+bx.fillStyle='#c9a640';for(let i=0;i<6;i++){bx.beginPath();bx.moveTo(10+i*44,30);bx.lineTo(32+i*44,30);bx.lineTo(18+i*44,70);bx.lineTo(-4+i*44,70);bx.fill()}
+const pillar=mk(60,560),px=pillar.getContext('2d');px.fillStyle='#161b20';px.fillRect(0,0,60,560);px.fillStyle='#34404a';px.fillRect(0,0,6,560);px.fillRect(0,0,60,20);
 const spark=mk(16,16),s=spark.getContext('2d'),g=s.createRadialGradient(8,8,0,8,8,8);g.addColorStop(0,'rgba(255,220,160,1)');g.addColorStop(1,'rgba(255,220,160,0)');s.fillStyle=g;s.fillRect(0,0,16,16);
-return{layers,atlas,spark}}
-function buildState(n){const r=rng(11),k=H/720,sp=[];
-for(let i=0;i<n;i++)sp.push({x:r()*W,y:H*(0.3+0.4*r()),d:r(),vx:(r()-.5)*120*k,f:r()*8});
-sp.sort((a,b)=>b.d-a.d);return{sp,parts:Array.from({length:600},()=>({x:0,y:0,vx:0,vy:0,l:0})),pi:0,r,k}}
-function update(S,dt,t){S.sp.forEach(o=>{o.x+=o.vx*dt;if(o.x<-100)o.x=W+50;if(o.x>W+100)o.x=-50;o.f+=dt*10});
-const n=+$('par').value;for(let i=0;i<n;i++){const o=S.sp[(S.r()*S.sp.length)|0],p=S.parts[S.pi++%600];p.x=o.x+30;p.y=o.y+30;p.vx=(S.r()-.5)*200*S.k;p.vy=-S.r()*160*S.k;p.l=1}
-S.parts.forEach(p=>{if(p.l>0){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*S.k*dt;p.l-=dt*1.6}})}
-function sz(o){const s=(0.35+0.65*(1-o.d))*1.5*(H/720);return[96*s,144*s]}
+return{layers,atlas,props:{crate,barrier,pillar},spark}}
+
+function buildState(n,np){
+const r=rng(11),bands=[.15,.45,.75],items=[],actors=[];
+// Actors sit just in front of or just behind a band of cover, so they walk past crates and barriers.
+for(let i=0;i<n;i++){const b=bands[i%3],d=Math.min(1,Math.max(0,b+(r()<.5?-.05:.05)+(r()-.5)*.04)),p=par(d),o={kind:'a',d,p,x0:r()*span(p),vx:(r()-.5)*120*K,f0:r()*8,bw:96,bh:144};items.push(o);actors.push(o)}
+for(let i=0;i<np;i++){const b=bands[i%3],p=par(b),kind=r()<.6?'crate':'barrier';items.push({kind,d:b,p,x0:r()*span(p),bw:kind=='crate'?120:260,bh:kind=='crate'?110:90})}
+items.sort((a,b)=>b.d-a.d);                 // far to near: painter's order gives the occlusion
+const fg=[],nf=Math.round(np/8);
+for(let i=0;i<nf;i++){const d=-.3,p=par(d);fg.push({kind:'pillar',d,p,x0:(i+.5)/nf*span(p),bw:60,bh:560})}
+return{items,actors,fg,all:items.concat(fg),parts:Array.from({length:600},()=>({lx:0,ly:0,vx:0,vy:0,l:0,p:1})),pi:0,r}}
+
+function update(S,dt,t,C){
+for(const o of S.all){const p=o.p,zl=zoomAt(C,p);let x=o.x0;
+if(o.kind=='a'){const R=span(p)+200*K;x=((x+100*K+o.vx*t)%R+R)%R-100*K;o.fr=((o.f0+t*10)|0)%8}
+o.lx=x;const s=scl(o.d)*K*zl,w=o.bw*s,h=o.bh*s,sx=W/2+(x-camX(C,p))*zl,sy=H/2+(base(o.d)-H/2-C.cy*p)*zl;
+o.w=w;o.h=h;o.sx=sx-w/2;o.sy=sy-h;o.vis=o.sx<W&&o.sx+w>0&&o.sy<H&&o.sy+h>0}
+const n=+$('par').value;
+for(let i=0;i<n&&S.actors.length;i++){const o=S.actors[(S.r()*S.actors.length)|0],q=S.parts[S.pi++%600];
+q.p=o.p;q.lx=o.lx;q.ly=base(o.d)-o.bh*scl(o.d)*K*.6;q.vx=(S.r()-.5)*200*K;q.vy=-S.r()*160*K;q.l=1}
+for(const q of S.parts)if(q.l>0){q.lx+=q.vx*dt;q.ly+=q.vy*dt;q.vy+=300*K*dt;q.l-=dt*1.6;
+const zl=zoomAt(C,q.p);q.zl=zl;q.sx=W/2+(q.lx-camX(C,q.p))*zl;q.sy=H/2+(q.ly-H/2-C.cy*q.p)*zl}}
+
 function mkC2D(A,host){const c=mk(W,H);host.appendChild(c);const x=c.getContext('2d');
-return{name:'Canvas 2D',draw(S,t){x.clearRect(0,0,W,H);A.layers.forEach(L=>x.drawImage(L.c,-((t*L.s)%W),0));
-S.sp.forEach(o=>{const[w,h]=sz(o);x.drawImage(A.atlas,((o.f|0)%8)*96,0,96,144,o.x,o.y,w,h)});
-x.globalCompositeOperation='lighter';S.parts.forEach(p=>{if(p.l>0){x.globalAlpha=Math.max(0,p.l);x.drawImage(A.spark,p.x-8,p.y-8)}});x.globalAlpha=1;x.globalCompositeOperation='source-over'},destroy(){c.remove()}}}
+const item=o=>{if(!o.vis)return;if(o.kind=='a')x.drawImage(A.atlas,o.fr*96,0,96,144,o.sx,o.sy,o.w,o.h);else x.drawImage(A.props[o.kind],o.sx,o.sy,o.w,o.h)};
+return{name:'Canvas 2D',draw(S,C){
+for(const L of A.layers){const zl=zoomAt(C,L.p),cyl=H/2+M+C.cy*L.p;x.drawImage(L.c,camX(C,L.p)-W/2/zl,cyl-H/2/zl,W/zl,H/zl,0,0,W,H)}
+S.items.forEach(item);
+x.globalCompositeOperation='lighter';for(const q of S.parts)if(q.l>0){const s=16*K*q.zl;x.globalAlpha=Math.max(0,q.l);x.drawImage(A.spark,q.sx-s/2,q.sy-s/2,s,s)}
+x.globalAlpha=1;x.globalCompositeOperation='source-over';
+S.fg.forEach(item)},
+destroy(){c.remove()}}}
+
 async function mkPixi(A,host,S){const app=new PIXI.Application();
 await app.init({width:W,height:H,background:'#12161a',antialias:false,resolution:1,autoDensity:false,preference:'webgl'});app.ticker.stop();host.appendChild(app.canvas);
-const L=A.layers.map(l=>{const sp=new PIXI.Sprite(PIXI.Texture.from(l.c));app.stage.addChild(sp);return{sp,s:l.s}});
-const base=PIXI.Texture.from(A.atlas),fr=[...Array(8)].map((_,i)=>new PIXI.Texture({source:base.source,frame:new PIXI.Rectangle(i*96,0,96,144)}));
-const ss=S.sp.map(()=>{const sp=new PIXI.Sprite(fr[0]);app.stage.addChild(sp);return sp});
-const st=PIXI.Texture.from(A.spark),ps=S.parts.map(()=>{const sp=new PIXI.Sprite(st);sp.anchor.set(.5);sp.blendMode='add';sp.visible=false;app.stage.addChild(sp);return sp});
-return{name:'PixiJS 8.16.0 ('+(app.renderer.name||'?')+')',draw(S,t){L.forEach(l=>{l.sp.x=-((t*l.s)%W)});
-S.sp.forEach((o,i)=>{const sp=ss[i],[w,h]=sz(o);sp.texture=fr[(o.f|0)%8];sp.x=o.x;sp.y=o.y;sp.width=w;sp.height=h});
-S.parts.forEach((p,i)=>{const sp=ps[i];if(p.l>0){sp.visible=true;sp.x=p.x;sp.y=p.y;sp.alpha=Math.max(0,p.l)}else sp.visible=false});app.render()},
-destroy(){const cv=app.canvas;try{app.destroy(true,{children:true})}catch(e){}try{cv.remove()}catch(e){}}}}
-function stats(a){const s=[...a].sort((x,y)=>x-y),m=a.reduce((x,y)=>x+y,0)/a.length,q=p=>s[Math.min(s.length-1,Math.floor(p*s.length))];return{mean:m,p95:q(.95),p99:q(.99)}}
+const tex=c=>PIXI.Texture.from(c,true);   // skip the cache so each run starts clean
+const L=A.layers.map(l=>{const sp=new PIXI.Sprite(tex(l.c));app.stage.addChild(sp);return{sp,p:l.p}});
+const atlas=tex(A.atlas),fr=[...Array(8)].map((_,i)=>new PIXI.Texture({source:atlas.source,frame:new PIXI.Rectangle(i*96,0,96,144)}));
+const pt={crate:tex(A.props.crate),barrier:tex(A.props.barrier),pillar:tex(A.props.pillar)};
+const spr=o=>{const sp=new PIXI.Sprite(o.kind=='a'?fr[0]:pt[o.kind]);app.stage.addChild(sp);return sp};
+const is=S.items.map(spr);
+const st=tex(A.spark),ps=S.parts.map(()=>{const sp=new PIXI.Sprite(st);sp.anchor.set(.5);sp.blendMode='add';sp.visible=false;app.stage.addChild(sp);return sp});
+const fs=S.fg.map(spr);
+const place=(o,sp)=>{sp.visible=o.vis;if(!o.vis)return;if(o.kind=='a')sp.texture=fr[o.fr];sp.x=o.sx;sp.y=o.sy;sp.width=o.w;sp.height=o.h};
+return{name:'PixiJS 8.16.0 ('+(app.renderer.name||'?')+')',draw(S,C){
+for(const l of L){const zl=zoomAt(C,l.p),cyl=H/2+M+C.cy*l.p;l.sp.scale.set(zl);l.sp.position.set(W/2-camX(C,l.p)*zl,H/2-cyl*zl)}
+S.items.forEach((o,i)=>place(o,is[i]));
+S.parts.forEach((q,i)=>{const sp=ps[i];if(q.l>0){sp.visible=true;sp.x=q.sx;sp.y=q.sy;sp.scale.set(K*q.zl);sp.alpha=Math.max(0,q.l)}else sp.visible=false});
+S.fg.forEach((o,i)=>place(o,fs[i]));
+app.render()},
+destroy(){const cv=app.canvas;try{app.destroy({removeView:true},{children:true,texture:true,textureSource:true})}catch(e){}try{cv.remove()}catch(e){}}}}
+
+function stats(a){if(!a.length)return{mean:NaN,p95:NaN,p99:NaN,max:NaN};const s=[...a].sort((x,y)=>x-y),m=a.reduce((x,y)=>x+y,0)/a.length,q=p=>s[Math.min(s.length-1,Math.floor(p*s.length))];return{mean:m,p95:q(.95),p99:q(.99),max:s[s.length-1]}}
 function spin(ms){if(ms<=0)return;const e=performance.now()+ms;while(performance.now()<e){}}
+const r2=v=>isNaN(v)?null:+v.toFixed(2);
+
 async function run(kind){
 if(kind=='pixi'&&!window.PIXI){alert('PixiJS did not load. Check the connection.');return}
-[W,H]=$('res').value.split('x').map(Number);const stage=$('stage'),secs=+$('secs').value,load=+$('load').value,n=+$('spr').value;
-stage.style.display='flex';$('msg').textContent='Running '+(kind=='pixi'?'PixiJS':'Canvas 2D')+' for '+secs+' s';
-const A=buildAssets(),S=buildState(n),R=kind=='pixi'?await mkPixi(A,stage,S):mkC2D(A,stage);
-await new Promise(done=>{let last=0,start=0,cnt=0;const ints=[],js=[];
-function f(ts){const t0=performance.now();if(!start)start=ts;const dt=last?Math.min(.05,(ts-last)/1000):.016;cnt++;if(last&&cnt>60)ints.push(ts-last);last=ts;
-spin(load);const t1=performance.now();update(S,dt,(ts-start)/1000);R.draw(S,(ts-start)/1000);if(cnt>60)js.push(performance.now()-t1);
-if(ts-start<secs*1000)requestAnimationFrame(f);else{const a=stats(ints),b=stats(js);
-const row={renderer:R.name,res:W+'x'+H,sprites:n,particles:+$('par').value,load,fps:+(1000/a.mean).toFixed(1),mean:+a.mean.toFixed(2),p95:+a.p95.toFixed(2),p99:+a.p99.toFixed(2),over20:ints.filter(v=>v>20).length,frames:ints.length,jsMean:+b.mean.toFixed(2),jsP95:+b.p95.toFixed(2)};
-results.push(row);show();done()}}
+[W,H]=$('res').value.split('x').map(Number);K=H/720;M=60*K;
+const stage=$('stage'),secs=+$('secs').value,load=+$('load').value,n=+$('spr').value,np=+$('props').value,mode=$('path').value;
+stage.style.display='flex';$('msg').textContent='Running '+(kind=='pixi'?'PixiJS':'Canvas 2D')+' for '+secs+' s plus 1 s warm-up';
+const A=buildAssets(),S=buildState(n,np),R=kind=='pixi'?await mkPixi(A,stage,S):mkC2D(A,stage);
+let hidden=document.hidden;const onVis=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',onVis);
+await new Promise(done=>{let last=0,start=0;const ints=[],js=[];
+function f(ts){if(!start)start=ts;const el=ts-start,warm=el>=WARM;
+if(last&&warm)ints.push(ts-last);const dt=last?Math.min(.05,(ts-last)/1000):1/60;last=ts;
+spin(load);const t1=performance.now(),t=STILL==null?el/1000:STILL,C=cam(t,mode);update(S,dt,t,C);R.draw(S,C);if(warm)js.push(performance.now()-t1);
+if(el<WARM+secs*1000)requestAnimationFrame(f);else{const a=stats(ints),b=stats(js);
+results.push({renderer:R.name,res:W+'x'+H,path:mode,sprites:n,props:np,particles:+$('par').value,load,secs,fps:r2(1000/a.mean),mean:r2(a.mean),p95:r2(a.p95),p99:r2(a.p99),max:r2(a.max),over20:ints.filter(v=>v>20).length,frames:ints.length,jsMean:r2(b.mean),jsP95:r2(b.p95),fullscreen:!!document.fullscreenElement,tabHidden:hidden,still:STILL});
+show();done()}}
 requestAnimationFrame(f)});
+document.removeEventListener('visibilitychange',onVis);
 R.destroy();stage.style.display='none'}
-function show(){$('out').innerHTML=results.map(r=>'<tr><td>'+r.renderer+'</td><td>'+r.res+'</td><td>'+r.sprites+'</td><td>'+r.load+'</td><td>'+r.fps+'</td><td>'+r.mean+'</td><td>'+r.p95+'</td><td>'+r.p99+'</td><td>'+r.over20+' of '+r.frames+'</td><td>'+r.jsMean+'</td><td>'+r.jsP95+'</td></tr>').join('')}
-$('rc').onclick=()=>run('c2d');$('rp').onclick=()=>run('pixi');
-$('rb').onclick=async()=>{await run('c2d');await run('pixi')};
+
+const PATHS={zoom:'Pan and zoom',pan:'Pan only',static:'Static'};
+function show(){$('out').innerHTML=results.map(r=>'<tr><td>'+r.renderer+'</td><td>'+r.res+'</td><td>'+PATHS[r.path]+'</td><td>'+r.sprites+'</td><td>'+r.props+'</td><td>'+r.load+'</td><td>'+r.fps+'</td><td>'+r.mean+'</td><td>'+r.p95+'</td><td>'+r.p99+'</td><td>'+r.max+'</td><td>'+r.over20+' of '+r.frames+'</td><td>'+r.jsMean+'</td><td>'+r.jsP95+'</td><td class="flag">'+(r.tabHidden?'Tab was hidden, discard':'')+'</td></tr>').join('')}
+
+let busy=false;
+async function batch(kinds){if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
+try{if($('fs').checked&&document.fullscreenEnabled&&!document.fullscreenElement){try{await document.documentElement.requestFullscreen();await new Promise(r=>setTimeout(r,400))}catch(e){}}
+for(const k of kinds)await run(k)}
+finally{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}}
+$('rc').onclick=()=>batch(['c2d']);$('rp').onclick=()=>batch(['pixi']);$('rb').onclick=()=>batch(['c2d','pixi']);
 $('clr').onclick=()=>{results.length=0;show()};
-$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({when:new Date().toISOString(),ua:navigator.userAgent,dpr:devicePixelRatio,screen:[screen.width,screen.height],results},null,1)],{type:'application/json'}));a.download='renderer-results-'+Date.now()+'.json';a.click()};
-$('env').textContent='Browser: '+navigator.userAgent+' | device pixel ratio '+devicePixelRatio;
+
+function timerRes(){let m=Infinity,a=performance.now();for(let i=0;i<200000;i++){const b=performance.now();if(b>a){m=Math.min(m,b-a);a=b}}return m==Infinity?null:+m.toFixed(3)}
+const TRES=timerRes();
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({when:new Date().toISOString(),note:$('note').value,ua:navigator.userAgent,dpr:devicePixelRatio,screen:[screen.width,screen.height],timerResMs:TRES,results},null,1)],{type:'application/json'}));a.download='renderer-results-'+Date.now()+'.json';a.click()};
+$('env').textContent='Browser: '+navigator.userAgent+' | device pixel ratio '+devicePixelRatio+' | timer resolution '+TRES+' ms';
+if(TRES>=0.5){$('tw').hidden=false;$('tw').textContent='This browser rounds its timer to about '+TRES+' ms, so the JS ms columns are too coarse to use. Frame times are still valid. Use Chrome for JS timings.'}
 </script>
 </body>
 </html>
