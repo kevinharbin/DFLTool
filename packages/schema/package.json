@@ -1,0 +1,13 @@
+{
+  "name": "@dfl/schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Level pack format: file schemas, pack validator and command-line checker (spec 6.8 to 6.12).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

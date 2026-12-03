@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "bolt",
+  "kind": "projectile",
+  "sprite": {
+    "sheet": "bolt-sheet",
+    "height": 0.06
+  },
+  "animations": {
+    "idle": "idle",
+    "die": "die"
+  },
+  "health": 1,
+  "points": 50,
+  "zones": [
+    {
+      "name": "core",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.5,
+        1,
+        1
+      ]
+    }
+  ],
+  "effects": {
+    "die": "spark"
+  }
+}

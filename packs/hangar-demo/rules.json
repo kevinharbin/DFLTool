@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "id": "rules",
+  "player": {
+    "health": 100,
+    "magazine": 10,
+    "reload_time": 0.6
+  }
+}

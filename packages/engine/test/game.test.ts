@@ -1,0 +1,134 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validatePack, type Pack } from '@dfl/schema';
+import { describe, expect, it } from 'vitest';
+import { Game, nextNode, RELOAD_SPOT, type Sprite } from '../src/index.ts';
+
+function loadSample(): Pack {
+  const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
+  const files = new Map<string, Uint8Array>();
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
+    }
+  };
+  walk(dir);
+  const r = validatePack(files);
+  if (!r.pack) throw new Error('sample pack does not load');
+  return r.pack;
+}
+const pack = loadSample();
+const DT = 1 / 60;
+
+/** Screen point of a sprite's first zone (the weak point on both enemies). */
+function aim(s: Sprite, zone = 0): [number, number] {
+  const z = pack.actors.get(s.id)?.zones[zone];
+  if (!z?.box) return [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
+  return [s.box.left + z.box[0] * s.box.w, s.box.top + z.box[1] * s.box.h];
+}
+const shootable = (g: Game) => g.sprites().filter((s) => s.alpha === 1 && s.kind !== 'choice' && (s.kind !== 'enemy' || s.animation !== 'spawn') && s.animation !== 'die');
+
+/** Plays until the level ends: shoots one target every `every` frames, reloads when empty. */
+function play(g: Game, every = 6, maxSeconds = 120) {
+  for (let f = 0; f < maxSeconds * 60 && g.phase === 'playing'; f++) {
+    g.update(DT);
+    if (f % every) continue;
+    if (g.ammo === 0) {
+      if (!g.reloading) g.strike(RELOAD_SPOT.left + 0.05, RELOAD_SPOT.top + 0.05);
+      continue;
+    }
+    const t = shootable(g).find((s) => s.kind === 'projectile') ?? shootable(g).find((s) => s.kind === 'enemy') ?? shootable(g)[0];
+    if (t) g.strike(...aim(t));
+  }
+}
+
+describe('playing the Hangar level', () => {
+  it('a sharp shooter clears it without damage and gets bonuses and a rank', () => {
+    const g = new Game(pack, 'level-1');
+    play(g);
+    expect(g.phase).toBe('complete');
+    const s = g.summary!;
+    expect(s.kills).toBe(8); // 6 grunts, 2 drones
+    expect(s.damageTaken).toBe(false);
+    expect(s.accuracy).toBe(1);
+    expect(s.bonuses.map((b) => b.name)).toEqual(expect.arrayContaining(['Accuracy 100%', 'Flawless', 'Health 100']));
+    expect(s.total).toBeGreaterThan(s.score);
+    expect(s.parEstimated).toBe(true);
+    expect(['S', 'A']).toContain(s.rank);
+  });
+
+  it('an idle player takes telegraphed hits and bolts, then restarts at the checkpoint with its score', () => {
+    const g = new Game(pack, 'level-1');
+    const damage: number[] = [];
+    for (let f = 0; f < 60 * 60 && g.phase === 'playing'; f++) {
+      g.update(DT);
+      for (const o of g.drain()) if (o.type === 'damage') damage.push(o.amount);
+    }
+    expect(damage).toContain(10); // grunt
+    expect(damage).toContain(8); // bolt
+    expect(g.phase).toBe('down');
+    expect(g.scene.id).toBe('hangar');
+    g.restart();
+    expect([g.phase, g.health, g.restarts, g.sceneClock]).toEqual(['playing', 100, 1, 9]);
+    play(g);
+    expect(g.phase).toBe('complete');
+    expect(g.summary!.restarts).toBe(1);
+  });
+
+  it('scores a weak-point kill with the speed bonus, and a body hit needs two shots (spec 6.5.1)', () => {
+    const g = new Game(pack, 'level-1');
+    while (!shootable(g).some((s) => s.kind === 'enemy')) g.update(DT);
+    g.drain();
+    const grunt = shootable(g).find((s) => s.kind === 'enemy')!;
+    expect(g.strike(...aim(grunt))).toBe('kill'); // head: damage x2 kills a 2-health grunt
+    const pts = g.drain().find((o) => o.type === 'points');
+    // Killed a frame after it became shootable: 100 x 2 (head) + 100 x 0.5 x (1 - 0.017/1.5) = 249, combo x1.
+    expect(pts).toMatchObject({ points: 249, label: 'head, fast' });
+
+    while (shootable(g).filter((s) => s.kind === 'enemy').length < 1) g.update(DT);
+    const next = shootable(g).find((s) => s.kind === 'enemy')!;
+    expect(g.strike(...aim(next, 1))).toBe('hit');
+    expect(g.strike(...aim(next, 1))).toBe('kill');
+    expect(g.combo).toBe(3);
+  });
+
+  it('counts ammo, needs the reload spot, and ignores shots on an empty magazine', () => {
+    const g = new Game(pack, 'level-1');
+    g.update(DT);
+    for (let i = 0; i < 10; i++) expect(g.strike(0.5, 0.1)).toBe('miss');
+    expect(g.strike(0.5, 0.1)).toBe('empty');
+    expect([g.shots, g.ammo]).toEqual([10, 0]);
+    expect(g.strike(RELOAD_SPOT.left + 0.01, RELOAD_SPOT.top + 0.01)).toBe('reload');
+    expect(g.strike(0.5, 0.1)).toBe('ignored');
+    for (let i = 0; i < 40; i++) g.update(DT);
+    expect(g.ammo).toBe(10);
+    expect(g.strike(RELOAD_SPOT.left + 0.01, RELOAD_SPOT.top + 0.01)).toBe('ignored'); // already full
+  });
+
+  it('holds the camera until the scene is clear', () => {
+    const g = new Game(pack, 'level-1');
+    for (let f = 0; f < 15 * 60; f++) g.update(DT);
+    expect(g.hud().holding).toBe(true);
+    expect(g.sceneClock).toBe(12);
+  });
+});
+
+describe('campaigns', () => {
+  it('follows link conditions', () => {
+    const c = {
+      schema: 1 as const, id: 'c', name: 'c', start: 'a',
+      nodes: [
+        { id: 'a', level: 'l', end: false, next: [{ to: 'b', when: { all: [{ score_at_least: 1000 }, { choice: { id: 'door', target: 'left' } }] } }, { to: 'c' }] },
+        { id: 'b', level: 'l', end: true, next: [] },
+        { id: 'c', level: 'l', end: true, next: [] },
+      ],
+    };
+    const o = { score: 1500, healthPct: 50, flags: new Set<string>(), choices: new Map([['door', 'left']]) };
+    expect(nextNode(c, 'a', o)?.id).toBe('b');
+    expect(nextNode(c, 'a', { ...o, score: 10 })?.id).toBe('c');
+    expect(nextNode(c, 'b', o)).toBeNull();
+  });
+});

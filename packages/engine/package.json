@@ -1,0 +1,13 @@
+{
+  "name": "@dfl/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Game core: plays a level from a loaded pack (spec 6.1 to 6.7). No rendering; the app draws its state.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@dfl/schema": "workspace:*"
+  }
+}

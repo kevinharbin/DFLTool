@@ -1,0 +1,619 @@
+/**
+ * The pack validator (spec 6.11.10): checks each file against its schema, then the pack as a whole:
+ * references between files, licenses, scene timing, campaign graphs and size limits. Errors block
+ * loading; warnings do not. Works on an in-memory map of files so it runs in the browser, the
+ * command-line checker and tests alike.
+ */
+import type { z } from 'zod';
+import { imageSize, looksLike } from './media.ts';
+import {
+  AUDIO_EXTENSIONS,
+  IMAGE_EXTENSIONS,
+  MEDIA_EXTENSIONS,
+  schemas,
+  strictSchemas,
+  type Actor,
+  type Audio,
+  type Campaign,
+  type Condition,
+  type FileKind,
+  type Level,
+  type Manifest,
+  type Particles,
+  type Pickups,
+  type Rules,
+  type Sheet,
+  type Weapons,
+} from './schemas.ts';
+
+/** The engine version packs are checked against (manifest engine_min). */
+export const ENGINE_VERSION = '0.1.0';
+
+export type Severity = 'error' | 'warning';
+export interface PackMessage {
+  severity: Severity;
+  /** Path of the file in the pack, or "(pack)" for the pack as a whole. */
+  file: string;
+  /** JSON pointer into the file, such as /scenes/0/events/3/actor; empty for the whole file. */
+  path: string;
+  code: string;
+  text: string;
+}
+
+/** Pack files by path relative to the pack folder, with forward slashes. */
+export type PackFiles = Map<string, Uint8Array>;
+
+export interface Pack {
+  manifest: Manifest;
+  rules: Rules | null;
+  weapons: Weapons | null;
+  pickups: Pickups | null;
+  audio: Audio | null;
+  particles: Particles | null;
+  sheets: Map<string, Sheet>;
+  actors: Map<string, Actor>;
+  levels: Map<string, Level>;
+  strings: Map<string, Campaign>;
+  /** All files, including images and audio, by path. */
+  files: PackFiles;
+}
+
+export interface PackResult {
+  ok: boolean;
+  /** The loaded pack, when there are no errors. */
+  pack: Pack | null;
+  messages: PackMessage[];
+}
+
+const MB = 1024 * 1024;
+/** Spec 6.11.9: [warn, error]. */
+export const LIMITS = {
+  packBytes: [50 * MB, 200 * MB],
+  imageBytes: [4 * MB, 16 * MB],
+  imagePixels: 4096,
+  audioBytes: [1 * MB, 5 * MB],
+  jsonBytes: [1 * MB, 5 * MB],
+  eventsPerScene: [1000, 2000],
+  scenesPerLevel: [30, 50],
+  levelsPerPack: [60, 100],
+  nodesPerString: [100, 200],
+} as const;
+
+const PACK = '(pack)';
+const ext = (f: string) => f.slice(f.lastIndexOf('.') + 1).toLowerCase();
+const isImage = (f: string) => (IMAGE_EXTENSIONS as readonly string[]).includes(ext(f));
+const isAudio = (f: string) => (AUDIO_EXTENSIONS as readonly string[]).includes(ext(f));
+const isMedia = (f: string) => (MEDIA_EXTENSIONS as readonly string[]).includes(ext(f));
+const baseName = (f: string) => f.slice(f.lastIndexOf('/') + 1).replace(/\.json$/, '');
+const ptr = (path: readonly PropertyKey[]) => path.map((p) => '/' + String(p).replace(/~/g, '~0').replace(/\//g, '~1')).join('');
+
+/** Where each kind of JSON file lives (spec 6.10 pack layout). */
+function kindOf(f: string): FileKind | null {
+  if (f === 'manifest.json') return 'manifest';
+  if (f === 'rules.json') return 'rules';
+  if (f === 'weapons.json') return 'weapons';
+  if (f === 'pickups.json') return 'pickups';
+  if (f === 'assets/audio.json') return 'audio';
+  if (f === 'assets/particles.json') return 'particles';
+  if (/^assets\/sheets\/[^/]+\.json$/.test(f)) return 'sheet';
+  if (/^actors\/[^/]+\.json$/.test(f)) return 'actor';
+  if (/^levels\/[^/]+\.json$/.test(f)) return 'level';
+  if (/^strings\/[^/]+\.json$/.test(f)) return 'string';
+  return null;
+}
+
+/** A zip of the pack folder often has the folder inside it; look through one level of it. */
+export function packRoot(files: PackFiles): PackFiles {
+  if (files.has('manifest.json')) return files;
+  const tops = [...files.keys()].filter((f) => /^[^/]+\/manifest\.json$/.test(f));
+  if (tops.length !== 1) return files;
+  const pre = tops[0]!.slice(0, -'manifest.json'.length);
+  return new Map([...files].filter(([f]) => f.startsWith(pre)).map(([f, b]) => [f.slice(pre.length), b]));
+}
+
+function describeIssue(i: z.core.$ZodIssue): { code: string; text: string } {
+  const field = i.path.length ? String(i.path[i.path.length - 1]) : 'the file';
+  const name = typeof i.path[i.path.length - 1] === 'number' ? `item ${field}` : field;
+  switch (i.code) {
+    case 'invalid_type':
+      if (/received undefined/.test(i.message)) return { code: 'schema/missing', text: `${name} is required` };
+      return { code: 'schema/type', text: `${name} should be ${i.expected === 'array' ? 'a list' : i.expected === 'object' ? 'an object' : `a ${i.expected}`}` };
+    case 'too_small': {
+      const m = Number(i.minimum);
+      if (i.origin === 'array') return { code: 'schema/too-few', text: `${name} needs at least ${m} ${m === 1 ? 'entry' : 'entries'}` };
+      if (i.origin === 'string') return { code: 'schema/too-short', text: m <= 1 ? `${name} must not be empty` : `${name} needs at least ${m} characters` };
+      return { code: 'schema/too-small', text: `${name} must be ${i.inclusive ? 'at least' : 'more than'} ${m}` };
+    }
+    case 'too_big': {
+      const m = Number(i.maximum);
+      if (i.origin === 'array') return { code: 'schema/too-many', text: `${name} allows at most ${m} entries` };
+      if (i.origin === 'string') return { code: 'schema/too-long', text: `${name} allows at most ${m} characters` };
+      return { code: 'schema/too-big', text: `${name} must be ${i.inclusive ? 'at most' : 'less than'} ${m}` };
+    }
+    case 'invalid_value':
+      return { code: 'schema/value', text: i.values.length === 1 ? `${name} must be ${JSON.stringify(i.values[0])}` : `${name} must be one of ${i.values.map((v) => String(v)).join(', ')}` };
+    case 'invalid_union':
+      if (i.discriminator) return { code: 'schema/value', text: `${i.discriminator} must be one of ${('options' in i ? i.options ?? [] : []).map(String).join(', ')}` };
+      return { code: 'schema/union', text: `${name} does not match any allowed form` };
+    case 'invalid_format':
+      return { code: 'schema/format', text: `${name} ${i.message}` };
+    case 'invalid_key':
+      return { code: 'schema/key', text: `a key in ${name} is not valid` };
+    case 'custom':
+      return { code: 'schema/rule', text: i.message };
+    default:
+      return { code: `schema/${i.code}`, text: `${name}: ${i.message}` };
+  }
+}
+
+/** Shortest edit distance, for "did you mean" hints. */
+function closest(id: string, known: Iterable<string>): string | null {
+  let best: string | null = null, bd = Infinity;
+  for (const k of known) {
+    const d = editDistance(id, k);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best !== null && bd <= Math.max(2, id.length / 3) ? best : null;
+}
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+function versionAtLeast(have: string, need: string): boolean {
+  const p = (v: string) => v.split('-')[0]!.split('.').map(Number);
+  const [a, b] = [p(have), p(need)];
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i]! > b[i]!;
+  return true;
+}
+
+export function validatePack(input: PackFiles): PackResult {
+  const files = packRoot(input);
+  const messages: PackMessage[] = [];
+  const say = (severity: Severity, file: string, path: string, code: string, text: string) => messages.push({ severity, file, path, code, text });
+  const err = (file: string, path: string, code: string, text: string) => say('error', file, path, code, text);
+  const warn = (file: string, path: string, code: string, text: string) => say('warning', file, path, code, text);
+
+  // Sizes and file types.
+  let total = 0;
+  for (const [f, b] of files) {
+    total += b.length;
+    if (f.split('/').some((s) => s.startsWith('.'))) continue;
+    const x = ext(f);
+    const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : null;
+    if (!lim) {
+      warn(f, '', 'file/ignored', `files ending in .${x} are not used by packs and are ignored`);
+      continue;
+    }
+    if (b.length > lim[1]) err(f, '', 'limit/file-size', `file is ${(b.length / MB).toFixed(1)} MB; the limit is ${lim[1] / MB} MB`);
+    else if (b.length > lim[0]) warn(f, '', 'limit/file-size', `file is ${(b.length / MB).toFixed(1)} MB; keep it under ${lim[0] / MB} MB`);
+    if (isMedia(f)) {
+      if (!looksLike(x, b)) err(f, '', 'media/format', `the file does not look like a .${x} file`);
+      else if (isImage(f)) {
+        const s = imageSize(b);
+        if (!s) warn(f, '', 'media/size-unknown', 'could not read the image size');
+        else if (s.w > LIMITS.imagePixels || s.h > LIMITS.imagePixels) warn(f, '', 'limit/image-pixels', `image is ${s.w} x ${s.h}; keep each side to ${LIMITS.imagePixels} pixels or less`);
+      }
+    }
+  }
+  if (total > LIMITS.packBytes[1]) err(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; the limit is ${LIMITS.packBytes[1] / MB} MB`);
+  else if (total > LIMITS.packBytes[0]) warn(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; hosted packs aim for ${LIMITS.packBytes[0] / MB} MB or less`);
+
+  // Parse and check each JSON file against its schema.
+  const parsed = new Map<string, { kind: FileKind; data: unknown }>();
+  /** Ids of files that exist but failed their schema; references to them are not reported again. */
+  const broken = new Set<string>();
+  const decoder = new TextDecoder();
+  for (const [f, b] of files) {
+    if (ext(f) !== 'json' || f.split('/').some((s) => s.startsWith('.'))) continue;
+    const kind = kindOf(f);
+    if (!kind) {
+      warn(f, '', 'file/unknown-json', 'this JSON file is not in a place the pack layout uses (manifest.json, rules.json, weapons.json, pickups.json, actors/, levels/, strings/, assets/audio.json, assets/particles.json, assets/sheets/), so it is ignored');
+      continue;
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(decoder.decode(b));
+    } catch (e) {
+      err(f, '', 'json/parse', `not valid JSON: ${(e as Error).message}`);
+      continue;
+    }
+    const strict = strictSchemas[kind].safeParse(json);
+    if (!strict.success) {
+      for (const i of strict.error.issues) {
+        if (i.code !== 'unrecognized_keys') continue;
+        for (const k of i.keys) warn(f, ptr([...i.path, k]), 'schema/unknown-field', `unknown field "${k}" is ignored`);
+      }
+    }
+    const loose = schemas[kind].safeParse(json);
+    if (!loose.success) {
+      const jid = (json as { id?: unknown } | null)?.id;
+      if (typeof jid === 'string') broken.add(`${kind}:${jid}`);
+      for (const i of loose.error.issues) {
+        const d = describeIssue(i);
+        err(f, ptr(i.path), d.code, d.text);
+      }
+      continue;
+    }
+    parsed.set(f, { kind, data: loose.data });
+  }
+
+  const byKind = <T>(k: FileKind) => [...parsed].filter(([, v]) => v.kind === k).map(([f, v]) => [f, v.data as T] as const);
+  const single = <T>(k: FileKind) => (byKind<T>(k)[0]?.[1] ?? null);
+  const manifestFile = 'manifest.json';
+  const manifest = single<Manifest>('manifest');
+  if (!files.has(manifestFile)) err(PACK, '', 'pack/no-manifest', 'the pack has no manifest.json at its top level');
+
+  // Objects with ids, unique within their kind.
+  const table = <T extends { id: string }>(k: FileKind, label: string) => {
+    const m = new Map<string, { file: string; v: T }>();
+    for (const [f, v] of byKind<T>(k)) {
+      if (m.has(v.id)) err(f, '/id', 'id/duplicate', `${label} id "${v.id}" is also used by ${m.get(v.id)!.file}`);
+      else m.set(v.id, { file: f, v });
+      if (baseName(f) !== v.id) warn(f, '/id', 'id/file-name', `id "${v.id}" differs from the file name; name the file ${v.id}.json so it is easy to find`);
+    }
+    return m;
+  };
+  const sheets = table<Sheet>('sheet', 'sprite sheet');
+  const actors = table<Actor>('actor', 'actor');
+  const levels = table<Level>('level', 'level');
+  const strings = table<Campaign>('string', 'string');
+  const audio = single<Audio>('audio');
+  const particles = single<Particles>('particles');
+  const pickupsFile = single<Pickups>('pickups');
+  const weaponsFile = single<Weapons>('weapons');
+  const listTable = <T extends { id: string }>(list: T[] | undefined, file: string, key: string, label: string) => {
+    const m = new Map<string, T>();
+    (list ?? []).forEach((v, i) => {
+      if (m.has(v.id)) err(file, `/${key}/${i}/id`, 'id/duplicate', `${label} id "${v.id}" is used twice`);
+      m.set(v.id, v);
+    });
+    return m;
+  };
+  const pickups = listTable(pickupsFile?.pickups, 'pickups.json', 'pickups', 'pickup');
+  const weapons = listTable(weaponsFile?.weapons, 'weapons.json', 'weapons', 'weapon');
+  const sfx = new Set(Object.keys(audio?.sfx ?? {}));
+  const effects = new Set(Object.keys(particles?.presets ?? {}));
+
+  // Reference helpers.
+  const need = (file: string, path: string, label: string, id: string | undefined, known: { has(k: string): boolean; keys(): Iterable<string> }, where: string, kind?: FileKind) => {
+    if (id === undefined || known.has(id) || (kind && broken.has(`${kind}:${id}`))) return;
+    const hint = closest(id, known.keys());
+    err(file, path, 'ref/missing', `no ${label} with id "${id}"${hint ? `; did you mean "${hint}"?` : ''} (${where})`);
+  };
+  const needSheet = (file: string, path: string, id: string | undefined) => need(file, path, 'sprite sheet', id, sheets, 'assets/sheets/', 'sheet');
+  const needSfx = (file: string, path: string, id: string | undefined) => need(file, path, 'sound effect', id, sfx, 'assets/audio.json');
+  const needEffect = (file: string, path: string, id: string | undefined) => need(file, path, 'particle effect', id, effects, 'assets/particles.json');
+  const needAnim = (file: string, path: string, sheetId: string, anim: string | undefined) => {
+    const s = sheets.get(sheetId)?.v;
+    if (!s || anim === undefined || anim in s.animations) return;
+    const hint = closest(anim, Object.keys(s.animations));
+    err(file, path, 'ref/animation', `sprite sheet "${sheetId}" has no animation "${anim}"${hint ? `; did you mean "${hint}"?` : ''}`);
+  };
+  const needFile = (file: string, path: string, f: string | undefined, want: 'image' | 'audio') => {
+    if (f === undefined) return;
+    if (!files.has(f)) {
+      err(file, path, 'file/missing', `file ${f} is not in the pack`);
+      return;
+    }
+    if (want === 'image' && !isImage(f)) err(file, path, 'file/type', `${f} should be an image (png, webp or jpg)`);
+    if (want === 'audio' && !isAudio(f)) err(file, path, 'file/type', `${f} should be audio (ogg, mp3 or wav)`);
+  };
+
+  // Manifest: licenses and entry strings.
+  if (manifest) {
+    const listed = new Map<string, number>();
+    manifest.assets.forEach((a, i) => {
+      if (listed.has(a.file)) warn(manifestFile, `/assets/${i}/file`, 'asset/duplicate', `${a.file} is listed twice`);
+      listed.set(a.file, i);
+      if (!files.has(a.file)) warn(manifestFile, `/assets/${i}/file`, 'asset/missing-file', `${a.file} is listed but not in the pack`);
+      if (a.license === 'custom' && !a.attribution) warn(manifestFile, `/assets/${i}/attribution`, 'asset/custom-license', `${a.file} has a custom license; add attribution text that states the terms`);
+    });
+    for (const f of files.keys()) {
+      if (isMedia(f) && !f.split('/').some((s) => s.startsWith('.')) && !listed.has(f)) err(f, '', 'asset/no-license', 'this file has no entry in the manifest assets list; add its license, author and origin');
+    }
+    manifest.strings.forEach((s, i) => need(manifestFile, `/strings/${i}`, 'string', s, strings, 'strings/', 'string'));
+    needFile(manifestFile, '/preview', manifest.preview, 'image');
+    if (!versionAtLeast(ENGINE_VERSION, manifest.engine_min)) warn(manifestFile, '/engine_min', 'pack/engine', `the pack needs engine ${manifest.engine_min}; this engine is ${ENGINE_VERSION}`);
+    for (const [, { file, v }] of strings) if (!manifest.strings.includes(v.id)) warn(file, '/id', 'string/not-listed', `string "${v.id}" is not in the manifest strings list, so players cannot start it`);
+  }
+
+  // Sprite sheets: frame numbers and image size.
+  for (const [, { file, v: s }] of sheets) {
+    needFile(file, '/image', s.image, 'image');
+    const frames = s.grid ? s.grid.cols * s.grid.rows : s.frames!.length;
+    for (const [name, a] of Object.entries(s.animations)) {
+      a.frames.forEach((n, i) => {
+        if (n >= frames) err(file, `/animations/${name}/frames/${i}`, 'sheet/frame-range', `frame ${n} does not exist; the sheet has frames 0 to ${frames - 1}`);
+      });
+    }
+    const bytes = files.get(s.image);
+    const size = bytes && isImage(s.image) ? imageSize(bytes) : null;
+    if (size) {
+      if (s.grid && (s.grid.cols * s.grid.frame_w > size.w || s.grid.rows * s.grid.frame_h > size.h)) {
+        err(file, '/grid', 'sheet/grid-size', `the grid needs ${s.grid.cols * s.grid.frame_w} x ${s.grid.rows * s.grid.frame_h} pixels; ${s.image} is ${size.w} x ${size.h}`);
+      }
+      s.frames?.forEach((r, i) => {
+        if (r.x + r.w > size.w || r.y + r.h > size.h) err(file, `/frames/${i}`, 'sheet/frame-outside', `frame ${i} reaches past the ${size.w} x ${size.h} image`);
+      });
+    }
+  }
+
+  // Audio and particles.
+  for (const [k, s] of Object.entries(audio?.sfx ?? {})) {
+    needFile('assets/audio.json', `/sfx/${k}/file`, s.file, 'audio');
+    s.variations?.forEach((f, i) => needFile('assets/audio.json', `/sfx/${k}/variations/${i}`, f, 'audio'));
+  }
+  for (const [k, p] of Object.entries(particles?.presets ?? {})) {
+    needFile('assets/particles.json', `/presets/${k}/image`, p.image, 'image');
+    needSheet('assets/particles.json', `/presets/${k}/sheet`, p.sheet);
+  }
+
+  // Actors.
+  for (const [, { file, v: a }] of actors) {
+    needSheet(file, '/sprite/sheet', a.sprite.sheet);
+    for (const [state, anim] of Object.entries(a.animations)) needAnim(file, `/animations/${state}`, a.sprite.sheet, anim);
+    for (const [k, s] of Object.entries(a.sounds ?? {})) needSfx(file, `/sounds/${k}`, s);
+    for (const [k, e] of Object.entries(a.effects ?? {})) needEffect(file, `/effects/${k}`, e);
+    if (a.attack) {
+      needSfx(file, '/attack/telegraph_sfx', a.attack.telegraph_sfx);
+      const p = a.attack.projectile;
+      if (p) {
+        need(file, '/attack/projectile/actor', 'actor', p.actor, actors, 'actors/', 'actor');
+        const pa = actors.get(p.actor)?.v;
+        if (pa && pa.kind !== 'projectile') err(file, '/attack/projectile/actor', 'actor/projectile-kind', `actor "${p.actor}" is fired as a projectile but its kind is ${pa.kind}`);
+        if (a.attack.type === 'telegraph') warn(file, '/attack/projectile', 'actor/unused-projectile', 'the projectile block is ignored for a telegraph attack');
+      }
+    }
+    if (a.kind === 'friendly' && a.attack) warn(file, '/attack', 'actor/friendly-attack', 'friendly actors do not attack; the attack is ignored');
+  }
+
+  // Weapons and pickups.
+  if (weaponsFile) {
+    weaponsFile.weapons.forEach((w, i) => {
+      needFile('weapons.json', `/weapons/${i}/icon`, w.icon, 'image');
+      needSfx('weapons.json', `/weapons/${i}/fire_sfx`, w.fire_sfx);
+      needEffect('weapons.json', `/weapons/${i}/hit_effect`, w.hit_effect);
+    });
+    const g = weaponsFile.grenade;
+    if (g) {
+      needSfx('weapons.json', '/grenade/arm_sfx', g.arm_sfx);
+      needSfx('weapons.json', '/grenade/explode_sfx', g.explode_sfx);
+      needEffect('weapons.json', '/grenade/effect', g.effect);
+    }
+  }
+  pickupsFile?.pickups.forEach((p, i) => {
+    const at = `/pickups/${i}`;
+    need('pickups.json', `${at}/weapon`, 'weapon', p.weapon, weapons, 'weapons.json');
+    if (p.sprite) {
+      needSheet('pickups.json', `${at}/sprite/sheet`, p.sprite.sheet);
+      needAnim('pickups.json', `${at}/sprite/animation`, p.sprite.sheet, p.sprite.animation);
+    } else warn('pickups.json', at, 'pickup/no-sprite', `pickup "${p.id}" has no sprite, so players cannot see it`);
+    needSfx('pickups.json', `${at}/collect_sfx`, p.collect_sfx);
+    needEffect('pickups.json', `${at}/effect`, p.effect);
+    if (p.type !== 'weapon' && p.weapon) warn('pickups.json', `${at}/weapon`, 'pickup/unused-weapon', `weapon is ignored for a ${p.type} pickup`);
+    if (p.type !== 'weapon' && p.value === undefined) warn('pickups.json', `${at}/value`, 'pickup/no-value', `a ${p.type} pickup without a value gives nothing`);
+  });
+
+  // Levels.
+  const flagsSet = new Set<string>();
+  const choicesByLevel = new Map<string, Map<string, Set<string>>>();
+  if (levels.size > LIMITS.levelsPerPack[1]) err(PACK, '', 'limit/levels', `the pack has ${levels.size} levels; the limit is ${LIMITS.levelsPerPack[1]}`);
+  else if (levels.size > LIMITS.levelsPerPack[0]) warn(PACK, '', 'limit/levels', `the pack has ${levels.size} levels; keep it to ${LIMITS.levelsPerPack[0]} or fewer`);
+  for (const [, { file, v: lv }] of levels) {
+    if (manifest && lv.modes) {
+      lv.modes.forEach((m, i) => {
+        if (!manifest.modes.includes(m)) warn(file, `/modes/${i}`, 'level/mode', `mode ${m} is not in the manifest modes, so it is never offered`);
+      });
+    }
+    if (lv.scenes.length > LIMITS.scenesPerLevel[1]) err(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; the limit is ${LIMITS.scenesPerLevel[1]}`);
+    else if (lv.scenes.length > LIMITS.scenesPerLevel[0]) warn(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; keep it to ${LIMITS.scenesPerLevel[0]} or fewer`);
+    const sceneIds = new Map<string, number>();
+    lv.scenes.forEach((s, si) => {
+      if (sceneIds.has(s.id)) err(file, `/scenes/${si}/id`, 'id/duplicate', `scene id "${s.id}" is used twice in this level`);
+      sceneIds.set(s.id, si);
+    });
+    const checkpoints = new Set<string>();
+    const choices = new Map<string, Set<string>>();
+    choicesByLevel.set(lv.id, choices);
+    const edges: number[][] = lv.scenes.map(() => []);
+
+    lv.scenes.forEach((s, si) => {
+      const at = `/scenes/${si}`;
+      s.background.forEach((l, i) => needFile(file, `${at}/background/${i}/image`, l.image, 'image'));
+      s.camera.forEach((k, i) => {
+        if (i > 0 && k.t <= s.camera[i - 1]!.t) err(file, `${at}/camera/${i}/t`, 'camera/order', `camera key times must increase; ${k.t} comes after ${s.camera[i - 1]!.t}`);
+      });
+      if (s.camera[0]!.t !== 0) warn(file, `${at}/camera/0/t`, 'camera/start', 'the first camera key should be at t 0');
+      const n = s.events.length;
+      if (n > LIMITS.eventsPerScene[1]) err(file, `${at}/events`, 'limit/events', `${n} events; the limit is ${LIMITS.eventsPerScene[1]}`);
+      else if (n > LIMITS.eventsPerScene[0]) warn(file, `${at}/events`, 'limit/events', `${n} events; keep it to ${LIMITS.eventsPerScene[0]} or fewer`);
+
+      const tags = new Map<string, number>();
+      let ends = false;
+      const target = (g: string, p: string) => {
+        if (g === 'next') { if (si + 1 < lv.scenes.length) edges[si]!.push(si + 1); return; }
+        if (g === 'end') return;
+        const j = sceneIds.get(g);
+        if (j === undefined) {
+          const hint = closest(g, sceneIds.keys());
+          err(file, p, 'ref/scene', `no scene "${g}" in this level${hint ? `; did you mean "${hint}"?` : ''} (use a scene id, next or end)`);
+        } else edges[si]!.push(j);
+      };
+      s.events.forEach((e, ei) => {
+        const ep = `${at}/events/${ei}`;
+        if (s.duration !== undefined && e.t > s.duration) err(file, `${ep}/t`, 'event/after-end', `the event at t ${e.t} comes after the scene ends at ${s.duration}`);
+        if (ei > 0 && e.t < s.events[ei - 1]!.t) warn(file, `${ep}/t`, 'event/order', `events should be in time order; t ${e.t} comes after ${s.events[ei - 1]!.t}`);
+        const pathOk = (path: { t: number }[], p: string) =>
+          path.forEach((pt, i) => {
+            if (i > 0 && pt.t < path[i - 1]!.t) err(file, `${p}/${i}/t`, 'path/backwards', `path time ${pt.t} goes back from ${path[i - 1]!.t}`);
+          });
+        switch (e.type) {
+          case 'spawn':
+            need(file, `${ep}/actor`, 'actor', e.actor, actors, 'actors/', 'actor');
+            if (e.path) pathOk(e.path, `${ep}/path`);
+            if (e.tag) {
+              if (tags.has(e.tag)) err(file, `${ep}/tag`, 'id/duplicate', `tag "${e.tag}" is used twice in this scene`);
+              tags.set(e.tag, e.t);
+            }
+            break;
+          case 'move': {
+            pathOk(e.path, `${ep}/path`);
+            const born = tags.get(e.target);
+            if (born === undefined || born > e.t) err(file, `${ep}/target`, 'ref/tag', `no spawn tagged "${e.target}" earlier in this scene`);
+            break;
+          }
+          case 'pickup':
+            need(file, `${ep}/pickup`, 'pickup', e.pickup, pickups, 'pickups.json');
+            break;
+          case 'checkpoint':
+            if (checkpoints.has(e.id)) err(file, `${ep}/id`, 'id/duplicate', `checkpoint id "${e.id}" is used twice in this level`);
+            checkpoints.add(e.id);
+            break;
+          case 'choice': {
+            const ids = new Set<string>();
+            e.targets.forEach((tg, ti) => {
+              const tp = `${ep}/targets/${ti}`;
+              if (ids.has(tg.id)) err(file, `${tp}/id`, 'id/duplicate', `target id "${tg.id}" is used twice in this choice`);
+              ids.add(tg.id);
+              needSheet(file, `${tp}/sprite/sheet`, tg.sprite.sheet);
+              needAnim(file, `${tp}/sprite/animation`, tg.sprite.sheet, tg.sprite.animation);
+              target(tg.goto, `${tp}/goto`);
+              if (tg.sets_flag) flagsSet.add(tg.sets_flag);
+            });
+            if (e.default !== undefined && !ids.has(e.default)) err(file, `${ep}/default`, 'ref/choice-target', `default "${e.default}" is not one of this choice's targets`);
+            if (e.timeout !== undefined && e.default === undefined) err(file, `${ep}/default`, 'choice/no-default', 'a choice with a timeout needs a default target');
+            if (e.id) {
+              if (choices.has(e.id)) err(file, `${ep}/id`, 'id/duplicate', `choice id "${e.id}" is used twice in this level`);
+              choices.set(e.id, ids);
+            }
+            break;
+          }
+          case 'hold': {
+            if (e.until === 'time' && e.time === undefined) err(file, `${ep}/time`, 'hold/no-time', 'a hold until time needs time');
+            if (e.until === 'clear' && e.max_hold === undefined) {
+              const foes = s.events.some((x) => x.type === 'spawn' && x.t <= e.t && ['enemy', 'boss'].includes(actors.get(x.actor)?.v.kind ?? ''));
+              if (!foes) err(file, ep, 'hold/never-clears', 'this hold waits for the scene to clear, but no enemies spawn before it, and it has no max_hold');
+              else warn(file, `${ep}/max_hold`, 'hold/no-max', 'without max_hold, an idle player can stall the level here');
+            }
+            break;
+          }
+          case 'sound':
+            needSfx(file, `${ep}/sfx`, e.sfx);
+            break;
+          case 'effect':
+            needEffect(file, `${ep}/particle`, e.particle);
+            break;
+          case 'end_scene':
+            ends = true;
+            target(e.goto, `${ep}/goto`);
+            break;
+          case 'message':
+            break;
+        }
+      });
+      if (!ends && si + 1 < lv.scenes.length) edges[si]!.push(si + 1);
+    });
+    // Every scene reachable from the first.
+    const seen = new Set([0]);
+    const stack = [0];
+    while (stack.length) for (const j of edges[stack.pop()!]!) if (!seen.has(j)) { seen.add(j); stack.push(j); }
+    lv.scenes.forEach((s, si) => {
+      if (!seen.has(si)) warn(file, `/scenes/${si}`, 'scene/unreachable', `scene "${s.id}" can never be reached: no scene leads to it`);
+    });
+  }
+
+  // Strings (campaigns).
+  const usedLevels = new Set<string>();
+  for (const [, { file, v: st }] of strings) {
+    if (st.nodes.length > LIMITS.nodesPerString[1]) err(file, '/nodes', 'limit/nodes', `${st.nodes.length} nodes; the limit is ${LIMITS.nodesPerString[1]}`);
+    else if (st.nodes.length > LIMITS.nodesPerString[0]) warn(file, '/nodes', 'limit/nodes', `${st.nodes.length} nodes; keep it to ${LIMITS.nodesPerString[0]} or fewer`);
+    const nodes = new Map<string, number>();
+    st.nodes.forEach((n, i) => {
+      if (nodes.has(n.id)) err(file, `/nodes/${i}/id`, 'id/duplicate', `node id "${n.id}" is used twice`);
+      nodes.set(n.id, i);
+    });
+    need(file, '/start', 'node', st.start, nodes, 'this string');
+    const checkCond = (c: Condition, p: string, level: string) => {
+      if ('flag' in c && !flagsSet.has(c.flag)) warn(file, `${p}/flag`, 'flag/never-set', `no choice target sets flag "${c.flag}", so this condition is never true`);
+      if ('choice' in c) {
+        const ch = choicesByLevel.get(level);
+        const targets = ch?.get(c.choice.id);
+        if (ch && !targets) err(file, `${p}/choice/id`, 'ref/choice', `level "${level}" has no choice with id "${c.choice.id}"`);
+        else if (targets && !targets.has(c.choice.target)) err(file, `${p}/choice/target`, 'ref/choice-target', `choice "${c.choice.id}" has no target "${c.choice.target}"`);
+      }
+      if ('all' in c) c.all.forEach((x, i) => checkCond(x, `${p}/all/${i}`, level));
+      if ('any' in c) c.any.forEach((x, i) => checkCond(x, `${p}/any/${i}`, level));
+    };
+    st.nodes.forEach((n, i) => {
+      const np = `/nodes/${i}`;
+      usedLevels.add(n.level);
+      need(file, `${np}/level`, 'level', n.level, levels, 'levels/', 'level');
+      n.next.forEach((l, li) => {
+        need(file, `${np}/next/${li}/to`, 'node', l.to, nodes, 'this string');
+        if (l.when) checkCond(l.when, `${np}/next/${li}/when`, n.level);
+        if (!l.when && li < n.next.length - 1) warn(file, `${np}/next/${li}`, 'string/default-not-last', 'a link with no condition is always taken, so the links after it are never used; put it last');
+      });
+      if (n.end && n.next.length) warn(file, `${np}/next`, 'string/end-links', 'this is an end node, so its next links are ignored');
+      if (!n.end && !n.next.length) err(file, np, 'string/dead-end', `node "${n.id}" has no next links and is not marked end: true`);
+      else if (!n.end && n.next.every((l) => l.when)) warn(file, `${np}/next`, 'string/no-default', `node "${n.id}" has no link without a condition; if none is true the campaign ends here`);
+    });
+    // Reachable from start, and every reachable node can still reach an end.
+    const reach = new Set<string>();
+    const todo = nodes.has(st.start) ? [st.start] : [];
+    while (todo.length) {
+      const id = todo.pop()!;
+      if (reach.has(id)) continue;
+      reach.add(id);
+      const n = st.nodes[nodes.get(id)!]!;
+      if (!n.end) for (const l of n.next) if (nodes.has(l.to)) todo.push(l.to);
+    }
+    const finishes = new Set(st.nodes.filter((n) => n.end).map((n) => n.id));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const n of st.nodes) if (!finishes.has(n.id) && n.next.some((l) => finishes.has(l.to))) { finishes.add(n.id); changed = true; }
+    }
+    st.nodes.forEach((n, i) => {
+      if (!reach.has(n.id)) warn(file, `/nodes/${i}`, 'string/unreachable', `node "${n.id}" can never be reached from the start`);
+      else if (!finishes.has(n.id) && (n.end || n.next.length)) err(file, `/nodes/${i}`, 'string/no-exit', `from node "${n.id}" the campaign can never reach an end node, so it loops forever`);
+    });
+  }
+  for (const [, { file, v }] of levels) if (!usedLevels.has(v.id)) warn(file, '/id', 'level/unused', `level "${v.id}" is in no string, so players cannot reach it`);
+
+  const ok = !messages.some((m) => m.severity === 'error');
+  const pack: Pack | null =
+    ok && manifest
+      ? {
+          manifest,
+          rules: single<Rules>('rules'),
+          weapons: weaponsFile,
+          pickups: pickupsFile,
+          audio,
+          particles,
+          sheets: new Map([...sheets].map(([k, x]) => [k, x.v])),
+          actors: new Map([...actors].map(([k, x]) => [k, x.v])),
+          levels: new Map([...levels].map(([k, x]) => [k, x.v])),
+          strings: new Map([...strings].map(([k, x]) => [k, x.v])),
+          files,
+        }
+      : null;
+  return { ok: ok && !!manifest, pack, messages };
+}
+
+/** Messages as text, grouped by file, errors first, for the checker and the pack test mode. */
+export function formatMessages(messages: PackMessage[]): string {
+  const byFile = new Map<string, PackMessage[]>();
+  for (const m of messages) byFile.set(m.file, [...(byFile.get(m.file) ?? []), m]);
+  const out: string[] = [];
+  for (const f of [...byFile.keys()].sort((a, b) => (a === PACK ? -1 : b === PACK ? 1 : a.localeCompare(b)))) {
+    out.push(f);
+    const ms = byFile.get(f)!.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
+    for (const m of ms) out.push(`  ${m.severity === 'error' ? 'error  ' : 'warning'} ${m.path || '/'}  ${m.text}  [${m.code}]`);
+  }
+  return out.join('\n');
+}

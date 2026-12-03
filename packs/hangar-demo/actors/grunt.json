@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "grunt",
+  "kind": "enemy",
+  "sprite": {
+    "sheet": "grunt-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "spawn": "spawn",
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die"
+  },
+  "health": 2,
+  "points": 100,
+  "zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.15,
+        0.3,
+        0.25
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.6,
+        0.6,
+        0.7
+      ]
+    }
+  ],
+  "attack": {
+    "type": "telegraph",
+    "delay": 1.5,
+    "damage": 10,
+    "telegraph_sfx": "grunt-aim"
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  }
+}

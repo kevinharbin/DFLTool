@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "pickups",
+  "pickups": [
+    {
+      "id": "health-pack",
+      "type": "health",
+      "value": 25,
+      "sprite": {
+        "sheet": "pack-sheet",
+        "animation": "idle"
+      },
+      "lifetime": 8,
+      "collect_sfx": "pickup"
+    }
+  ]
+}
