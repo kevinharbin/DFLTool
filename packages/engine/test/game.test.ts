@@ -95,6 +95,14 @@ describe('playing the Hangar level', () => {
     expect(g.combo).toBe(3);
   });
 
+  it('starts at a chosen scene for play-testing, and plays on to the end', () => {
+    const g = new Game(pack, 'level-1', { startScene: 1 });
+    expect(g.scene.id).toBe('dock');
+    play(g);
+    expect(g.phase).toBe('complete');
+    expect(g.summary!.kills).toBe(5); // the dock's 4 grunts and 1 drone
+  });
+
   it('picks a death animation at random from the list', () => {
     const seen = new Set<string>();
     for (const r of [0, 0.3, 0.6, 0.9]) {

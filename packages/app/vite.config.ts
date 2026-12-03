@@ -65,6 +65,7 @@ export default defineConfig({
         m0: resolve(import.meta.dirname, 'index.html'),
         renderer: resolve(import.meta.dirname, 'renderer.html'),
         play: resolve(import.meta.dirname, 'play.html'),
+        editor: resolve(import.meta.dirname, 'editor.html'),
       },
     },
   },

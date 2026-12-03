@@ -120,6 +120,8 @@ export interface GameOptions {
   random?: () => number;
   /** Gun profile's magazine, used when the pack sets none. */
   gunMagazine?: number;
+  /** Scene to begin at (index), for play-testing from the editor; a restart before any checkpoint returns here. */
+  startScene?: number;
 }
 
 export class Game {
@@ -173,8 +175,9 @@ export class Game {
     this.rules = resolveRules(pack.rules, level, opts.gunMagazine);
     this.health = this.rules.player.health;
     this.ammo = this.rules.player.magazine;
-    this.startScene(0);
-    this.checkpoint = { scene: 0, event: 0, clock: 0, score: 0 };
+    const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
+    this.startScene(first);
+    this.checkpoint = { scene: first, event: 0, clock: 0, score: 0 };
   }
 
   get scene(): Scene {
