@@ -5,8 +5,8 @@
   "grid": {
     "cols": 4,
     "rows": 1,
-    "frame_w": 64,
-    "frame_h": 64
+    "frame_w": 128,
+    "frame_h": 128
   },
   "animations": {
     "idle": {
