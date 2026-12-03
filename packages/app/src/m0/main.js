@@ -228,7 +228,7 @@ scr.style.background='#c0c0c0';await sleep(1200);const light=await grabFrames(4)
 scr.style.background='';closeScreen();
 const r=findScreenQuad(dark.luma,light.luma,dark.w,dark.h);
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
-st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.';$('calundo').hidden=false}
+st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.');$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
 catch(e){st.textContent='Corners not found: '+e.message}
 finally{scr.style.background='';closeScreen();calibrating=false;$('cal').disabled=!running}}

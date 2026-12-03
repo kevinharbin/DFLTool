@@ -209,7 +209,7 @@ async function findCorners() {
   try {
     const r = await laser.findCorners((phase) => (screen = phase));
     $('lcst').textContent = r.ok
-      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. Check the outline below.`
+      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}`
       : `Corners not found: ${r.reason} The corners were not changed.`;
   } catch (e) {
     $('lcst').textContent = `Corners not found: ${(e as Error).message}`;
