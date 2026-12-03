@@ -363,7 +363,10 @@ export function validatePack(input: PackFiles): PackResult {
   // Actors.
   for (const [, { file, v: a }] of actors) {
     needSheet(file, '/sprite/sheet', a.sprite.sheet);
-    for (const [state, anim] of Object.entries(a.animations)) needAnim(file, `/animations/${state}`, a.sprite.sheet, anim);
+    for (const [state, anim] of Object.entries(a.animations)) {
+      if (Array.isArray(anim)) anim.forEach((n, i) => needAnim(file, `/animations/${state}/${i}`, a.sprite.sheet, n));
+      else needAnim(file, `/animations/${state}`, a.sprite.sheet, anim);
+    }
     for (const [k, s] of Object.entries(a.sounds ?? {})) needSfx(file, `/sounds/${k}`, s);
     for (const [k, e] of Object.entries(a.effects ?? {})) needEffect(file, `/effects/${k}`, e);
     if (a.attack) {

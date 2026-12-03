@@ -29,7 +29,7 @@ function aim(s: Sprite, zone = 0): [number, number] {
   if (!z?.box) return [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
   return [s.box.left + z.box[0] * s.box.w, s.box.top + z.box[1] * s.box.h];
 }
-const shootable = (g: Game) => g.sprites().filter((s) => s.alpha === 1 && s.kind !== 'choice' && (s.kind !== 'enemy' || s.animation !== 'spawn') && s.animation !== 'die');
+const shootable = (g: Game) => g.sprites().filter((s) => s.alpha === 1 && s.kind !== "choice" && (s.kind !== "enemy" || s.animation !== "spawn") && !s.animation.startsWith("die"));
 
 /** Plays until the level ends: shoots one target every `every` frames, reloads when empty. */
 function play(g: Game, every = 6, maxSeconds = 120) {
@@ -93,6 +93,17 @@ describe('playing the Hangar level', () => {
     expect(g.strike(...aim(next, 1))).toBe('hit');
     expect(g.strike(...aim(next, 1))).toBe('kill');
     expect(g.combo).toBe(3);
+  });
+
+  it('picks a death animation at random from the list', () => {
+    const seen = new Set<string>();
+    for (const r of [0, 0.3, 0.6, 0.9]) {
+      const g = new Game(pack, 'level-1', { random: () => r });
+      while (!shootable(g).some((s) => s.kind === 'enemy')) g.update(DT);
+      g.strike(...aim(shootable(g).find((s) => s.kind === 'enemy')!));
+      seen.add(g.sprites().find((s) => s.animation.startsWith('die'))!.animation);
+    }
+    expect([...seen].sort()).toEqual(['die', 'die-back', 'die-crumple', 'die-forward']);
   });
 
   it('counts ammo, needs the reload spot, and ignores shots on an empty magazine', () => {

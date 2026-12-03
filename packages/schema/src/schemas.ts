@@ -129,6 +129,7 @@ function build(strict: boolean) {
   }).superRefine((a, ctx) => {
     if (a.type !== 'telegraph' && !a.projectile) ctx.addIssue({ code: 'custom', path: ['projectile'], message: `an attack of type ${a.type} needs a projectile block` });
   });
+  const animName = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).describe('An animation name, or a list to pick from at random');
   const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional() });
   const actor = obj({
     ...head,
@@ -140,12 +141,13 @@ function build(strict: boolean) {
       height: positive,
       depth_scale: z.number().min(0).default(1),
     }),
+    // Each state names an animation in the sheet, or a list of them: one is picked at random per actor.
     animations: obj({
-      idle: z.string().min(1),
-      spawn: z.string().min(1).optional(),
-      attack: z.string().min(1).optional(),
-      hit: z.string().min(1).optional(),
-      die: z.string().min(1).optional(),
+      idle: animName,
+      spawn: animName.optional(),
+      attack: animName.optional(),
+      hit: animName.optional(),
+      die: animName.optional(),
     }),
     health: z.number().int().min(1),
     points: count.default(0),

@@ -50,6 +50,16 @@ interface ActorInst {
   impact?: { damage: number; speed: number };
   damageMult: number;
   delayMult: number;
+  /** The animation chosen for each state (a state may list several to pick from). */
+  anims: Anims;
+}
+
+interface Anims {
+  idle: string;
+  spawn?: string;
+  attack?: string;
+  hit?: string;
+  die?: string;
 }
 
 interface PickupInst {
@@ -106,6 +116,8 @@ export interface Summary {
 
 export interface GameOptions {
   difficulty?: Difficulty;
+  /** Random numbers in [0, 1); Math.random by default. Tests pass their own. */
+  random?: () => number;
   /** Gun profile's magazine, used when the pack sets none. */
   gunMagazine?: number;
 }
@@ -149,6 +161,7 @@ export class Game {
   private friendliesShot = 0;
   private friendliesSpawned = 0;
   private outbox: Outgoing[] = [];
+  private random: () => number;
 
   constructor(pack: Pack, levelId: string, opts: GameOptions = {}) {
     const level = pack.levels.get(levelId);
@@ -156,6 +169,7 @@ export class Game {
     this.pack = pack;
     this.level = level;
     this.difficulty = opts.difficulty ?? 'normal';
+    this.random = opts.random ?? Math.random;
     this.rules = resolveRules(pack.rules, level, opts.gunMagazine);
     this.health = this.rules.player.health;
     this.ammo = this.rules.player.magazine;
@@ -266,7 +280,8 @@ export class Game {
       case 'spawn': {
         const def = this.pack.actors.get(e.actor)!;
         const ov = def.difficulty?.[this.difficulty];
-        const spawnAnim = def.animations.spawn ? this.animLength(def.sprite.sheet, def.animations.spawn) : 0;
+        const anims = this.pickAnims(def);
+        const spawnAnim = anims.spawn ? this.animLength(def.sprite.sheet, anims.spawn) : 0;
         const a: ActorInst = {
           uid: ++this.uid,
           id: def.id,
@@ -284,6 +299,7 @@ export class Game {
           telegraphed: false,
           damageMult: (ov?.damage_mult ?? 1) * this.diff.damage_mult,
           delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
+          anims,
         };
         if (e.path) a.path = e.path;
         if (e.tag) a.tag = e.tag;
@@ -336,6 +352,16 @@ export class Game {
     }
   }
 
+  /** One animation per state for a new actor; a state with a list gets a random entry. */
+  private pickAnims(def: Actor): Anims {
+    const out: Record<string, string> = {};
+    for (const [state, v] of Object.entries(def.animations)) {
+      if (v === undefined) continue;
+      out[state] = Array.isArray(v) ? v[Math.min(v.length - 1, Math.floor(this.random() * v.length))]! : v;
+    }
+    return out as unknown as Anims;
+  }
+
   private animLength(sheetId: string, anim: string): number {
     const a = this.pack.sheets.get(sheetId)?.animations[anim];
     return a ? a.frames.length / a.fps : 0;
@@ -380,7 +406,7 @@ export class Game {
     // Remove actors whose death animation (or a short fade) has finished.
     this.actors = this.actors.filter((a) => {
       if (a.dying === null) return true;
-      const die = a.def.animations.die;
+      const die = a.anims.die;
       return this.time - a.dying < (die ? this.animLength(a.def.sprite.sheet, die) : 0.3);
     });
   }
@@ -412,6 +438,7 @@ export class Game {
       impact: { damage, speed },
       damageMult: 1,
       delayMult: 1,
+      anims: this.pickAnims(def),
     });
   }
 
@@ -437,7 +464,7 @@ export class Game {
     const out: Sprite[] = [];
     for (const a of this.actors) {
       const p = this.actorPos(a);
-      const anims = a.def.animations;
+      const anims = a.anims;
       let animation = anims.idle, start = a.shootable;
       if (a.dying !== null) [animation, start] = [anims.die ?? anims.idle, a.dying];
       else if (this.time < a.shootable && anims.spawn) [animation, start] = [anims.spawn, a.born];

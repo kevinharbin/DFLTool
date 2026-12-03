@@ -119,6 +119,8 @@ describe('other checks', () => {
   it('checks animations exist in the sheet and frame numbers exist in the grid', () => {
     let r = validatePack(edited('actors/bolt.json', (j) => (j.animations.die = 'dying')));
     expect(errors(r.messages)[0]).toMatchObject({ path: '/animations/die', code: 'ref/animation' });
+    r = validatePack(edited('actors/grunt.json', (j) => (j.animations.die = ['die', 'die-sideways'])));
+    expect(errors(r.messages)[0]).toMatchObject({ path: '/animations/die/1', code: 'ref/animation' });
     r = validatePack(edited('assets/sheets/bolt-sheet.json', (j) => j.animations.die.frames.push(4)));
     expect(errors(r.messages)[0]).toMatchObject({ path: '/animations/die/frames/2', code: 'sheet/frame-range' });
     r = validatePack(edited('assets/sheets/bolt-sheet.json', (j) => (j.grid.cols = 5)));
