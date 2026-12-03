@@ -1,0 +1,404 @@
+// The grunt: an original infantry enemy in a low-poly, 2000s-console style. About 1.8 m tall, facing
+// +z (toward the camera), feet at the origin. Its joints are posed per frame; the arms reach the
+// rifle's grips with a two-bone solver, and standing poses keep the feet on the ground.
+import * as THREE from 'three';
+import { box, camo, cloth, deg, limb, mat, paint, grain } from './kit.js';
+
+const THIGH = 0.43, SHIN = 0.43, ANKLE = 0.09;
+const UPPER = 0.29, FORE = 0.27;
+const SHOULDER = [0.2, 0.24, 0];
+
+function faceTexture() {
+  // The sphere's front (+z) is at u = 0.25.
+  return paint(256, 128, (x, w, h) => {
+    const skin = x.createLinearGradient(0, 0, 0, h);
+    skin.addColorStop(0, '#b98a68');
+    skin.addColorStop(0.6, '#a8775a');
+    skin.addColorStop(1, '#7d5640');
+    x.fillStyle = skin;
+    x.fillRect(0, 0, w, h);
+    grain(x, w, h, 10, 5);
+    const cx = w * 0.25;
+    // Brow shadow, eyes, nose, mouth, stubble.
+    x.fillStyle = 'rgba(40,22,14,0.55)';
+    x.fillRect(cx - 26, h * 0.4, 52, 7);
+    x.fillStyle = '#d9cfc4';
+    for (const s of [-1, 1]) {
+      x.beginPath();
+      x.ellipse(cx + s * 13, h * 0.5, 6, 2.8, 0, 0, 7);
+      x.fill();
+    }
+    x.fillStyle = '#2a1b12';
+    for (const s of [-1, 1]) {
+      x.beginPath();
+      x.arc(cx + s * 13, h * 0.5, 2.6, 0, 7);
+      x.fill();
+    }
+    x.fillStyle = 'rgba(70,40,25,0.5)';
+    x.fillRect(cx - 3, h * 0.52, 6, 14);
+    x.fillStyle = 'rgba(60,28,20,0.8)';
+    x.fillRect(cx - 10, h * 0.74, 20, 3);
+    // Stubble: a soft shadow on the jaw.
+    const st = x.createRadialGradient(cx, h * 0.8, 4, cx, h * 0.8, 30);
+    st.addColorStop(0, 'rgba(40,30,25,0.22)');
+    st.addColorStop(1, 'rgba(40,30,25,0)');
+    x.fillStyle = st;
+    x.fillRect(cx - 32, h * 0.62, 64, 48);
+    // Face paint stripes.
+    x.fillStyle = 'rgba(45,55,35,0.55)';
+    x.fillRect(cx - 30, h * 0.58, 16, 4);
+    x.fillRect(cx + 14, h * 0.58, 16, 4);
+  });
+}
+
+function vestTexture() {
+  return paint(128, 128, (x, w, h) => {
+    x.fillStyle = '#3c4232';
+    x.fillRect(0, 0, w, h);
+    grain(x, w, h, 16, 9);
+    // Webbing rows.
+    x.fillStyle = 'rgba(0,0,0,0.28)';
+    for (let y = 10; y < h; y += 14) x.fillRect(0, y, w, 4);
+    x.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let y = 8; y < h; y += 14) x.fillRect(0, y, w, 2);
+  });
+}
+
+export function buildGrunt() {
+  const fatiguesColors = ['#58613f', '#474f36', '#6a6a4e', '#363b2b'];
+  const fatigues = mat({ map: camo(fatiguesColors, 11, 0.45) });
+  const fatiguesLegs = mat({ map: camo(fatiguesColors, 12, 0.45) });
+  const vest = mat({ map: vestTexture(), shininess: 20 });
+  const pouch = mat({ map: cloth('#4a4f3a', 3), shininess: 16 });
+  const strap = mat({ map: cloth('#26291f', 4) });
+  const boots = mat({ map: cloth('#1f1c18', 6, 10), shininess: 40, specular: 0x303030 });
+  const gloves = mat({ map: cloth('#25231f', 7, 12), shininess: 25 });
+  const skin = mat({ map: faceTexture(), shininess: 8 });
+  const helmet = mat({ map: camo(['#59603f', '#434a31', '#6e6c4c'], 21, 0.7), shininess: 30, specular: 0x2a2a2a });
+  const metal = mat({ color: 0x2b2d30, shininess: 70, specular: 0x666666 });
+  const metalDark = mat({ color: 0x18191b, shininess: 50, specular: 0x444444 });
+  const polymer = mat({ color: 0x3b3a34, shininess: 25 });
+  const lens = mat({ color: 0x1e2a2c, shininess: 90, specular: 0x8a9a9a });
+  const all = [fatigues, fatiguesLegs, vest, pouch, strap, boots, gloves, skin, helmet, metal, metalDark, polymer, lens];
+
+  // holder stays still; rig is the body, which falls. A dropped rifle belongs to holder.
+  const holder = new THREE.Group();
+  const rig = new THREE.Group();
+  holder.add(rig);
+  const hips = new THREE.Group();
+  rig.add(hips);
+  const pelvis = box(0.34, 0.2, 0.22, fatiguesLegs);
+  pelvis.position.y = -0.02;
+  hips.add(pelvis);
+  const belt = box(0.36, 0.06, 0.24, strap);
+  belt.position.y = 0.06;
+  hips.add(belt);
+  for (const s of [-1, 1]) {
+    const p = box(0.08, 0.1, 0.06, pouch);
+    p.position.set(s * 0.15, 0.01, 0.1);
+    hips.add(p);
+  }
+  const holster = box(0.07, 0.18, 0.1, strap);
+  holster.position.set(-0.2, -0.1, 0.02);
+  hips.add(holster);
+
+  const spine = new THREE.Group();
+  spine.position.y = 0.08;
+  hips.add(spine);
+  const abdomen = box(0.3, 0.2, 0.2, fatigues);
+  abdomen.position.y = 0.08;
+  spine.add(abdomen);
+  const chest = new THREE.Group();
+  chest.position.y = 0.2;
+  spine.add(chest);
+  const torso = box(0.4, 0.34, 0.24, fatigues);
+  torso.position.y = 0.12;
+  chest.add(torso);
+  const vestBody = box(0.44, 0.36, 0.29, vest);
+  vestBody.position.set(0, 0.1, 0.005);
+  chest.add(vestBody);
+  // Magazine pouches across the front, a radio, shoulder straps and a small pack.
+  for (let i = 0; i < 3; i++) {
+    const p = box(0.09, 0.13, 0.06, pouch);
+    p.position.set(-0.12 + i * 0.12, 0.0, 0.17);
+    chest.add(p);
+    const flap = box(0.095, 0.035, 0.065, strap);
+    flap.position.set(-0.12 + i * 0.12, 0.07, 0.175);
+    chest.add(flap);
+  }
+  const radio = box(0.07, 0.12, 0.05, polymer);
+  radio.position.set(0.16, 0.2, 0.16);
+  chest.add(radio);
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.22, 5), metalDark);
+  antenna.position.set(0.18, 0.36, 0.15);
+  chest.add(antenna);
+  for (const s of [-1, 1]) {
+    const st = box(0.07, 0.03, 0.3, strap);
+    st.position.set(s * 0.14, 0.29, 0);
+    chest.add(st);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), fatigues);
+    pad.scale.set(1, 0.7, 1.1);
+    pad.position.set(s * SHOULDER[0], SHOULDER[1] - 0.01, 0);
+    chest.add(pad);
+  }
+  const pack = box(0.3, 0.3, 0.12, pouch);
+  pack.position.set(0, 0.12, -0.2);
+  chest.add(pack);
+
+  const neck = new THREE.Group();
+  neck.position.y = 0.27;
+  chest.add(neck);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), skin);
+  neckMesh.position.y = 0.02;
+  neck.add(neckMesh);
+  const gaiter = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.07, 10), strap);
+  gaiter.position.y = -0.01;
+  neck.add(gaiter);
+  const head = new THREE.Group();
+  head.position.y = 0.06;
+  neck.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), skin);
+  skull.scale.set(0.92, 1.08, 1);
+  skull.position.y = 0.12;
+  head.add(skull);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), skin);
+  jaw.scale.set(1, 0.8, 1);
+  jaw.position.set(0, 0.06, 0.03);
+  head.add(jaw);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet);
+  shell.scale.set(1, 0.92, 1.08);
+  shell.position.y = 0.155;
+  head.add(shell);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.012, 6, 20), helmet);
+  rim.rotation.x = Math.PI / 2;
+  rim.scale.set(1, 1.08, 1);
+  rim.position.y = 0.13;
+  head.add(rim);
+  // Goggles pushed up on the helmet front.
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.137, 0.01, 4, 20, Math.PI), strap);
+  band.rotation.x = Math.PI / 2 - 0.25;
+  band.position.y = 0.2;
+  head.add(band);
+  for (const s of [-1, 1]) {
+    const g = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), metalDark);
+    g.rotation.x = Math.PI / 2 - 0.5;
+    g.position.set(s * 0.045, 0.235, 0.115);
+    head.add(g);
+    const l = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), lens);
+    l.rotation.x = -0.5;
+    l.position.set(s * 0.045, 0.244, 0.131);
+    head.add(l);
+  }
+  // Headset ear cup and boom mic.
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10), polymer);
+  cup.rotation.z = Math.PI / 2;
+  cup.position.set(0.11, 0.11, 0);
+  head.add(cup);
+  const boom = box(0.008, 0.008, 0.09, metalDark);
+  boom.position.set(0.1, 0.07, 0.05);
+  boom.rotation.y = -0.4;
+  head.add(boom);
+
+  // Legs hang from the hips: thigh, knee, shin, foot.
+  const legs = {};
+  for (const [side, s] of [['L', 1], ['R', -1]]) {
+    const thigh = new THREE.Group();
+    thigh.position.set(s * 0.1, -0.04, 0);
+    hips.add(thigh);
+    thigh.add(limb(0.085, 0.07, THIGH, fatiguesLegs));
+    const cargo = box(0.05, 0.12, 0.1, fatiguesLegs);
+    cargo.position.set(s * 0.08, -0.22, 0.01);
+    thigh.add(cargo);
+    const knee = new THREE.Group();
+    knee.position.y = -THIGH;
+    thigh.add(knee);
+    const kneePad = box(0.1, 0.1, 0.05, polymer);
+    kneePad.position.set(0, -0.02, 0.07);
+    knee.add(kneePad);
+    knee.add(limb(0.068, 0.055, SHIN - 0.08, fatiguesLegs));
+    const bootTop = limb(0.065, 0.065, 0.1, boots);
+    bootTop.position.y = -(SHIN - 0.12);
+    knee.add(bootTop);
+    const ankle = new THREE.Group();
+    ankle.position.y = -SHIN;
+    knee.add(ankle);
+    const foot = box(0.12, 0.09, 0.27, boots);
+    foot.position.set(0, -ANKLE / 2, 0.06);
+    ankle.add(foot);
+    const sole = box(0.13, 0.025, 0.28, metalDark);
+    sole.position.set(0, -ANKLE + 0.012, 0.06);
+    ankle.add(sole);
+    legs[side] = { thigh, knee, ankle };
+  }
+
+  // Arms are placed each frame from shoulder, elbow and hand points.
+  const arms = {};
+  for (const side of ['L', 'R']) {
+    const upper = new THREE.Group();
+    upper.add(limb(0.06, 0.05, UPPER, fatigues));
+    const fore = new THREE.Group();
+    fore.add(limb(0.05, 0.042, FORE - 0.04, fatigues));
+    const cuff = limb(0.047, 0.047, 0.05, gloves);
+    cuff.position.y = -(FORE - 0.06);
+    fore.add(cuff);
+    const hand = new THREE.Group();
+    const palm = box(0.07, 0.1, 0.04, gloves);
+    palm.position.y = -0.04;
+    hand.add(palm);
+    rig.add(upper, fore, hand);
+    arms[side] = { upper, fore, hand };
+  }
+
+  // The rifle, built around its pistol grip, barrel along +z.
+  const rifle = new THREE.Group();
+  const parts = [
+    [0.05, 0.07, 0.36, 0, 0.06, 0.08, metal], // receiver
+    [0.045, 0.06, 0.2, 0, 0.055, 0.34, polymer], // handguard
+    [0.035, 0.1, 0.05, 0, -0.03, 0.0, polymer], // grip
+    [0.03, 0.14, 0.06, 0, -0.03, 0.15, metalDark], // magazine
+    [0.04, 0.08, 0.2, 0, 0.05, -0.2, polymer], // stock
+    [0.05, 0.11, 0.04, 0, 0.03, -0.3, metalDark], // butt pad
+    [0.035, 0.035, 0.12, 0, 0.12, 0.08, metalDark], // optic
+    [0.025, 0.06, 0.035, 0, -0.02, 0.33, polymer], // foregrip
+  ];
+  for (const [w, h, d, x, y, z, m] of parts) {
+    const b = box(w, h, d, m);
+    b.position.set(x, y, z);
+    rifle.add(b);
+  }
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), metal);
+  barrel.rotation.x = Math.PI / 2;
+  barrel.position.set(0, 0.06, 0.54);
+  rifle.add(barrel);
+  const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 8), metalDark);
+  brake.rotation.x = Math.PI / 2;
+  brake.position.set(0, 0.06, 0.65);
+  rifle.add(brake);
+  const optLens = new THREE.Mesh(new THREE.CircleGeometry(0.014, 10), lens);
+  optLens.position.set(0, 0.12, 0.141);
+  rifle.add(optLens);
+  const flash = muzzleFlash();
+  flash.position.set(0, 0.06, 0.72);
+  rifle.add(flash);
+  const flashLight = new THREE.PointLight(0xffd9a0, 0, 1.5, 2);
+  flashLight.position.set(0, 0.06, 0.75);
+  rifle.add(flashLight);
+  const grips = { R: new THREE.Vector3(0, -0.04, 0.0), L: new THREE.Vector3(0, -0.05, 0.33) };
+  rig.add(rifle);
+
+  holder.updateMatrixWorld(true);
+  const inRig = (obj, v) => rig.worldToLocal(obj.localToWorld(v.clone()));
+
+  function placeArm(arm, S, E, H) {
+    const down = new THREE.Vector3(0, -1, 0);
+    arm.upper.position.copy(S);
+    arm.upper.quaternion.setFromUnitVectors(down, E.clone().sub(S).normalize());
+    arm.fore.position.copy(E);
+    arm.fore.quaternion.setFromUnitVectors(down, H.clone().sub(E).normalize());
+    arm.hand.position.copy(H);
+    arm.hand.quaternion.copy(arm.fore.quaternion);
+  }
+
+  /** Elbow for a shoulder S reaching H, bending toward the pole direction. */
+  function solve(S, H, pole) {
+    const d = H.clone().sub(S);
+    const len = Math.min(d.length(), UPPER + FORE - 1e-4);
+    const dir = d.normalize();
+    const H2 = S.clone().addScaledVector(dir, len);
+    const cosA = (UPPER * UPPER + len * len - FORE * FORE) / (2 * UPPER * len);
+    const a = Math.acos(Math.max(-1, Math.min(1, cosA)));
+    const perp = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+    const E = S.clone().addScaledVector(dir, Math.cos(a) * UPPER).addScaledVector(perp, Math.sin(a) * UPPER);
+    return [E, H2];
+  }
+
+  /** Apply a pose (angles in degrees, positions in meters). */
+  function pose(p) {
+    const r = p.root ?? {};
+    rig.position.set(r.x ?? 0, r.y ?? 0, r.z ?? 0);
+    rig.rotation.set(deg(r.rx ?? 0), deg(r.ry ?? 0), deg(r.rz ?? 0), 'YXZ');
+    const e = (o, a = {}) => o.rotation.set(deg(a.rx ?? 0), deg(a.ry ?? 0), deg(a.rz ?? 0), 'YXZ');
+    e(hips, p.hips);
+    e(spine, p.spine);
+    e(chest, p.chest);
+    e(neck, p.neck);
+    e(head, p.head);
+    const footZ = [];
+    const hipNeed = [];
+    for (const side of ['L', 'R']) {
+      const l = p.legs?.[side] ?? {};
+      const L = legs[side];
+      L.thigh.rotation.set(deg(l.rx ?? 0), 0, deg(l.rz ?? 0), 'YXZ');
+      L.knee.rotation.set(deg(l.knee ?? 0), 0, 0);
+      L.ankle.rotation.set(deg(l.foot ?? -(l.rx ?? 0) - (l.knee ?? 0) - (p.hips?.rx ?? 0)), 0, 0);
+      const a = deg((l.rx ?? 0) + (p.hips?.rx ?? 0)), k = a + deg(l.knee ?? 0);
+      hipNeed.push(ANKLE + 0.04 + THIGH * Math.cos(a) + SHIN * Math.cos(k));
+      footZ.push(-THIGH * Math.sin(a) - SHIN * Math.sin(k));
+    }
+    // Standing poses keep the straighter leg's foot on the ground; falls place the hips themselves.
+    const h = p.hipsAt ?? [0, Math.max(...hipNeed) - 0.04, -(footZ[0] + footZ[1]) / 2];
+    hips.position.set(h[0], h[1], h[2]);
+
+    const rf = p.rifle ?? {};
+    const parent = rf.dropped ? holder : chest;
+    if (rifle.parent !== parent) parent.add(rifle);
+    rifle.position.set(...(rf.pos ?? [-0.1, -0.02, 0.26]));
+    rifle.rotation.set(deg(rf.rx ?? 0), deg(rf.ry ?? 0), deg(rf.rz ?? 0), 'YXZ');
+    holder.updateMatrixWorld(true);
+
+    for (const [side, s] of [['L', 1], ['R', -1]]) {
+      const S = inRig(chest, new THREE.Vector3(s * SHOULDER[0], SHOULDER[1], SHOULDER[2]));
+      const a = p.arms?.[side];
+      let E, H;
+      if (!a || a.ik) {
+        // Hands on the rifle; elbows bend down and out.
+        const target = inRig(rifle, grips[side]);
+        const pole = inRig(chest, new THREE.Vector3(s * 0.6, -0.8, -0.2)).sub(inRig(chest, new THREE.Vector3()));
+        [E, H] = solve(S, target, pole);
+      } else {
+        const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(deg(a.rx ?? 0), deg(a.ry ?? 0), deg(s * (a.rz ?? 0)), 'YXZ'));
+        const q2 = q1.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(deg(-(a.elbow ?? 0)), 0, 0)));
+        const chestQ = chest.getWorldQuaternion(new THREE.Quaternion()).premultiply(rig.getWorldQuaternion(new THREE.Quaternion()).invert());
+        const d1 = new THREE.Vector3(0, -1, 0).applyQuaternion(q1).applyQuaternion(chestQ);
+        const d2 = new THREE.Vector3(0, -1, 0).applyQuaternion(q2).applyQuaternion(chestQ);
+        E = S.clone().addScaledVector(d1, UPPER);
+        H = E.clone().addScaledVector(d2, FORE);
+      }
+      placeArm(arms[side], S, E, H);
+    }
+
+    flash.visible = !!p.flash;
+    flashLight.intensity = p.flash ? 6 : 0;
+    const tint = p.tint ?? 0;
+    // Emissive adds in linear light, so a little goes a long way on screen.
+    for (const m of all) m.emissive.setScalar(tint * 0.06);
+  }
+
+  return { object: holder, pose };
+}
+
+function muzzleFlash() {
+  const tex = paint(128, 128, (x, w, h) => {
+    const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(255,255,245,1)');
+    g.addColorStop(0.25, 'rgba(255,240,190,0.95)');
+    g.addColorStop(0.55, 'rgba(255,200,110,0.5)');
+    g.addColorStop(1, 'rgba(255,170,80,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, w, h);
+    // Star points.
+    x.fillStyle = 'rgba(255,250,220,0.9)';
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.3;
+      x.beginPath();
+      x.moveTo(w / 2 + Math.cos(a) * w * 0.48, h / 2 + Math.sin(a) * h * 0.48);
+      x.lineTo(w / 2 + Math.cos(a + 0.25) * w * 0.1, h / 2 + Math.sin(a + 0.25) * h * 0.1);
+      x.lineTo(w / 2 + Math.cos(a - 0.25) * w * 0.1, h / 2 + Math.sin(a - 0.25) * h * 0.1);
+      x.fill();
+    }
+  });
+  const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const s = new THREE.Sprite(m);
+  s.scale.set(0.34, 0.34, 1);
+  return s;
+}

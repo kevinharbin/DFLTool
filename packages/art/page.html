@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>DFL art renderer</title>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+  import { SHEETS } from './src/sheets.js';
+  window.renderSheet = (name) => SHEETS[name]();
+  window.ready = true;
+</script>

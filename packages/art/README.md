@@ -1,0 +1,25 @@
+# @dfl/art
+
+Renders the demo pack's enemy sprite sheets (`packs/hangar-demo/assets/sheets/grunt.png`, `drone.png`,
+`bolt.png`) from low-poly 3D models, in a 2000s-console style: smooth shading, painted canvas
+textures, a warm key light and a cool rim light. The models are original and built in code with
+three.js; each frame is a pose, rendered by an orthographic camera at twice the cell size and scaled
+down into its cell.
+
+```bash
+pnpm --filter @dfl/art render            # all sheets
+pnpm --filter @dfl/art render grunt      # one sheet
+```
+
+It needs Playwright with Chromium (`npm i -g playwright && npx playwright install chromium`); WebGL
+runs in headless Chromium through SwiftShader.
+
+- `src/grunt.js` builds the soldier and poses it: angles in degrees, arms reach the rifle with a
+  two-bone solver, standing poses keep the feet on the ground.
+- `src/grunt-anims.js` lists its frames in the sheet's order; falls go toward or away from the camera
+  so the body stays in its cell.
+- `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
+- Glows are cyan, not red: the laser detector looks for red, so red glows on screen read as strikes.
+
+The frame layouts must match the sheet JSON files next to the PNGs, and the hit zones in the actor
+files (head at the top 15% of the grunt's cell, the drone's eye in the middle).

@@ -1,0 +1,51 @@
+// Renders each sheet: every frame drawn by an orthographic camera at twice the cell size, then scaled
+// down into its cell for smooth edges. Returns the sheet as a PNG data URL.
+import * as THREE from 'three';
+import { lights } from './kit.js';
+import { buildGrunt } from './grunt.js';
+import { gruntFrames } from './grunt-anims.js';
+import { buildDrone, droneFrames } from './drone.js';
+import { boltSheet } from './bolt.js';
+
+const SS = 2;
+
+function renderer(w, h) {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1);
+  r.setSize(w * SS, h * SS, false);
+  r.setClearColor(0x000000, 0);
+  r.outputColorSpace = THREE.SRGBColorSpace;
+  return r;
+}
+
+/** Draw frames into a sheet. view: [left, right, bottom, top] in meters. */
+function sheet({ cols, rows, w, h, view, build, frames, lightOpts }) {
+  const out = document.createElement('canvas');
+  out.width = cols * w;
+  out.height = rows * h;
+  const o = out.getContext('2d');
+  o.imageSmoothingQuality = 'high';
+  const r = renderer(w, h);
+  const scene = new THREE.Scene();
+  lights(scene, lightOpts);
+  const model = build();
+  scene.add(model.object);
+  const cam = new THREE.OrthographicCamera(view[0], view[1], view[3], view[2], 0.1, 50);
+  cam.position.set(0, 0, 10);
+  cam.lookAt(0, 0, 0);
+  // Keep the projection's vertical range: lookAt from straight ahead leaves it as set.
+  for (const [i, p] of Object.entries(frames)) {
+    model.pose(p);
+    r.render(scene, cam);
+    const n = +i;
+    o.drawImage(r.domElement, (n % cols) * w, Math.floor(n / cols) * h, w, h);
+  }
+  r.dispose();
+  return out.toDataURL('image/png');
+}
+
+export const SHEETS = {
+  grunt: () => sheet({ cols: 5, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildGrunt, frames: gruntFrames }),
+  drone: () => sheet({ cols: 4, rows: 3, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
+  bolt: () => boltSheet(),
+};
