@@ -177,6 +177,13 @@
           "y": 0.5
         }
       ],
+      "enter": {
+        "type": "dolly",
+        "time": 1.2
+      },
+      "timer": {
+        "time": 30
+      },
       "barriers": [
         {
           "sprite": {

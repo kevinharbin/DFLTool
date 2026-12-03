@@ -336,7 +336,8 @@ function duplicateSelection() {
   const copy = structuredClone(sel.ev);
   copy.t = r3(copy.t + 0.5);
   if (copy.type === 'spawn' && typeof copy.tag === 'string') copy.tag = freeTag(scene(), copy.tag.replace(/\d+$/, ''));
-  if (copy.type === 'spawn' || copy.type === 'pickup' || copy.type === 'effect') shiftEvent(copy, 0.05, 0);
+  if (copy.type === 'trigger') copy.id = freeId(scene().events.filter((x) => x.type === 'trigger').map((x) => x.id as string), String(copy.id).replace(/-\d+$/, ''));
+  if (copy.type === 'spawn' || copy.type === 'pickup' || copy.type === 'effect' || copy.type === 'trigger') shiftEvent(copy, 0.05, 0);
   edit(() => scene().events.push(copy));
   select({ kind: 'event', ev: copy });
 }
@@ -460,6 +461,7 @@ const COLORS: Record<string, string> = {
   end_scene: '#ff7a6b',
   message: '#e9edf2',
   sound: '#9aa4b1',
+  trigger: '#7fe0ff',
 };
 
 // ---------- Viewport ----------
@@ -559,6 +561,28 @@ function items(view: View): Item[] {
             vx.fillText(`${t.id} → ${t.goto}`, X(box.left + box.w / 2), Y(box.top + box.h) + 14);
           },
         });
+      });
+    } else if (e.type === 'trigger') {
+      const [x, y] = e.at as [number, number];
+      const d = (e.depth as number | undefined) ?? 0.5;
+      const spr = e.sprite as { sheet: string; animation: string };
+      const sh = pack?.sheets.get(spr.sheet);
+      const hgt = (e.height as number | undefined) ?? 0.1;
+      const life = e.lifetime as number | undefined;
+      const box = sh ? spriteBox(view, sh, x, y, d, hgt, [0.5, 0.5], 1) : markerBox(view, x, y, d, hgt);
+      const draw = sprite(box, spr.sheet, spr.animation, playhead - e.t, COLORS.trigger!, String(e.id));
+      push({
+        depth: d,
+        box,
+        ev: e,
+        ghost: playhead < e.t || (life !== undefined && playhead > e.t + life),
+        draw: () => {
+          draw();
+          vx.fillStyle = COLORS.trigger!;
+          vx.font = '600 11px system-ui';
+          vx.textAlign = 'center';
+          vx.fillText(`${e.id}${e.goto !== undefined ? ` → ${e.goto}${e.now ? ' now' : ''}` : ''}`, X(box.left + box.w / 2), Y(box.top + box.h) + 13);
+        },
       });
     } else if (e.type === 'effect') {
       const [x, y] = e.at as [number, number];
@@ -856,7 +880,7 @@ vc.addEventListener(
     if (!sel || sel.kind === 'cam' || !level) return;
     const cur = sel;
     const holder: { depth?: number } | null =
-      cur.kind === 'barrier' ? cur.b : cur.target !== undefined ? (cur.ev.targets as Target[])[cur.target]! : ['spawn', 'pickup', 'effect'].includes(cur.ev.type) ? (cur.ev as { depth?: number }) : null;
+      cur.kind === 'barrier' ? cur.b : cur.target !== undefined ? (cur.ev.targets as Target[])[cur.target]! : ['spawn', 'pickup', 'effect', 'trigger'].includes(cur.ev.type) ? (cur.ev as { depth?: number }) : null;
     if (!holder) return;
     e.preventDefault();
     const now = performance.now();
@@ -929,7 +953,7 @@ const tc = $<HTMLCanvasElement>('timeline');
 const tx = tc.getContext('2d')!;
 const GUTTER = 78, RULER = 20, LANE = 33;
 const LANES = ['camera', 'actors', 'items', 'flow', 'text, sound'];
-const laneOf = (type: string) => ({ spawn: 1, move: 1, pickup: 2, effect: 2, checkpoint: 3, choice: 3, hold: 3, end_scene: 3, message: 4, sound: 4 })[type] ?? 3;
+const laneOf = (type: string) => ({ spawn: 1, move: 1, pickup: 2, effect: 2, checkpoint: 3, choice: 3, hold: 3, end_scene: 3, trigger: 3, message: 4, sound: 4 })[type] ?? 3;
 let tlHits: { x: number; y: number; w: number; h: number; sel: TimedSel }[] = [];
 type TimedSel = Exclude<Sel, null | { kind: 'barrier' }>;
 let span = 10;
@@ -956,6 +980,8 @@ function label(e: Ev): string {
       return `“${typeof e.text === 'string' ? e.text : '…'}”`;
     case 'effect':
       return `✶ ${e.particle}`;
+    case 'trigger':
+      return `◎ ${e.id}${e.goto !== undefined ? ' → ' + e.goto : ''}`;
     default:
       return `end → ${e.goto ?? 'next'}`;
   }
@@ -968,6 +994,7 @@ function barLength(e: Ev): number {
   if (e.type === 'hold') return ((e.until === 'time' ? e.time : e.max_hold) as number | undefined) ?? 0;
   if (e.type === 'choice') return (e.timeout as number | undefined) ?? 0;
   if (e.type === 'pickup') return (e.lifetime as number | undefined) ?? pickupDef(e.pickup as string)?.lifetime ?? 8;
+  if (e.type === 'trigger') return (e.lifetime as number | undefined) ?? 0;
   return 0;
 }
 
@@ -1328,6 +1355,27 @@ function eventForm(e: Ev): Node[] {
     case 'end_scene':
       out.push(field('goes to', pick(['next', 'end', ...level!.scenes.map((x) => x.id)], () => (e.goto as string | undefined) ?? 'next', (v) => (e.goto = v))));
       break;
+    case 'trigger': {
+      const spr = e.sprite as { sheet: string; animation: string };
+      const sh = I.sheets.find((x) => x.id === spr.sheet);
+      out.push(field('id', txt(() => e.id as string, (v) => (e.id = v ?? ''))));
+      out.push(field('sprite', pick(I.sheets.map((x) => x.id), () => spr.sheet, (v) => (e.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? spr.animation })), pick(sh?.anims ?? [], () => spr.animation, (v) => (spr.animation = v!))));
+      out.push(field('at (x, y)', ...vec(e)));
+      out.push(depthField());
+      out.push(field('size', num(() => e.height as number | undefined, (v) => put(e, 'height', v), { step: 0.01, min: 0.01, optional: true, placeholder: '0.1' })));
+      out.push(field('lifetime (s)', num(() => e.lifetime as number | undefined, (v) => put(e, 'lifetime', v), { min: 0.1, optional: true, placeholder: 'rest of scene' })));
+      out.push(el('h3', {}, 'When shot'));
+      out.push(field('scene goes to', pick(['next', 'end', ...level!.scenes.map((x) => x.id)], () => e.goto as string | undefined, (v) => put(e, 'goto', v), { optional: true })));
+      const now = el('input', { type: 'checkbox', checked: !!e.now });
+      now.onchange = () => edit(() => put(e, 'now', now.checked || undefined));
+      out.push(field('go at once', now, el('span', { className: 'hint' }, 'else when the scene ends')));
+      out.push(field('sets flag', txt(() => e.sets_flag as string | undefined, (v) => put(e, 'sets_flag', v), { optional: true, placeholder: 'for campaign links' })));
+      out.push(field('points', num(() => e.points as number | undefined, (v) => put(e, 'points', v === undefined ? undefined : Math.round(v)), { step: 50, min: 0, optional: true, placeholder: '0' })));
+      out.push(field('sound', pick(I.sfx, () => e.sfx as string | undefined, (v) => put(e, 'sfx', v), { optional: true })));
+      out.push(field('effect', pick(I.particles, () => e.effect as string | undefined, (v) => put(e, 'effect', v), { optional: true })));
+      out.push(el('p', { className: 'hint' }, 'A shootable item, such as a switch, a sign or a barrel, that changes where the level goes.'));
+      break;
+    }
   }
   return out;
 }
@@ -1356,6 +1404,32 @@ function sceneForm(): Node[] {
   );
   out.push(field('name', txt(() => s.name, (v) => put(s, 'name', v), { optional: true })));
   out.push(field('duration (s)', num(() => s.duration, (v) => put(s, 'duration', v), { min: 0.1, optional: true, placeholder: 'until clear' })));
+  const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
+  const setEnter = (k: 'type' | 'time', v: unknown) => {
+    const n = { ...enter(), [k]: v };
+    if (n.type === undefined || n.type === 'cut') delete s.enter;
+    else s.enter = n;
+  };
+  out.push(el('h3', {}, 'Arriving'));
+  out.push(
+    field(
+      'from last scene',
+      pick(['cut', 'move', 'dolly', 'fade', 'turn_left', 'turn_right'], () => enter().type ?? 'cut', (v) => setEnter('type', v)),
+      enter().type && enter().type !== 'cut' ? num(() => enter().time, (v) => setEnter('time', v), { min: 0.1, optional: true, placeholder: '1.2' }) : '',
+      enter().type && enter().type !== 'cut' ? el('span', { className: 'hint' }, 's') : '',
+    ),
+  );
+  out.push(el('p', { className: 'hint' }, 'Move glides the camera from where the last scene left it to this scene\'s first camera key: another vantage point on the same background. Dolly rushes forward into it, turn pans sideways, fade goes through black.'));
+  const timer = () => s.timer as { time: number; goto?: string; show?: boolean } | undefined;
+  out.push(el('h3', {}, 'Timer'));
+  out.push(field('move on after (s)', num(() => timer()?.time, (v) => (v === undefined ? delete s.timer : (s.timer = { ...(timer() ?? {}), time: v })), { min: 1, step: 1, optional: true, placeholder: 'no timer' })));
+  if (timer()) {
+    out.push(field('then go to', pick(['next', 'end', ...l.scenes.map((x) => x.id)], () => timer()!.goto, (v) => put(timer()!, 'goto', v), { optional: true })));
+    const show = el('input', { type: 'checkbox', checked: timer()!.show !== false });
+    show.onchange = () => edit(() => put(timer()!, 'show', show.checked ? undefined : false));
+    out.push(field('show countdown', show));
+    out.push(el('p', { className: 'hint' }, 'Runs even during holds, so the scene moves on before it is cleared. Without a goto it ends the usual way.'));
+  }
   out.push(el('h3', {}, 'Background layers'), el('p', { className: 'hint' }, 'Far to near. Depth 1 is the far wall; a near layer hides actors deeper than it.'));
   s.background.forEach((b, i) => {
     out.push(

@@ -97,6 +97,18 @@ Cover and enemy routes (additions to spec 6.11.7):
 - A path point may have `dwell` (seconds to stop there; later points come that much later) and `crouch` (crouch while stopped, using the actor's `crouch` animation and `crouch_zones`). A crouched actor stands up just before its attack lands. An actor whose path has stops shoots only while stopped.
 - A spawn or move may set `loop`: `cycle` walks back to the first point and goes round again, and `bounce` goes back along the path and forth again. Without it, the actor stays at the last point.
 
+Scene flow (additions to spec 6.11.7):
+- A scene may set `enter`, which says how the view arrives from the scene before, over `time` seconds (1.2 by default):
+  - `move` glides the camera from where the last scene left it to this scene's first camera key, for another vantage point on the same background (with a different background it crossfades);
+  - `dolly` rushes forward into the new scene;
+  - `turn_left` and `turn_right` pan sideways;
+  - `fade` goes through black;
+  - `cut` is the default.
+
+  Nothing in the new scene starts, and shots are ignored, until the view arrives.
+- A `trigger` event puts a shootable item in the scene (sprite, position, depth, size, optional lifetime). Shooting it can set where the scene goes when it ends (`goto`), or go there at once (`now`), set a flag for campaign links, and give points.
+- A scene may set a `timer`: after `time` seconds it moves on even if enemies are left, to `goto` if given, else the usual way. It runs through holds and choices, is scaled by the difficulty's timer setting, and shows a countdown unless `show` is false.
+
 One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
 
 ## Safety

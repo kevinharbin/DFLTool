@@ -113,7 +113,7 @@ describe('other checks', () => {
 
   it('names the allowed event types for an unknown one', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].type = 'spwan')));
-    expect(errors(r.messages)[0]!.text).toMatch(/^type must be one of spawn, move, pickup, checkpoint, choice, hold, sound, message, effect, end_scene$/);
+    expect(errors(r.messages)[0]!.text).toMatch(/^type must be one of spawn, move, pickup, checkpoint, choice, hold, sound, message, effect, end_scene, trigger$/);
   });
 
   it('checks animations exist in the sheet and frame numbers exist in the grid', () => {

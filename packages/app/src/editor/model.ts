@@ -63,7 +63,7 @@ export interface LevelJ {
   [k: string]: unknown;
 }
 
-export const EVENT_TYPES = ['spawn', 'move', 'pickup', 'checkpoint', 'choice', 'hold', 'sound', 'message', 'effect', 'end_scene'] as const;
+export const EVENT_TYPES = ['spawn', 'move', 'pickup', 'checkpoint', 'choice', 'hold', 'sound', 'message', 'effect', 'trigger', 'end_scene'] as const;
 
 /** Rounds to 3 decimals, which is plenty for share-of-screen positions and keeps the JSON tidy. */
 export const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -209,6 +209,10 @@ export function newEvent(type: string, t: number, scene: SceneJ, ids: Ids): Ev {
       return { t, type, text: 'Text', duration: 2 };
     case 'effect':
       return { t, type, particle: ids.particles[0] ?? 'effect', at: [0.5, 0.5] };
+    case 'trigger': {
+      const sh = ids.sheets[0];
+      return { t, type, id: freeId(scene.events.filter((e) => e.type === 'trigger').map((e) => e.id as string), 'trigger'), sprite: { sheet: sh?.id ?? 'sheet', animation: sh?.anims[0] ?? 'idle' }, at: [0.5, 0.5], goto: 'next' };
+    }
     default:
       return { t, type: 'end_scene', goto: 'next' };
   }

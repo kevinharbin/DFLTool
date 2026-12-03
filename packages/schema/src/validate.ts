@@ -529,8 +529,25 @@ export function validatePack(input: PackFiles): PackResult {
             break;
           case 'message':
             break;
+          case 'trigger':
+            needSheet(file, `${ep}/sprite/sheet`, e.sprite.sheet);
+            needAnim(file, `${ep}/sprite/animation`, e.sprite.sheet, e.sprite.animation);
+            if (e.goto !== undefined) target(e.goto, `${ep}/goto`);
+            else if (e.now) err(file, `${ep}/now`, 'trigger/now-no-goto', 'now needs a goto to go to');
+            if (e.sets_flag) flagsSet.add(e.sets_flag);
+            if (e.sfx) needSfx(file, `${ep}/sfx`, e.sfx);
+            if (e.effect) needEffect(file, `${ep}/effect`, e.effect);
+            if (e.goto === undefined && !e.sets_flag && !e.points) warn(file, ep, 'trigger/does-nothing', 'this trigger has no goto, sets_flag or points, so shooting it does nothing');
+            break;
         }
       });
+      if (s.timer?.goto !== undefined) target(s.timer.goto, `${at}/timer/goto`);
+      if (s.enter?.type === 'move' && si > 0) {
+        // A move glides the camera over the same background; with a different one it crossfades instead.
+        const same = (a: typeof s.background, b: typeof s.background) => a.length === b.length && a.every((l, i) => l.image === b[i]!.image);
+        if (!lv.scenes.some((o, oi) => oi !== si && same(o.background, s.background)))
+          warn(file, `${at}/enter/type`, 'enter/move-new-background', 'a move glides over the same background, and no other scene has this one; it will crossfade instead');
+      }
       if (!ends && si + 1 < lv.scenes.length) edges[si]!.push(si + 1);
     });
     // Every scene reachable from the first.

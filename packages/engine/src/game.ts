@@ -6,7 +6,7 @@
  */
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
-import { along, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
+import { along, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -31,7 +31,7 @@ export type Outgoing =
   | { type: 'marker'; x: number; y: number; result: StrikeResult }
   | { type: 'damage'; amount: number };
 
-export type StrikeResult = 'ignored' | 'reload' | 'empty' | 'miss' | 'cover' | 'hit' | 'kill' | 'projectile' | 'pickup' | 'choice' | 'friendly';
+export type StrikeResult = 'ignored' | 'reload' | 'empty' | 'miss' | 'cover' | 'hit' | 'kill' | 'projectile' | 'pickup' | 'choice' | 'trigger' | 'friendly';
 
 interface ActorInst {
   uid: number;
@@ -85,6 +85,23 @@ interface PickupInst {
   until: number;
 }
 
+type TriggerEvent = Extract<LevelEvent, { type: 'trigger' }>;
+interface TriggerInst {
+  uid: number;
+  e: TriggerEvent;
+  until: number;
+}
+
+/** The view on its way from one scene to the next (spec addition: scene enter). */
+export interface Transition {
+  kind: 'fade' | 'move' | 'dolly' | 'turn_left' | 'turn_right';
+  /** 0 to 1. */
+  progress: number;
+  /** The scene being left and where its camera was, for drawing it on the way out. */
+  from: Scene;
+  fromView: View;
+}
+
 interface Checkpoint {
   scene: number;
   event: number;
@@ -104,7 +121,7 @@ export interface Sprite {
   flash: boolean;
   /** 0 when the attack timer starts, 1 when it lands; null when no attack is coming. */
   threat: number | null;
-  kind: 'enemy' | 'friendly' | 'boss' | 'projectile' | 'pickup' | 'choice' | 'barrier';
+  kind: 'enemy' | 'friendly' | 'boss' | 'projectile' | 'pickup' | 'choice' | 'barrier' | 'trigger';
   /** Crouched behind cover: its crouch_zones apply. */
   crouched?: boolean;
   /** Actor id, pickup id or choice target id. */
@@ -174,6 +191,12 @@ export class Game {
   private events: LevelEvent[] = [];
   private hold: { until: 'clear' | 'time'; endsAt: number | null } | null = null;
   private choice: { event: Extract<LevelEvent, { type: 'choice' }>; timeoutAt: number | null } | null = null;
+  private triggers: TriggerInst[] = [];
+  /** Where this scene goes when it ends, set by shooting a trigger. */
+  private nextOverride: string | null = null;
+  /** Game time the scene began, for its timer. */
+  private sceneStart = 0;
+  private trans: { kind: Transition['kind']; start: number; time: number; from: Scene; fromView: View } | null = null;
   private checkpoint: Checkpoint;
   private reactions: number[] = [];
   private friendliesShot = 0;
@@ -211,14 +234,27 @@ export class Game {
     return this.rules.difficulty[this.difficulty];
   }
 
-  /** Camera for the current scene clock. */
+  /** Camera for the current scene clock; during a move transition, gliding there from the last scene's view. */
   view(): View {
     const c = this.scene.camera;
-    return {
+    const v = {
       x: along(c, this.sceneClock, (k) => k.x, c[0]!.x),
       y: along(c, this.sceneClock, (k) => k.y, c[0]!.y),
       zoom: along(c, this.sceneClock, (k) => k.zoom, 1),
     };
+    const tr = this.transition();
+    if (tr?.kind === 'move') {
+      const f = ease('ease-in-out', tr.progress), a = tr.fromView;
+      return { x: a.x + (v.x - a.x) * f, y: a.y + (v.y - a.y) * f, zoom: a.zoom + (v.zoom - a.zoom) * f };
+    }
+    return v;
+  }
+
+  /** The transition into the current scene while it plays; null otherwise. */
+  transition(): Transition | null {
+    const t = this.trans;
+    if (!t) return null;
+    return { kind: t.kind, progress: Math.min(1, (this.time - t.start) / t.time), from: t.from, fromView: t.fromView };
   }
 
   /** What the app should play or show since the last call. */
@@ -228,8 +264,19 @@ export class Game {
     return o;
   }
 
-  private startScene(i: number) {
+  private startScene(i: number, enter = false) {
+    const from = this.scene, fromView = this.view();
+    this.trans = null;
     this.sceneIndex = i;
+    this.sceneStart = this.time;
+    this.triggers = [];
+    this.nextOverride = null;
+    const en = this.scene.enter;
+    if (enter && en && en.type !== 'cut') {
+      // A move only glides over the same background; to a different one it crossfades.
+      const same = from.background.length === this.scene.background.length && from.background.every((l, k) => l.image === this.scene.background[k]!.image);
+      this.trans = { kind: en.type === 'move' && !same ? 'fade' : en.type, start: this.time, time: en.time, from, fromView };
+    }
     this.sceneClock = 0;
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
@@ -244,7 +291,7 @@ export class Game {
     if (target === 'end') return this.complete();
     const i = target === 'next' ? this.sceneIndex + 1 : this.level.scenes.findIndex((s) => s.id === target);
     if (i < 0 || i >= this.level.scenes.length) return this.complete();
-    this.startScene(i);
+    this.startScene(i, true);
   }
 
   update(dt: number) {
@@ -257,6 +304,19 @@ export class Game {
       this.outbox.push({ type: 'tone', name: 'reloaded' });
     }
     this.messages = this.messages.filter((m) => m.until > this.time);
+    // On the rails between scenes: nothing happens in the new scene until the view arrives.
+    if (this.trans) {
+      if (this.time - this.trans.start < this.trans.time) return;
+      this.trans = null;
+      this.sceneStart = this.time;
+    }
+    // The scene timer runs on game time, through holds and choices.
+    const timer = this.scene.timer;
+    if (timer && this.time - this.sceneStart >= timer.time * this.diff.timer_mult) {
+      if (timer.goto !== undefined) this.goto(timer.goto);
+      else this.endScene('next');
+      return;
+    }
 
     // Holds and choices pause the scene clock.
     if (this.hold) {
@@ -284,14 +344,20 @@ export class Game {
 
     this.updateActors(dt);
     this.pickups = this.pickups.filter((p) => p.until > this.time);
+    this.triggers = this.triggers.filter((t) => t.until > this.time);
 
     // A scene with no end_scene event ends at its duration, or when its events and camera are done and it is clear.
     const s = this.scene;
     const lastCam = s.camera[s.camera.length - 1]!.t;
     const done = this.nextEvent >= this.events.length && !this.hold && !this.choice;
     if (s.duration !== undefined ? this.sceneClock >= s.duration : done && this.sceneClock >= lastCam && !this.actors.some((a) => a.def.kind !== 'friendly' && a.dying === null)) {
-      this.goto('next');
+      this.endScene('next');
     }
+  }
+
+  /** The scene ends the usual way (end_scene, duration, cleared, timer without goto): a shot trigger may have changed where it goes. */
+  private endScene(target: string) {
+    this.goto(this.nextOverride ?? target);
   }
 
   private run(e: LevelEvent) {
@@ -370,7 +436,10 @@ export class Game {
         break;
       }
       case 'end_scene':
-        this.goto(e.goto);
+        this.endScene(e.goto);
+        break;
+      case 'trigger':
+        this.triggers.push({ uid: ++this.uid, e, until: e.lifetime !== undefined ? this.time + e.lifetime : Infinity });
         break;
     }
   }
@@ -533,6 +602,13 @@ export class Game {
       const left = p.until - this.time;
       out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box: spriteBox(view, sheet, p.x, p.y, p.depth, 0.08, [0.5, 0.5], 1), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
     }
+    for (const t of this.triggers) {
+      const e = t.e;
+      const sheet = this.pack.sheets.get(e.sprite.sheet);
+      if (!sheet) continue;
+      const left = t.until - this.time;
+      out.push({ uid: t.uid, sheet: e.sprite.sheet, animation: e.sprite.animation, time: this.time, box: spriteBox(view, sheet, e.at[0], e.at[1], e.depth, e.height, [0.5, 0.5], 1), depth: e.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'trigger', id: e.id });
+    }
     if (this.choice) {
       for (const t of this.choice.event.targets) {
         const sheet = this.pack.sheets.get(t.sprite.sheet)!;
@@ -559,7 +635,7 @@ export class Game {
       this.outbox.push({ type: 'tone', name: 'reload' });
       return 'reload';
     }
-    if (this.reloading) return 'ignored';
+    if (this.reloading || this.trans) return 'ignored';
     if (this.ammo <= 0) {
       this.emptyUntil = this.time + 0.6;
       this.outbox.push({ type: 'tone', name: 'empty' });
@@ -583,6 +659,7 @@ export class Game {
         this.collect(s.uid, x, y);
         return 'pickup';
       }
+      if (s.kind === 'trigger' && inBox(s.box, x, y)) return this.hitTrigger(s.uid, x, y);
       if (s.kind === 'barrier') {
         if (this.scene.barriers[-2 - s.uid]?.blocks && inBox(s.box, x, y)) {
           this.combo = 0;
@@ -606,6 +683,27 @@ export class Game {
     if (c.id) this.choices.set(c.id, t.id);
     this.choice = null;
     this.goto(t.goto);
+  }
+
+  private hitTrigger(uid: number, x: number, y: number): StrikeResult {
+    const i = this.triggers.findIndex((t) => t.uid === uid);
+    const e = this.triggers[i]!.e;
+    this.triggers.splice(i, 1);
+    this.hits++;
+    this.combo++;
+    if (e.points) {
+      const pts = Math.round(e.points * this.diff.score_mult);
+      this.score += pts;
+      this.outbox.push({ type: 'points', x, y, points: pts });
+    }
+    if (e.sets_flag) this.flags.add(e.sets_flag);
+    if (e.sfx) this.outbox.push({ type: 'sound', sfx: e.sfx });
+    if (e.effect) this.outbox.push({ type: 'effect', particle: e.effect, x, y });
+    if (e.goto !== undefined) {
+      if (e.now) this.goto(e.goto);
+      else this.nextOverride = e.goto;
+    }
+    return 'trigger';
   }
 
   private collect(uid: number, x: number, y: number) {
@@ -685,6 +783,7 @@ export class Game {
     this.startScene(cp.scene);
     this.nextEvent = cp.event;
     this.sceneClock = cp.clock;
+    this.sceneStart = this.time - cp.clock;
     this.messages = [];
   }
 
@@ -747,6 +846,8 @@ export class Game {
       holding: !!this.hold,
       choosing: !!this.choice,
       scene: this.scene.name ?? this.scene.id,
+      /** Seconds left on the scene timer when it is shown; null otherwise. */
+      timeLeft: this.scene.timer?.show && !this.trans ? Math.max(0, this.scene.timer.time * this.diff.timer_mult - (this.time - this.sceneStart)) : null,
     };
   }
 }
