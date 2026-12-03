@@ -437,7 +437,7 @@ my-pack/
 
 **actors/\*.json** (enemy, friendly, boss, projectile)
 
-- kind, sprite (sheet, anchor point, base height, depth scaling), and which animation plays in each state: spawn, idle, attack, hit, die.
+- kind, sprite (sheet, anchor point, base height, depth scaling), and which animation plays in each state: spawn, idle, attack, hit, die, and moving (by direction: left, right, toward or away from the camera).
 - health, base points, and whether the actor is shared between players (for bosses).
 - Hit zones: name, shape (ellipse, rectangle or polygon), position and size relative to the sprite, damage multiplier, score multiplier.
 - Attack: type (telegraph, projectile or both), delay, damage, telegraph sound, and for projectiles the projectile actor, speed, damage and health.
@@ -546,7 +546,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | kind | enemy, friendly, boss, projectile | req |
 | name | string |  |
 | sprite | {sheet (ref, req), anchor (vec2, default \[0.5, 1\]), height (number, req, fraction of scene height at depth 0.5), depth\_scale (default 1; 0 means no size change with depth)} | req |
-| animations | map of idle (req), spawn, attack, hit, die to animation names in the sheet | req |
+| animations | map of idle (req), spawn, attack, hit, die, move, move_left, move_right, move_toward, move_away to animation names in the sheet. While an actor moves along a path it shows the animation for its direction, else move, else idle | req |
 | health | int, 1 or more | req; for a projectile, the hits needed to shoot it down |
 | points | int, default 0 | base score |
 | shared | bool, default false | bosses and large actors hit by either player in split-screen |

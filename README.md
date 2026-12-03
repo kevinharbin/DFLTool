@@ -90,6 +90,8 @@ Hosted packs are copied into the site with a `packs/index.json` listing their fi
 
 In VS Code, `.vscode/settings.json` links pack files under `packs/` to the JSON Schema files, which gives autocomplete and inline errors. Other packs can add `"$schema"` to each file instead. After changing `packages/schema/src/schemas.ts`, run `pnpm gen-schema`; a test fails if the JSON Schema files are out of date.
 
+Actors may also name movement animations: `move`, and `move_left`, `move_right`, `move_toward` and `move_away`. While an actor moves along a path, the game shows the one for the way it is going (down the screen or nearer counts as toward the camera), else `move`, else `idle`. The editor shows them too.
+
 One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
 
 ## Safety

@@ -148,6 +148,12 @@ function build(strict: boolean) {
       attack: animName.optional(),
       hit: animName.optional(),
       die: animName.optional(),
+      // Shown while the actor moves along a path: the one for its direction, else move, else idle.
+      move: animName.optional().describe('While moving, when there is no animation for the direction'),
+      move_left: animName.optional().describe('While moving toward the left of the screen'),
+      move_right: animName.optional().describe('While moving toward the right of the screen'),
+      move_toward: animName.optional().describe('While coming toward the camera'),
+      move_away: animName.optional().describe('While going away from the camera'),
     }),
     health: z.number().int().min(1),
     points: count.default(0),

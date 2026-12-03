@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, inBox, layerTransform, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
+import { ASPECT, inBox, layerTransform, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -503,7 +503,11 @@ function items(view: View): Item[] {
       const ghost = playhead < e.t;
       if (def && pack?.sheets.get(def.sprite.sheet)) {
         const box = spriteBox(view, pack.sheets.get(def.sprite.sheet)!, pos.x, pos.y, pos.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale);
-        push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, def.sprite.sheet, firstAnim(def.animations.idle), playhead - e.t, COLORS.spawn!, String(e.actor)) });
+        // While it moves, the animation for its direction, as the game shows it.
+        const q = spawnPos(s, e, Math.max(playhead, e.t) - 0.1);
+        const named = Object.fromEntries(Object.entries(def.animations).filter(([, v]) => v !== undefined).map(([k, v]) => [k, firstAnim(v!)]));
+        const anim = (playhead > e.t && moveAnimation(named, moveDirection(pos.x - q.x, pos.y - q.y, pos.depth - q.depth, 0.1))) || firstAnim(def.animations.idle);
+        push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
       } else {
         const box = markerBox(view, pos.x, pos.y - 0.06, pos.depth, 0.12);
         push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, undefined, '', 0, COLORS.spawn!, String(e.actor)) });

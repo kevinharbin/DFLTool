@@ -107,3 +107,20 @@ export function along<K extends { t: number; easing?: string }>(keys: K[], t: nu
   }
   return prevV;
 }
+
+export type MoveDir = 'left' | 'right' | 'toward' | 'away';
+
+/**
+ * Which way something goes, from its change in scene x, y and depth over dt seconds; null when it is
+ * (nearly) still. Down the screen or nearer counts as toward the camera.
+ */
+export function moveDirection(dx: number, dy: number, dDepth: number, dt: number): MoveDir | null {
+  const h = dx, v = dy * 0.5 - dDepth;
+  if (Math.hypot(h, v) / dt < 0.03) return null;
+  return Math.abs(h) >= Math.abs(v) ? (h < 0 ? 'left' : 'right') : v > 0 ? 'toward' : 'away';
+}
+
+/** The animation for moving that way: the direction's own, else move; undefined when it has neither. */
+export function moveAnimation(anims: Partial<Record<string, string>>, dir: MoveDir | null): string | undefined {
+  return dir ? (anims[`move_${dir}`] ?? anims.move) : undefined;
+}

@@ -5,12 +5,14 @@
  * pauses during holds and choices, while enemies keep attacking.
  */
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene } from '@dfl/schema';
-import { along, inBox, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
+import { along, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 /** The on-screen reload spot, bottom right, at the size from spec 6.4 (17% of width, 18% of height). */
 export const RELOAD_SPOT: Box = { left: 0.82, top: 0.81, w: 0.17, h: 0.18 };
+/** Movement direction is taken over this many seconds of path. */
+const MOVE_SAMPLE = 0.1;
 /** How long before an attack lands the actor shows its attack animation. */
 const ATTACK_SHOW = 0.4;
 /** Telegraph sound this long before the attack lands. */
@@ -60,6 +62,11 @@ interface Anims {
   attack?: string;
   hit?: string;
   die?: string;
+  move?: string;
+  move_left?: string;
+  move_right?: string;
+  move_toward?: string;
+  move_away?: string;
 }
 
 interface PickupInst {
@@ -370,9 +377,9 @@ export class Game {
     return a ? a.frames.length / a.fps : 0;
   }
 
-  private actorPos(a: ActorInst) {
+  private actorPos(a: ActorInst, at = this.time) {
     if (!a.path) return { x: a.x, y: a.y, depth: a.depth };
-    const t = this.time - a.born;
+    const t = at - a.born;
     return {
       x: along(a.path, t, (k) => k.x, a.x),
       y: along(a.path, t, (k) => k.y, a.y),
@@ -473,6 +480,12 @@ export class Game {
       else if (this.time < a.shootable && anims.spawn) [animation, start] = [anims.spawn, a.born];
       else if (this.time - a.hitAt < HIT_SHOW && anims.hit) [animation, start] = [anims.hit, a.hitAt];
       else if (anims.attack && a.nextAttack - this.time < ATTACK_SHOW) [animation, start] = [anims.attack, a.nextAttack - ATTACK_SHOW];
+      else if (a.path) {
+        // Walking, running or flying along a path: the animation for the way it is going.
+        const q = this.actorPos(a, this.time - MOVE_SAMPLE);
+        const move = moveAnimation(anims as unknown as Record<string, string>, moveDirection(p.x - q.x, p.y - q.y, p.depth - q.depth, MOVE_SAMPLE));
+        if (move) [animation, start] = [move, a.born];
+      }
       const delay = a.def.attack ? a.def.attack.delay * a.delayMult : 0;
       const threat = a.dying === null && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
       const fade = a.dying !== null && !anims.die ? 1 - (this.time - a.dying) / 0.3 : 1;

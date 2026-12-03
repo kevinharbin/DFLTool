@@ -3,7 +3,7 @@
   "id": "grunt-sheet",
   "image": "assets/sheets/grunt.png",
   "grid": {
-    "cols": 5,
+    "cols": 10,
     "rows": 7,
     "frame_w": 256,
     "frame_h": 384
@@ -83,6 +83,62 @@
         34
       ],
       "fps": 10
+    },
+    "walk-left": {
+      "frames": [
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "walk-right": {
+      "frames": [
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "walk-toward": {
+      "frames": [
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "walk-away": {
+      "frames": [
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66
+      ],
+      "fps": 10,
+      "loop": true
     }
   }
 }
