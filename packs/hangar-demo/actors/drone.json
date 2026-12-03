@@ -11,7 +11,11 @@
     "spawn": "spawn",
     "attack": "attack",
     "hit": "hit",
-    "die": "die"
+    "die": "die",
+    "move_left": "fly-left",
+    "move_right": "fly-right",
+    "move_toward": "fly-toward",
+    "move_away": "fly-away"
   },
   "health": 3,
   "points": 150,

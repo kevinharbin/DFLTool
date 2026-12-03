@@ -16,7 +16,11 @@
       "die-back",
       "die-forward",
       "die-crumple"
-    ]
+    ],
+    "move_left": "walk-left",
+    "move_right": "walk-right",
+    "move_toward": "walk-toward",
+    "move_away": "walk-away"
   },
   "health": 2,
   "points": 100,

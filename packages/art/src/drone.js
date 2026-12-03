@@ -229,3 +229,13 @@ export const droneFrames = {
   10: { blade: 15, eye: 0.25, rz: 28, rx: 10, tint: 0.2, sparks: 2, smoke: 1, scorch: true },
   11: { blade: 5, eye: 0.02, rz: 45, rx: 20, y: -0.08, sparks: 1, smoke: 3, scorch: true, broken: true },
 };
+
+// Flying, 4 frames each with the rotors turning: banked into a turn to the screen's left 12-15 and
+// right 16-19, nose dipped toward the camera 20-23, tipped back flying away 24-27.
+const fly = (first, pose) => {
+  for (let i = 0; i < 4; i++) droneFrames[first + i] = { ...pose, blade: i * 40 + 20, y: 0.01 * Math.sin((i / 4) * 2 * Math.PI) };
+};
+fly(12, { rz: 16, ry: -14, rx: 4 });
+fly(16, { rz: -16, ry: 14, rx: 4 });
+fly(20, { rx: 16 });
+fly(24, { rx: -12, ry: 6 });

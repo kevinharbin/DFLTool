@@ -18,6 +18,10 @@ runs in headless Chromium through SwiftShader.
   two-bone solver, standing poses keep the feet on the ground.
 - `src/grunt-anims.js` lists its frames in the sheet's order; falls go toward or away from the camera
   so the body stays in its cell.
+  Walk cycles (8 frames, rifle carried across the chest so it fits the cell side on) face left,
+  right, the camera and away from it.
+- The drone's flying frames bank into turns to the left and right and dip toward or away from the
+  camera.
 - `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
 - Glows are cyan, not red: the laser detector looks for red, so red glows on screen read as strikes.
 

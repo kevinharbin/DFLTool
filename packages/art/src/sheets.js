@@ -45,7 +45,7 @@ function sheet({ cols, rows, w, h, view, build, frames, lightOpts }) {
 }
 
 export const SHEETS = {
-  grunt: () => sheet({ cols: 5, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildGrunt, frames: gruntFrames }),
-  drone: () => sheet({ cols: 4, rows: 3, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
+  grunt: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildGrunt, frames: gruntFrames }),
+  drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
 };

@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, nextNode, RELOAD_SPOT, type Sprite } from '../src/index.ts';
+import { Game, moveAnimation, moveDirection, nextNode, RELOAD_SPOT, type Sprite } from '../src/index.ts';
 
 function loadSample(): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -101,6 +101,31 @@ describe('playing the Hangar level', () => {
     play(g);
     expect(g.phase).toBe('complete');
     expect(g.summary!.kills).toBe(5); // the dock's 4 grunts and 1 drone
+  });
+
+  it('shows the animation for the way an actor moves along its path', () => {
+    const g = new Game(pack, 'level-1');
+    // The first drone flies from x 0.1 to 0.9 between 5 and 11 s.
+    const seen = new Set<string>();
+    for (let f = 0; f < 9 * 60; f++) {
+      g.update(DT);
+      for (const s of g.sprites()) if (s.id === 'drone') seen.add(s.animation);
+    }
+    expect(seen).toContain('fly-right');
+    expect(seen).not.toContain('idle');
+    // Grunts spawned without a path stand still.
+    expect(g.sprites().filter((s) => s.id === 'grunt').every((s) => !s.animation.startsWith('walk'))).toBe(true);
+  });
+
+  it('reads a movement direction, falling back to the plain move animation', () => {
+    expect(moveDirection(-0.1, 0, 0, 1)).toBe('left');
+    expect(moveDirection(0.02, 0.05, -0.3, 1)).toBe('toward');
+    expect(moveDirection(0, -0.05, 0.3, 1)).toBe('away');
+    expect(moveDirection(0.001, 0, 0, 1)).toBeNull();
+    expect(moveAnimation({ move: 'walk', move_left: 'walk-l' }, 'left')).toBe('walk-l');
+    expect(moveAnimation({ move: 'walk' }, 'away')).toBe('walk');
+    expect(moveAnimation({}, 'away')).toBeUndefined();
+    expect(moveAnimation({ move: 'walk' }, null)).toBeUndefined();
   });
 
   it('picks a death animation at random from the list', () => {

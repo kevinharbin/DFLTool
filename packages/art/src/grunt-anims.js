@@ -1,6 +1,7 @@
 // The grunt's frames, in the sheet's order (grunt-sheet.json): spawn 0-3, idle 4-7, attack 8-11,
-// hit 12-13, die 14-18, die-back 20-24, die-forward 25-29, die-crumple 30-34. Cells 15 to 19 that
-// no animation uses stay empty. Falls go mostly toward or away from the camera, so the body stays
+// hit 12-13, die 14-18, die-back 20-24, die-forward 25-29, die-crumple 30-34, then the walk cycles
+// of 8 frames each: walk-left 35-42, walk-right 43-50, walk-toward 51-58, walk-away 59-66. Cells
+// that no animation uses stay empty. Falls go mostly toward or away from the camera, so the body stays
 // inside its cell when it lands.
 
 /** Deep merge of pose objects; later ones win. */
@@ -102,3 +103,38 @@ export const gruntFrames = {
   33: merge(ready, { root: { rz: 18, ry: -40 }, spine: { rx: 30 }, chest: { rx: 45 }, head: { rx: 45 }, legs: { L: { rx: -3, knee: 92 }, R: { rx: 3, knee: 92 } }, arms: { L: { rx: 10, rz: 5, elbow: 10 }, R: { rx: 5, rz: 5, elbow: 15 } }, rifle: onFloor(-0.25, 0.4, -60) }),
   34: merge(ready, { root: { rz: 70, ry: -70, y: 0.08 }, spine: { rx: 25 }, chest: { rx: 30 }, head: { rx: 30, rz: -20 }, legs: { L: { rx: -40, knee: 95 }, R: { rx: -30, knee: 90 } }, hipsAt: [0, 0.5, 0], arms: { L: { rx: -30, rz: 10, elbow: 40 }, R: { rx: 20, rz: 30, elbow: 20 } }, rifle: onFloor(-0.25, 0.4, -60) }),
 };
+
+// Walking: rifle carried across the chest so it stays inside the cell when seen side on.
+const carry = merge(ready, {
+  root: { ry: 0 },
+  spine: { rx: 6 },
+  chest: { rx: 3, ry: 0 },
+  head: { rx: -2, ry: 0 },
+  rifle: { pos: [0.02, 0.02, 0.24], rx: 30, ry: -62, rz: 0 },
+});
+
+/** One frame of the walk cycle, phase k from 0 to 1, body turned ry degrees from facing the camera. */
+function walk(ry, k) {
+  const a = 2 * Math.PI * k, s = Math.sin(a), c = Math.cos(a);
+  const swing = 24;
+  // A leg bends most at the middle of its swing forward and stays nearly straight while it carries the body.
+  return merge(carry, {
+    root: { ry },
+    spine: { rx: 6, ry: -4 * s },
+    chest: { rx: 3, ry: 5 * s },
+    head: { rx: -2, ry: -3 * s },
+    legs: {
+      L: { rx: -swing * s, rz: 2, knee: 6 + 48 * Math.max(0, c) ** 2 },
+      R: { rx: swing * s, rz: -2, knee: 6 + 48 * Math.max(0, -c) ** 2 },
+    },
+    rifle: { pos: [0.02, 0.02 + 0.006 * Math.abs(s), 0.24], rx: 30 + 2 * s, ry: -62, rz: 0 },
+  });
+}
+
+const WALKS = [
+  [35, -90], // walk-left: turned to the screen's left
+  [43, 90], // walk-right
+  [51, 0], // walk-toward: facing the camera
+  [59, 180], // walk-away: back to the camera
+];
+for (const [first, ry] of WALKS) for (let i = 0; i < 8; i++) gruntFrames[first + i] = walk(ry, i / 8);
