@@ -3,7 +3,7 @@
  * tracker, and the screen mapping from the corners. Each strike comes out once, on its first lit
  * frame, in picture shares of the whole display (0 to 1 across and down), before the zero.
  */
-import { applyHomography, cameraToScreen, findScreenQuad, StrikeTracker, type CornerResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
+import { applyHomography, cameraToScreen, captureCorners, StrikeTracker, type CornerResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
 
 export interface LaserSettings {
   deviceId: string;
@@ -175,18 +175,12 @@ export class LaserInput {
   }
 
   /**
-   * Find the picture's corners: the caller shows the whole display black, then light gray, calling
-   * show('dark') and show('light'); the camera frames of each are compared (findScreenQuad).
+   * Find the picture's corners: the caller shows the whole display black or light gray when called
+   * with show('dark') or show('light'), flashing between the two (captureCorners).
    */
   async findCorners(show: (phase: 'dark' | 'light') => void): Promise<CornerResult> {
     if (!this.worker) throw new Error('Start the camera first.');
-    show('dark');
-    await sleep(3500); // long enough for the browser's full-screen message to clear
-    const dark = await this.grab(4);
-    show('light');
-    await sleep(1200);
-    const light = await this.grab(4);
-    const r = findScreenQuad(dark.luma, light.luma, dark.w, dark.h);
+    const r = await captureCorners({ show, wait: sleep, grab: (n) => this.grab(n) });
     if (r.ok) this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
     this.resetBackground();
     return r;
@@ -270,7 +264,7 @@ function loadQuad(): Quad {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function hint(e: DOMException): string {
   switch (e.name) {

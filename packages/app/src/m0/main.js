@@ -1,4 +1,4 @@
-import { StrikeTracker, applyHomography, cameraToScreen, findScreenQuad, scoreSuite } from '@dfl/detector';
+import { StrikeTracker, applyHomography, cameraToScreen, captureCorners, scoreSuite } from '@dfl/detector';
 import { SUITES, drawBackground, drawScreen, makeGame, rng } from './suite.ts';
 
 const $=id=>document.getElementById(id);
@@ -213,9 +213,8 @@ return'<tr><td>'+(i+1)+'</td><td>'+R.suite+'</td><td>'+esc(R.clip)+'</td><td>'+R
 SUITES.forEach(S=>{$('suite'+S.id).onclick=()=>runSuite(S)});
 setInterval(suiteButtons,500);renderSuites();
 
-// Find corners: show the screen dark, then light gray, average a few camera frames of each, and fit the
-// picture's outline in the difference (findScreenQuad). The dark phase is long enough for the browser's
-// full-screen message to clear, since anything on screen in both phases leaves a hole in the outline.
+// Find corners: flash the screen dark and light gray, faster than the camera's auto-exposure can follow,
+// average camera frames of each, and fit the picture's outline in the difference (captureCorners).
 let grabWait=null,calibrating=false,quadBefore=null;
 function grabFrames(n){const w=640,h=Math.round(640*video.videoHeight/video.videoWidth);
 return new Promise((res,rej)=>{grabWait=res;worker.postMessage({type:'grab',n,w,h});setTimeout(()=>{if(grabWait){grabWait=null;rej(new Error('no camera frames'))}},5000)})}
@@ -223,10 +222,8 @@ async function findCorners(){if(!running||calibrating||curRun||suiteRun)return;c
 const st=$('calst');st.textContent='Finding corners: keep the camera still.';$('calundo').hidden=true;
 scr.dataset.mode='cal';scr.style.background='#000';scr.style.display='block';
 try{if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
-await sleep(3500);const dark=await grabFrames(4);
-scr.style.background='#c0c0c0';await sleep(1200);const light=await grabFrames(4);
+const r=await captureCorners({show:p=>{scr.style.background=p=='dark'?'#000':'#c0c0c0'},wait:sleep,grab:grabFrames});
 scr.style.background='';closeScreen();
-const r=findScreenQuad(dark.luma,light.luma,dark.w,dark.h);
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
 st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.');$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}

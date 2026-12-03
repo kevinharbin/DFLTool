@@ -17,8 +17,8 @@ export interface CornerResult {
   coverage?: number;
   /**
    * Typical distance of outline points from the fitted sides, in image pixels: per side, the median
-   * distance of the points the fit kept, scaled to match a standard deviation, so a stretch of edge
-   * hidden by glare or a message does not count against it; averaged over the sides.
+   * distance of its points, scaled to match a standard deviation, so a stretch of edge hidden by
+   * glare or a message does not count against it; averaged over the sides.
    */
   residualPx?: number;
   /** Set when the corners were found but the edges look curved or ragged; check the outline. */
@@ -69,9 +69,36 @@ export function otsu(v: Float32Array): { t: number; low: number; high: number } 
   return { t: t + 0.5, low: an ? a / an : 0, high: bn ? b / bn : 0 };
 }
 
-/** Least squares v = a u + b over points, dropping points far off the line and fitting again. */
+/** Distance from a candidate line, in pixels, within which an outline point agrees with it. */
+const CONSENSUS_PX = 3;
+/** Points tried as line ends when looking for the line most of a side agrees with. */
+const CONSENSUS_SAMPLES = 40;
+
+/**
+ * v = a u + b through the most points: lines through pairs of sampled points are tried, and the one
+ * most points lie close to wins. Glare or a message can hide a third of a side or more, and those
+ * points would pull a plain least squares fit off the edge.
+ */
+function consensus(us: number[], vs: number[]): number[] {
+  const n = us.length, m = Math.min(n, CONSENSUS_SAMPLES), pick = Array.from({ length: m }, (_, k) => Math.floor((k * (n - 1)) / Math.max(1, m - 1)));
+  let best: number[] = [];
+  for (let i = 0; i < m; i++)
+    for (let j = i + 1; j < m; j++) {
+      const p = pick[i]!, q = pick[j]!, du = us[q]! - us[p]!;
+      if (Math.abs(du) < 1e-9) continue;
+      const a = (vs[q]! - vs[p]!) / du, b = vs[p]! - a * us[p]!;
+      const tol = CONSENSUS_PX * Math.sqrt(1 + a * a);
+      const keep: number[] = [];
+      for (let k = 0; k < n; k++) if (Math.abs(vs[k]! - (a * us[k]! + b)) <= tol) keep.push(k);
+      if (keep.length > best.length) best = keep;
+    }
+  return best;
+}
+
+/** Least squares v = a u + b over the points the consensus line keeps, dropping points far off and fitting again. */
 function fitLine(us: number[], vs: number[]): { a: number; b: number; spread: number; n: number } | null {
-  let keep = us.map((_, i) => i);
+  if (us.length < MIN_EDGE_POINTS) return null;
+  let keep = consensus(us, vs);
   let a = 0, b = 0;
   for (let pass = 0; pass < 3; pass++) {
     if (keep.length < MIN_EDGE_POINTS) return null;
@@ -93,8 +120,9 @@ function fitLine(us: number[], vs: number[]): { a: number; b: number; spread: nu
     if (next.length === keep.length) break;
     keep = next;
   }
-  // Robust spread of the kept points: 1.4826 times the median distance, a standard deviation for noise.
-  const d = keep.map((i) => Math.abs(vs[i]! - (a * us[i]! + b))).sort((x, y) => x - y);
+  // Spread of all the side's points: 1.4826 times the median distance, a standard deviation for noise.
+  // The median ignores a hidden stretch shorter than half the side.
+  const d = us.map((u, i) => Math.abs(vs[i]! - (a * u + b))).sort((x, y) => x - y);
   return { a, b, spread: 1.4826 * d[d.length >> 1]!, n: keep.length };
 }
 
@@ -233,4 +261,57 @@ export function findScreenQuad(dark: Float32Array, light: Float32Array, w: numbe
     return { ok: false, reason: 'Part of the picture did not change between dark and light, probably a message or window over it. Wait for it to go and try again.', coverage, residualPx };
   }
   return warning ? { ok: true, quad, coverage, residualPx, warning } : { ok: true, quad, coverage, residualPx };
+}
+
+/** What captureCorners needs from the page: show a phase on the whole display, wait, average camera frames. */
+export interface CornerIO {
+  show(phase: 'dark' | 'light'): void;
+  wait(ms: number): Promise<void>;
+  /** Average of n camera frames as luminance. */
+  grab(n: number): Promise<{ w: number; h: number; luma: Float32Array }>;
+}
+
+/** Each dark and light phase while finding corners, ms: longer than camera latency, shorter than auto-exposure. */
+export const FLASH_MS = 400;
+/** Dark and light pairs averaged. */
+export const FLASH_PAIRS = 4;
+/** Flashing before the first grab, ms: lets the browser's full-screen message clear and the exposure settle. */
+export const FLASH_SETTLE_MS = 3200;
+
+/**
+ * Show the screen dark and light in quick turns and compare camera frames of the two. A long dark
+ * phase does not work with cameras that set their exposure automatically: in a second or two the
+ * camera brightens the black screen to gray and any glare on it to white, and the picture's edges
+ * fade out of the difference. Flashing faster than the exposure can follow keeps it steady.
+ */
+export async function captureCorners(io: CornerIO): Promise<CornerResult> {
+  for (let t = 0; t < FLASH_SETTLE_MS; t += 2 * FLASH_MS) {
+    io.show('dark');
+    await io.wait(FLASH_MS);
+    io.show('light');
+    await io.wait(FLASH_MS);
+  }
+  let dark: Float32Array | null = null, light: Float32Array | null = null, w = 0, h = 0;
+  const add = (to: Float32Array | null, f: { luma: Float32Array }) => {
+    if (!to) return Float32Array.from(f.luma);
+    for (let i = 0; i < to.length; i++) to[i]! += f.luma[i]!;
+    return to;
+  };
+  for (let k = 0; k < FLASH_PAIRS; k++) {
+    io.show('dark');
+    await io.wait(FLASH_MS);
+    const d = await io.grab(2);
+    io.show('light');
+    await io.wait(FLASH_MS);
+    const l = await io.grab(2);
+    dark = add(dark, d);
+    light = add(light, l);
+    w = d.w;
+    h = d.h;
+  }
+  for (let i = 0; i < dark!.length; i++) {
+    dark![i]! /= FLASH_PAIRS;
+    light![i]! /= FLASH_PAIRS;
+  }
+  return findScreenQuad(dark!, light!, w, h);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findScreenQuad, insideQuad, type Quad } from '../src/index.ts';
+import { captureCorners, findScreenQuad, insideQuad, type Quad } from '../src/index.ts';
 
 const W = 640, H = 360;
 
@@ -115,7 +115,7 @@ describe('findScreenQuad', () => {
     expect(r.ok).toBe(true);
     expect(r.residualPx!).toBeGreaterThan(2.5);
     expect(r.warning).toMatch(/curved or ragged/);
-    expect(pxErr(r.quad!, tilted)).toBeLessThan(3);
+    expect(pxErr(r.quad!, tilted)).toBeLessThan(4);
     const straight = scene(tilted);
     expect(findScreenQuad(straight.dark, straight.light, W, H).warning).toBeUndefined();
   });
@@ -125,6 +125,40 @@ describe('findScreenQuad', () => {
     const r = findScreenQuad(dark, light, W, H);
     expect(r.ok).toBe(false);
     expect(r.reason).toMatch(/too ragged .* px off a straight line/);
+  });
+
+  it('captureCorners copes with a camera that sets its own exposure, and glare on the screen', async () => {
+    // A webcam whose exposure follows the scene's mean brightness over about a second, facing a screen
+    // with a ceiling light's reflection on its top-left. Shown dark for seconds, it brightens until the
+    // glare saturates; flashing dark and light keeps the exposure steady.
+    const cover = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) cover[y * W + x] = insideQuad(tilted, (x + 0.5) / W, (y + 0.5) / H) ? 1 : 0;
+    const r = noise(3);
+    let phase: 'dark' | 'light' = 'dark', gain = 1;
+    const radiance = (i: number) => {
+      const x = i % W, y = (i / W) | 0, glare = Math.max(0, 90 - Math.hypot(x - 150, y - 40)) * 1.2;
+      const room = 70 + 50 * (y < 30 ? 1 : 0);
+      return cover[i]! ? (phase === 'dark' ? 4 : 150) + glare : room;
+    };
+    const io = {
+      show: (p: 'dark' | 'light') => (phase = p),
+      wait: async (ms: number) => {
+        let mean = 0;
+        for (let i = 0; i < W * H; i += 7) mean += radiance(i);
+        mean /= Math.ceil((W * H) / 7);
+        const target = 110 / mean;
+        gain += (target - gain) * (1 - Math.exp(-ms / 900));
+      },
+      grab: async () => {
+        const luma = new Float32Array(W * H);
+        for (let i = 0; i < W * H; i++) luma[i] = Math.min(255, gain * radiance(i) + 2 * r());
+        return { w: W, h: H, luma };
+      },
+    };
+    const res = await captureCorners(io);
+    expect(res.ok).toBe(true);
+    expect(pxErr(res.quad!, tilted)).toBeLessThan(1.5);
+
   });
 
   it('says so when the screen did not change', () => {
