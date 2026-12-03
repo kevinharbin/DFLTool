@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laser detection test (M0)</title>
 <style>
-:root{--bg:#12161a;--panel:#1b2127;--line:#323c46;--text:#dfe4e8;--mute:#9aa6b0;--acc:#7fc4cf;--warn:#e3b66b}
+/* Light on purpose: on the TV the page must stand out from the black bezel so the corners are easy to set. */
+:root{--bg:#e8ecf0;--panel:#ffffff;--line:#c2ccd5;--text:#17202a;--mute:#536170;--acc:#1d7685;--warn:#8a5300;--field:#f3f6f8}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{padding:14px 16px 4px}
@@ -25,9 +26,9 @@ label select{width:100%}
 label.chk{flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-height:44px}
 label.chk input{width:20px;height:20px;min-height:0}
 input[type=range]{width:100%;min-height:32px}
-select,button,input[type=text],input[type=number]{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:#26303a;color:var(--text);padding:0 12px}
+select,button,input[type=text],input[type=number]{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--field);color:var(--text);padding:0 12px}
 td input[type=number]{min-height:32px;width:80px;padding:0 6px}
-button.p{background:var(--acc);border-color:var(--acc);color:#0b1114;font-weight:650}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:650}
 button:disabled{opacity:.5}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-variant-numeric:tabular-nums}
@@ -43,14 +44,16 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 #scr i{position:absolute;width:18px;height:18px;margin:-9px;border-radius:50%;background:#b8b8b8;display:none}
 #scr[data-mode=target] i{display:block}
 #scr[data-mode=gray]{background:#808080}
-#scr[data-mode=game] canvas{display:block}
+#scr[data-mode=game] canvas,#scr[data-mode=suite] canvas{display:block}
+#scr[data-mode=suite] p{display:none}
+#suitest{font-size:13px;color:var(--warn)}
 #scr p{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#555;margin:0;font-size:13px}
 </style>
 </head>
 <body>
 <header>
 <h1>Laser detection test (M0)</h1>
-<p class="safe">Dry-fire safety: firearm unloaded, no live ammunition in the room, laser trainer only. Dim the room.</p>
+<p class="safe">Dry-fire safety: firearm unloaded, no live ammunition in the room, laser trainer only.</p>
 <p class="warn" id="sec" hidden>Camera access needs HTTPS or localhost. Serve this file from GitHub Pages or a local server.</p>
 </header>
 <main>
@@ -74,11 +77,21 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <label>Exposure value <input type="range" id="es"></label>
 <div class="kv"><span>Value</span><span id="ev">-</span></div></section>
 <section><h2>Detector</h2>
-<div class="row"><label>Threshold <span id="tv">50</span><input type="range" id="thr" min="10" max="150" value="50"></label><label>Debounce ms <span id="dv">80</span><input type="range" id="deb" min="0" max="300" value="80"></label></div>
-<div class="row"><label>Min area <span id="av">3</span><input type="range" id="mina" min="1" max="60" value="3"></label><label>Max area <span id="bv">800</span><input type="range" id="maxa" min="20" max="3000" value="800"></label></div>
+<div class="row"><label>Signal<select id="sig"><option value="red" selected>Red rise (red lasers)</option><option value="green">Green rise (green lasers)</option><option value="luma">Brightness rise</option></select></label></div>
+<div class="row"><label>Threshold <span id="tv">18</span><input type="range" id="thr" min="5" max="150" value="18"></label><label>Debounce ms <span id="dv">80</span><input type="range" id="deb" min="0" max="300" value="80"></label></div>
+<div class="row"><label>Min area <span id="av">1</span><input type="range" id="mina" min="1" max="60" value="1"></label><label>Max area <span id="bv">15</span><input type="range" id="maxa" min="5" max="3000" value="15"></label></div>
 <div class="row"><label>Color<select id="col"><option value="any">Any</option><option value="red">Red</option><option value="green">Green</option></select></label><button id="rb">Reset background</button><button id="tgb">Target screen</button></div>
 <div class="row"><label class="chk"><input type="checkbox" id="dbg">Show bright pixels on the preview</label></div>
-<p class="safe">Areas are in detector pixels, so they grow with the detector width.</p></section>
+<p class="safe">Red rise counts a pixel when its red channel rises by the threshold more than its green channel does, so white or gray content appearing on the screen cancels out. On the Pixel clip of 2026-12-03 the Blackbeard spot lifted red by about 40 but brightness by only about 25. Areas are in detector pixels and grow with the detector width: about min 1, max 15 at 640 px; min 2, max 60 at 1280 px.</p></section>
+<section><h2>Test suites</h2>
+<p class="safe">Records a clip while a series of full-screen screens with three targets each runs. Hit each target once. A countdown first lets the browser's full-screen and download messages clear. The clip downloads at the end; then press Export JSON, which holds the screen timing that <code>pnpm replay</code> needs to score the clip.</p>
+<div class="row"><button id="suiteA" disabled>Record suite A: screen content</button><button id="suiteB" disabled>Record suite B: camera exposure</button></div>
+<p class="safe">A: 10 screens of gray, black, white, small dots, dark red, edges, a busy pattern, the moving game scene, half white and half black, and a night scene. B: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms; exposure goes back to automatic at the end.</p>
+<p class="warn" id="suiteB-note" hidden>Suite B needs manual exposure, which this camera does not offer.</p>
+<div class="row"><label>Seconds per screen<input type="number" id="ssec" min="1" max="10" value="2"></label><label>Countdown (s)<input type="number" id="scnt" min="0" max="30" value="8"></label></div>
+<div class="row"><span id="suitest"></span></div>
+<div class="scroll"><table><thead><tr><th>#</th><th>Suite</th><th>Clip</th><th>Screens</th><th>Live: targets found</th><th>Live: extra strikes</th></tr></thead><tbody id="suites"></tbody></table></div>
+<p class="safe">The live columns score this page's own detector. Replay the clip to score other settings.</p></section>
 <section><h2>Test run</h2>
 <div class="row"><label>Test<select id="exn"><option value="E2">E2 Pulse capture</option><option value="E3">E3 Detection rate</option><option value="E4">E4 Fast strings</option><option value="E5">E5 Position repeatability</option><option value="E6">E6 False positives</option><option value="E8">E8 Sustained load</option><option value="E9">E9 Webcam path</option><option value="E10">E10 Screen surface</option><option value="other">Other</option></select></label><label>Screen during the run<select id="scrm"><option value="none">Keep this page</option><option value="target">Target dots</option><option value="gray">Mid gray</option><option value="game">Game-like content</option></select></label><label>Stop after (s, 0 = manual)<input type="number" id="dur" min="0" max="7200" value="0"></label></div>
 <div class="row"><label>Label (laser, distance, fps, exposure)<input type="text" id="lab" placeholder="Blackbeard, 10 ft, 60 fps, exposure 5 ms"></label></div>

@@ -30,6 +30,8 @@ export interface TrackerUpdate {
 /** Frame interval assumed before enough frames have been seen. */
 const DEFAULT_INTERVAL_MS = 1000 / 30;
 const INTERVAL_WINDOW = 240;
+/** A spot farther than this (normalized camera units) from the current pulse starts a new pulse. */
+export const SAME_PULSE_DISTANCE = 0.04;
 
 export class StrikeTracker {
   debounceMs: number;
@@ -42,6 +44,8 @@ export class StrikeTracker {
   private litLast = 0;
   private current: Strike | null = null;
   private lastStrikeTs = -Infinity;
+  private litX = 0;
+  private litY = 0;
 
   constructor(opts: { debounceMs?: number } = {}) {
     this.debounceMs = opts.debounceMs ?? 80;
@@ -63,6 +67,10 @@ export class StrikeTracker {
     }
     this.prevTs = ts;
     const out: TrackerUpdate = { started: null, ended: null };
+    if (spot && this.lit && Math.hypot(spot.x - this.litX, spot.y - this.litY) > SAME_PULSE_DISTANCE) {
+      // A spot somewhere else: the earlier pulse is over (a stuck spot must not swallow a new strike).
+      out.ended = this.endPulse();
+    }
     if (spot) {
       if (!this.lit) {
         this.lit = true;
@@ -89,15 +97,22 @@ export class StrikeTracker {
         this.litFrames++;
         this.litLast = ts;
       }
+      this.litX = spot.x;
+      this.litY = spot.y;
     } else if (this.lit) {
-      this.lit = false;
-      if (this.current) {
-        this.current.pulseFrames = this.litFrames;
-        this.current.pulseMs = Math.round(this.litLast - this.litStart + this.frameIntervalMs());
-        out.ended = this.current;
-        this.current = null;
-      }
+      out.ended = this.endPulse();
     }
     return out;
+  }
+
+  private endPulse(): Strike | null {
+    this.lit = false;
+    const k = this.current;
+    if (k) {
+      k.pulseFrames = this.litFrames;
+      k.pulseMs = Math.round(this.litLast - this.litStart + this.frameIntervalMs());
+      this.current = null;
+    }
+    return k;
   }
 }
