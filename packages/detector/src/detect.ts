@@ -80,19 +80,41 @@ export interface FrameResult {
 }
 
 const luma = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 * b;
+/** The background is kept in 16-bit integers at 1/16 of a level, and updated with rates in 1/256. */
+const FIX = 16, INV_FIX = 1 / FIX;
+const RATE = Math.round(BG_RATE * 256), RATE_LIT = Math.max(1, Math.round(BG_RATE_LIT * 256));
+
+/** Pixels outside the screen quad are not examined; this margin keeps spots on the edge whole. */
+export const QUAD_MARGIN_PX = 2;
+
+/** Pixel rectangle of the frame the detector reads: the bounding box of the screen quad. */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export class SpotDetector {
   readonly width: number;
   readonly height: number;
   params: DetectorParams;
   /** Background of the signal channel; for 'red' and 'green', bg2 holds the opposing channel. */
-  private bg: Float32Array | null = null;
-  private bg2: Float32Array | null = null;
+  private bg: Int16Array | null = null;
+  private bg2: Int16Array | null = null;
   private bgSignal: Signal | null = null;
   private readonly diff: Float32Array;
   private readonly mask: Uint8Array;
   private readonly seen: Uint8Array;
   private readonly litFor: Uint16Array;
+  /** Per row, the first and one-past-last column inside the quad (plus margin). */
+  private readonly spanStart: Int32Array;
+  private readonly spanEnd: Int32Array;
+  private inside = 0;
+  private cand: Int32Array = new Int32Array(0);
+  private aligned: Uint32Array | null = null;
+  /** Bounding box of the spans; callers may pass just this part of the frame. */
+  roi: Rect = { x: 0, y: 0, w: 0, h: 0 };
 
   constructor(width: number, height: number, params: Partial<DetectorParams> = {}) {
     if (!(width > 0 && height > 0)) throw new Error('Detector size must be positive');
@@ -104,11 +126,19 @@ export class SpotDetector {
     this.mask = new Uint8Array(n);
     this.seen = new Uint8Array(n);
     this.litFor = new Uint16Array(n);
+    this.spanStart = new Int32Array(height);
+    this.spanEnd = new Int32Array(height);
+    this.computeSpans();
   }
 
   setParams(p: Partial<DetectorParams>): void {
+    const quadBefore = this.params.quad;
     this.params = { ...this.params, ...p };
     if (this.params.signal !== this.bgSignal) this.reset();
+    if (this.params.quad !== quadBefore && JSON.stringify(this.params.quad) !== JSON.stringify(quadBefore)) {
+      this.computeSpans();
+      this.reset();
+    }
   }
 
   /** Forget the background; the next frame becomes the new background. */
@@ -119,94 +149,190 @@ export class SpotDetector {
     this.litFor.fill(0);
   }
 
-  /** Process one RGBA frame of exactly width x height pixels. */
+  /** Rows of the quad as column spans; the quad is convex, so each row is one span. */
+  private computeSpans(): void {
+    const { width: W, height: H, spanStart, spanEnd } = this;
+    const q = this.params.quad;
+    let area2 = 0;
+    for (let i = 0; i < 4; i++) {
+      const a = q[i]!, b = q[(i + 1) % 4]!;
+      area2 += a[0] * b[1] - b[0] * a[1];
+    }
+    const sgn = Math.sign(area2);
+    let inside = 0, x0 = W, x1 = 0, y0 = H, y1 = 0;
+    for (let y = 0; y < H; y++) {
+      const v = (y + 0.5) / H;
+      let lo = -Infinity, hi = Infinity;
+      if (!sgn) lo = Infinity; // degenerate quad: nothing is inside
+      for (let i = 0; i < 4 && lo <= hi; i++) {
+        const a = q[i]!, b = q[(i + 1) % 4]!;
+        // Inside means sgn * ((bx-ax)(v-ay) - (by-ay)(u-ax)) >= 0, linear in u: A + B u >= 0.
+        const B = -sgn * (b[1] - a[1]);
+        const A = sgn * ((b[0] - a[0]) * (v - a[1]) + (b[1] - a[1]) * a[0]);
+        if (B === 0) {
+          if (A < 0) lo = Infinity;
+        } else if (B > 0) lo = Math.max(lo, -A / B);
+        else hi = Math.min(hi, -A / B);
+      }
+      let s = 0, e = 0;
+      if (lo <= hi) {
+        s = Math.max(0, Math.ceil(lo * W - 0.5) - QUAD_MARGIN_PX);
+        e = Math.min(W, Math.floor(hi * W - 0.5) + 1 + QUAD_MARGIN_PX);
+        if (e < s) e = s;
+      }
+      spanStart[y] = s;
+      spanEnd[y] = e;
+      if (e > s) {
+        inside += e - s;
+        if (s < x0) x0 = s;
+        if (e > x1) x1 = e;
+        if (y < y0) y0 = y;
+        y1 = y + 1;
+      }
+    }
+    // Widen the margin rows: a spot on the top or bottom edge needs rows above and below too.
+    for (let m = 0; m < QUAD_MARGIN_PX; m++) {
+      if (y0 > 0) { y0--; spanStart[y0] = spanStart[y0 + 1]!; spanEnd[y0] = spanEnd[y0 + 1]!; inside += spanEnd[y0]! - spanStart[y0]!; }
+      if (y1 < H && y1 > 0) { spanStart[y1] = spanStart[y1 - 1]!; spanEnd[y1] = spanEnd[y1 - 1]!; inside += spanEnd[y1]! - spanStart[y1]!; y1++; }
+    }
+    this.inside = inside;
+    // Even edges: video frames copy most simply on even pixel boundaries (4:2:0 chroma).
+    x0 -= x0 % 2;
+    y0 -= y0 % 2;
+    x1 = Math.min(W, x1 + ((x1 - x0) % 2));
+    y1 = Math.min(H, y1 + ((y1 - y0) % 2));
+    this.roi = inside ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: 0, h: 0 };
+    this.cand = new Int32Array(Math.floor(inside * FLASH_FRACTION) + 1);
+  }
+
+  /** The frame as 32-bit pixels, and where pixel (x, y) is in it: the whole frame, or just the roi. */
+  private view(rgba: Uint8ClampedArray | Uint8Array): { px: Uint32Array; ox: number; oy: number; stride: number } {
+    const { width: W, height: H, roi } = this;
+    let ox: number, oy: number, stride: number;
+    if (rgba.length >= W * H * 4) [ox, oy, stride] = [0, 0, W];
+    else if (rgba.length === roi.w * roi.h * 4) [ox, oy, stride] = [roi.x, roi.y, roi.w];
+    else throw new Error(`Frame is ${rgba.length} bytes, expected ${W * H * 4} (whole frame) or ${roi.w * roi.h * 4} (roi)`);
+    const len = stride === W ? W * H : roi.w * roi.h;
+    let px: Uint32Array;
+    if (rgba.byteOffset % 4 === 0) px = new Uint32Array(rgba.buffer, rgba.byteOffset, len);
+    else {
+      if (!this.aligned || this.aligned.length < len) this.aligned = new Uint32Array(len);
+      px = this.aligned.subarray(0, len);
+      new Uint8Array(px.buffer, px.byteOffset, len * 4).set(rgba.subarray(0, len * 4));
+    }
+    return { px, ox, oy, stride };
+  }
+
+  /**
+   * Process one RGBA frame: the whole width x height frame, or only its roi rectangle (row by row),
+   * which saves reading back pixels the detector never looks at.
+   */
   process(rgba: Uint8ClampedArray | Uint8Array, opts: { debug?: boolean } = {}): FrameResult {
-    const { width: W, height: H } = this;
-    const n = W * H;
-    if (rgba.length < n * 4) throw new Error(`Frame is ${rgba.length} bytes, expected ${n * 4}`);
+    const { width: W, height: H, spanStart, spanEnd } = this;
     const { threshold: T, minArea, maxArea, color, quad, signal } = this.params;
+    const { px, ox, oy, stride } = this.view(rgba);
+    const y0 = this.roi.y, y1 = this.roi.y + this.roi.h;
     if (!this.bg || !this.bg2 || this.bgSignal !== signal) {
-      const bg = new Float32Array(n), bg2 = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const p = i * 4;
-        if (signal === 'luma') bg[i] = luma(rgba[p]!, rgba[p + 1]!, rgba[p + 2]!);
-        else {
-          bg[i] = signal === 'red' ? rgba[p]! : rgba[p + 1]!;
-          bg2[i] = signal === 'red' ? rgba[p + 1]! : rgba[p]!;
+      const n = W * H;
+      const bg = this.bg && this.bg.length === n ? this.bg : new Int16Array(n);
+      const bg2 = this.bg2 && this.bg2.length === n ? this.bg2 : new Int16Array(n);
+      for (let y = y0; y < y1; y++) {
+        let p = (y - oy) * stride + spanStart[y]! - ox;
+        for (let i = y * W + spanStart[y]!, e = y * W + spanEnd[y]!; i < e; i++, p++) {
+          const v = px[p]!, r = v & 255, g = (v >>> 8) & 255;
+          if (signal === 'luma') bg[i] = Math.round(luma(r, g, (v >>> 16) & 255) * FIX);
+          else {
+            bg[i] = (signal === 'red' ? r : g) * FIX;
+            bg2[i] = (signal === 'red' ? g : r) * FIX;
+          }
         }
       }
       this.bg = bg;
       this.bg2 = bg2;
       this.bgSignal = signal;
+      this.litFor.fill(0);
       return { spot: null, flash: false, litPixels: 0 };
     }
-    const { bg, bg2, diff, mask, seen, litFor } = this;
-    const cand: number[] = [];
+    const { bg, bg2, diff, mask, seen, litFor, cand } = this;
+    const capacity = cand.length, T16 = T * FIX;
+    let nc = 0, flash = false;
+    // One loop per signal keeps the per-pixel work free of branches on the setting.
     if (signal === 'luma') {
-      for (let i = 0; i < n; i++) {
-        const p = i * 4;
-        const d = luma(rgba[p]!, rgba[p + 1]!, rgba[p + 2]!) - bg[i]!;
-        if (d > T) {
-          if (++litFor[i]! > MAX_LIT_FRAMES) {
-            bg[i]! += d;
+      rows: for (let y = y0; y < y1; y++) {
+        let p = (y - oy) * stride + spanStart[y]! - ox;
+        for (let i = y * W + spanStart[y]!, e = y * W + spanEnd[y]!; i < e; i++, p++) {
+          const v = px[p]!;
+          // Luminance times 16 in integers: (77 r + 150 g + 29 b) / 16.
+          const d16 = ((77 * (v & 255) + 150 * ((v >>> 8) & 255) + 29 * ((v >>> 16) & 255)) >> 4) - bg[i]!;
+          if (d16 > T16) {
+            if (++litFor[i]! > MAX_LIT_FRAMES) {
+              bg[i]! += d16;
+              litFor[i] = 0;
+              continue;
+            }
+            if (nc === capacity) { flash = true; break rows; }
+            cand[nc++] = i;
+            diff[i] = d16 * INV_FIX;
+            bg[i]! += (d16 * RATE_LIT) >> 8;
+          } else {
             litFor[i] = 0;
-            continue;
+            bg[i]! += (d16 * RATE) >> 8;
           }
-          cand.push(i);
-          diff[i] = d;
-          bg[i]! += BG_RATE_LIT * d;
-        } else {
-          litFor[i] = 0;
-          bg[i]! += BG_RATE * d;
         }
       }
     } else {
-      const a = signal === 'red' ? 0 : 1, b = 1 - a;
-      for (let i = 0; i < n; i++) {
-        const p = i * 4;
-        const da = rgba[p + a]! - bg[i]!, db = rgba[p + b]! - bg2[i]!;
-        const d = da - (db > 0 ? db : 0);
-        if (d > T) {
-          if (++litFor[i]! > MAX_LIT_FRAMES) {
-            bg[i]! += da;
-            bg2[i]! += db;
+      const shiftA = signal === 'red' ? 0 : 8, shiftB = 8 - shiftA;
+      rows: for (let y = y0; y < y1; y++) {
+        let p = (y - oy) * stride + spanStart[y]! - ox;
+        for (let i = y * W + spanStart[y]!, e = y * W + spanEnd[y]!; i < e; i++, p++) {
+          const v = px[p]!;
+          const da = (((v >>> shiftA) & 255) << 4) - bg[i]!, db = (((v >>> shiftB) & 255) << 4) - bg2[i]!;
+          const d16 = db > 0 ? da - db : da;
+          if (d16 > T16) {
+            if (++litFor[i]! > MAX_LIT_FRAMES) {
+              bg[i]! += da;
+              bg2[i]! += db;
+              litFor[i] = 0;
+              continue;
+            }
+            if (nc === capacity) { flash = true; break rows; }
+            cand[nc++] = i;
+            diff[i] = d16 * INV_FIX;
+            bg[i]! += (da * RATE_LIT) >> 8;
+            bg2[i]! += (db * RATE_LIT) >> 8;
+          } else {
             litFor[i] = 0;
-            continue;
+            bg[i]! += (da * RATE) >> 8;
+            bg2[i]! += (db * RATE) >> 8;
           }
-          cand.push(i);
-          diff[i] = d;
-          bg[i]! += BG_RATE_LIT * da;
-          bg2[i]! += BG_RATE_LIT * db;
-        } else {
-          litFor[i] = 0;
-          bg[i]! += BG_RATE * da;
-          bg2[i]! += BG_RATE * db;
         }
       }
     }
 
     let litSample: Float32Array | undefined;
-    if (opts.debug && cand.length) {
-      const k = Math.max(1, Math.ceil(cand.length / DEBUG_SAMPLE));
-      litSample = new Float32Array(Math.ceil(cand.length / k) * 2);
+    if (opts.debug && nc) {
+      const k = Math.max(1, Math.ceil(nc / DEBUG_SAMPLE));
+      litSample = new Float32Array(Math.ceil(nc / k) * 2);
       let j = 0;
-      for (let q = 0; q < cand.length; q += k) {
+      for (let q = 0; q < nc; q += k) {
         const i = cand[q]!;
         litSample[j++] = ((i % W) + 0.5) / W;
         litSample[j++] = (((i / W) | 0) + 0.5) / H;
       }
     }
     const withSample = (r: FrameResult): FrameResult => (litSample ? { ...r, litSample } : r);
-    if (cand.length > n * FLASH_FRACTION) {
+    if (flash) {
       // The scene changed (a new screen, a page change): take this frame as the new background.
-      this.bg = null;
+      // The scan stopped early, so the lit count is a lower bound.
+      this.bgSignal = null;
       this.process(rgba);
-      return withSample({ spot: null, flash: true, litPixels: cand.length });
+      return withSample({ spot: null, flash: true, litPixels: nc });
     }
-
-    for (const i of cand) mask[i] = 1;
+    const at = (i: number) => px[(((i / W) | 0) - oy) * stride + (i % W) - ox]!;
+    for (let q = 0; q < nc; q++) mask[cand[q]!] = 1;
     let best: Spot | null = null;
-    for (const s of cand) {
+    for (let q = 0; q < nc; q++) {
+      const s = cand[q]!;
       if (seen[s]) continue;
       const stack = [s];
       seen[s] = 1;
@@ -214,8 +340,8 @@ export class SpotDetector {
       let x0 = W, y0 = H, x1 = 0, y1 = 0;
       while (stack.length) {
         const i = stack.pop()!;
-        const x = i % W, y = (i / W) | 0, p = i * 4, d = diff[i]!;
-        const r = rgba[p]!, g = rgba[p + 1]!, b = rgba[p + 2]!;
+        const x = i % W, y = (i / W) | 0, d = diff[i]!, v = at(i);
+        const r = v & 255, g = (v >>> 8) & 255, b = (v >>> 16) & 255;
         area++;
         sw += d;
         sx += d * (x + 0.5);
@@ -253,10 +379,10 @@ export class SpotDetector {
         };
       }
     }
-    for (const i of cand) {
-      mask[i] = 0;
-      seen[i] = 0;
+    for (let q = 0; q < nc; q++) {
+      mask[cand[q]!] = 0;
+      seen[cand[q]!] = 0;
     }
-    return withSample({ spot: best, flash: false, litPixels: cand.length });
+    return withSample({ spot: best, flash: false, litPixels: nc });
   }
 }

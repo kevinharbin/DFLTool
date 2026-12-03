@@ -1,4 +1,4 @@
-import { StrikeTracker, applyHomography, cameraToScreen, scoreSuite } from '@dfl/detector';
+import { StrikeTracker, applyHomography, cameraToScreen, findScreenQuad, scoreSuite } from '@dfl/detector';
 import { SUITES, drawBackground, drawScreen, makeGame, rng } from './suite.ts';
 
 const $=id=>document.getElementById(id);
@@ -6,7 +6,7 @@ const video=$('v'),ov=$('ov'),oc=ov.getContext('2d'),scr=$('scr');
 const DOTS=[[.1,.1],[.5,.1],[.9,.1],[.1,.5],[.5,.5],[.9,.5],[.1,.9],[.5,.9],[.9,.9]];
 let stream=null,track=null,worker=null,running=false,path='-',work=[0,0],inflight=0,drag=-1,ac=null,caps={};
 let tracker=new StrikeTracker(),pending=null,prev=0,flash=0,dropped=0,med=0,rec=null,chunks=[],lastHit=null,hitAt=0,dots=null;
-const strikes=[],runs=[],timeline=[],ints=[],procs=[];let tickInts=[],tickProcs=[],curRun=null,runTimer=null,sessionT0=0;
+const strikes=[],runs=[],timeline=[],ints=[],procs=[],reads=[],dets=[];let tickInts=[],tickProcs=[],tickReads=[],tickDets=[],readPath='',curRun=null,runTimer=null,sessionT0=0;
 let quad=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]];
 const load=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));if(v!=null)f(v)}catch{/* storage unavailable */}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{/* storage unavailable */}};
 load('m0quad',q=>{if(q.length==4)quad=q});load('m0pic',v=>{$('pw').value=v[0];$('ph').value=v[1]});
@@ -23,11 +23,13 @@ function params(){tracker.debounceMs=+$('deb').value;if(worker)worker.postMessag
 // One message per camera frame from the worker. Strike, pulse and debounce logic run here on frame timestamps.
 function onMsg(e){const r=e.data;
 if(r.type=='error'){$('act').textContent+=' | Detector stream stopped: '+r.msg;return}
+if(r.type=='grab'){if(grabWait){const f=grabWait;grabWait=null;f(r)}return}
 if(r.type!='frame'||!running)return;
 if(path.includes('callback'))inflight=Math.max(0,inflight-1);
 const now=r.ts;
 if(prev){const dt=now-prev;if(dt>0){ints.push(dt);tickInts.push(dt);if(ints.length>240)ints.shift();if(ints.length>20&&med&&dt>1.5*med)dropped+=Math.round(dt/med)-1}}
 prev=now;procs.push(r.proc);tickProcs.push(r.proc);if(procs.length>240)procs.shift();
+reads.push(r.read);dets.push(r.det);tickReads.push(r.read);tickDets.push(r.det);if(reads.length>240){reads.shift();dets.shift()}readPath=r.readPath;
 if(r.flash)flash++;dots=r.litSample||null;
 const c=r.spot;if(c){lastHit=c;hitAt=performance.now()}
 const u=tracker.push(now,c);
@@ -71,11 +73,11 @@ const ex=caps.exposureTime;$('expo').hidden=!(ex&&caps.exposureMode&&caps.exposu
 if(ex){const sl=$('es');sl.min=ex.min;sl.max=ex.max;sl.step=ex.step||1;sl.value=s.exposureTime||ex.min;expText()}
 worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module'});worker.onmessage=onMsg;worker.onerror=e=>{$('act').textContent+=' | Detector error: '+e.message};
 worker.postMessage({type:'size',w:work[0],h:work[1]});params();
-running=true;tracker=new StrikeTracker({debounceMs:+$('deb').value});pending=null;prev=0;inflight=0;ints.length=0;procs.length=0;tickInts=[];tickProcs=[];dropped=0;sessionT0=performance.now();
+running=true;tracker=new StrikeTracker({debounceMs:+$('deb').value});pending=null;prev=0;inflight=0;ints.length=0;procs.length=0;reads.length=0;dets.length=0;tickInts=[];tickProcs=[];tickReads=[];tickDets=[];dropped=0;sessionT0=performance.now();
 let ok=false;
 if('MediaStreamTrackProcessor' in window){try{const pr=new MediaStreamTrackProcessor({track});worker.postMessage({type:'stream',readable:pr.readable},[pr.readable]);ok=true;path='Worker, MediaStreamTrackProcessor'}catch{/* fall back below */}}
 if(!ok){path='Worker, video frame callback';pump()}
-$('s0').textContent=path+', '+work[0]+'x'+work[1];$('rec').disabled=false;$('runb').disabled=false}
+$('s0').textContent=path+', '+work[0]+'x'+work[1];$('rec').disabled=false;$('runb').disabled=false;$('cal').disabled=false}
 function stop(){running=false;if(worker){worker.terminate();worker=null}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
 $('go').onclick=start;$('cam').onchange=start;$('mode').onchange=()=>{if(stream)start()};$('wres').onchange=()=>{if(stream)start()};
 const expText=()=>$('ev').textContent=$('es').value+' (raw units; if 100 microsecond units, '+($('es').value/10).toFixed(1)+' ms)';
@@ -136,12 +138,12 @@ $('clr').onclick=()=>{if(curRun)endRun();strikes.length=0;runs.length=0;timeline
 setInterval(()=>{if(ints.length>20)med=median(ints);
 $('s1').textContent=ints.length?(1000/mean(ints)).toFixed(1)+' fps':'-';$('s7').textContent=ints.length>1?sd(ints).toFixed(1)+' ms SD':'-';
 $('s2').textContent=ints.length?Math.max(...ints).toFixed(0)+' ms':'-';$('s8').textContent=dropped;
-$('s3').textContent=procs.length?mean(procs).toFixed(1)+' ms avg, '+Math.max(...procs).toFixed(1)+' max':'-';
+$('s3').textContent=procs.length?mean(procs).toFixed(1)+' ms avg, '+Math.max(...procs).toFixed(1)+' max (read '+mean(reads).toFixed(1)+' by '+readPath+', detect '+mean(dets).toFixed(1)+')':'-';
 $('s4').textContent=strikes.length;$('s5').textContent=flash;const l=strikes[strikes.length-1];$('s6').textContent=l&&l.pulseFrames?l.pulseFrames+' frames, about '+l.pulseMs+' ms':'-';
 $('s9').textContent=running?Math.round((performance.now()-sessionT0)/1000)+' s':'-';
 if(curRun)$('runst').textContent='Run '+curRun.id+': '+Math.round((performance.now()-curRun.start)/1000)+' s, '+strikes.filter(s=>s.run==curRun.id).length+' strikes';
 $('log').innerHTML=strikes.slice(-8).reverse().map(s=>'<tr><td>'+s.n+'</td><td>'+(s.run??'')+'</td><td>'+s.screen[0].toFixed(3)+', '+s.screen[1].toFixed(3)+'</td><td>'+s.conf+'</td><td>'+s.area+'</td><td>'+s.peak+'</td><td>'+s.color+'</td><td>'+(s.pulseFrames??'')+'</td><td>'+(s.pulseMs??'')+'</td></tr>').join('')},250);
-setInterval(()=>{if(!running)return;timeline.push({t:Math.round((performance.now()-sessionT0)/1000),run:curRun?curRun.id:null,fps:tickInts.length?+(1000/mean(tickInts)).toFixed(1):0,jitterMs:+sd(tickInts).toFixed(2),procMs:+mean(tickProcs).toFixed(2),procMaxMs:tickProcs.length?+Math.max(...tickProcs).toFixed(2):0,dropped,flash});tickInts=[];tickProcs=[]},1000);
+setInterval(()=>{if(!running)return;timeline.push({t:Math.round((performance.now()-sessionT0)/1000),run:curRun?curRun.id:null,fps:tickInts.length?+(1000/mean(tickInts)).toFixed(1):0,jitterMs:+sd(tickInts).toFixed(2),procMs:+mean(tickProcs).toFixed(2),procMaxMs:tickProcs.length?+Math.max(...tickProcs).toFixed(2):0,readMs:+mean(tickReads).toFixed(2),detMs:+mean(tickDets).toFixed(2),readPath,dropped,flash});tickInts=[];tickProcs=[];tickReads=[];tickDets=[]},1000);
 draw();
 
 // Recorded test suites (suite.ts): record the camera while a fixed series of screens with three
@@ -210,3 +212,25 @@ function renderSuites(){$('suites').innerHTML=suites.map((R,i)=>{const l=R.live;
 return'<tr><td>'+(i+1)+'</td><td>'+R.suite+'</td><td>'+esc(R.clip)+'</td><td>'+R.screens.length+(R.aborted?' (stopped)':'')+'</td><td>'+(l?l.found+' of '+l.targets:'')+'</td><td>'+(l?l.extra:'')+'</td></tr>'}).join('')}
 SUITES.forEach(S=>{$('suite'+S.id).onclick=()=>runSuite(S)});
 setInterval(suiteButtons,500);renderSuites();
+
+// Find corners: show the screen dark, then light gray, average a few camera frames of each, and fit the
+// picture's outline in the difference (findScreenQuad). The dark phase is long enough for the browser's
+// full-screen message to clear, since anything on screen in both phases leaves a hole in the outline.
+let grabWait=null,calibrating=false,quadBefore=null;
+function grabFrames(n){const w=640,h=Math.round(640*video.videoHeight/video.videoWidth);
+return new Promise((res,rej)=>{grabWait=res;worker.postMessage({type:'grab',n,w,h});setTimeout(()=>{if(grabWait){grabWait=null;rej(new Error('no camera frames'))}},5000)})}
+async function findCorners(){if(!running||calibrating||curRun||suiteRun)return;calibrating=true;$('cal').disabled=true;
+const st=$('calst');st.textContent='Finding corners: keep the camera still.';$('calundo').hidden=true;
+scr.dataset.mode='cal';scr.style.background='#000';scr.style.display='block';
+try{if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
+await sleep(3500);const dark=await grabFrames(4);
+scr.style.background='#c0c0c0';await sleep(1200);const light=await grabFrames(4);
+scr.style.background='';closeScreen();
+const r=findScreenQuad(dark.luma,light.luma,dark.w,dark.h);
+if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
+st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.';$('calundo').hidden=false}
+else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
+catch(e){st.textContent='Corners not found: '+e.message}
+finally{scr.style.background='';closeScreen();calibrating=false;$('cal').disabled=!running}}
+$('cal').onclick=findCorners;
+$('calundo').onclick=()=>{if(!quadBefore)return;quad=quadBefore;quadBefore=null;keep('m0quad',quad);remap();params();draw();$('calundo').hidden=true;$('calst').textContent='Corners put back.'};
