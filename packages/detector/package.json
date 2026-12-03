@@ -1,0 +1,13 @@
+{
+  "name": "@dfl/detector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Laser spot detection, strike tracking and screen mapping (spec sections 7.1 and 8).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "replay": "tsx bin/replay.ts"
+  }
+}
