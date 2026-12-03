@@ -74,6 +74,8 @@ interface ActorInst {
   impact?: { damage: number; speed: number; chance: number };
   damageMult: number;
   delayMult: number;
+  /** Difficulty and the actor's own override, on its attack's accuracy. */
+  accuracyMult: number;
   /** The animation chosen for each state (a state may list several to pick from). */
   anims: Anims;
 }
@@ -99,6 +101,9 @@ interface PickupInst {
   y: number;
   depth: number;
   until: number;
+  /** This one's settings from its event: grenades given or weapon rounds, and weapon seconds. */
+  count?: number | undefined;
+  seconds?: number | undefined;
 }
 
 type TriggerEvent = Extract<LevelEvent, { type: 'trigger' }>;
@@ -226,7 +231,7 @@ export class Game {
   grenades = 0;
   grenadeArmed = false;
   /** The weapon from a pickup or the loadout, while it lasts. */
-  weapon: { def: Weapon; until: number | null; rounds: number | null; free: number } | null = null;
+  weapon: { def: Weapon; until: number | null; seconds: number | null; rounds: number | null; roundsMax: number | null; free: number } | null = null;
 
   private pack: Pack;
   private uid = 0;
@@ -270,7 +275,7 @@ export class Game {
     }
     const lo = level.loadout;
     if (lo?.grenades && pack.weapons?.grenade) this.grenades = Math.min(pack.weapons.grenade.max_carried, lo.grenades);
-    if (lo?.weapon) this.equip(lo.weapon);
+    if (lo?.weapon) this.equip(lo.weapon, lo.weapon_rounds, lo.weapon_time);
     const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
     this.startScene(first);
     this.checkpoint = { scene: first, event: 0, clock: 0, score: 0 };
@@ -460,6 +465,7 @@ export class Game {
           hitsTaken: 0,
           telegraphed: false,
           damageMult: (ov?.damage_mult ?? 1) * this.diff.damage_mult,
+          accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
           delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
           anims,
         };
@@ -490,7 +496,7 @@ export class Game {
       }
       case 'pickup': {
         const def = this.pack.pickups?.pickups.find((p) => p.id === e.pickup);
-        if (def) this.pickups.push({ uid: ++this.uid, id: def.id, x: e.at[0], y: e.at[1], depth: e.depth, until: this.time + (e.lifetime ?? def.lifetime) });
+        if (def) this.pickups.push({ uid: ++this.uid, id: def.id, x: e.at[0], y: e.at[1], depth: e.depth, until: this.time + (e.lifetime ?? def.lifetime), count: e.count, seconds: e.time });
         break;
       }
       case 'checkpoint':
@@ -569,7 +575,9 @@ export class Game {
       if (this.time >= a.nextAttack) {
         a.attacked = true;
         // Not every shot hits: accuracy, less while the shooter is on the move.
-        const chance = atk.accuracy * (this.moving(a) ? atk.moving_accuracy : 1);
+        // Steadier from a crouched stop, worse on the move, scaled by difficulty; never above certain.
+        const stance = this.moving(a) ? atk.moving_accuracy : this.actorPos(a).crouch ? atk.crouch_accuracy : 1;
+        const chance = Math.min(1, atk.accuracy * a.accuracyMult * stance);
         if (atk.type !== 'projectile') {
           if (this.random() < chance) this.hurt(atk.damage * a.damageMult);
           else this.nearMiss(a);
@@ -627,6 +635,7 @@ export class Game {
       impact: { damage, speed, chance },
       damageMult: 1,
       delayMult: 1,
+      accuracyMult: 1,
       anims: this.pickAnims(def),
     });
   }
@@ -879,15 +888,21 @@ export class Game {
     if (any) this.combo++;
   }
 
-  /** A weapon from the loadout or a pickup; it replaces any weapon in hand. */
-  private equip(id: string) {
+  /**
+   * A weapon from the loadout or a pickup; it replaces any weapon in hand. rounds and seconds, when
+   * given, are this one's limits instead of the weapon's own (0: no limit of that kind).
+   */
+  private equip(id: string, rounds?: number, seconds?: number) {
     const def = this.pack.weapons?.weapons.find((w) => w.id === id);
     if (!def) return;
     if (this.weapon) this.unequip();
+    const r = rounds ?? def.duration_rounds, sec = seconds ?? def.duration_seconds;
     this.weapon = {
       def,
-      until: def.duration_seconds !== undefined ? this.time + def.duration_seconds : null,
-      rounds: def.duration_rounds ?? null,
+      until: sec ? this.time + sec : null,
+      seconds: sec || null,
+      rounds: r || null,
+      roundsMax: r || null,
       free: def.free_rounds,
     };
     this.ammo += def.magazine_bonus;
@@ -936,12 +951,13 @@ export class Game {
     const v = def.value ?? 0;
     if (def.type === 'health') this.health = Math.min(this.rules.player.health, this.health + v);
     if (def.type === 'armor') this.armor = Math.min(this.rules.player.armor_max, this.armor + v);
-    if (def.type === 'weapon' && def.weapon) this.equip(def.weapon);
+    if (def.type === 'weapon' && def.weapon) this.equip(def.weapon, p.count, p.seconds);
     const gren = this.pack.weapons?.grenade;
-    if (def.type === 'grenade' && gren) this.grenades = Math.min(gren.max_carried, this.grenades + Math.max(1, Math.round(v)));
+    const given = p.count ?? Math.max(1, Math.round(v));
+    if (def.type === 'grenade' && gren) this.grenades = Math.min(gren.max_carried, this.grenades + given);
     const pts = Math.round((def.points + (def.type === 'score' ? v : 0)) * this.diff.score_mult);
     this.score += pts;
-    this.outbox.push({ type: 'points', x, y, points: pts, label: def.type === 'health' ? `+${v} health` : def.type === 'weapon' ? (this.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${Math.max(1, Math.round(v))} grenade` : def.type }, { type: 'tone', name: 'collect' });
+    this.outbox.push({ type: 'points', x, y, points: pts, label: def.type === 'health' ? `+${v} health` : def.type === 'weapon' ? (this.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${given} grenade${given === 1 ? '' : 's'}` : def.type }, { type: 'tone', name: 'collect' });
     if (def.collect_sfx) this.outbox.push({ type: 'sound', sfx: def.collect_sfx });
     if (def.effect) this.outbox.push({ type: 'effect', particle: def.effect, x, y });
   }
@@ -1128,7 +1144,7 @@ export class Game {
       grenadeMax: this.pack.weapons?.grenade?.max_carried ?? 0,
       grenadeArmed: this.grenadeArmed,
       /** The weapon in hand: its name and the share of it left (by time or rounds); null for the plain gun. */
-      weapon: w ? { name: w.def.name, left: w.until !== null ? Math.max(0, (w.until - this.time) / w.def.duration_seconds!) : w.rounds !== null ? w.rounds / w.def.duration_rounds! : 1, rounds: w.rounds, free: w.free } : null,
+      weapon: w ? { name: w.def.name, left: Math.min(w.until !== null ? Math.max(0, (w.until - this.time) / w.seconds!) : 1, w.rounds !== null ? w.rounds / w.roundsMax! : 1), rounds: w.rounds, free: w.free } : null,
       /** Match mode: waiting for the beep, and the stage clock since it. */
       standby: this.standby,
       stageTime: this.match?.beeped ? this.time - this.match.beepAt : null,

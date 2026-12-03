@@ -129,11 +129,12 @@ function build(strict: boolean) {
     projectile: obj({ actor: ref, speed: positive }).optional(),
     accuracy: unit.default(1).describe('Chance that an attack (or the projectile it fires) hits the player'),
     moving_accuracy: unit.default(0.5).describe('Accuracy is multiplied by this when the actor shoots while moving along a path'),
+    crouch_accuracy: z.number().min(0).default(1.2).describe('Accuracy is multiplied by this when the actor shoots from a crouched stop (steadier than standing); the chance is capped at 1'),
   }).superRefine((a, ctx) => {
     if (a.type !== 'telegraph' && !a.projectile) ctx.addIssue({ code: 'custom', path: ['projectile'], message: `an attack of type ${a.type} needs a projectile block` });
   });
   const animName = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).describe('An animation name, or a list to pick from at random');
-  const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional() });
+  const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional(), accuracy_mult: positive.optional() });
   const actor = obj({
     ...head,
     kind: z.enum(['enemy', 'friendly', 'boss', 'target', 'projectile']).describe('target: shot for score and never shoots back (paper and steel); every hit scores points times the zone\'s score_mult'),
@@ -221,7 +222,7 @@ function build(strict: boolean) {
   const pickups = obj({ ...head, pickups: z.array(pickup) });
 
   // 6.11.6 rules.json. Every field is optional here; the engine fills the rest from DEFAULT_RULES.
-  const diffPreset = obj({ timer_mult: positive.optional(), damage_mult: positive.optional(), score_mult: positive.optional() });
+  const diffPreset = obj({ timer_mult: positive.optional(), damage_mult: positive.optional(), score_mult: positive.optional(), accuracy_mult: positive.optional().describe('Multiplies enemy accuracy') });
   const rulesBody = {
     player: obj({
       health: z.number().int().positive().optional(),
@@ -277,7 +278,16 @@ function build(strict: boolean) {
   const event = z.discriminatedUnion('type', [
     obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional() }),
     obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
-    obj({ ...t, type: z.literal('pickup'), pickup: ref, at: vec2, depth: depth.default(0.5), lifetime: positive.optional() }),
+    obj({
+      ...t,
+      type: z.literal('pickup'),
+      pickup: ref,
+      at: vec2,
+      depth: depth.default(0.5),
+      lifetime: positive.optional(),
+      count: z.number().int().min(0).optional().describe("This one's count: grenades given (grenade pickups), or rounds the weapon lasts (weapon pickups; 0 for no round limit)"),
+      time: z.number().min(0).optional().describe("This one's timer: seconds the weapon lasts (weapon pickups; 0 for no time limit)"),
+    }),
     obj({ ...t, type: z.literal('checkpoint'), id }),
     obj({
       ...t,
@@ -345,6 +355,8 @@ function build(strict: boolean) {
     loadout: obj({
       weapon: ref.optional().describe('A weapon from weapons.json, active from the start'),
       grenades: count.optional().describe('Grenades carried at the start (up to max_carried)'),
+      weapon_rounds: count.optional().describe("Rounds the starting weapon lasts, instead of the weapon's own; 0 for no round limit"),
+      weapon_time: time.optional().describe("Seconds the starting weapon lasts, instead of the weapon's own; 0 for no time limit"),
     })
       .optional()
       .describe('What the player starts the level with'),

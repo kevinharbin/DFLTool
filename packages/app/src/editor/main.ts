@@ -482,6 +482,24 @@ interface Item {
   draw: () => void;
 }
 
+/** This pickup's own count and timer: grenades it gives, or how long its weapon lasts. */
+function pickupSettings(e: Ev): Node[] {
+  const def = pickupDef(e.pickup as string);
+  const int = (v: number | undefined) => (v === undefined ? undefined : Math.round(v));
+  if (def?.type === 'grenade') {
+    return [field('grenades', num(() => e.count as number | undefined, (v) => put(e, 'count', int(v)), { min: 0, step: 1, optional: true, placeholder: String(Math.max(1, Math.round(def.value ?? 1))) }))];
+  }
+  if (def?.type === 'weapon') {
+    const w = pack?.weapons?.weapons.find((x) => x.id === def.weapon);
+    return [
+      field('lasts (rounds)', num(() => e.count as number | undefined, (v) => put(e, 'count', int(v)), { min: 0, step: 1, optional: true, placeholder: w?.duration_rounds !== undefined ? String(w.duration_rounds) : 'no limit' })),
+      field('lasts (s)', num(() => e.time as number | undefined, (v) => put(e, 'time', v), { min: 0, step: 1, optional: true, placeholder: w?.duration_seconds !== undefined ? String(w.duration_seconds) : 'no limit' })),
+      el('p', { className: 'hint' }, 'Blank: the weapon\'s own. 0: no limit of that kind. It runs out at whichever comes first.'),
+    ];
+  }
+  return [];
+}
+
 function pickupDef(id: string) {
   return pack?.pickups?.pickups.find((p) => p.id === id);
 }
@@ -1317,6 +1335,7 @@ function eventForm(e: Ev): Node[] {
       out.push(field('at (x, y)', ...vec(e)));
       out.push(depthField());
       out.push(field('lifetime (s)', num(() => e.lifetime as number | undefined, (v) => put(e, 'lifetime', v), { min: 0.1, optional: true, placeholder: String(pickupDef(e.pickup as string)?.lifetime ?? 8) })));
+      out.push(...pickupSettings(e));
       break;
     case 'checkpoint':
       out.push(field('id', txt(() => e.id as string, (v) => (e.id = v ?? ''))));
@@ -1479,7 +1498,12 @@ function sceneForm(): Node[] {
       put(l, 'loadout', Object.keys(o).length ? o : undefined);
     };
     out.push(el('h3', {}, 'Starts with'));
-    if (I.weapons.length) out.push(field('weapon', pick(I.weapons, () => lo().weapon as string | undefined, (v) => setLo('weapon', v), { optional: true })));
+    if (I.weapons.length) out.push(field('weapon', pick(I.weapons, () => lo().weapon as string | undefined, (v) => { setLo('weapon', v); if (!v) { setLo('weapon_rounds', undefined); setLo('weapon_time', undefined); } }, { optional: true })));
+    if (lo().weapon) {
+      const w = pack?.weapons?.weapons.find((x) => x.id === lo().weapon);
+      out.push(field('weapon lasts (rounds)', num(() => lo().weapon_rounds as number | undefined, (v) => setLo('weapon_rounds', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: w?.duration_rounds !== undefined ? String(w.duration_rounds) : 'no limit' })));
+      out.push(field('weapon lasts (s)', num(() => lo().weapon_time as number | undefined, (v) => setLo('weapon_time', v), { min: 0, step: 1, optional: true, placeholder: w?.duration_seconds !== undefined ? String(w.duration_seconds) : 'no limit' })));
+    }
     if (I.grenades) out.push(field('grenades', num(() => lo().grenades as number | undefined, (v) => setLo('grenades', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: '0' })));
   }
   return out;

@@ -513,6 +513,12 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "crouch_accuracy": {
+          "default": 1.2,
+          "description": "Accuracy is multiplied by this when the actor shoots from a crouched stop (steadier than standing); the chance is capped at 1",
+          "type": "number",
+          "minimum": 0
         }
       },
       "required": [
@@ -592,6 +598,10 @@
             "damage_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -610,6 +620,10 @@
             "damage_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -626,6 +640,10 @@
               "exclusiveMinimum": 0
             },
             "damage_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
               "type": "number",
               "exclusiveMinimum": 0
             }

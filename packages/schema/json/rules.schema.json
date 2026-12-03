@@ -165,6 +165,11 @@
             "score_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
+              "description": "Multiplies enemy accuracy",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -183,6 +188,11 @@
             "score_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
+              "description": "Multiplies enemy accuracy",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -199,6 +209,11 @@
               "exclusiveMinimum": 0
             },
             "score_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "accuracy_mult": {
+              "description": "Multiplies enemy accuracy",
               "type": "number",
               "exclusiveMinimum": 0
             }

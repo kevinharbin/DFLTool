@@ -197,6 +197,11 @@
                 "score_mult": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "accuracy_mult": {
+                  "description": "Multiplies enemy accuracy",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 }
               },
               "additionalProperties": false
@@ -215,6 +220,11 @@
                 "score_mult": {
                   "type": "number",
                   "exclusiveMinimum": 0
+                },
+                "accuracy_mult": {
+                  "description": "Multiplies enemy accuracy",
+                  "type": "number",
+                  "exclusiveMinimum": 0
                 }
               },
               "additionalProperties": false
@@ -231,6 +241,11 @@
                   "exclusiveMinimum": 0
                 },
                 "score_mult": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "accuracy_mult": {
+                  "description": "Multiplies enemy accuracy",
                   "type": "number",
                   "exclusiveMinimum": 0
                 }
@@ -312,6 +327,17 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
+        },
+        "weapon_rounds": {
+          "description": "Rounds the starting weapon lasts, instead of the weapon's own; 0 for no round limit",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "weapon_time": {
+          "description": "Seconds the starting weapon lasts, instead of the weapon's own; 0 for no time limit",
+          "type": "number",
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -800,6 +826,17 @@
                     "lifetime": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    },
+                    "count": {
+                      "description": "This one's count: grenades given (grenade pickups), or rounds the weapon lasts (weapon pickups; 0 for no round limit)",
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "time": {
+                      "description": "This one's timer: seconds the weapon lasts (weapon pickups; 0 for no time limit)",
+                      "type": "number",
+                      "minimum": 0
                     }
                   },
                   "required": [
