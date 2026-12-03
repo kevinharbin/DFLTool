@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "id": "stage-2",
+  "name": "Stage 2: From cover",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 15,
+  "rules": {
+    "match": {
+      "style": "time_plus",
+      "start_delay": [
+        1,
+        4
+      ],
+      "miss_penalty": 5,
+      "no_shoot_penalty": 5,
+      "down_seconds": 1
+    }
+  },
+  "scenes": [
+    {
+      "id": "cover",
+      "name": "Behind the drums",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.52,
+          "y": 0.5,
+          "zoom": 1.12
+        }
+      ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "props-sheet",
+            "animation": "drums"
+          },
+          "at": [
+            0.3,
+            0.86
+          ],
+          "depth": 0.3,
+          "height": 0.2
+        },
+        {
+          "sprite": {
+            "sheet": "walls-sheet",
+            "animation": "wall"
+          },
+          "at": [
+            0.78,
+            0.8
+          ],
+          "depth": 0.36,
+          "height": 0.3
+        },
+        {
+          "sprite": {
+            "sheet": "props-sheet",
+            "animation": "fault-line"
+          },
+          "at": [
+            0.52,
+            0.95
+          ],
+          "depth": 0.25,
+          "height": 0.17,
+          "blocks": false
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.32,
+            0.66
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.44,
+            0.65
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "no-shoot-defensive",
+          "at": [
+            0.5,
+            0.69
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.58,
+            0.66
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.66,
+            0.64
+          ],
+          "depth": 0.65
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.2,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.25,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 0.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 1,
+          "type": "end_scene",
+          "goto": "end"
+        }
+      ]
+    }
+  ]
+}

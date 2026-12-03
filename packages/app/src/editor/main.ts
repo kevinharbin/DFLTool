@@ -75,6 +75,8 @@ function ids(): Ids {
     actors: p ? [...p.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id) : [],
     enemies: p ? [...p.actors.values()].filter((a) => a.kind === 'enemy' || a.kind === 'target').map((a) => a.id) : [],
     pickups: p?.pickups?.pickups.map((x) => x.id) ?? [],
+    weapons: p?.weapons?.weapons.map((w) => w.id) ?? [],
+    grenades: !!p?.weapons?.grenade,
     sfx: Object.keys(p?.audio?.sfx ?? {}),
     particles: Object.keys(p?.particles?.presets ?? {}),
     // Projectile sheets last: they are red-hot shots, and red on screen can pass for the laser.
@@ -538,7 +540,7 @@ function items(view: View): Item[] {
       const d = (e.depth as number | undefined) ?? 0.5;
       const life = (e.lifetime as number | undefined) ?? def?.lifetime ?? 8;
       const sh = def?.sprite && pack?.sheets.get(def.sprite.sheet);
-      const box = sh ? spriteBox(view, sh, x, y, d, 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, 0.08);
+      const box = sh ? spriteBox(view, sh, x, y, d, def?.height ?? 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, def?.height ?? 0.08);
       push({ depth: d, box, ev: e, ghost: playhead < e.t || playhead > e.t + life, draw: sprite(box, def?.sprite?.sheet, def?.sprite?.animation ?? '', playhead - e.t, COLORS.pickup!, String(e.pickup)) });
     } else if (e.type === 'choice') {
       const timeout = e.timeout as number | undefined;
@@ -1254,8 +1256,16 @@ function pathTable(e: Ev) {
       'then',
       pick(['stay at the end', 'cycle', 'bounce'], () => (e.loop as string | undefined) ?? 'stay at the end', (v) => put(e, 'loop', v === 'stay at the end' ? undefined : v)),
     ),
-    el('p', { className: 'hint' }, 'Cycle walks back to the first point and goes round again; bounce goes back along the path. An actor whose path has stops shoots only while stopped.'),
+    el('p', { className: 'hint' }, 'Cycle walks back to the first point and goes round again; bounce goes back along the path.'),
+    field('fire while moving', fireMoving(e), el('span', { className: 'hint' }, 'else, with stops, only while stopped')),
+    el('p', { className: 'hint' }, 'Shots on the move land less often (the attack\'s moving_accuracy).'),
   );
+}
+
+function fireMoving(e: Ev) {
+  const c = el('input', { type: 'checkbox', checked: !!e.fire_while_moving });
+  c.onchange = () => edit(() => put(e, 'fire_while_moving', c.checked || undefined));
+  return c;
 }
 
 function barrierForm(b: Barrier): Node[] {
@@ -1459,6 +1469,19 @@ function sceneForm(): Node[] {
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
   out.push(field('par score', num(() => l.par_score as number | undefined, (v) => put(l, 'par_score', v === undefined ? undefined : Math.round(v)), { min: 0, step: 100, optional: true })));
+  // What the player starts with.
+  const I = ids();
+  if (I.weapons.length || I.grenades) {
+    const lo = () => (l.loadout ?? {}) as Record<string, unknown>;
+    const setLo = (k: string, v: unknown) => {
+      const o = { ...lo() };
+      put(o, k, v);
+      put(l, 'loadout', Object.keys(o).length ? o : undefined);
+    };
+    out.push(el('h3', {}, 'Starts with'));
+    if (I.weapons.length) out.push(field('weapon', pick(I.weapons, () => lo().weapon as string | undefined, (v) => setLo('weapon', v), { optional: true })));
+    if (I.grenades) out.push(field('grenades', num(() => lo().grenades as number | undefined, (v) => setLo('grenades', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: '0' })));
+  }
   return out;
 }
 

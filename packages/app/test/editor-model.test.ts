@@ -68,6 +68,8 @@ describe('editor model', () => {
       actors: [...pack.actors.keys()],
       enemies: [...pack.actors.values()].filter((a) => a.kind === 'enemy').map((a) => a.id),
       pickups: pack.pickups?.pickups.map((p) => p.id) ?? [],
+      weapons: pack.weapons?.weapons.map((w) => w.id) ?? [],
+      grenades: !!pack.weapons?.grenade,
       sfx: Object.keys(pack.audio?.sfx ?? {}),
       particles: Object.keys(pack.particles?.presets ?? {}),
       sheets: [...pack.sheets.values()].map((s) => ({ id: s.id, anims: Object.keys(s.animations) })),

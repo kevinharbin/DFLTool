@@ -61,6 +61,12 @@
             ],
             "additionalProperties": false
           },
+          "height": {
+            "default": 0.08,
+            "description": "Size on screen, as a share of the picture height at depth 0.5",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
           "lifetime": {
             "default": 8,
             "type": "number",

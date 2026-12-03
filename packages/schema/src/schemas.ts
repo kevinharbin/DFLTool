@@ -115,6 +115,7 @@ function build(strict: boolean) {
     damage_mult: z.number().min(0).default(1),
     score_mult: z.number().min(0).default(1),
     weak: z.boolean().default(false),
+    points_down: count.optional().describe('Points down for a hit here, for time-plus match scoring (IDPA style: -0, -1, -3)'),
   }).superRefine((zn, ctx) => {
     if (zn.shape === 'polygon' && !zn.points) ctx.addIssue({ code: 'custom', path: ['points'], message: 'a polygon zone needs points' });
     if (zn.shape !== 'polygon' && !zn.box) ctx.addIssue({ code: 'custom', path: ['box'], message: `a ${zn.shape} zone needs box [center x, center y, width, height]` });
@@ -126,6 +127,8 @@ function build(strict: boolean) {
     telegraph_sfx: ref.optional(),
     repeat: positive.optional(),
     projectile: obj({ actor: ref, speed: positive }).optional(),
+    accuracy: unit.default(1).describe('Chance that an attack (or the projectile it fires) hits the player'),
+    moving_accuracy: unit.default(0.5).describe('Accuracy is multiplied by this when the actor shoots while moving along a path'),
   }).superRefine((a, ctx) => {
     if (a.type !== 'telegraph' && !a.projectile) ctx.addIssue({ code: 'custom', path: ['projectile'], message: `an attack of type ${a.type} needs a projectile block` });
   });
@@ -207,6 +210,7 @@ function build(strict: boolean) {
     value: z.number().min(0).optional(),
     weapon: ref.optional(),
     sprite: obj({ sheet: ref, animation: z.string().min(1) }).optional(),
+    height: positive.default(0.08).describe('Size on screen, as a share of the picture height at depth 0.5'),
     lifetime: positive.default(8),
     points: count.default(100),
     collect_sfx: ref.optional(),
@@ -242,6 +246,15 @@ function build(strict: boolean) {
     combo_steps: z.array(obj({ at: count, mult: positive })).min(1).optional(),
     ranks: obj({ S: positive.optional(), A: positive.optional(), B: positive.optional(), C: positive.optional() }).optional(),
     difficulty: obj({ easy: diffPreset.optional(), normal: diffPreset.optional(), hard: diffPreset.optional() }).optional(),
+    match: obj({
+      style: z.enum(['hit_factor', 'time_plus']).default('hit_factor').describe('hit_factor: points less penalties, divided by time (USPSA, PCSL); time_plus: time plus points down and penalties, lowest wins (IDPA)'),
+      start_delay: range.default([1, 4]).describe('Seconds from Standby to the start beep, picked at random in this range'),
+      miss_penalty: count.default(10).describe('Per hit a target still needed at the end: points off (hit_factor) or points down (time_plus)'),
+      no_shoot_penalty: count.default(10).describe('Per no-shoot hit: points off (hit_factor) or seconds added (time_plus)'),
+      down_seconds: z.number().min(0).default(1).describe('time_plus: seconds added per point down'),
+    })
+      .optional()
+      .describe('Practical match scoring: a start beep after a random delay, a stage clock to the last shot, misses and no-shoots as penalties, and a score sheet'),
   };
   const rulesOverride = obj(rulesBody);
   const rules = obj({ ...head, ...rulesBody });
@@ -259,10 +272,11 @@ function build(strict: boolean) {
   const path = z.array(pathPoint).min(1);
   const loop = z.enum(['cycle', 'bounce']).describe('After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again');
   const spriteRef = obj({ sheet: ref, animation: z.string().min(1) });
+  const fireMoving = z.boolean().optional().describe('Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped');
   const t = { t: time };
   const event = z.discriminatedUnion('type', [
-    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), tag: id.optional(), mirror: z.boolean().optional() }),
-    obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional() }),
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional() }),
+    obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
     obj({ ...t, type: z.literal('pickup'), pickup: ref, at: vec2, depth: depth.default(0.5), lifetime: positive.optional() }),
     obj({ ...t, type: z.literal('checkpoint'), id }),
     obj({
@@ -328,6 +342,12 @@ function build(strict: boolean) {
     par_score: count.optional(),
     mirror_spawns: z.boolean().default(false),
     rules: rulesOverride.optional(),
+    loadout: obj({
+      weapon: ref.optional().describe('A weapon from weapons.json, active from the start'),
+      grenades: count.optional().describe('Grenades carried at the start (up to max_carried)'),
+    })
+      .optional()
+      .describe('What the player starts the level with'),
     scenes: z.array(scene).min(1),
   });
 

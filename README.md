@@ -96,20 +96,6 @@ Actors may also name movement animations: `move`, and `move_left`, `move_right`,
 Cover and enemy routes (additions to spec 6.11.7):
 - A scene may list `barriers`: a sprite (sheet and animation) standing at `at` (its bottom edge), `depth` and `height`. They are drawn at their depth among the actors. A shot that lands on a blocking barrier stops there (`cover`) and does not reach an actor behind it. The demo pack's `barriers-sheet` has a concrete barrier, crates, sandbags and a steel barricade. A barrier's `openings` (`[center x, center y, width, height]`, shares of its box) are holes shots pass through, such as a port in a wall.
 
-### Practical-shooting stages (`packs/range-day`)
-
-Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic (no league's marks):
-
-- Actors of kind `target`: shot for score, never shoot back, and count toward clearing the scene. Every hit scores `points` × the zone's `score_mult`, labelled with the zone's name.
-  - `paper-classic`: cardboard target with A, B (head), C and D zones scoring 5, 3, 3 and 1; two hits neutralize it, and it turns edge-on.
-  - `paper-defensive`: cardboard target with -0, -1 and -3 zones scoring 5, 3 and 1; two hits.
-  - `popper` and `plate`: steel, one hit, falls back on its hinge.
-- No-shoots (`no-shoot-classic`, white; `no-shoot-defensive`, white with open hands) are `friendly`: the pack's rules make one cost 10.
-- Paper targets appear by turning to face the shooter, like a turner. A swinger is a paper target on a path with `loop: bounce`.
-- Barrier sheets: `walls-sheet` (`wall`, `port-wall`, whose port is an opening) and `props-sheet` (`drums`, `low-wall`, `fault-line`, `start-box`). A fault line or start box is a barrier with `blocks: false`.
-- Backgrounds: `range-bay.png` (sky, impact berm, side berms, gravel) and `range-bay-near.png` (timber berm faces for parallax).
-- The rules score like a match: no combo, no health or flawless bonuses, 15-round magazines.
-- `stage-1` shows them together: a start box with a port wall, a no-shoot over a target and steel, then a `move` to a second position behind drums with a swinger. Each position has a 20 second timer.
 - A path point may have `dwell` (seconds to stop there; later points come that much later) and `crouch` (crouch while stopped, using the actor's `crouch` animation and `crouch_zones`). A crouched actor stands up just before its attack lands. An actor whose path has stops shoots only while stopped.
 - A spawn or move may set `loop`: `cycle` walks back to the first point and goes round again, and `bounce` goes back along the path and forth again. Without it, the actor stays at the last point.
 
@@ -126,6 +112,49 @@ Scene flow (additions to spec 6.11.7):
 - A scene may set a `timer`: after `time` seconds it moves on even if enemies are left, to `goto` if given, else the usual way. It runs through holds and choices, is scaled by the difficulty's timer setting, and shows a countdown unless `show` is false.
 
 One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
+
+### Practical-shooting stages (`packs/range-day`)
+
+Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic (no league's marks):
+
+- Actors of kind `target`: shot for score, never shoot back, and count toward clearing the scene. Every hit scores `points` × the zone's `score_mult`, labelled with the zone's name.
+  - `paper-classic`: cardboard target with A, B (head), C and D zones scoring 5, 3, 3 and 1; two hits neutralize it, and it turns edge-on.
+  - `paper-defensive`: cardboard target with -0, -1 and -3 zones scoring 5, 3 and 1; two hits.
+  - `popper` and `plate`: steel, one hit, falls back on its hinge.
+- No-shoots (`no-shoot-classic`, white; `no-shoot-defensive`, white with open hands) are `friendly`: the pack's rules make one cost 10.
+- Paper targets appear by turning to face the shooter, like a turner. A swinger is a paper target on a path with `loop: bounce`.
+- Barrier sheets: `walls-sheet` (`wall`, `port-wall`, whose port is an opening) and `props-sheet` (`drums`, `low-wall`, `fault-line`, `start-box`). A fault line or start box is a barrier with `blocks: false`.
+- Backgrounds: `range-bay.png` (sky, impact berm, side berms, gravel) and `range-bay-near.png` (timber berm faces for parallax).
+- The rules score like a match (`rules.match`, below): no combo, no health or flawless bonuses, 15-round magazines.
+- `stage-2` is defensive style, from cover, scored time plus: the -0/-1/-3 zones set `points_down`.
+- `stage-1` shows them together: a start box with a port wall, a no-shoot over a target and steel, then a `move` to a second position behind drums with a swinger. Each position has a 20 second timer.
+
+Match scoring (`match` in rules.json or a level's `rules`; addition to spec 6.11.6):
+- "Shooter ready", then "Standby", then a start beep after a random delay (`start_delay`, 1 to 4 seconds). The targets stand there during standby, but shots are ignored and nothing moves until the beep. A stage clock runs from the beep, like a shot timer.
+- The stage time is the time of the last shot. Each target needs as many hits as its health; any still needed at the end are misses, and so is steel left standing.
+- `style: hit_factor` (USPSA, PCSL): (points − misses × `miss_penalty` − no-shoots × `no_shoot_penalty`) ÷ time, never below 0.
+- `style: time_plus` (IDPA): time + (points down + misses × `miss_penalty`) × `down_seconds` + no-shoots × `no_shoot_penalty` seconds. A zone's `points_down` sets its points down.
+- A no-shoot on a match stage is a penalty on the score sheet, not a wound.
+- The end screen is a score sheet: time, hits by zone, points, misses, no-shoots, penalties or points down, hit factor or final time, the first shot from the beep and the split times.
+
+### Weapons, grenades and enemy fire
+
+Additions to spec 6.11.4, 6.11.5 and 6.11.7:
+- **Enemy accuracy:** an attack hits the player with chance `accuracy` (default 1), multiplied by `moving_accuracy` (default 0.5) when the actor shoots while moving along a path. A miss shows "missed you" by the shooter, with a whiz. A projectile's chance is set when it is fired.
+- **Shooting while moving:** a spawn or move with `fire_while_moving: true` attacks on the way between stops as well. Without it, an actor whose path has stops attacks only while stopped, and one whose path has none attacks whenever its timer comes up. In the editor it is a checkbox under the path.
+- **Weapons** (weapons.json) come from a `weapon` pickup, or from the level's `loadout`:
+  - Each shot fires `pellets` spread over `pellet_spread`. With `hit_radius`, a near miss within that distance still hits.
+  - Damage is multiplied by `damage_mult`.
+  - `magazine_bonus` adds rounds to the magazine, and `free_rounds` are shots that use none.
+  - The weapon lasts `duration_seconds` or `duration_rounds`, whichever runs out first.
+  - A spread of pellets counts as one shot and at most one hit for accuracy.
+  - The demo pack's shotgun fires 6 pellets and lasts 8 rounds or 20 seconds.
+- **Grenades:**
+  - When weapons.json has a `grenade` block, a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
+  - A thrown grenade uses no round. It goes off after half a second, over any cover. Everything within `radius` (a share of the picture height) takes `damage`, and kills score `points × score_mult`.
+  - A `grenade` pickup adds `value` grenades, up to `max_carried`.
+- **Starting loadout:** a level's `loadout` gives `weapon` and `grenades` at the start. The editor shows these under Level, as "Starts with".
+- A pickup's `height` sets its size on screen (default 0.08).
 
 ## Safety
 Dry fire only. Firearm unloaded, no live ammunition in the room, laser trainer only. Never point a laser at people, pets or mirror-like surfaces.

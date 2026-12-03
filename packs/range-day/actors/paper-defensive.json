@@ -25,7 +25,8 @@
         0.05
       ],
       "score_mult": 1,
-      "weak": true
+      "weak": true,
+      "points_down": 0
     },
     {
       "name": "-0",
@@ -37,7 +38,8 @@
         0.1
       ],
       "score_mult": 1,
-      "weak": true
+      "weak": true,
+      "points_down": 0
     },
     {
       "name": "-1",
@@ -48,7 +50,8 @@
         0.12,
         0.1
       ],
-      "score_mult": 0.6
+      "score_mult": 0.6,
+      "points_down": 1
     },
     {
       "name": "-1",
@@ -59,7 +62,8 @@
         0.225,
         0.215
       ],
-      "score_mult": 0.6
+      "score_mult": 0.6,
+      "points_down": 1
     },
     {
       "name": "-3",
@@ -70,7 +74,8 @@
         0.345,
         0.27
       ],
-      "score_mult": 0.2
+      "score_mult": 0.2,
+      "points_down": 3
     }
   ]
 }

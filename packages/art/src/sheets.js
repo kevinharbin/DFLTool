@@ -10,6 +10,7 @@ import { barrierFrames, buildBarriers } from './barriers.js';
 import { buildTargets, targetFrames } from './targets.js';
 import { buildProps, buildWalls, propFrames, wallFrames } from './stage.js';
 import { bayImage, bayNear } from './bay.js';
+import { buildPowerups, powerupFrames } from './powerups.js';
 
 const SS = 2;
 
@@ -53,6 +54,7 @@ export const SHEETS = {
   drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
+  powerups: () => sheet({ cols: 8, rows: 2, w: 256, h: 256, view: [-0.5, 0.5, -0.45, 0.55], build: buildPowerups, frames: powerupFrames }),
   // The range-day pack: same scale as the grunt, so a target stands as tall in the game as a person.
   targets: () => sheet({ cols: 8, rows: 6, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildTargets, frames: targetFrames }),
   walls: () => sheet({ cols: 2, rows: 1, w: 512, h: 512, view: [-1.1, 1.1, -0.03, 2.17], build: buildWalls, frames: wallFrames }),

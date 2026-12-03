@@ -63,7 +63,8 @@ describe('playing the Hangar level', () => {
   });
 
   it('an idle player takes telegraphed hits and bolts, then restarts at the checkpoint with its score', () => {
-    const g = new Game(pack, 'level-1');
+    // Random numbers all 0: every enemy shot hits (0 is under any accuracy).
+    const g = new Game(pack, 'level-1', { random: () => 0 });
     const damage: number[] = [];
     for (let f = 0; f < 60 * 60 && g.phase === 'playing'; f++) {
       g.update(DT);

@@ -35,8 +35,9 @@ function aim(s: Sprite, zone = 0): [number, number] {
 /** Screen point at target meters (x, y above the target's bottom edge) on a paper target. */
 const onPaper = (s: Sprite, x: number, y: number): [number, number] => [s.box.left + ((x + 0.6667) / 1.3333) * s.box.w, s.box.top + ((1.96 - 0.98 - y) / 2) * s.box.h];
 
+/** Random numbers all 0: the start beep comes at its earliest, 2.4 s in. */
 function started(): Game {
-  const g = new Game(pack, 'stage-1');
+  const g = new Game(pack, 'stage-1', { random: () => 0 });
   for (let i = 0; i < 4 * 60; i++) g.update(DT);
   return g;
 }
@@ -89,7 +90,7 @@ describe('practical-shooting targets', () => {
   });
 
   it('a clean run shoots both positions and never a no-shoot', () => {
-    const g = new Game(pack, 'stage-1');
+    const g = new Game(pack, 'stage-1', { random: () => 0 });
     for (let f = 0; f < 60 * 60 && g.phase === 'playing'; f++) {
       g.update(DT);
       if (f % 8) continue;
@@ -106,5 +107,71 @@ describe('practical-shooting targets', () => {
     const s = g.summary!;
     expect(s.kills).toBe(11); // 3 paper and 2 steel at the start box; 3 paper, 2 steel and the swinger at the second position
     expect(s.score).toBeGreaterThanOrEqual(70); // 7 paper x 2 hits, 4 steel, at 5 for A; the moving swinger may take a C
+    const m = s.match!;
+    expect(m.style).toBe('hit_factor');
+    expect([m.misses, m.noShoots, m.penalties]).toEqual([0, 0, 0]);
+    expect(m.points).toBe(s.score);
+    expect(m.hitFactor).toBeCloseTo(m.points / m.time, 3);
+    expect(m.splits).toHaveLength(s.shots - 1);
+    expect(m.first).toBeGreaterThan(0);
+  });
+});
+
+describe('match scoring', () => {
+  it('waits for the beep: shots before it do not count, and the timer starts at it', () => {
+    const g = new Game(pack, 'stage-1', { random: () => 0 });
+    for (let i = 0; i < 60; i++) g.update(DT);
+    expect(g.hud().standby).toBe(true);
+    expect(g.messages.map((m) => m.text)).toEqual(['Shooter ready', 'Standby']);
+    // Targets already stand there, but a shot now is ignored and uses no round.
+    expect(sprites(g, 'paper-classic').length).toBe(3);
+    expect(g.strike(...aim(sprites(g, 'popper')[0]!))).toBe('ignored');
+    let beeped = false;
+    for (let i = 0; i < 120; i++) {
+      g.update(DT);
+      if (g.drain().some((o) => o.type === 'tone' && o.name === 'beep')) beeped = true;
+    }
+    expect(beeped).toBe(true);
+    expect(g.hud().standby).toBe(false);
+    expect(g.hud().stageTime).toBeGreaterThan(0);
+    expect(g.hud().timeLeft).toBeGreaterThan(19);
+    expect(g.strike(...aim(sprites(g, 'popper')[0]!))).toBe('kill');
+  });
+
+  it('hit factor: targets left standing are misses, a no-shoot is a penalty and no wound', () => {
+    const g = started();
+    const p = sprites(g, 'paper-classic').sort((a, b) => a.box.left - b.box.left)[0]!;
+    g.strike(...onPaper(p, 0, 0.35));
+    g.strike(...onPaper(p, 0, 0.35));
+    const ns = sprites(g, 'no-shoot-classic')[0]!;
+    g.strike(ns.box.left + ns.box.w / 2, ns.box.top + ns.box.h * 0.3);
+    expect(g.health).toBe(g.rules.player.health);
+    for (let i = 0; i < 60 * 60 && g.phase === 'playing'; i++) g.update(DT);
+    const m = g.summary!.match!;
+    // 18 hits needed over both positions (paper 2, steel 1); 2 made.
+    expect(m.misses).toBe(16);
+    expect(m.noShoots).toBe(1);
+    expect(m.zones).toEqual({ A: 2 });
+    expect(m.points).toBe(10);
+    expect(m.penalties).toBe(16 * 10 + 10);
+    expect(m.hitFactor).toBe(0); // never below zero
+  });
+
+  it('time plus: time, points down and penalties make the final time', () => {
+    const g = new Game(pack, 'stage-2', { random: () => 0 });
+    for (let i = 0; i < 4 * 60; i++) g.update(DT);
+    const t = sprites(g, 'paper-defensive').sort((a, b) => a.box.left - b.box.left)[1]!;
+    expect(g.strike(...onPaper(t, 0, 0.36))).toBe('hit'); // -0
+    for (let i = 0; i < 30; i++) g.update(DT);
+    expect(g.strike(...onPaper(t, 0.2, 0.05))).toBe('kill'); // -3
+    for (let i = 0; i < 60 * 60 && g.phase === 'playing'; i++) g.update(DT);
+    const m = g.summary!.match!;
+    expect(m.style).toBe('time_plus');
+    expect(m.pointsDown).toBe(3);
+    expect(m.misses).toBe(8); // 3 paper x 2 + 2 plates
+    expect(m.first).toBeCloseTo(1.6, 1); // the beep comes at 2.4 s, the first shot at 4
+    expect(m.time).toBeCloseTo(2.1, 1);
+    expect(m.final).toBeCloseTo(m.time + 3 + 8 * 5, 2);
+    expect(m.splits).toEqual([0.5]);
   });
 });

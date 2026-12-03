@@ -20,5 +20,14 @@
       "at": 0,
       "mult": 1
     }
-  ]
+  ],
+  "match": {
+    "style": "hit_factor",
+    "start_delay": [
+      1,
+      4
+    ],
+    "miss_penalty": 10,
+    "no_shoot_penalty": 10
+  }
 }
