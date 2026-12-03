@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "barriers-sheet",
+  "image": "assets/sheets/barriers.png",
+  "grid": {
+    "cols": 2,
+    "rows": 2,
+    "frame_w": 512,
+    "frame_h": 256
+  },
+  "animations": {
+    "concrete": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "crates": {
+      "frames": [
+        1
+      ],
+      "fps": 1
+    },
+    "sandbags": {
+      "frames": [
+        2
+      ],
+      "fps": 1
+    },
+    "barricade": {
+      "frames": [
+        3
+      ],
+      "fps": 1
+    }
+  }
+}

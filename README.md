@@ -92,6 +92,11 @@ In VS Code, `.vscode/settings.json` links pack files under `packs/` to the JSON 
 
 Actors may also name movement animations: `move`, and `move_left`, `move_right`, `move_toward` and `move_away`. While an actor moves along a path, the game shows the one for the way it is going (down the screen or nearer counts as toward the camera), else `move`, else `idle`. The editor shows them too.
 
+Cover and enemy routes (additions to spec 6.11.7):
+- A scene may list `barriers`: a sprite (sheet and animation) standing at `at` (its bottom edge), `depth` and `height`. They are drawn at their depth among the actors. A shot that lands on a blocking barrier stops there (`cover`) and does not reach an actor behind it. The demo pack's `barriers-sheet` has a concrete barrier, crates, sandbags and a steel barricade.
+- A path point may have `dwell` (seconds to stop there; later points come that much later) and `crouch` (crouch while stopped, using the actor's `crouch` animation and `crouch_zones`). A crouched actor stands up just before its attack lands. An actor whose path has stops shoots only while stopped.
+- A spawn or move may set `loop`: `cycle` walks back to the first point and goes round again, and `bounce` goes back along the path and forth again. Without it, the actor stays at the last point.
+
 One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
 
 ## Safety

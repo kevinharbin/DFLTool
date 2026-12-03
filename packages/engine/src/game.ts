@@ -5,6 +5,7 @@
  * pauses during holds and choices, while enemies keep attacking.
  */
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene } from '@dfl/schema';
+import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -15,6 +16,8 @@ export const RELOAD_SPOT: Box = { left: 0.82, top: 0.81, w: 0.17, h: 0.18 };
 const MOVE_SAMPLE = 0.1;
 /** How long before an attack lands the actor shows its attack animation. */
 const ATTACK_SHOW = 0.4;
+/** A crouched actor stands up this long before its attack lands. */
+const POP_UP = 0.9;
 /** Telegraph sound this long before the attack lands. */
 const TELEGRAPH_LEAD = 0.8;
 const HIT_SHOW = 0.15;
@@ -28,7 +31,7 @@ export type Outgoing =
   | { type: 'marker'; x: number; y: number; result: StrikeResult }
   | { type: 'damage'; amount: number };
 
-export type StrikeResult = 'ignored' | 'reload' | 'empty' | 'miss' | 'hit' | 'kill' | 'projectile' | 'pickup' | 'choice' | 'friendly';
+export type StrikeResult = 'ignored' | 'reload' | 'empty' | 'miss' | 'cover' | 'hit' | 'kill' | 'projectile' | 'pickup' | 'choice' | 'friendly';
 
 interface ActorInst {
   uid: number;
@@ -38,7 +41,10 @@ interface ActorInst {
   y: number;
   depth: number;
   born: number;
-  path?: { t: number; x: number; y: number; depth?: number; easing?: string }[];
+  /** Its path, from born, with stops and loop worked out. */
+  route?: Expanded;
+  /** Its path has stops, so it attacks only while stopped. */
+  holdFire?: boolean;
   tag?: string;
   health: number;
   /** Game time it can be shot from. */
@@ -67,6 +73,7 @@ interface Anims {
   move_right?: string;
   move_toward?: string;
   move_away?: string;
+  crouch?: string;
 }
 
 interface PickupInst {
@@ -97,7 +104,9 @@ export interface Sprite {
   flash: boolean;
   /** 0 when the attack timer starts, 1 when it lands; null when no attack is coming. */
   threat: number | null;
-  kind: 'enemy' | 'friendly' | 'boss' | 'projectile' | 'pickup' | 'choice';
+  kind: 'enemy' | 'friendly' | 'boss' | 'projectile' | 'pickup' | 'choice' | 'barrier';
+  /** Crouched behind cover: its crouch_zones apply. */
+  crouched?: boolean;
   /** Actor id, pickup id or choice target id. */
   id: string;
 }
@@ -311,7 +320,10 @@ export class Game {
           delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
           anims,
         };
-        if (e.path) a.path = e.path;
+        if (e.path) {
+          a.route = expandPath(e.path, e.loop, e.depth);
+          a.holdFire = hasDwell(e.path);
+        }
         if (e.tag) a.tag = e.tag;
         if (def.attack) a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
         if (def.kind === 'friendly') this.friendliesSpawned++;
@@ -327,7 +339,8 @@ export class Game {
           a.y = p.y;
           a.depth = p.depth;
           a.born = this.time;
-          a.path = e.path;
+          a.route = expandPath(e.path, e.loop, p.depth);
+          a.holdFire = hasDwell(e.path);
         }
         break;
       }
@@ -378,13 +391,8 @@ export class Game {
   }
 
   private actorPos(a: ActorInst, at = this.time) {
-    if (!a.path) return { x: a.x, y: a.y, depth: a.depth };
-    const t = at - a.born;
-    return {
-      x: along(a.path, t, (k) => k.x, a.x),
-      y: along(a.path, t, (k) => k.y, a.y),
-      depth: along(a.path, t, (k) => k.depth, a.depth),
-    };
+    if (!a.route) return { x: a.x, y: a.y, depth: a.depth, dwelling: false, crouch: false };
+    return pathAt(a.route, at - a.born, a.x, a.y, a.depth);
   }
 
   private updateActors(dt: number) {
@@ -401,6 +409,11 @@ export class Game {
       }
       const atk = a.def.attack;
       if (!atk || a.def.kind === 'friendly') continue;
+      // An actor with stops on its path shoots only while stopped: its attack timer waits while it moves.
+      if (a.holdFire && Number.isFinite(a.nextAttack) && this.time >= a.shootable && !this.actorPos(a).dwelling) {
+        a.nextAttack += dt;
+        continue;
+      }
       if (!a.telegraphed && this.time >= a.nextAttack - TELEGRAPH_LEAD) {
         a.telegraphed = true;
         if (atk.telegraph_sfx) this.outbox.push({ type: 'sound', sfx: atk.telegraph_sfx });
@@ -475,12 +488,15 @@ export class Game {
     for (const a of this.actors) {
       const p = this.actorPos(a);
       const anims = a.anims;
-      let animation = anims.idle, start = a.shootable;
+      let animation = anims.idle, start = a.shootable, crouched = false;
       if (a.dying !== null) [animation, start] = [anims.die ?? anims.idle, a.dying];
       else if (this.time < a.shootable && anims.spawn) [animation, start] = [anims.spawn, a.born];
       else if (this.time - a.hitAt < HIT_SHOW && anims.hit) [animation, start] = [anims.hit, a.hitAt];
       else if (anims.attack && a.nextAttack - this.time < ATTACK_SHOW) [animation, start] = [anims.attack, a.nextAttack - ATTACK_SHOW];
-      else if (a.path) {
+      else if (p.crouch && anims.crouch) {
+        // Down behind cover, up to shoot.
+        if (a.nextAttack - this.time >= POP_UP) [animation, start, crouched] = [anims.crouch, a.born, true];
+      } else if (a.route) {
         // Walking, running or flying along a path: the animation for the way it is going.
         const q = this.actorPos(a, this.time - MOVE_SAMPLE);
         const move = moveAnimation(anims as unknown as Record<string, string>, moveDirection(p.x - q.x, p.y - q.y, p.depth - q.depth, MOVE_SAMPLE));
@@ -501,8 +517,15 @@ export class Game {
         threat,
         kind: a.def.kind,
         id: a.id,
+        crouched,
       });
     }
+    this.scene.barriers.forEach((b, i) => {
+      const sheet = this.pack.sheets.get(b.sprite.sheet);
+      if (!sheet) return;
+      const box = spriteBox(view, sheet, b.at[0], b.at[1], b.depth, b.height, [0.5, 1], 1);
+      out.push({ uid: -2 - i, sheet: b.sprite.sheet, animation: b.sprite.animation, time: this.time, box, depth: b.depth, alpha: 1, flash: false, threat: null, kind: 'barrier', id: `barrier-${i}` });
+    });
     for (const p of this.pickups) {
       const def = this.pack.pickups!.pickups.find((d) => d.id === p.id)!;
       if (!def.sprite) continue;
@@ -560,11 +583,19 @@ export class Game {
         this.collect(s.uid, x, y);
         return 'pickup';
       }
+      if (s.kind === 'barrier') {
+        if (this.scene.barriers[-2 - s.uid]?.blocks && inBox(s.box, x, y)) {
+          this.combo = 0;
+          return 'cover';
+        }
+        continue;
+      }
       const a = this.actors.find((q) => q.uid === s.uid);
       if (!a || a.dying !== null || this.time < a.shootable) continue;
-      const zi = zoneAt(a.def, s.box, x, y);
+      const zones = s.crouched ? (a.def.crouch_zones ?? a.def.zones) : a.def.zones;
+      const zi = zoneAt(zones, s.box, x, y);
       if (zi < 0) continue;
-      return this.hitActor(a, zi, x, y);
+      return this.hitActor(a, zones[zi]!, x, y);
     }
     this.combo = 0;
     return 'miss';
@@ -594,8 +625,7 @@ export class Game {
     if (def.effect) this.outbox.push({ type: 'effect', particle: def.effect, x, y });
   }
 
-  private hitActor(a: ActorInst, zi: number, x: number, y: number): StrikeResult {
-    const zone = a.def.zones[zi]!;
+  private hitActor(a: ActorInst, zone: Actor['zones'][number], x: number, y: number): StrikeResult {
     const def = a.def;
     if (def.kind === 'friendly') {
       a.dying = this.time;

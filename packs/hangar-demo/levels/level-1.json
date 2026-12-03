@@ -36,6 +36,30 @@
           "easing": "ease-in-out"
         }
       ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "concrete"
+          },
+          "at": [
+            0.25,
+            0.68
+          ],
+          "depth": 0.42
+        },
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "crates"
+          },
+          "at": [
+            0.72,
+            0.67
+          ],
+          "depth": 0.44
+        }
+      ],
       "events": [
         {
           "t": 2.0,
@@ -62,10 +86,19 @@
             },
             {
               "t": 2.5,
-              "x": 0.75,
-              "y": 0.65
+              "x": 0.72,
+              "y": 0.65,
+              "dwell": 3,
+              "crouch": true
+            },
+            {
+              "t": 4,
+              "x": 0.55,
+              "y": 0.65,
+              "dwell": 1.5
             }
-          ]
+          ],
+          "loop": "bounce"
         },
         {
           "t": 5.0,
@@ -144,6 +177,19 @@
           "y": 0.5
         }
       ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "sandbags"
+          },
+          "at": [
+            0.83,
+            0.73
+          ],
+          "depth": 0.44
+        }
+      ],
       "events": [
         {
           "t": 1.0,
@@ -161,7 +207,23 @@
           "at": [
             0.85,
             0.7
-          ]
+          ],
+          "path": [
+            {
+              "t": 0,
+              "x": 0.85,
+              "y": 0.7,
+              "dwell": 2.5,
+              "crouch": true
+            },
+            {
+              "t": 1.2,
+              "x": 0.7,
+              "y": 0.7,
+              "dwell": 1.5
+            }
+          ],
+          "loop": "cycle"
         },
         {
           "t": 3.0,

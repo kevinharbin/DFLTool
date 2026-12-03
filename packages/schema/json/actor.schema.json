@@ -241,6 +241,23 @@
               }
             }
           ]
+        },
+        "crouch": {
+          "description": "While stopped at a path point with crouch set",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
         }
       },
       "required": [
@@ -264,6 +281,87 @@
       "type": "boolean"
     },
     "zones": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "ellipse",
+              "rect",
+              "polygon"
+            ]
+          },
+          "box": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "points": {
+            "minItems": 3,
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "damage_mult": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0
+          },
+          "score_mult": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0
+          },
+          "weak": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shape"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "crouch_zones": {
+      "description": "Hit zones while crouched; zones when not given",
       "minItems": 1,
       "type": "array",
       "items": {

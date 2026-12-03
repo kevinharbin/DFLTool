@@ -1,6 +1,7 @@
 // The grunt's frames, in the sheet's order (grunt-sheet.json): spawn 0-3, idle 4-7, attack 8-11,
 // hit 12-13, die 14-18, die-back 20-24, die-forward 25-29, die-crumple 30-34, then the walk cycles
-// of 8 frames each: walk-left 35-42, walk-right 43-50, walk-toward 51-58, walk-away 59-66. Cells
+// of 8 frames each: walk-left 35-42, walk-right 43-50, walk-toward 51-58, walk-away 59-66, and crouch (down behind
+// cover, breathing) 67-68. Cells
 // that no animation uses stay empty. Falls go mostly toward or away from the camera, so the body stays
 // inside its cell when it lands.
 
@@ -138,3 +139,15 @@ const WALKS = [
   [59, 180], // walk-away: back to the camera
 ];
 for (const [first, ry] of WALKS) for (let i = 0; i < 8; i++) gruntFrames[first + i] = walk(ry, i / 8);
+
+// Crouched behind cover: low on one knee, rifle upright, head down.
+const duck = (k) =>
+  merge(crouch, {
+    spine: { rx: 30 + k * 2 },
+    chest: { rx: 12 + k * 2, ry: 6 },
+    head: { rx: 6 + k * 2 },
+    legs: { L: { rx: -85, rz: 6, knee: 118 }, R: { rx: -15, rz: -6, knee: 135 } },
+    rifle: { pos: [-0.08, 0.0, 0.22], rx: 62 - k * 2, ry: -18 },
+  });
+gruntFrames[67] = duck(0);
+gruntFrames[68] = duck(1);

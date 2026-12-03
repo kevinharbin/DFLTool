@@ -324,6 +324,72 @@
               "additionalProperties": false
             }
           },
+          "barriers": {
+            "default": [],
+            "description": "Cover in the scene, drawn at its depth: shots that land on a blocking barrier do not reach actors behind it",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sprite": {
+                  "type": "object",
+                  "properties": {
+                    "sheet": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]{1,48}$"
+                    },
+                    "animation": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "sheet",
+                    "animation"
+                  ],
+                  "additionalProperties": false
+                },
+                "at": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number",
+                      "minimum": -0.5,
+                      "maximum": 1.5
+                    },
+                    {
+                      "type": "number",
+                      "minimum": -0.5,
+                      "maximum": 1.5
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "depth": {
+                  "default": 0.45,
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "height": {
+                  "default": 0.24,
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "blocks": {
+                  "default": true,
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "sprite",
+                "at"
+              ],
+              "additionalProperties": false
+            }
+          },
           "duration": {
             "type": "number",
             "exclusiveMinimum": 0
@@ -405,6 +471,15 @@
                               "ease-out",
                               "ease-in-out"
                             ]
+                          },
+                          "dwell": {
+                            "description": "Seconds to stop here; later points come that much later. An actor whose path has stops attacks only while stopped",
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "crouch": {
+                            "description": "Crouch while stopped here (needs dwell)",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -414,6 +489,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "cycle",
+                        "bounce"
+                      ],
+                      "description": "After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again"
                     },
                     "tag": {
                       "type": "string",
@@ -480,6 +563,15 @@
                               "ease-out",
                               "ease-in-out"
                             ]
+                          },
+                          "dwell": {
+                            "description": "Seconds to stop here; later points come that much later. An actor whose path has stops attacks only while stopped",
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "crouch": {
+                            "description": "Crouch while stopped here (needs dwell)",
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -489,6 +581,14 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "loop": {
+                      "type": "string",
+                      "enum": [
+                        "cycle",
+                        "bounce"
+                      ],
+                      "description": "After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again"
                     }
                   },
                   "required": [

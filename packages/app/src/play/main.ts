@@ -263,7 +263,7 @@ function handle(o: Outgoing) {
       floaters.push({ x: o.x, y: o.y, text: `${o.points > 0 ? '+' : ''}${o.points}${o.label ? ' ' + o.label : ''}`, born: clock, good: o.points >= 0 });
       break;
     case 'marker':
-      if (o.result !== 'reload' && o.result !== 'ignored') markers.push({ x: o.x, y: o.y, born: clock, hit: o.result !== 'miss' && o.result !== 'empty' });
+      if (o.result !== 'reload' && o.result !== 'ignored') markers.push({ x: o.x, y: o.y, born: clock, hit: o.result !== 'miss' && o.result !== 'cover' && o.result !== 'empty' });
       break;
     case 'damage':
       hurtFlash = 1;
@@ -422,7 +422,8 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.strokeStyle = '#30ff9a';
     ctx.lineWidth = 1;
     ctx.strokeRect(bx, by, bw, bh);
-    for (const z of pack!.actors.get(s.id)?.zones ?? []) {
+    const def = s.kind === 'barrier' ? undefined : pack!.actors.get(s.id);
+    for (const z of (s.crouched ? (def?.crouch_zones ?? def?.zones) : def?.zones) ?? []) {
       ctx.beginPath();
       if (z.shape === 'polygon') z.points!.forEach(([u, v], i) => (i ? ctx.lineTo(bx + u * bw, by + v * bh) : ctx.moveTo(bx + u * bw, by + v * bh)));
       else if (z.shape === 'rect') ctx.rect(bx + (z.box![0] - z.box![2] / 2) * bw, by + (z.box![1] - z.box![3] / 2) * bh, z.box![2] * bw, z.box![3] * bh);

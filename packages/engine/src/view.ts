@@ -54,12 +54,12 @@ export function spriteBox(view: View, sheet: Sheet, x: number, y: number, depth:
   return { left: p.x - anchor[0] * w, top: p.y - anchor[1] * h, w, h };
 }
 
-/** Which of an actor's hit zones a screen point falls in, in zone order; -1 for none. */
-export function zoneAt(actor: Actor, box: Box, sx: number, sy: number): number {
+/** Which of an actor's hit zones (its zones, or crouch_zones while crouched) a screen point falls in, in zone order; -1 for none. */
+export function zoneAt(zones: Actor['zones'], box: Box, sx: number, sy: number): number {
   const u = (sx - box.left) / box.w, v = (sy - box.top) / box.h;
   if (u < -0.5 || u > 1.5 || v < -0.5 || v > 1.5) return -1;
-  for (let i = 0; i < actor.zones.length; i++) {
-    const z = actor.zones[i]!;
+  for (let i = 0; i < zones.length; i++) {
+    const z = zones[i]!;
     if (z.shape === 'polygon') {
       if (insidePolygon(z.points!, u, v)) return i;
       continue;

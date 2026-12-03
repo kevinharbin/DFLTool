@@ -139,6 +139,14 @@
       ],
       "fps": 10,
       "loop": true
+    },
+    "crouch": {
+      "frames": [
+        67,
+        68
+      ],
+      "fps": 2,
+      "loop": true
     }
   }
 }
