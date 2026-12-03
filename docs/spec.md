@@ -555,11 +555,11 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | movement | {type (none, walk, run, fly, custom; default none), speed (number)} | default behavior; event paths override it |
 | sounds | {spawn, hit, die} sfx refs |  |
 | effects | {hit, die} particle refs |  |
-| difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult} | optional per-actor overrides |
+| difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult} | optional per-actor overrides |
 
 Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false), points\_down (int; points down for a hit here, for time-plus match scoring). Zones are tested in order; the first hit counts.
 
-Attack: type (telegraph, projectile or both; req), delay (time, req, seconds from becoming shootable until the attack lands), damage (number, req), telegraph\_sfx (ref), repeat (time; if set, the attack repeats at this interval), projectile ({actor (ref, req), speed (number, req, in depth units per second toward the viewer)}, req when type is projectile or both), accuracy (0 to 1, default 1; the chance an attack or its projectile hits the player), moving\_accuracy (0 to 1, default 0.5; accuracy is multiplied by this when the actor attacks while moving along a path).
+Attack: type (telegraph, projectile or both; req), delay (time, req, seconds from becoming shootable until the attack lands), damage (number, req), telegraph\_sfx (ref), repeat (time; if set, the attack repeats at this interval), projectile ({actor (ref, req), speed (number, req, in depth units per second toward the viewer)}, req when type is projectile or both), accuracy (0 to 1, default 1; the chance an attack or its projectile hits the player), moving\_accuracy (0 to 1, default 0.5; accuracy is multiplied by this when the actor attacks while moving along a path), crouch\_accuracy (default 1.2; the multiplier when it attacks from a crouched stop). Difficulty presets and an actor's difficulty overrides may set accuracy\_mult; the chance is capped at 1.
 
 Projectile actors use kind projectile with health and points (default 50 (proposal)) for shooting one down. The damage on impact comes from the attack that fired the projectile.
 
@@ -581,7 +581,7 @@ Pack defaults. A level may include a partial rules object that overrides them.
 | score | speed\_bonus\_factor 0.5, projectile\_points 50, grenade\_kill\_factor 0.75, pickup\_points 100, friendly\_penalty 500, accuracy\_bonus 5000, accuracy\_power 2, clear\_time\_bonus 1000, flawless\_bonus 2000, health\_bonus\_per\_point 10, friendlies\_saved 250, restart\_bonus\_cut 0.25 |
 | combo\_steps | list of {at, mult}: {0, 1}, {5, 1.5}, {10, 2}, {20, 3}, {40, 4} |
 | ranks | S 1.0, A 0.8, B 0.6, C 0.4 of par score |
-| difficulty | easy, normal, hard, each {timer\_mult, damage\_mult, score\_mult}. Defaults (proposal): easy {1.25, 0.75, 0.75}, normal {1, 1, 1}, hard {0.8, 1.25, 1.5} |
+| difficulty | easy, normal, hard, each {timer\_mult, damage\_mult, score\_mult, accuracy\_mult}. Defaults (proposal): easy {1.25, 0.75, 0.75, 0.75}, normal {1, 1, 1, 1}, hard {0.8, 1.25, 1.5, 1.2} |
 | match | {style (hit\_factor or time\_plus, default hit\_factor), start\_delay (\[min, max\] seconds, default \[1, 4\]), miss\_penalty (int, default 10), no\_shoot\_penalty (int, default 10), down\_seconds (default 1)} | optional; practical match scoring: start beep, stage clock to the last shot, misses and no-shoots as penalties, a score sheet (see the README) |
 | split | none in v1 (zones are exactly the left and right halves) |
 
@@ -597,7 +597,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | par\_score | int | if missing, the analyzer estimates it |
 | mirror\_spawns | bool, default false | in split-screen, mirror each spawn into the other half (x becomes 1 minus x) |
 | rules | partial rules | optional overrides |
-| loadout | {weapon (ref), grenades (int)} | what the player starts the level with |
+| loadout | {weapon (ref), grenades (int), weapon\_rounds (int), weapon\_time (time)} | what the player starts the level with; the weapon's limits replace its own (0: no limit of that kind) |
 | scenes | list of Scene | req, at least one, played in order unless a choice or end\_scene event jumps |
 
 **Scene**

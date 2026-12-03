@@ -26,9 +26,9 @@ export const DEFAULT_RULES = {
   ],
   ranks: { S: 1.0, A: 0.8, B: 0.6, C: 0.4 },
   difficulty: {
-    easy: { timer_mult: 1.25, damage_mult: 0.75, score_mult: 0.75 },
-    normal: { timer_mult: 1, damage_mult: 1, score_mult: 1 },
-    hard: { timer_mult: 0.8, damage_mult: 1.25, score_mult: 1.5 },
+    easy: { timer_mult: 1.25, damage_mult: 0.75, score_mult: 0.75, accuracy_mult: 0.75 },
+    normal: { timer_mult: 1, damage_mult: 1, score_mult: 1, accuracy_mult: 1 },
+    hard: { timer_mult: 0.8, damage_mult: 1.25, score_mult: 1.5, accuracy_mult: 1.2 },
   },
   /** Practical match scoring; off unless the pack or level sets it. */
   match: null as MatchRules | null,

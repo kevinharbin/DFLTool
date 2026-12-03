@@ -426,6 +426,7 @@ export function validatePack(input: PackFiles): PackResult {
     else if (lv.scenes.length > LIMITS.scenesPerLevel[0]) warn(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; keep it to ${LIMITS.scenesPerLevel[0]} or fewer`);
     if (lv.loadout) {
       need(file, '/loadout/weapon', 'weapon', lv.loadout.weapon, weapons, 'weapons.json');
+      if ((lv.loadout.weapon_rounds !== undefined || lv.loadout.weapon_time !== undefined) && !lv.loadout.weapon) warn(file, '/loadout', 'loadout/no-weapon', 'weapon_rounds and weapon_time need a weapon in the loadout');
       if (lv.loadout.grenades && !weaponsFile?.grenade) err(file, '/loadout/grenades', 'loadout/no-grenade', 'grenades in the loadout need a grenade block in weapons.json');
     }
     const sceneIds = new Map<string, number>();
@@ -488,9 +489,13 @@ export function validatePack(input: PackFiles): PackResult {
             if (born === undefined || born > e.t) err(file, `${ep}/target`, 'ref/tag', `no spawn tagged "${e.target}" earlier in this scene`);
             break;
           }
-          case 'pickup':
+          case 'pickup': {
             need(file, `${ep}/pickup`, 'pickup', e.pickup, pickups, 'pickups.json');
+            const pt = pickupsFile?.pickups.find((p) => p.id === e.pickup)?.type;
+            if (pt && e.count !== undefined && pt !== 'grenade' && pt !== 'weapon') warn(file, `${ep}/count`, 'pickup/unused-count', `count is for grenade and weapon pickups; it is ignored for a ${pt} pickup`);
+            if (pt && e.time !== undefined && pt !== 'weapon') warn(file, `${ep}/time`, 'pickup/unused-time', `time is for weapon pickups; it is ignored for a ${pt} pickup`);
             break;
+          }
           case 'checkpoint':
             if (checkpoints.has(e.id)) err(file, `${ep}/id`, 'id/duplicate', `checkpoint id "${e.id}" is used twice in this level`);
             checkpoints.add(e.id);

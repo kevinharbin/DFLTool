@@ -140,7 +140,12 @@ Match scoring (`match` in rules.json or a level's `rules`; addition to spec 6.11
 ### Weapons, grenades and enemy fire
 
 Additions to spec 6.11.4, 6.11.5 and 6.11.7:
-- **Enemy accuracy:** an attack hits the player with chance `accuracy` (default 1), multiplied by `moving_accuracy` (default 0.5) when the actor shoots while moving along a path. A miss shows "missed you" by the shooter, with a whiz. A projectile's chance is set when it is fired.
+- **Enemy accuracy:** an attack hits the player with chance `accuracy` (default 1), multiplied by:
+  - `moving_accuracy` (default 0.5) when the actor shoots while moving along a path;
+  - `crouch_accuracy` (default 1.2) when it shoots from a crouched stop, steadier than standing;
+  - the difficulty's `accuracy_mult` (easy 0.75, normal 1, hard 1.2), and the actor's own `difficulty` override if it sets one.
+
+  The chance is capped at 1. A miss shows "missed you" by the shooter, with a whiz. A projectile's chance is set when it is fired.
 - **Shooting while moving:** a spawn or move with `fire_while_moving: true` attacks on the way between stops as well. Without it, an actor whose path has stops attacks only while stopped, and one whose path has none attacks whenever its timer comes up. In the editor it is a checkbox under the path.
 - **Weapons** (weapons.json) come from a `weapon` pickup, or from the level's `loadout`:
   - Each shot fires `pellets` spread over `pellet_spread`. With `hit_radius`, a near miss within that distance still hits.
@@ -153,6 +158,11 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
   - When weapons.json has a `grenade` block, a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
   - A thrown grenade uses no round. It goes off after half a second, over any cover. Everything within `radius` (a share of the picture height) takes `damage`, and kills score `points × score_mult`.
   - A `grenade` pickup adds `value` grenades, up to `max_carried`.
+- **Settings on each pickup:** a pickup event may set its own `count` and `time`, instead of the pickup's own values:
+  - On a grenade pickup, `count` is the number of grenades it gives.
+  - On a weapon pickup, `count` is the rounds the weapon lasts and `time` is the seconds it lasts. 0 means no limit of that kind, and it runs out at whichever comes first.
+
+  The level's `loadout` has the same settings for its weapon: `weapon_rounds` and `weapon_time`. The editor shows these with the pickup, and under "Starts with".
 - **Starting loadout:** a level's `loadout` gives `weapon` and `grenades` at the start. The editor shows these under Level, as "Starts with".
 - A pickup's `height` sets its size on screen (default 0.08).
 

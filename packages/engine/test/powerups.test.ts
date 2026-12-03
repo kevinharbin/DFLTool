@@ -184,3 +184,61 @@ describe('grenades', () => {
     expect(g.strike(...spot())).toBe('miss');
   });
 });
+
+describe('crouching and difficulty', () => {
+  // The grunt: accuracy 0.8. Crouched x1.2 (0.96); easy x0.75 (0.6), hard x1.2 (0.96).
+  const crouched = loadSample(arena([grunt([0.5, 0.65], { path: [{ t: 0, x: 0.5, y: 0.65, dwell: 20, crouch: true }] })]));
+  const standing = loadSample(arena([grunt([0.5, 0.65])]));
+
+  it('an enemy shooting from a crouch is steadier than one standing', () => {
+    expect(damage(run(new Game(standing, 'arena', { random: () => 0.9 }), 3))).toBe(0);
+    expect(damage(run(new Game(crouched, 'arena', { random: () => 0.9 }), 3))).toBe(1);
+  });
+
+  it('difficulty scales enemy accuracy', () => {
+    const at = (difficulty: 'easy' | 'normal' | 'hard', roll: number) => damage(run(new Game(standing, 'arena', { difficulty, random: () => roll }), 3));
+    expect([at('normal', 0.9), at('hard', 0.9)]).toEqual([0, 1]);
+    expect([at('normal', 0.7), at('easy', 0.7)]).toEqual([1, 0]);
+  });
+
+  it('an actor can override it per difficulty', () => {
+    const p = loadSample({ ...arena([grunt([0.5, 0.65])]), 'actors/grunt.json': { ...JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8')), difficulty: { normal: { accuracy_mult: 0.5 } } } });
+    expect(damage(run(new Game(p, 'arena', { random: () => 0.5 }), 3))).toBe(0); // 0.8 x 0.5 = 0.4
+  });
+});
+
+describe('settings on each power-up', () => {
+  const centre = (s: Sprite): [number, number] => [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
+  const take = (g: Game, id: string) => g.strike(...centre(g.sprites().find((s) => s.kind === 'pickup' && s.id === id)!));
+
+  it('a weapon pickup with its own count and timer', () => {
+    const p = loadSample(arena([grunt([0.5, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.2, 0.4], lifetime: 30, count: 3, time: 0 }]));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 1);
+    expect(take(g, 'shotgun')).toBe('pickup');
+    expect(g.hud().weapon).toEqual(expect.objectContaining({ rounds: 3, left: 1 }));
+    run(g, 25); // no time limit
+    expect(g.weapon).not.toBeNull();
+    for (let i = 0; i < 3; i++) g.strike(0.5, 0.1);
+    expect(g.weapon).toBeNull();
+  });
+
+  it('a grenade pickup that gives two', () => {
+    const p = loadSample(arena([grunt([0.5, 0.65]), { t: 0, type: 'pickup', pickup: 'grenade', at: [0.2, 0.4], lifetime: 30, count: 2 }]));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 1);
+    take(g, 'grenade');
+    expect(g.grenades).toBe(2);
+  });
+
+  it('a loadout weapon with its own limits', () => {
+    const p = loadSample(arena([grunt([0.5, 0.65])], { loadout: { weapon: 'shotgun', weapon_rounds: 0, weapon_time: 5 } }));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    expect(g.hud().weapon).toEqual(expect.objectContaining({ rounds: null }));
+    run(g, 4);
+    for (let i = 0; i < 9; i++) g.strike(0.5, 0.1);
+    expect(g.weapon).not.toBeNull(); // past its 8 rounds: no round limit here
+    run(g, 1.1);
+    expect(g.weapon).toBeNull();
+  });
+});
