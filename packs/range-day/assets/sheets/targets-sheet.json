@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "id": "targets-sheet",
+  "image": "assets/sheets/targets.png",
+  "grid": {
+    "cols": 8,
+    "rows": 6,
+    "frame_w": 256,
+    "frame_h": 384
+  },
+  "animations": {
+    "classic": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "classic-turn": {
+      "frames": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "classic-show": {
+      "frames": [
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "defensive": {
+      "frames": [
+        8
+      ],
+      "fps": 1
+    },
+    "defensive-turn": {
+      "frames": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "defensive-show": {
+      "frames": [
+        12,
+        11,
+        10,
+        9,
+        8
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "no-shoot-classic": {
+      "frames": [
+        16
+      ],
+      "fps": 1
+    },
+    "no-shoot-classic-turn": {
+      "frames": [
+        17,
+        18,
+        19,
+        20
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "no-shoot-classic-show": {
+      "frames": [
+        20,
+        19,
+        18,
+        17,
+        16
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "no-shoot-defensive": {
+      "frames": [
+        24
+      ],
+      "fps": 1
+    },
+    "no-shoot-defensive-turn": {
+      "frames": [
+        25,
+        26,
+        27,
+        28
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "no-shoot-defensive-show": {
+      "frames": [
+        28,
+        27,
+        26,
+        25,
+        24
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "popper": {
+      "frames": [
+        32
+      ],
+      "fps": 1
+    },
+    "popper-fall": {
+      "frames": [
+        33,
+        34,
+        35,
+        36,
+        37
+      ],
+      "fps": 16,
+      "loop": false
+    },
+    "plate": {
+      "frames": [
+        40
+      ],
+      "fps": 1
+    },
+    "plate-fall": {
+      "frames": [
+        41,
+        42,
+        43,
+        44,
+        45
+      ],
+      "fps": 16,
+      "loop": false
+    }
+  }
+}

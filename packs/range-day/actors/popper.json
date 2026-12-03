@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "id": "popper",
+  "kind": "target",
+  "name": "Steel popper",
+  "sprite": {
+    "sheet": "targets-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "popper",
+    "die": "popper-fall"
+  },
+  "health": 1,
+  "points": 5,
+  "zones": [
+    {
+      "name": "steel",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.5,
+        0.15,
+        0.1
+      ],
+      "score_mult": 1
+    },
+    {
+      "name": "steel",
+      "shape": "polygon",
+      "points": [
+        [
+          0.3875,
+          0.95
+        ],
+        [
+          0.6125,
+          0.95
+        ],
+        [
+          0.5375,
+          0.55
+        ],
+        [
+          0.4625,
+          0.55
+        ]
+      ],
+      "score_mult": 1
+    }
+  ]
+}

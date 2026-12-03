@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "plate",
+  "kind": "target",
+  "name": "Steel plate",
+  "sprite": {
+    "sheet": "targets-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "plate",
+    "die": "plate-fall"
+  },
+  "health": 1,
+  "points": 5,
+  "zones": [
+    {
+      "name": "steel",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.45,
+        0.15,
+        0.1
+      ],
+      "score_mult": 1
+    }
+  ]
+}

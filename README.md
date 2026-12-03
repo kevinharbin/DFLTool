@@ -15,6 +15,7 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 - `packages/detector` (`@dfl/detector`): laser spot detection, strike tracking (debounce and pulse length) and screen mapping (homography), with unit tests and the clip replay command. The M0 page and the replay use this same code.
 - `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
 - `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds.
+- `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
 - `packages/engine` (`@dfl/engine`): the game core. It plays a level from a loaded pack for one player: timed events, camera, actors on paths with hit zones, telegraphed and projectile attacks, health, the magazine and reload spot, pickups, holds, checkpoints, scoring with combos and end-of-level bonuses, and campaign links. It does no drawing, so it is tested in Node.
 - `packages/app` (`@dfl/app`): the pages deployed to GitHub Pages.
   - `index.html` is the M0 detection test page: camera and exposure controls, screen mapping, the detector in a Web Worker, test runs for the M0 experiments with target, mid-gray and game-like screens, live stats, strike log, JSON export and clip recording.
@@ -93,7 +94,22 @@ In VS Code, `.vscode/settings.json` links pack files under `packs/` to the JSON 
 Actors may also name movement animations: `move`, and `move_left`, `move_right`, `move_toward` and `move_away`. While an actor moves along a path, the game shows the one for the way it is going (down the screen or nearer counts as toward the camera), else `move`, else `idle`. The editor shows them too.
 
 Cover and enemy routes (additions to spec 6.11.7):
-- A scene may list `barriers`: a sprite (sheet and animation) standing at `at` (its bottom edge), `depth` and `height`. They are drawn at their depth among the actors. A shot that lands on a blocking barrier stops there (`cover`) and does not reach an actor behind it. The demo pack's `barriers-sheet` has a concrete barrier, crates, sandbags and a steel barricade.
+- A scene may list `barriers`: a sprite (sheet and animation) standing at `at` (its bottom edge), `depth` and `height`. They are drawn at their depth among the actors. A shot that lands on a blocking barrier stops there (`cover`) and does not reach an actor behind it. The demo pack's `barriers-sheet` has a concrete barrier, crates, sandbags and a steel barricade. A barrier's `openings` (`[center x, center y, width, height]`, shares of its box) are holes shots pass through, such as a port in a wall.
+
+### Practical-shooting stages (`packs/range-day`)
+
+Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic (no league's marks):
+
+- Actors of kind `target`: shot for score, never shoot back, and count toward clearing the scene. Every hit scores `points` × the zone's `score_mult`, labelled with the zone's name.
+  - `paper-classic`: cardboard target with A, B (head), C and D zones scoring 5, 3, 3 and 1; two hits neutralize it, and it turns edge-on.
+  - `paper-defensive`: cardboard target with -0, -1 and -3 zones scoring 5, 3 and 1; two hits.
+  - `popper` and `plate`: steel, one hit, falls back on its hinge.
+- No-shoots (`no-shoot-classic`, white; `no-shoot-defensive`, white with open hands) are `friendly`: the pack's rules make one cost 10.
+- Paper targets appear by turning to face the shooter, like a turner. A swinger is a paper target on a path with `loop: bounce`.
+- Barrier sheets: `walls-sheet` (`wall`, `port-wall`, whose port is an opening) and `props-sheet` (`drums`, `low-wall`, `fault-line`, `start-box`). A fault line or start box is a barrier with `blocks: false`.
+- Backgrounds: `range-bay.png` (sky, impact berm, side berms, gravel) and `range-bay-near.png` (timber berm faces for parallax).
+- The rules score like a match: no combo, no health or flawless bonuses, 15-round magazines.
+- `stage-1` shows them together: a start box with a port wall, a no-shoot over a target and steel, then a `move` to a second position behind drums with a swinger. Each position has a 20 second timer.
 - A path point may have `dwell` (seconds to stop there; later points come that much later) and `crouch` (crouch while stopped, using the actor's `crouch` animation and `crouch_zones`). A crouched actor stands up just before its attack lands. An actor whose path has stops shoots only while stopped.
 - A spawn or move may set `loop`: `cycle` walks back to the first point and goes round again, and `bounce` goes back along the path and forth again. Without it, the actor stays at the last point.
 

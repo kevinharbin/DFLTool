@@ -133,7 +133,7 @@ function build(strict: boolean) {
   const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional() });
   const actor = obj({
     ...head,
-    kind: z.enum(['enemy', 'friendly', 'boss', 'projectile']),
+    kind: z.enum(['enemy', 'friendly', 'boss', 'target', 'projectile']).describe('target: shot for score and never shoots back (paper and steel); every hit scores points times the zone\'s score_mult'),
     name: z.string().optional(),
     sprite: obj({
       sheet: ref,
@@ -301,7 +301,7 @@ function build(strict: boolean) {
     background: z.array(obj({ image: file, depth: depth.default(1), scroll: unit.optional() })).min(1),
     camera: z.array(obj({ t: time, x: z.number(), y: z.number(), zoom: positive.default(1), easing: easing.default('linear') })).min(1),
     barriers: z
-      .array(obj({ sprite: spriteRef, at: vec2, depth: depth.default(0.45), height: positive.default(0.24), blocks: z.boolean().default(true) }))
+      .array(obj({ sprite: spriteRef, at: vec2, depth: depth.default(0.45), height: positive.default(0.24), blocks: z.boolean().default(true), openings: z.array(z.tuple([unit, unit, positive, positive])).default([]).describe('Holes shots pass through, such as a port in a wall: [center x, center y, width, height] as shares of the barrier') }))
       .default([])
       .describe('Cover in the scene, drawn at its depth: shots that land on a blocking barrier do not reach actors behind it'),
     duration: positive.optional(),

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "range-campaign",
+  "name": "Range Day",
+  "start": "s1",
+  "nodes": [
+    {
+      "id": "s1",
+      "level": "stage-1",
+      "end": true
+    }
+  ]
+}

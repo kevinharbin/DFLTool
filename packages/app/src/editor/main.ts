@@ -73,7 +73,7 @@ function ids(): Ids {
   const p = pack;
   return {
     actors: p ? [...p.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id) : [],
-    enemies: p ? [...p.actors.values()].filter((a) => a.kind === 'enemy').map((a) => a.id) : [],
+    enemies: p ? [...p.actors.values()].filter((a) => a.kind === 'enemy' || a.kind === 'target').map((a) => a.id) : [],
     pickups: p?.pickups?.pickups.map((x) => x.id) ?? [],
     sfx: Object.keys(p?.audio?.sfx ?? {}),
     particles: Object.keys(p?.particles?.presets ?? {}),

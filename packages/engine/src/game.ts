@@ -121,7 +121,7 @@ export interface Sprite {
   flash: boolean;
   /** 0 when the attack timer starts, 1 when it lands; null when no attack is coming. */
   threat: number | null;
-  kind: 'enemy' | 'friendly' | 'boss' | 'projectile' | 'pickup' | 'choice' | 'barrier' | 'trigger';
+  kind: 'enemy' | 'friendly' | 'boss' | 'target' | 'projectile' | 'pickup' | 'choice' | 'barrier' | 'trigger';
   /** Crouched behind cover: its crouch_zones apply. */
   crouched?: boolean;
   /** Actor id, pickup id or choice target id. */
@@ -320,7 +320,7 @@ export class Game {
 
     // Holds and choices pause the scene clock.
     if (this.hold) {
-      const clear = !this.actors.some((a) => (a.def.kind === 'enemy' || a.def.kind === 'boss') && a.dying === null);
+      const clear = !this.actors.some((a) => (a.def.kind === 'enemy' || a.def.kind === 'boss' || a.def.kind === 'target') && a.dying === null);
       if ((this.hold.until === 'clear' && clear) || (this.hold.endsAt !== null && this.time >= this.hold.endsAt)) this.hold = null;
     }
     if (this.choice && this.choice.timeoutAt !== null && this.time >= this.choice.timeoutAt) {
@@ -661,7 +661,11 @@ export class Game {
       }
       if (s.kind === 'trigger' && inBox(s.box, x, y)) return this.hitTrigger(s.uid, x, y);
       if (s.kind === 'barrier') {
-        if (this.scene.barriers[-2 - s.uid]?.blocks && inBox(s.box, x, y)) {
+        const b = this.scene.barriers[-2 - s.uid];
+        // Openings (a port in a wall) are shares of the barrier's box that shots pass through.
+        const u = (x - s.box.left) / s.box.w, v = (y - s.box.top) / s.box.h;
+        const open = b?.openings.some(([cx, cy, w, h]) => Math.abs(u - cx) <= w / 2 && Math.abs(v - cy) <= h / 2);
+        if (b?.blocks && !open && inBox(s.box, x, y)) {
           this.combo = 0;
           return 'cover';
         }
@@ -739,6 +743,19 @@ export class Game {
     a.hitAt = this.time;
     if (def.effects?.hit) this.outbox.push({ type: 'effect', particle: def.effects.hit, x, y });
     if (def.sounds?.hit) this.outbox.push({ type: 'sound', sfx: def.sounds.hit });
+    // A target scores every hit by the zone it lands in (practical shooting: two hits on paper, A/C/D).
+    if (def.kind === 'target') {
+      const pts = Math.round(def.points * zone.score_mult * this.comboMult * this.diff.score_mult);
+      this.score += pts;
+      this.outbox.push({ type: 'points', x, y, points: pts, label: zone.name });
+      if (a.health > 0) return 'hit';
+      a.dying = this.time;
+      this.kills++;
+      this.reactions.push(this.time - a.shootable);
+      if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
+      if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
+      return 'kill';
+    }
     if (a.health > 0) return 'hit';
 
     a.dying = this.time;
@@ -866,7 +883,8 @@ export function estimatePar(pack: Pack, level: Level, rules: ResolvedRules): num
         const a = pack.actors.get(e.actor);
         if (!a || a.kind === 'friendly') continue;
         const weak = Math.max(...a.zones.map((z) => z.score_mult));
-        pts += (a.points * weak + (a.attack ? a.points * sc.speed_bonus_factor * 0.5 : 0)) * 2;
+        if (a.kind === 'target') pts += a.points * weak * Math.ceil(a.health / Math.max(...a.zones.map((z) => z.damage_mult))) * 2;
+        else pts += (a.points * weak + (a.attack ? a.points * sc.speed_bonus_factor * 0.5 : 0)) * 2;
       }
       if (e.type === 'pickup') pts += pack.pickups?.pickups.find((p) => p.id === e.pickup)?.points ?? 0;
     }

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "id": "no-shoot-classic",
+  "kind": "friendly",
+  "name": "No-shoot",
+  "sprite": {
+    "sheet": "targets-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "no-shoot-classic",
+    "die": "no-shoot-classic-turn",
+    "spawn": "no-shoot-classic-show"
+  },
+  "health": 1,
+  "points": 0,
+  "zones": [
+    {
+      "name": "no-shoot",
+      "shape": "polygon",
+      "points": [
+        [
+          0.3725,
+          0.49
+        ],
+        [
+          0.6275,
+          0.49
+        ],
+        [
+          0.6725,
+          0.46
+        ],
+        [
+          0.6725,
+          0.26
+        ],
+        [
+          0.5825,
+          0.2
+        ],
+        [
+          0.5563,
+          0.2
+        ],
+        [
+          0.5563,
+          0.135
+        ],
+        [
+          0.5413,
+          0.12
+        ],
+        [
+          0.4588,
+          0.12
+        ],
+        [
+          0.4438,
+          0.135
+        ],
+        [
+          0.4438,
+          0.2
+        ],
+        [
+          0.4175,
+          0.2
+        ],
+        [
+          0.3275,
+          0.26
+        ],
+        [
+          0.3275,
+          0.46
+        ]
+      ],
+      "score_mult": 1
+    }
+  ]
+}

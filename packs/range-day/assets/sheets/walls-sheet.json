@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "walls-sheet",
+  "image": "assets/sheets/walls.png",
+  "grid": {
+    "cols": 2,
+    "rows": 1,
+    "frame_w": 512,
+    "frame_h": 512
+  },
+  "animations": {
+    "wall": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "port-wall": {
+      "frames": [
+        1
+      ],
+      "fps": 1
+    }
+  }
+}
