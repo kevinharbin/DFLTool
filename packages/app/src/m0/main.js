@@ -60,7 +60,7 @@ ov.addEventListener('pointerup',()=>{if(drag>=0){drag=-1;keep('m0quad',quad);par
 function hint(e){return e.name=='NotAllowedError'?' Allow the camera for this page (lock icon, Site settings). If this page is inside a preview or an app, open it in a normal browser tab from the HTTPS or localhost address.':e.name=='NotFoundError'?' No camera found.':e.name=='NotReadableError'?' Another app is using the camera. Close it and try again.':e.name=='OverconstrainedError'?' This camera does not support that mode. Pick another mode.':''}
 async function start(){
 stop();if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{/* no audio */}}
-const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};
+const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};else c.video.facingMode={ideal:'environment'};
 try{stream=await navigator.mediaDevices.getUserMedia(c)}catch(e){$('act').textContent='Error ('+e.name+'): '+e.message+hint(e);return}
 track=stream.getVideoTracks()[0];video.srcObject=stream;await video.play();
 const vw=video.videoWidth,vh=video.videoHeight,ww=+$('wres').value;work=[ww,Math.round(ww*vh/vw)];
@@ -228,7 +228,7 @@ scr.style.background='#c0c0c0';await sleep(1200);const light=await grabFrames(4)
 scr.style.background='';closeScreen();
 const r=findScreenQuad(dark.luma,light.luma,dark.w,dark.h);
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
-st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.';$('calundo').hidden=false}
+st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.');$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
 catch(e){st.textContent='Corners not found: '+e.message}
 finally{scr.style.background='';closeScreen();calibrating=false;$('cal').disabled=!running}}

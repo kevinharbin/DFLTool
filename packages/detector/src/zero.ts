@@ -1,0 +1,65 @@
+/**
+ * Zeroing (spec M1): the shooter fires a few shots at a target in the middle of the picture; the mean
+ * offset of the group from the target is the gun's zero, subtracted from every later strike. Shots far
+ * from the rest (a flinch, a false detection) are left out. Coordinates are picture shares (0 to 1
+ * across and down); distances are in picture heights.
+ */
+import type { Point } from './mapping.ts';
+
+export interface Zero {
+  /** Mean offset of the group from the target, in picture shares (x across, y down). */
+  dx: number;
+  dy: number;
+  /** Root mean square distance of the used shots from their centre, in picture heights. */
+  spread: number;
+  shots: number;
+  at: string;
+}
+
+export interface ZeroResult {
+  ok: boolean;
+  zero?: Zero;
+  /** Indices of the shots that were used. */
+  used: number[];
+  reason?: string;
+}
+
+/** Shots needed for a zero. */
+export const ZERO_SHOTS = 5;
+/** Fewest shots left after dropping fliers. */
+const MIN_USED = 3;
+/** A shot this far (picture heights) from the group's median, or 3 median distances if larger, is a flier. */
+const FLIER = 0.04;
+/** A group wider than this (RMS, picture heights) is too loose to zero from. */
+export const MAX_SPREAD = 0.06;
+/** An offset larger than this (picture heights) more likely means wrong corners than a gun this far off. */
+export const MAX_ZERO_OFFSET = 0.25;
+
+const median = (a: number[]) => {
+  const s = [...a].sort((x, y) => x - y);
+  return s.length % 2 ? s[s.length >> 1]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
+};
+
+export function computeZero(shots: readonly Point[], target: Point = [0.5, 0.5], aspect = 16 / 9): ZeroResult {
+  if (shots.length < MIN_USED) return { ok: false, used: [], reason: `Fire at least ${MIN_USED} shots.` };
+  const dist = (a: Point, b: Point) => Math.hypot((a[0] - b[0]) * aspect, a[1] - b[1]);
+  const mid: Point = [median(shots.map((s) => s[0])), median(shots.map((s) => s[1]))];
+  const d = shots.map((s) => dist(s, mid));
+  const lim = Math.max(FLIER, 3 * median(d));
+  const used = shots.map((_, i) => i).filter((i) => d[i]! <= lim);
+  if (used.length < MIN_USED) return { ok: false, used, reason: 'The shots are too scattered to find a zero. Rest the gun and try again.' };
+  const cx = used.reduce((a, i) => a + shots[i]![0], 0) / used.length;
+  const cy = used.reduce((a, i) => a + shots[i]![1], 0) / used.length;
+  const spread = Math.sqrt(used.reduce((a, i) => a + dist(shots[i]!, [cx, cy]) ** 2, 0) / used.length);
+  const zero: Zero = { dx: cx - target[0], dy: cy - target[1], spread, shots: used.length, at: new Date().toISOString() };
+  if (spread > MAX_SPREAD) return { ok: false, used, zero, reason: 'The shots are too scattered to find a zero. Rest the gun and try again.' };
+  if (Math.hypot(zero.dx * aspect, zero.dy) > MAX_ZERO_OFFSET) {
+    return { ok: false, used, zero, reason: 'The group is far from the target. Check that the screen corners are right (Find corners), then zero again.' };
+  }
+  return { ok: true, zero, used };
+}
+
+/** A strike corrected by the gun's zero. */
+export function applyZero(z: Pick<Zero, 'dx' | 'dy'> | null | undefined, x: number, y: number): [number, number] {
+  return z ? [x - z.dx, y - z.dy] : [x, y];
+}

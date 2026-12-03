@@ -15,8 +15,14 @@ export interface CornerResult {
   reason?: string;
   /** Share of the image the picture covers. */
   coverage?: number;
-  /** Root mean square distance of outline points from the fitted sides, in image pixels. */
+  /**
+   * Typical distance of outline points from the fitted sides, in image pixels: per side, the median
+   * distance of the points the fit kept, scaled to match a standard deviation, so a stretch of edge
+   * hidden by glare or a message does not count against it; averaged over the sides.
+   */
   residualPx?: number;
+  /** Set when the corners were found but the edges look curved or ragged; check the outline. */
+  warning?: string;
 }
 
 /** The light image must be at least this much brighter on the picture than around it (0 to 255). */
@@ -24,8 +30,14 @@ export const MIN_CONTRAST = 20;
 const MIN_COVERAGE = 0.03;
 const TRIM = 0.12;
 const MIN_EDGE_POINTS = 8;
-/** Largest acceptable scatter of the outline about the fitted sides, in image pixels. */
+/** Scatter of the outline about the fitted sides, in image pixels, above which a warning is given. */
 export const MAX_RESIDUAL_PX = 2.5;
+/**
+ * Scatter, as a share of the picture's mean side length, above which no corners are given. Lens
+ * distortion, focus, glow onto the bezel and glare all bend or roughen real edges, so this is loose:
+ * it stops only outlines that are clearly not the picture's edges.
+ */
+export const MAX_SCATTER = 0.03;
 /** The changed region must fill at least this share of the fitted outline. */
 const MIN_FILL = 0.85;
 
@@ -58,7 +70,7 @@ export function otsu(v: Float32Array): { t: number; low: number; high: number } 
 }
 
 /** Least squares v = a u + b over points, dropping points far off the line and fitting again. */
-function fitLine(us: number[], vs: number[]): { a: number; b: number; rms: number; n: number } | null {
+function fitLine(us: number[], vs: number[]): { a: number; b: number; spread: number; n: number } | null {
   let keep = us.map((_, i) => i);
   let a = 0, b = 0;
   for (let pass = 0; pass < 3; pass++) {
@@ -81,9 +93,9 @@ function fitLine(us: number[], vs: number[]): { a: number; b: number; rms: numbe
     if (next.length === keep.length) break;
     keep = next;
   }
-  let ss = 0;
-  for (const i of keep) ss += (vs[i]! - (a * us[i]! + b)) ** 2;
-  return { a, b, rms: Math.sqrt(ss / keep.length), n: keep.length };
+  // Robust spread of the kept points: 1.4826 times the median distance, a standard deviation for noise.
+  const d = keep.map((i) => Math.abs(vs[i]! - (a * us[i]! + b))).sort((x, y) => x - y);
+  return { a, b, spread: 1.4826 * d[d.length >> 1]!, n: keep.length };
 }
 
 export function findScreenQuad(dark: Float32Array, light: Float32Array, w: number, h: number): CornerResult {
@@ -200,14 +212,25 @@ export function findScreenQuad(dark: Float32Array, light: Float32Array, w: numbe
       return { ok: false, reason: 'The outline found is not a clean four-sided shape. Check for glare or objects in front of the screen.', coverage };
     }
   }
-  const residualPx = Math.sqrt((L.rms ** 2 * L.n + R.rms ** 2 * R.n + T.rms ** 2 * T.n + B.rms ** 2 * B.n) / (L.n + R.n + T.n + B.n));
-  if (residualPx > MAX_RESIDUAL_PX) {
-    return { ok: false, reason: 'The edges of the picture are not straight in the camera image. Check that the whole picture changed (no message or window over it) and nothing sits in front of the screen.', coverage, residualPx };
+  const residualPx = (L.spread * L.n + R.spread * R.n + T.spread * T.n + B.spread * B.n) / (L.n + R.n + T.n + B.n);
+  let meanSide = 0;
+  for (let i = 0; i < 4; i++) meanSide += Math.hypot(px[i]![0] - px[(i + 1) % 4]![0], px[i]![1] - px[(i + 1) % 4]![1]) / 4;
+  if (residualPx > Math.max(MAX_RESIDUAL_PX, MAX_SCATTER * meanSide)) {
+    return {
+      ok: false,
+      reason: `The edges of the picture are too ragged in the camera image (${residualPx.toFixed(1)} px off a straight line, ${((100 * residualPx) / meanSide).toFixed(1)}% of the picture). Check that the whole picture changed (no message or window over it) and nothing sits in front of the screen, or drag the corners by hand.`,
+      coverage,
+      residualPx,
+    };
   }
+  const warning =
+    residualPx > MAX_RESIDUAL_PX
+      ? `The edges look a little curved or ragged in the camera image (${residualPx.toFixed(1)} px off a straight line), from the lens, focus or glare. The corners may be off by a few pixels: check the outline and drag a corner if needed.`
+      : undefined;
   let area2 = 0;
   for (let i = 0; i < 4; i++) area2 += px[i]![0] * px[(i + 1) % 4]![1] - px[(i + 1) % 4]![0] * px[i]![1];
   if (bestArea < MIN_FILL * Math.abs(area2 / 2)) {
     return { ok: false, reason: 'Part of the picture did not change between dark and light, probably a message or window over it. Wait for it to go and try again.', coverage, residualPx };
   }
-  return { ok: true, quad, coverage, residualPx };
+  return warning ? { ok: true, quad, coverage, residualPx, warning } : { ok: true, quad, coverage, residualPx };
 }

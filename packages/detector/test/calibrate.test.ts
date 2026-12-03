@@ -9,17 +9,20 @@ function noise(seed: number) {
 }
 
 /** Camera images of the screen dark and light: anti-aliased picture, blur, noise, room exposure shift. */
-function scene(q: Quad, opts: { hole?: [number, number, number, number]; glare?: [number, number, number] } = {}) {
+function scene(q: Quad, opts: { hole?: [number, number, number, number]; glare?: [number, number, number]; barrel?: number; ragged?: number } = {}) {
   const cover = new Float32Array(W * H);
+  // Ragged edges: each row and column shifted by up to opts.ragged pixels either way.
+  const jr = noise(11), jx = Float32Array.from({ length: H }, () => (opts.ragged ?? 0) * jr()), jy = Float32Array.from({ length: W }, () => (opts.ragged ?? 0) * jr());
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       let c = 0;
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (insideQuad(q, (x + (i + 0.5) / 4) / W, (y + (j + 0.5) / 4) / H)) c++;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (insideQuad(q, ...lens((x + jx[y]! + (i + 0.5) / 4) / W, (y + jy[x]! + (j + 0.5) / 4) / H, opts.barrel ?? 0))) c++;
       cover[y * W + x] = c / 16;
     }
   const r = noise(7), dark = new Float32Array(W * H), light = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) {
-    const x = i % W, y = (i / W) | 0, room = 30 + 20 * (x / W);
+    const x = i % W, y = (i / W) | 0;
+    const room = 30 + 20 * (x / W);
     dark[i] = room * (1 - cover[i]!) + 18 * cover[i]! + 3 * r();
     let scr = 185 - 30 * ((x - W / 2) ** 2 + (y - H / 2) ** 2) / (W * W / 4); // vignetting
     if (opts.hole) {
@@ -49,6 +52,27 @@ function scene(q: Quad, opts: { hole?: [number, number, number, number]; glare?:
   return { dark: blur(dark), light: blur(light) };
 }
 
+/**
+ * Barrel distortion of a wide-angle lens: the camera pixel at u, v shows the screen point returned,
+ * so straight edges bow outwards. k is the bow: 0.1 moves the image corners in by about a tenth.
+ */
+function lens(u: number, v: number, k: number): [number, number] {
+  const dx = (u - 0.5) * W, dy = (v - 0.5) * H, r2 = (dx * dx + dy * dy) / (W * W / 4);
+  const f = 1 + k * r2;
+  return [0.5 + (dx * f) / W, 0.5 + (dy * f) / H];
+}
+
+/** Where a screen point appears in the camera image under lens(), by fixed-point iteration. */
+function seen(p: [number, number], k: number): [number, number] {
+  let u = p[0], v = p[1];
+  for (let i = 0; i < 50; i++) {
+    const [a, b] = lens(u, v, k);
+    u += p[0] - a;
+    v += p[1] - b;
+  }
+  return [u, v];
+}
+
 const pxErr = (a: Quad, b: Quad) => Math.max(...a.map((p, i) => Math.hypot((p[0] - b[i]![0]) * W, (p[1] - b[i]![1]) * H)));
 
 describe('findScreenQuad', () => {
@@ -74,6 +98,33 @@ describe('findScreenQuad', () => {
     const r = findScreenQuad(dark, light, W, H);
     expect(r.ok).toBe(true);
     expect(pxErr(r.quad!, tilted)).toBeLessThan(1);
+  });
+
+  it('accepts edges bowed by a wide-angle lens, with corners close to the real ones', () => {
+    const k = 0.15;
+    const { dark, light } = scene(tilted, { barrel: k });
+    const r = findScreenQuad(dark, light, W, H);
+    expect(r.ok).toBe(true);
+    const truth = tilted.map((p) => seen(p as [number, number], k)) as unknown as Quad;
+    expect(pxErr(r.quad!, truth)).toBeLessThan(0.02 * W);
+  });
+
+  it('accepts ragged edges with a warning, and does not warn about straight ones', () => {
+    const { dark, light } = scene(tilted, { ragged: 8 });
+    const r = findScreenQuad(dark, light, W, H);
+    expect(r.ok).toBe(true);
+    expect(r.residualPx!).toBeGreaterThan(2.5);
+    expect(r.warning).toMatch(/curved or ragged/);
+    expect(pxErr(r.quad!, tilted)).toBeLessThan(3);
+    const straight = scene(tilted);
+    expect(findScreenQuad(straight.dark, straight.light, W, H).warning).toBeUndefined();
+  });
+
+  it('gives no corners when the outline is far from straight, and says how far', () => {
+    const { dark, light } = scene(tilted, { ragged: 40 });
+    const r = findScreenQuad(dark, light, W, H);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/too ragged .* px off a straight line/);
   });
 
   it('says so when the screen did not change', () => {

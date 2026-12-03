@@ -1,9 +1,11 @@
 /**
  * Play test page: loads a hosted pack, validates it, and plays its campaign with the engine, drawn in
- * Canvas 2D. Mouse clicks and taps stand in for laser strikes until camera input joins the game.
+ * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, type Difficulty, type Outgoing, type Sprite } from '@dfl/engine';
+
+import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -114,13 +116,15 @@ function startCampaign() {
 
 function startLevel() {
   const node = campaign!.nodes.find((n) => n.id === nodeId)!;
-  game = new Game(pack!, node.level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty });
+  game = new Game(pack!, node.level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty, gunMagazine: gun().magazine });
   particles = [];
   floaters = [];
   markers = [];
   hurtFlash = 0;
   for (const id of ['start', 'down', 'done', 'paused']) $(id).hidden = true;
   paused = false;
+  laser.resetBackground();
+  mask.clear();
 }
 
 function toMenu() {
@@ -173,6 +177,10 @@ function picture() {
 }
 
 cv.addEventListener('pointerdown', (e) => {
+  if (screen === 'zero') {
+    const p = picture();
+    return zeroShot((e.clientX - p.x) / p.w, (e.clientY - p.y) / p.h);
+  }
   if (!game || paused || game.phase !== 'playing') return;
   e.preventDefault();
   const p = picture();
@@ -291,6 +299,7 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
+  if (drawScreen(ctx, picture())) return;
   const g = game;
   if (!g || !pack) return;
   const P = picture();
@@ -336,10 +345,11 @@ function draw() {
 
   // Strike markers and points.
   markers = markers.filter((m) => clock - m.born < 0.6);
+  // Not red: these appear where the laser just was, and the detector would take a red one for the laser.
   for (const m of markers) {
     const f = (clock - m.born) / 0.6;
     ctx.globalAlpha = 1 - f;
-    ctx.strokeStyle = m.hit ? '#fff' : '#ff5a5a';
+    ctx.strokeStyle = m.hit ? '#fff' : '#a9c1d9';
     ctx.lineWidth = 2;
     const r = P.h * (0.012 + 0.02 * f);
     ctx.beginPath();
@@ -358,7 +368,7 @@ function draw() {
   for (const f of floaters) {
     const a = clock - f.born;
     ctx.globalAlpha = 1 - a;
-    ctx.fillStyle = f.good ? '#ffe38a' : '#ff6b6b';
+    ctx.fillStyle = f.good ? '#ffe38a' : '#a9c1d9';
     ctx.strokeStyle = '#000';
     ctx.lineWidth = 3;
     ctx.strokeText(f.text, X(f.x), Y(f.y - 0.04 - a * 0.06));
@@ -519,6 +529,7 @@ function frame(now: number) {
     if (g.phase === 'complete' && $('done').hidden) showSummary(g);
   }
   draw();
+  if (laser.running && game && !paused) mask.record(cv);
   requestAnimationFrame(frame);
 }
 
@@ -542,8 +553,14 @@ function showSummary(g: Game) {
 }
 
 // For automated checks.
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked };
 
+initLaser({
+  picture,
+  onShot: shoot,
+  playing: () => !!game && !paused && game.phase === 'playing',
+  menu: () => ($('start').hidden = false),
+});
 requestAnimationFrame(frame);
 loadIndex().catch((e) => {
   $('pname').textContent = 'Could not load packs';

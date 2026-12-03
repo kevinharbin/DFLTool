@@ -24,6 +24,17 @@ button:focus-visible, select:focus-visible { outline:2px solid var(--accent); ou
 table { width:100%; border-collapse:collapse; margin:8px 0; }
 td { padding:3px 0; border-bottom:1px solid var(--line); }
 td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.laser { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:10px 0; }
+.laser b { color:var(--accent); }
+.stage { position:relative; width:100%; background:#000; border-radius:8px; overflow:hidden; margin:8px 0; }
+.stage canvas { position:absolute; inset:0; width:100%; height:100%; cursor:default; touch-action:none; }
+.status { font-size:13px; color:var(--muted); }
+.warn { color:#ffb454; }
+input[type=range] { width:140px; vertical-align:middle; }
+input[type=number] { width:70px; font:inherit; color:var(--ink); background:#232a33; border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+details summary { cursor:pointer; color:var(--muted); }
+#cam { position:fixed; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; }
+.wide { max-width:760px; }
 .rank { font-size:44px; font-weight:800; color:var(--accent); float:right; line-height:1; }
 pre { white-space:pre-wrap; font-size:12px; background:#0006; padding:10px; border-radius:6px; }
 a { color:var(--accent); }
@@ -32,6 +43,7 @@ ul { margin:6px 0; padding-left:20px; }
 </head>
 <body>
 <canvas id="cv"></canvas>
+<video id="cam" muted playsinline></video>
 
 <div class="overlay" id="start">
   <div class="card">
@@ -46,8 +58,12 @@ ul { margin:6px 0; padding-left:20px; }
       <label><input type="checkbox" id="zones"> Show hit zones</label>
       <label><input type="checkbox" id="fs" checked> Full screen</label>
     </div>
+    <div class="laser">
+      <div class="row" style="margin:0"><span>Laser: <b id="lstate">off</b></span><span class="status" id="lgun"></span><button id="lsetup">Laser setup</button></div>
+      <div class="status" id="lnote">Without the laser, click or tap to shoot.</div>
+    </div>
     <ul class="muted">
-      <li>Click or tap to shoot. Each click counts as a laser strike.</li>
+      <li>Click or tap to shoot; with the laser on, laser strikes count too.</li>
       <li>Shoot <b>RELOAD</b> in the bottom right corner to reload, or press R.</li>
       <li>Red rings close in before an enemy attacks. Shoot the bolts the drones fire.</li>
       <li>P or Escape pauses. H shows hit zones.</li>
@@ -55,6 +71,38 @@ ul { margin:6px 0; padding-left:20px; }
     <div class="row"><button class="primary" id="go" disabled>Start</button><a href="./index.html">Detection test page</a></div>
     <pre id="msgs" hidden></pre>
   </div>
+</div>
+
+<div class="overlay" id="setup" hidden>
+  <div class="card wide">
+    <h2>Laser setup</h2>
+    <p class="muted">Point the camera at the TV so the whole picture and some of the frame around it show. Then find the corners and zero your gun. Keep the camera still afterwards; if it moves, find the corners again.</p>
+    <div class="row">
+      <label>Camera <select id="lcam"><option value="">Rear camera</option></select></label>
+      <label>Mode <select id="lmode"><option value="1280x720x30">720p, 30 fps</option><option value="1280x720x60">720p, 60 fps</option><option value="1920x1080x30">1080p, 30 fps</option></select></label>
+      <button class="primary" id="lstart">Start camera</button><button id="lstop">Stop</button>
+    </div>
+    <div class="status" id="lstat">Camera off</div>
+    <div class="stage" id="lstage" style="aspect-ratio:16/9"><canvas id="lprev"></canvas></div>
+    <p class="status">The outline should sit on the edges of the picture. Drag a corner to fix it by hand.</p>
+    <div class="row"><button id="lcorners">Find corners</button><span class="status" id="lcst"></span></div>
+    <div class="row">
+      <label>Gun <select id="lguns"></select></label><button id="lnew">New gun</button>
+      <label>Magazine <input type="number" id="lmag" min="1" max="30" placeholder="pack"></label>
+    </div>
+    <div class="row"><button id="lzero">Zero this gun</button><span class="status" id="lzst"></span></div>
+    <details><summary>Detector settings</summary>
+      <div class="row"><label>Laser <select id="lsig"><option value="red">Red</option><option value="green">Green</option><option value="luma">Other (brightness)</option></select></label>
+      <label>Threshold <span id="lthv"></span> <input type="range" id="lthr" min="5" max="80"></label></div>
+      <p class="status">Lower the threshold if strikes are missed; raise it if strikes appear without firing.</p>
+    </details>
+    <div class="row"><button class="primary" id="ldone">Done</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="zres" hidden>
+  <div class="card"><h2 id="zrt">Zero</h2><p id="zrx"></p>
+  <div class="row"><button class="primary" id="zok">Use this zero</button><button id="zagain">Shoot again</button><button id="zcancel">Cancel</button></div></div>
 </div>
 
 <div class="overlay" id="paused" hidden>

@@ -1,0 +1,288 @@
+/**
+ * Laser input for the game: the camera, the detector worker (the same one the M0 page uses), the strike
+ * tracker, and the screen mapping from the corners. Each strike comes out once, on its first lit
+ * frame, in picture shares of the whole display (0 to 1 across and down), before the zero.
+ */
+import { applyHomography, cameraToScreen, findScreenQuad, StrikeTracker, type CornerResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
+
+export interface LaserSettings {
+  deviceId: string;
+  /** width x height x fps */
+  mode: string;
+  signal: Signal;
+  threshold: number;
+  minArea: number;
+  maxArea: number;
+  debounceMs: number;
+}
+
+export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30', signal: 'red', threshold: 18, minArea: 2, maxArea: 60, debounceMs: 80 };
+
+const DEFAULT_QUAD: Quad = [
+  [0.1, 0.1],
+  [0.9, 0.1],
+  [0.9, 0.9],
+  [0.1, 0.9],
+];
+
+/** The detector runs at the camera's width up to this, so frames copy without scaling. */
+const DETECTOR_MAX_WIDTH = 1280;
+
+const load = <T>(k: string, f: T): T => {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? { ...f, ...JSON.parse(v) } : f;
+  } catch {
+    return f;
+  }
+};
+const keep = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    /* storage unavailable: settings last for this visit */
+  }
+};
+
+export interface LaserStatus {
+  running: boolean;
+  text: string;
+  fps: number;
+  /** Mean detector time per frame, ms. */
+  detectMs: number;
+}
+
+interface FrameMsg {
+  type: 'frame';
+  ts: number;
+  proc: number;
+  spot: Parameters<StrikeTracker['push']>[1];
+  flash: boolean;
+}
+
+export class LaserInput {
+  settings: LaserSettings = load('dfl-laser', DEFAULT_LASER);
+  /** Shared with the M0 test page, which saves its corners under the same key. */
+  quad: Quad = loadQuad();
+  readonly video: HTMLVideoElement;
+  onStrike: ((x: number, y: number, s: Strike) => void) | null = null;
+  /** Each camera frame's spot, for the setup preview. */
+  onFrame: ((spot: { x: number; y: number } | null) => void) | null = null;
+
+  private stream: MediaStream | null = null;
+  private worker: Worker | null = null;
+  private tracker = new StrikeTracker();
+  private H: Homography = cameraToScreen(this.quad);
+  private grabWait: ((m: { w: number; h: number; luma: Float32Array }) => void) | null = null;
+  private inflight = 0;
+  private times: number[] = [];
+  private procs: number[] = [];
+  private error = '';
+
+  constructor(video: HTMLVideoElement) {
+    this.video = video;
+  }
+
+  get running() {
+    return !!this.worker;
+  }
+
+  status(): LaserStatus {
+    const n = this.times.length;
+    const fps = n > 1 ? (1000 * (n - 1)) / (this.times[n - 1]! - this.times[0]!) : 0;
+    const detectMs = this.procs.length ? this.procs.reduce((a, b) => a + b, 0) / this.procs.length : 0;
+    const v = this.video;
+    const text = this.error || (this.worker ? `${v.videoWidth}x${v.videoHeight}, ${fps ? fps.toFixed(0) : '?'} fps, detector ${detectMs.toFixed(1)} ms` : 'Camera off');
+    return { running: this.running, text, fps, detectMs };
+  }
+
+  save() {
+    keep('dfl-laser', this.settings);
+    this.sendParams();
+  }
+
+  setQuad(q: Quad) {
+    this.quad = q;
+    try {
+      this.H = cameraToScreen(q);
+    } catch {
+      /* keep the last good mapping while a corner is dragged across another */
+    }
+    keep('m0quad', q);
+    this.sendParams();
+  }
+
+  async cameras(): Promise<MediaDeviceInfo[]> {
+    return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  }
+
+  async start(): Promise<void> {
+    this.stop();
+    this.error = '';
+    const [w, h, f] = this.settings.mode.split('x').map(Number);
+    const video: MediaTrackConstraints = { width: { ideal: w! }, height: { ideal: h! }, frameRate: { ideal: f! } };
+    // On a phone, the rear camera unless one was picked: it faces the screen while the phone sits on the TV.
+    if (this.settings.deviceId) video.deviceId = { exact: this.settings.deviceId };
+    else video.facingMode = { ideal: 'environment' };
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+    } catch (e) {
+      const err = e as DOMException;
+      this.error = `Camera error (${err.name}): ${err.message}${hint(err)}`;
+      throw new Error(this.error, { cause: e });
+    }
+    const track = this.stream.getVideoTracks()[0]!;
+    this.video.srcObject = this.stream;
+    this.video.muted = true;
+    this.video.playsInline = true;
+    await this.video.play();
+    const s = track.getSettings();
+    if (s.deviceId) this.settings.deviceId = s.deviceId;
+    const vw = this.video.videoWidth, vh = this.video.videoHeight;
+    const dw = Math.min(DETECTOR_MAX_WIDTH, vw), dh = Math.round((dw * vh) / vw);
+    this.worker = new Worker(new URL('../m0/worker.ts', import.meta.url), { type: 'module' });
+    this.worker.onmessage = (e) => this.onMsg(e.data);
+    this.worker.onerror = (e) => (this.error = `Detector error: ${e.message}`);
+    this.worker.postMessage({ type: 'size', w: dw, h: dh });
+    this.sendParams();
+    this.tracker = new StrikeTracker({ debounceMs: this.settings.debounceMs });
+    this.times = [];
+    this.procs = [];
+    let streamed = false;
+    if ('MediaStreamTrackProcessor' in window) {
+      try {
+        const P = (window as unknown as { MediaStreamTrackProcessor: new (o: { track: MediaStreamTrack }) => { readable: ReadableStream } }).MediaStreamTrackProcessor;
+        const pr = new P({ track });
+        this.worker.postMessage({ type: 'stream', readable: pr.readable }, [pr.readable]);
+        streamed = true;
+      } catch {
+        /* fall back to copying video frames below */
+      }
+    }
+    if (!streamed) this.pump();
+  }
+
+  stop() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+  }
+
+  /** Clear the detector's background, after the screen changed a lot. */
+  resetBackground() {
+    this.worker?.postMessage({ type: 'reset' });
+  }
+
+  /**
+   * Find the picture's corners: the caller shows the whole display black, then light gray, calling
+   * show('dark') and show('light'); the camera frames of each are compared (findScreenQuad).
+   */
+  async findCorners(show: (phase: 'dark' | 'light') => void): Promise<CornerResult> {
+    if (!this.worker) throw new Error('Start the camera first.');
+    show('dark');
+    await sleep(3500); // long enough for the browser's full-screen message to clear
+    const dark = await this.grab(4);
+    show('light');
+    await sleep(1200);
+    const light = await this.grab(4);
+    const r = findScreenQuad(dark.luma, light.luma, dark.w, dark.h);
+    if (r.ok) this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
+    this.resetBackground();
+    return r;
+  }
+
+  private grab(n: number): Promise<{ w: number; h: number; luma: Float32Array }> {
+    const w = 640, h = Math.round((640 * this.video.videoHeight) / this.video.videoWidth);
+    return new Promise((res, rej) => {
+      this.grabWait = res;
+      this.worker!.postMessage({ type: 'grab', n, w, h });
+      setTimeout(() => {
+        if (this.grabWait === res) {
+          this.grabWait = null;
+          rej(new Error('No camera frames arrived.'));
+        }
+      }, 5000);
+    });
+  }
+
+  private sendParams() {
+    const s = this.settings;
+    this.tracker.debounceMs = s.debounceMs;
+    this.worker?.postMessage({ type: 'params', p: { signal: s.signal, threshold: s.threshold, minArea: s.minArea, maxArea: s.maxArea, color: 'any', quad: this.quad }, debug: false });
+  }
+
+  private onMsg(m: { type: string } & Record<string, unknown>) {
+    if (m.type === 'grab') {
+      const f = this.grabWait;
+      this.grabWait = null;
+      f?.(m as unknown as { w: number; h: number; luma: Float32Array });
+      return;
+    }
+    if (m.type === 'error') {
+      this.error = `Camera stream stopped: ${String(m.msg)}`;
+      return;
+    }
+    if (m.type !== 'frame') return;
+    const r = m as unknown as FrameMsg;
+    this.inflight = Math.max(0, this.inflight - 1);
+    this.times.push(r.ts);
+    this.procs.push(r.proc);
+    if (this.times.length > 60) this.times.shift();
+    if (this.procs.length > 60) this.procs.shift();
+    this.onFrame?.(r.spot ? { x: r.spot.x, y: r.spot.y } : null);
+    const u = this.tracker.push(r.ts, r.spot);
+    if (u.started) {
+      const [x, y] = applyHomography(this.H, u.started.x, u.started.y);
+      this.onStrike?.(x, y, u.started);
+    }
+  }
+
+  /** Without MediaStreamTrackProcessor: copy each video frame to the worker as an ImageBitmap. */
+  private pump() {
+    const v = this.video as HTMLVideoElement & { requestVideoFrameCallback?: (cb: (now: number, meta: { captureTime?: number }) => void) => void };
+    const cb = (now: number, meta: { captureTime?: number } | null) => {
+      if (!this.worker) return;
+      if (this.inflight < 2) {
+        this.inflight++;
+        createImageBitmap(v)
+          .then((b) => {
+            if (this.worker) this.worker.postMessage({ type: 'bitmap', bmp: b, ts: meta?.captureTime ?? now }, [b]);
+            else b.close();
+          })
+          .catch(() => this.inflight--);
+      }
+      this.pump();
+    };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(cb);
+    else requestAnimationFrame((t) => cb(t, null));
+  }
+}
+
+function loadQuad(): Quad {
+  try {
+    const q = JSON.parse(localStorage.getItem('m0quad') ?? 'null');
+    if (Array.isArray(q) && q.length === 4) return q as unknown as Quad;
+  } catch {
+    /* none saved */
+  }
+  return DEFAULT_QUAD;
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function hint(e: DOMException): string {
+  switch (e.name) {
+    case 'NotAllowedError':
+      return ' Allow the camera for this page (lock icon, Site settings).';
+    case 'NotFoundError':
+      return ' No camera found.';
+    case 'NotReadableError':
+      return ' Another app is using the camera. Close it and try again.';
+    case 'OverconstrainedError':
+      return ' This camera does not support that mode. Pick another.';
+    default:
+      return '';
+  }
+}
