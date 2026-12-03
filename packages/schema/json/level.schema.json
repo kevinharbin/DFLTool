@@ -239,6 +239,79 @@
             }
           },
           "additionalProperties": false
+        },
+        "match": {
+          "description": "Practical match scoring: a start beep after a random delay, a stage clock to the last shot, misses and no-shoots as penalties, and a score sheet",
+          "type": "object",
+          "properties": {
+            "style": {
+              "default": "hit_factor",
+              "description": "hit_factor: points less penalties, divided by time (USPSA, PCSL); time_plus: time plus points down and penalties, lowest wins (IDPA)",
+              "type": "string",
+              "enum": [
+                "hit_factor",
+                "time_plus"
+              ]
+            },
+            "start_delay": {
+              "default": [
+                1,
+                4
+              ],
+              "description": "Seconds from Standby to the start beep, picked at random in this range",
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "miss_penalty": {
+              "default": 10,
+              "description": "Per hit a target still needed at the end: points off (hit_factor) or points down (time_plus)",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "no_shoot_penalty": {
+              "default": 10,
+              "description": "Per no-shoot hit: points off (hit_factor) or seconds added (time_plus)",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "down_seconds": {
+              "default": 1,
+              "description": "time_plus: seconds added per point down",
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "loadout": {
+      "description": "What the player starts the level with",
+      "type": "object",
+      "properties": {
+        "weapon": {
+          "description": "A weapon from weapons.json, active from the start",
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "grenades": {
+          "description": "Grenades carried at the start (up to max_carried)",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       },
       "additionalProperties": false
@@ -576,6 +649,10 @@
                       ],
                       "description": "After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again"
                     },
+                    "fire_while_moving": {
+                      "description": "Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped",
+                      "type": "boolean"
+                    },
                     "tag": {
                       "type": "string",
                       "pattern": "^[a-z0-9-]{1,48}$"
@@ -667,6 +744,10 @@
                         "bounce"
                       ],
                       "description": "After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again"
+                    },
+                    "fire_while_moving": {
+                      "description": "Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped",
+                      "type": "boolean"
                     }
                   },
                   "required": [

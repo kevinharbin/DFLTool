@@ -3,7 +3,7 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, ease, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
+import { ASPECT, ease, Game, GRENADE_SPOT, layerTransform, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
 
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
@@ -224,6 +224,25 @@ function tone(name: string) {
   else if (name === 'reloaded') set('triangle', 400, 900, 0.1, 0.2);
   else if (name === 'hurt') set('sawtooth', 160, 60, 0.3, 0.25);
   else if (name === 'collect') set('sine', 700, 1400, 0.15, 0.2);
+  else if (name === 'arm') set('square', 900, 600, 0.06, 0.12);
+  else if (name === 'explode') {
+    set('sawtooth', 120, 30, 0.6, 0.35);
+    noise(0.5, 0.4);
+  } else if (name === 'whiz') set('sine', 2200, 600, 0.25, 0.12);
+  // The start beep: a shot timer's long, flat tone.
+  else if (name === 'beep') set('square', 2800, 2790, 0.35, 0.15);
+}
+
+/** A burst of noise, for blasts. */
+function noise(dur: number, vol: number) {
+  if (!audio) return;
+  const n = Math.floor(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = b;
+  g.gain.value = vol;
+  src.connect(g).connect(audio.destination);
+  src.start();
 }
 
 // ---------- Effects ----------
@@ -232,6 +251,7 @@ interface Particle { x: number; y: number; vx: number; vy: number; born: number;
 let particles: Particle[] = [];
 let floaters: { x: number; y: number; text: string; born: number; good: boolean }[] = [];
 let markers: { x: number; y: number; born: number; hit: boolean }[] = [];
+let blasts: { x: number; y: number; r: number; born: number }[] = [];
 let hurtFlash = 0;
 let clock = 0;
 
@@ -267,6 +287,12 @@ function handle(o: Outgoing) {
       break;
     case 'damage':
       hurtFlash = 1;
+      break;
+    case 'blast':
+      blasts.push({ x: o.x, y: o.y, r: o.r, born: clock });
+      break;
+    case 'near_miss':
+      floaters.push({ x: o.x, y: o.y, text: 'missed you', born: clock, good: false });
       break;
   }
 }
@@ -349,6 +375,23 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
+
+  // Grenade blasts: a flash and a ring out to the blast radius. Warm white, not red (the detector looks for red).
+  blasts = blasts.filter((b) => clock - b.born < 0.5);
+  for (const b of blasts) {
+    const f = (clock - b.born) / 0.5, r = b.r * P.h * (0.4 + 0.6 * f);
+    const grd = ctx.createRadialGradient(X(b.x), Y(b.y), 0, X(b.x), Y(b.y), r);
+    grd.addColorStop(0, `rgba(255,250,225,${0.9 * (1 - f)})`);
+    grd.addColorStop(0.6, `rgba(255,215,120,${0.5 * (1 - f)})`);
+    grd.addColorStop(1, 'rgba(255,200,100,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(X(b.x), Y(b.y), r, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(255,240,200,${1 - f})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
 
   // Strike markers and points.
   markers = markers.filter((m) => clock - m.born < 0.6);
@@ -521,7 +564,21 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.fillText(h.score.toLocaleString(), X(0.985) + 2, Y(0.02) + 2);
   ctx.fillStyle = '#fff';
   ctx.fillText(h.score.toLocaleString(), X(0.985), Y(0.02));
-  if (h.timeLeft !== null) {
+  if (h.stageTime !== null) {
+    // Match stage clock, top centre, like a shot timer; any scene timer goes under it.
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${4.4 * u}px ui-monospace, monospace`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(h.stageTime.toFixed(2), X(0.5) + 2, Y(0.02) + 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(h.stageTime.toFixed(2), X(0.5), Y(0.02));
+    if (h.timeLeft !== null) {
+      ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = h.timeLeft < 5 ? '#ffe38a' : '#cfd6df';
+      ctx.fillText(`${h.timeLeft.toFixed(0)} s left`, X(0.5), Y(0.02) + 5.4 * u);
+    }
+    ctx.textAlign = 'right';
+  } else if (h.timeLeft !== null) {
     // Scene timer, top centre. Not red: the laser detector looks for red.
     const low = h.timeLeft < 5;
     ctx.textAlign = 'center';
@@ -532,17 +589,65 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.fillText(h.timeLeft.toFixed(1), X(0.5), Y(0.02));
     ctx.textAlign = 'right';
   }
-  if (h.combo > 0) {
+  // No combo on a match stage: every hit scores the same.
+  if (h.combo > 0 && h.stageTime === null && !h.standby) {
     ctx.font = `700 ${2.6 * u}px system-ui, sans-serif`;
     ctx.fillStyle = h.comboMult > 1 ? '#ffd23f' : '#cfd6df';
     ctx.fillText(`combo ${h.combo}${h.comboMult > 1 ? `  x${h.comboMult}` : ''}`, X(0.985), Y(0.02) + 6 * u);
   }
 
-  // Rounds, bottom left.
+  // Rounds, bottom left; right of the grenade button when there is one.
   const rw = 1.4 * u, rh = 4.2 * u, gap = 0.6 * u;
+  const rx = h.grenadeMax ? GRENADE_SPOT.left + GRENADE_SPOT.w + 0.012 : 0.015;
   for (let i = 0; i < h.magazine; i++) {
     ctx.fillStyle = i < h.ammo ? '#e8b04a' : '#ffffff22';
-    ctx.fillRect(X(0.015) + i * (rw + gap), Y(0.95) - rh, rw, rh);
+    ctx.fillRect(X(rx) + i * (rw + gap), Y(0.95) - rh, rw, rh);
+  }
+  // The weapon in hand: its name over a bar of what is left (time or rounds), above the rounds.
+  if (h.weapon) {
+    const wx = X(rx), wy = Y(0.95) - rh - 4.6 * u, bw = 18 * u;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.font = `800 ${2.6 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#6fe6ff';
+    ctx.fillText(h.weapon.name.toUpperCase() + (h.weapon.free ? `  +${h.weapon.free} free` : ''), wx, wy);
+    ctx.fillStyle = '#000a';
+    ctx.fillRect(wx, wy + 0.4 * u, bw, 1.2 * u);
+    ctx.fillStyle = '#6fe6ff';
+    ctx.fillRect(wx, wy + 0.4 * u, bw * h.weapon.left, 1.2 * u);
+    ctx.textBaseline = 'top';
+  }
+
+  // Grenade button, bottom left (spec 6.4): shoot it to arm, then shoot where the grenade should land.
+  if (h.grenadeMax) {
+    const G = GRENADE_SPOT;
+    const on = h.grenadeArmed, blink = on ? 0.5 + 0.5 * Math.sin(clock * 12) : 0;
+    ctx.fillStyle = on ? `rgba(70,60,20,${0.6 + 0.3 * blink})` : 'rgba(20,24,30,0.55)';
+    ctx.fillRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
+    ctx.strokeStyle = on ? '#ffd23f' : h.grenades ? '#ffffff66' : '#ffffff22';
+    ctx.lineWidth = Math.max(2, 0.5 * u);
+    ctx.strokeRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
+    // A little grenade, then the count.
+    const cx = X(G.left + G.w * 0.3), cy = Y(G.top + G.h * 0.55), r = 2.6 * u;
+    ctx.globalAlpha = h.grenades || on ? 1 : 0.35;
+    ctx.fillStyle = '#56643a';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, r * 0.85, r, 0, 0, 7);
+    ctx.fill();
+    ctx.fillStyle = '#9aa0a6';
+    ctx.fillRect(cx - 0.5 * u, cy - r - 1.2 * u, 1 * u, 1.4 * u);
+    ctx.fillRect(cx + 0.3 * u, cy - r - 0.8 * u, 1.6 * u, 0.6 * u);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.font = `800 ${(on ? 3 : 3.6) * u}px system-ui, sans-serif`;
+    ctx.fillText(on ? 'ARMED' : `x${h.grenades}`, X(G.left + G.w * 0.68), Y(G.top + G.h * 0.55));
+    ctx.globalAlpha = 1;
+    if (on) {
+      ctx.font = `700 ${2.8 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('Shoot where it should land', X(0.5), Y(0.74));
+    }
   }
 
   // Reload spot, bottom right (spec 6.4).
@@ -615,6 +720,26 @@ function showSummary(g: Game) {
     ...s.bonuses.map((b) => [b.name, `+${b.points.toLocaleString()}`] as [string, string]),
     ['Total', s.total.toLocaleString()],
   ];
+  const m = s.match;
+  if (m) {
+    // The score sheet of a practical match stage.
+    const zones = Object.entries(m.zones).sort(([a], [b]) => a.localeCompare(b)).map(([z, n]) => `${z} ${n}`).join(', ') || 'none';
+    const best = m.splits.length ? Math.min(...m.splits) : null;
+    const avg = m.splits.length ? m.splits.reduce((a, b) => a + b, 0) / m.splits.length : null;
+    rows.splice(0, rows.length,
+      ['Time', `${m.time.toFixed(2)} s`],
+      ['Hits by zone', zones],
+      ['Points', `${m.points}`],
+      ['Misses', `${m.misses}`],
+      ['No-shoots', `${m.noShoots}`],
+      ...(m.style === 'hit_factor'
+        ? ([['Penalties', m.penalties ? `-${m.penalties}` : '0'], ['Hit factor', m.hitFactor !== null ? m.hitFactor.toFixed(4) : '-']] as [string, string][])
+        : ([['Points down', `${m.pointsDown}`], ['Final time', m.final !== null ? `${m.final.toFixed(2)} s` : '-']] as [string, string][])),
+      ['First shot', m.first !== null ? `${m.first.toFixed(2)} s` : '-'],
+      ['Splits', avg !== null ? `${avg.toFixed(2)} s average, ${best!.toFixed(2)} best` : '-'],
+    );
+    $('rank').textContent = m.style === 'hit_factor' ? (m.hitFactor ?? 0).toFixed(2) : `${(m.final ?? 0).toFixed(1)}s`;
+  }
   $('sum').innerHTML = rows.map(([a, b], i) => `<tr${i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('');
   $('par').textContent = `Par ${s.par.toLocaleString()}${s.parEstimated ? ' (estimated; the level sets none)' : ''}.${s.restarts ? ` ${s.restarts} restart${s.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
   $('next').textContent = more ? 'Next level' : 'Play again';

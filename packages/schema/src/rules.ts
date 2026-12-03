@@ -30,8 +30,11 @@ export const DEFAULT_RULES = {
     normal: { timer_mult: 1, damage_mult: 1, score_mult: 1 },
     hard: { timer_mult: 0.8, damage_mult: 1.25, score_mult: 1.5 },
   },
+  /** Practical match scoring; off unless the pack or level sets it. */
+  match: null as MatchRules | null,
 };
 
+export type MatchRules = NonNullable<Rules['match']>;
 export type ResolvedRules = typeof DEFAULT_RULES;
 type RulesPart = Omit<Rules, 'schema' | 'id' | '$schema'>;
 
@@ -59,6 +62,6 @@ export function resolveRules(pack?: RulesPart | null, level?: Level['rules'] | L
 
 function pick(r?: RulesPart | null) {
   if (!r) return undefined;
-  const { player, score, combo_steps, ranks, difficulty } = r;
-  return { player, score, combo_steps, ranks, difficulty };
+  const { player, score, combo_steps, ranks, difficulty, match } = r;
+  return { player, score, combo_steps, ranks, difficulty, match };
 }

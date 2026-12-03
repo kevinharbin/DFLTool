@@ -557,9 +557,9 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | effects | {hit, die} particle refs |  |
 | difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult} | optional per-actor overrides |
 
-Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false). Zones are tested in order; the first hit counts.
+Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false), points\_down (int; points down for a hit here, for time-plus match scoring). Zones are tested in order; the first hit counts.
 
-Attack: type (telegraph, projectile or both; req), delay (time, req, seconds from becoming shootable until the attack lands), damage (number, req), telegraph\_sfx (ref), repeat (time; if set, the attack repeats at this interval), projectile ({actor (ref, req), speed (number, req, in depth units per second toward the viewer)}, req when type is projectile or both).
+Attack: type (telegraph, projectile or both; req), delay (time, req, seconds from becoming shootable until the attack lands), damage (number, req), telegraph\_sfx (ref), repeat (time; if set, the attack repeats at this interval), projectile ({actor (ref, req), speed (number, req, in depth units per second toward the viewer)}, req when type is projectile or both), accuracy (0 to 1, default 1; the chance an attack or its projectile hits the player), moving\_accuracy (0 to 1, default 0.5; accuracy is multiplied by this when the actor attacks while moving along a path).
 
 Projectile actors use kind projectile with health and points (default 50 (proposal)) for shooting one down. The damage on impact comes from the attack that fired the projectile.
 
@@ -569,7 +569,7 @@ Projectile actors use kind projectile with health and points (default 50 (propos
 
 **Grenade** (single object under grenade): max\_carried (int, default 3 (proposal)), radius (number), damage (number), score\_mult (default 0.75), arm\_sfx, explode\_sfx, effect.
 
-**Pickup** (list under pickups): id, type (health, armor, weapon, grenade or score; req), value (health or armor amount, grenade count or score points), weapon (ref, req when type is weapon), sprite ({sheet, animation}), lifetime (time, default 8 (proposal)), points (int, default 100), collect\_sfx, effect.
+**Pickup** (list under pickups): id, type (health, armor, weapon, grenade or score; req), value (health or armor amount, grenade count or score points), weapon (ref, req when type is weapon), sprite ({sheet, animation}), height (size on screen as a share of the picture height, default 0.08), lifetime (time, default 8 (proposal)), points (int, default 100), collect\_sfx, effect.
 
 #### 6.11.6 rules.json
 
@@ -582,6 +582,7 @@ Pack defaults. A level may include a partial rules object that overrides them.
 | combo\_steps | list of {at, mult}: {0, 1}, {5, 1.5}, {10, 2}, {20, 3}, {40, 4} |
 | ranks | S 1.0, A 0.8, B 0.6, C 0.4 of par score |
 | difficulty | easy, normal, hard, each {timer\_mult, damage\_mult, score\_mult}. Defaults (proposal): easy {1.25, 0.75, 0.75}, normal {1, 1, 1}, hard {0.8, 1.25, 1.5} |
+| match | {style (hit\_factor or time\_plus, default hit\_factor), start\_delay (\[min, max\] seconds, default \[1, 4\]), miss\_penalty (int, default 10), no\_shoot\_penalty (int, default 10), down\_seconds (default 1)} | optional; practical match scoring: start beep, stage clock to the last shot, misses and no-shoots as penalties, a score sheet (see the README) |
 | split | none in v1 (zones are exactly the left and right halves) |
 
 The score fields are the values from 6.5.1. timer\_mult scales attack delays and similar timers; a value above 1 gives players more time.
@@ -596,6 +597,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | par\_score | int | if missing, the analyzer estimates it |
 | mirror\_spawns | bool, default false | in split-screen, mirror each spawn into the other half (x becomes 1 minus x) |
 | rules | partial rules | optional overrides |
+| loadout | {weapon (ref), grenades (int)} | what the player starts the level with |
 | scenes | list of Scene | req, at least one, played in order unless a choice or end\_scene event jumps |
 
 **Scene**

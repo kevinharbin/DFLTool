@@ -4,7 +4,7 @@
   "name": "Hangar Demo",
   "version": "0.1.0",
   "author": "Example Author",
-  "description": "A tiny pack: one level, two enemies, one pickup.",
+  "description": "A tiny pack: one level, two enemies, health, shotgun and grenade pickups.",
   "tags": [
     "sci-fi",
     "demo"
@@ -73,6 +73,13 @@
     },
     {
       "file": "assets/sheets/bolt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/powerups.png",
       "license": "CC0-1.0",
       "author": "DFLTool",
       "origin": "ai",

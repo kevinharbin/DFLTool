@@ -7,6 +7,15 @@
     {
       "id": "s1",
       "level": "stage-1",
+      "next": [
+        {
+          "to": "s2"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "level": "stage-2",
       "end": true
     }
   ]

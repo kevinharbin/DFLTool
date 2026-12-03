@@ -17,7 +17,7 @@ describe('the Hangar Demo sample pack', () => {
   it('gives the engine typed content with defaults filled in', () => {
     const p = r.pack!;
     expect([...p.actors.keys()].sort()).toEqual(['bolt', 'drone', 'grunt']);
-    expect(p.manifest.assets).toHaveLength(15);
+    expect(p.manifest.assets).toHaveLength(16);
     const grunt = p.actors.get('grunt')!;
     expect(grunt.sprite.anchor).toEqual([0.5, 1]);
     expect(grunt.zones[1]!.damage_mult).toBe(1);
@@ -43,7 +43,7 @@ describe('the broken variants from spec 6.12', () => {
 
   it('an event time after the scene ends', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[1].duration = 7.5)));
-    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/7/t', 'event/after-end']]);
+    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/8/t', 'event/after-end']]);
   });
 
   it('a path with a time that goes backwards', () => {
@@ -73,7 +73,7 @@ describe('the broken variants from spec 6.12', () => {
 
   it('a scene jump to a scene that does not exist', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events.at(-1).goto = 'docks')));
-    expect(errors(r.messages)).toEqual([expect.objectContaining({ path: '/scenes/0/events/7/goto', code: 'ref/scene', text: expect.stringContaining('did you mean "dock"') })]);
+    expect(errors(r.messages)).toEqual([expect.objectContaining({ path: '/scenes/0/events/8/goto', code: 'ref/scene', text: expect.stringContaining('did you mean "dock"') })]);
     // The dock scene is then only reached by... nothing.
     expect(codes(r.messages)).toContain('scene/unreachable');
   });
@@ -159,7 +159,7 @@ describe('other checks', () => {
 
   it('checks strings: branches, conditions, dead ends and loops with no exit', () => {
     const base = edited('levels/level-1.json', (j) =>
-      j.scenes[1].events.splice(7, 0, {
+      j.scenes[1].events.splice(8, 0, {
         t: 7.5,
         type: 'choice',
         id: 'exit',

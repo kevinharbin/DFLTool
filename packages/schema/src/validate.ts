@@ -408,6 +408,8 @@ export function validatePack(input: PackFiles): PackResult {
     if (p.type !== 'weapon' && p.weapon) warn('pickups.json', `${at}/weapon`, 'pickup/unused-weapon', `weapon is ignored for a ${p.type} pickup`);
     if (p.type !== 'weapon' && p.value === undefined) warn('pickups.json', `${at}/value`, 'pickup/no-value', `a ${p.type} pickup without a value gives nothing`);
   });
+  const grenadePickup = pickupsFile?.pickups.findIndex((p) => p.type === 'grenade') ?? -1;
+  if (grenadePickup >= 0 && !weaponsFile?.grenade) err('pickups.json', `/pickups/${grenadePickup}`, 'pickup/no-grenade', 'a grenade pickup needs a grenade block in weapons.json');
 
   // Levels.
   const flagsSet = new Set<string>();
@@ -422,6 +424,10 @@ export function validatePack(input: PackFiles): PackResult {
     }
     if (lv.scenes.length > LIMITS.scenesPerLevel[1]) err(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; the limit is ${LIMITS.scenesPerLevel[1]}`);
     else if (lv.scenes.length > LIMITS.scenesPerLevel[0]) warn(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; keep it to ${LIMITS.scenesPerLevel[0]} or fewer`);
+    if (lv.loadout) {
+      need(file, '/loadout/weapon', 'weapon', lv.loadout.weapon, weapons, 'weapons.json');
+      if (lv.loadout.grenades && !weaponsFile?.grenade) err(file, '/loadout/grenades', 'loadout/no-grenade', 'grenades in the loadout need a grenade block in weapons.json');
+    }
     const sceneIds = new Map<string, number>();
     lv.scenes.forEach((s, si) => {
       if (sceneIds.has(s.id)) err(file, `/scenes/${si}/id`, 'id/duplicate', `scene id "${s.id}" is used twice in this level`);

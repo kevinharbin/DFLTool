@@ -12,6 +12,32 @@
       },
       "lifetime": 8,
       "collect_sfx": "pickup"
+    },
+    {
+      "id": "shotgun",
+      "type": "weapon",
+      "weapon": "shotgun",
+      "sprite": {
+        "sheet": "powerups-sheet",
+        "animation": "shotgun"
+      },
+      "lifetime": 10,
+      "points": 100,
+      "collect_sfx": "pickup",
+      "height": 0.17
+    },
+    {
+      "id": "grenade",
+      "type": "grenade",
+      "value": 1,
+      "sprite": {
+        "sheet": "powerups-sheet",
+        "animation": "grenade"
+      },
+      "lifetime": 10,
+      "points": 100,
+      "collect_sfx": "pickup",
+      "height": 0.17
     }
   ]
 }

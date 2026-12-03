@@ -79,7 +79,9 @@
     "type": "telegraph",
     "delay": 1.5,
     "damage": 10,
-    "telegraph_sfx": "grunt-aim"
+    "telegraph_sfx": "grunt-aim",
+    "accuracy": 0.8,
+    "moving_accuracy": 0.5
   },
   "effects": {
     "hit": "spark",

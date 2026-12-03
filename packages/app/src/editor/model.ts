@@ -168,6 +168,9 @@ export interface Ids {
   actors: string[];
   enemies: string[];
   pickups: string[];
+  /** Weapons in weapons.json, and whether the pack has grenades. */
+  weapons: string[];
+  grenades: boolean;
   sfx: string[];
   particles: string[];
   sheets: { id: string; anims: string[] }[];

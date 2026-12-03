@@ -73,20 +73,6 @@
       "events": [
         {
           "t": 0,
-          "type": "message",
-          "text": "Shooter ready",
-          "duration": 1.2,
-          "position": "center"
-        },
-        {
-          "t": 1.4,
-          "type": "message",
-          "text": "Standby",
-          "duration": 1,
-          "position": "center"
-        },
-        {
-          "t": 2.5,
           "type": "spawn",
           "actor": "paper-classic",
           "at": [
@@ -96,7 +82,7 @@
           "depth": 0.5
         },
         {
-          "t": 2.5,
+          "t": 0,
           "type": "spawn",
           "actor": "paper-classic",
           "at": [
@@ -106,7 +92,7 @@
           "depth": 0.55
         },
         {
-          "t": 2.5,
+          "t": 0,
           "type": "spawn",
           "actor": "no-shoot-classic",
           "at": [
@@ -116,7 +102,7 @@
           "depth": 0.45
         },
         {
-          "t": 2.5,
+          "t": 0,
           "type": "spawn",
           "actor": "paper-classic",
           "at": [
@@ -126,7 +112,7 @@
           "depth": 0.85
         },
         {
-          "t": 2.5,
+          "t": 0,
           "type": "spawn",
           "actor": "popper",
           "at": [
@@ -136,7 +122,7 @@
           "depth": 0.55
         },
         {
-          "t": 2.5,
+          "t": 0,
           "type": "spawn",
           "actor": "plate",
           "at": [

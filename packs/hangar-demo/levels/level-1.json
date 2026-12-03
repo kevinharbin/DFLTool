@@ -133,6 +133,16 @@
           ]
         },
         {
+          "t": 7.0,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.5,
+            0.72
+          ],
+          "depth": 0.5
+        },
+        {
           "t": 8.0,
           "type": "message",
           "text": "Hold the line",
@@ -230,7 +240,8 @@
               "dwell": 1.5
             }
           ],
-          "loop": "cycle"
+          "loop": "cycle",
+          "fire_while_moving": true
         },
         {
           "t": 3.0,
@@ -254,6 +265,16 @@
               "y": 0.3
             }
           ]
+        },
+        {
+          "t": 3.5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.6,
+            0.75
+          ],
+          "depth": 0.5
         },
         {
           "t": 5.0,
@@ -322,5 +343,8 @@
         }
       ]
     }
-  ]
+  ],
+  "loadout": {
+    "grenades": 1
+  }
 }
