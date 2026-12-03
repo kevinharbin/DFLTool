@@ -34,11 +34,13 @@ pnpm dev
 
 ## Running the M0 test
 1. Open the Pages URL on the phone or computer (camera access needs HTTPS or localhost).
-2. Start the camera and drag the four corner handles onto the corners of the picture.
+2. Start the camera and press **Find corners**: the page goes black, then light gray, for about five seconds while the camera watches, and places the corner handles on the picture's corners. If it cannot find them it says why and leaves the handles alone; drag them onto the corners yourself. **Undo corners** puts back the previous ones.
 3. Under Test suites, press **Record suite A** (screen content) or **Record suite B** (camera exposure; needs manual exposure). After a countdown that lets the browser's messages clear, ten full-screen screens with three targets each run for 2 seconds each. Hit each target once. The clip downloads at the end.
 4. Press **Export JSON**. The export holds the suite timing and target positions that replay needs to score the clip.
 5. For single experiments, use Test run instead: pick E2 to E10, start the run and fire, then enter the shots fired.
 6. Fill in `docs/m0-results.md`.
+
+The detector reads only the part of the camera image inside the corners, at 1280 px wide by default. In headless Chromium at 1280x720 it takes about 4 ms a frame (1.4 ms to read the pixels, 2.9 ms to detect), down from about 12 ms. The page shows the read and detect times separately.
 
 The detector's default signal is **red rise**: a pixel counts when its red channel rises by the threshold more than its green channel does. On the first Pixel clip, a Blackbeard spot on a gray screen raised red by about 40 but brightness by only about 25, so the brightness detector missed every hit.
 

@@ -19,7 +19,7 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 
 ## How to run each test on the page
 
-1. Open the test page, press **Start camera**, and drag the four corner handles onto the corners of the picture.
+1. Open the test page, press **Start camera**, and press **Find corners** (or drag the four corner handles onto the corners of the picture). Check the outline on the preview.
 2. Enter the picture size in mm under **Test run**. Spread and offset are reported in mm from it.
 3. Pick the test, check the screen and stop time it suggests, and type a label (laser, distance, frame rate, exposure).
 4. Press **Start run**. A full-screen test screen ends the run when you tap it or press Escape, or when the stop time runs out.
@@ -58,6 +58,12 @@ Pixel 8, Chrome 158, 1280x720, Blackbeard at 10 ft, gray screen, room lights on,
 | E10 | Screen surface | Test E10, glossy and matte | Detection glossy: %, matte: % | |
 
 The exported JSON holds a per-second timeline (frame rate, jitter, detector time, dropped frames) for E8, per-strike pulse length, area, peak brightness and color for E2, and per-dot spread for E5.
+
+## Detector speed and automatic corners (2026-12-03)
+
+- The detector now reads only the picture inside the corners and works in integers. On 120 frames of the first Pixel clip in Node, red rise went from 6.7 to 2.7 ms a frame and brightness from 4.1 to 1.9 ms, with the same strikes found. In headless Chromium with a 1280x720 camera, the whole step went from 11.9 to 4.3 ms at detector width 1280 (1.4 ms read, 2.9 ms detect) and from 7.9 to 6.4 ms at 640, where scaling the image is the slow part. The default detector width is now 1280.
+- **Find corners** shows the screen black, then light gray, and compares the two camera images. The picture is the large region that changed; the page fits a straight line to each side and intersects them. On simulated camera images it lands within half a camera pixel. It refuses, with a reason, when the change was too small, the picture runs off the camera view, the sides are not straight (a toast or window over the picture), or part of the picture did not change. On the dark page and gray screen from the first Pixel clip it refuses rather than return wrong corners.
+- Not yet measured on the Pixel. The next session's timeline shows read and detect times.
 
 ## Decision
 
