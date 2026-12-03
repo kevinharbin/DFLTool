@@ -36,6 +36,19 @@ describe('StrikeTracker', () => {
     expect(ended).toHaveLength(1);
   });
 
+  it('starts a new strike when the spot jumps elsewhere, so a stuck spot cannot swallow a hit', () => {
+    const t = new StrikeTracker({ debounceMs: 80 });
+    const xs = [0.2, 0.2, 0.2, 0.2, 0.2, 0.8, 0.8, 0.8, 0.2];
+    const started: Strike[] = [], ended: Strike[] = [];
+    xs.forEach((x, i) => {
+      const u = t.push(i * 33, spot(x));
+      if (u.started) started.push(u.started);
+      if (u.ended) ended.push(u.ended);
+    });
+    expect(started.map((k) => k.x)).toEqual([0.2, 0.8, 0.2]);
+    expect(ended[0]!.pulseFrames).toBe(5);
+  });
+
   it('reports the median frame interval', () => {
     const t = new StrikeTracker();
     feed(t, Array(10).fill(false), 1000 / 60);

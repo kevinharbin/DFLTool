@@ -26,6 +26,22 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 5. After the run, type the number of shots fired in the **Runs** table.
 6. Press **Export JSON** at the end of the session and save the file with **Record clip** videos next to this document (large clips outside the repo or with Git LFS).
 
+## Test suites
+
+**Record suite A** and **Record suite B** on the test page run ten full-screen screens of three targets each (2 seconds per screen by default) while recording the camera. Hit each target once. Then press **Export JSON** and replay the clip with the export: `pnpm replay laser-suite-A-....webm --log laser-log-....json` scores targets found, extra strikes and aim offset per screen, for any detector settings.
+
+- Suite A, screen content: mid gray, black, white, small dots on light gray, dark red, targets near the edges, a busy checkerboard, the moving game scene, half white and half black, a night scene.
+- Suite B, camera exposure: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms (needs manual exposure).
+
+## First Pixel session (2026-12-03)
+
+Pixel 8, Chrome 158, 1280x720, Blackbeard at 10 ft, gray screen, room lights on, detector at 1280 px, brightness signal, threshold 50.
+
+- The detector missed all four hits in the clip. Each spot was about 3 to 4 camera pixels and raised the red channel by about 40 but luminance by only about 25.
+- Every logged strike was false: browser toasts, the full-screen hint, page scrolling, and two spots where the corner handles included the TV bezel. The tracker merged anything lit in consecutive frames into one pulse, so these stuck spots made pulses of 1 to 15 seconds and could swallow real hits.
+- Detector time at 1280 px was 30 to 40 ms per frame (target 8 ms), so the camera ran at 15 to 30 fps with dropped frames.
+- Fixes: red-rise signal (default threshold 18), pixels lit for more than 15 frames go into the background, a scene flash re-takes the background, and a spot far from the current pulse starts a new one. On the same clip: 4 of 4 hits at 1280 px (min area 2, max 60), 3 of 4 at 640 px (min 1, max 15), with about 1 false strike in the 8 quiet seconds plus a few while a toast faded. Crops of the four hits are test fixtures in `packages/detector/test/fixtures`.
+
 ## Results
 
 | # | Experiment | Page settings | Result | Pass? |
