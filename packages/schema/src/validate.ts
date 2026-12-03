@@ -5,7 +5,7 @@
  * command-line checker and tests alike.
  */
 import type { z } from 'zod';
-import { imageSize, looksLike } from './media.ts';
+import { imageSize, looksLike, sniff } from './media.ts';
 import {
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,
@@ -193,8 +193,14 @@ export function validatePack(input: PackFiles): PackResult {
     if (b.length > lim[1]) err(f, '', 'limit/file-size', `file is ${(b.length / MB).toFixed(1)} MB; the limit is ${lim[1] / MB} MB`);
     else if (b.length > lim[0]) warn(f, '', 'limit/file-size', `file is ${(b.length / MB).toFixed(1)} MB; keep it under ${lim[0] / MB} MB`);
     if (isMedia(f)) {
-      if (!looksLike(x, b)) err(f, '', 'media/format', `the file does not look like a .${x} file`);
-      else if (isImage(f)) {
+      if (!looksLike(x, b)) {
+        // Say what it is instead, so a wrong download (an error page, a re-encoded image) is easy to spot.
+        const s = sniff(b);
+        const want = isImage(f) ? 'image' : 'audio';
+        const first = [...b.subarray(0, 8)].map((v) => v.toString(16).padStart(2, '0')).join(' ');
+        if (s && s.kind === want && s.format !== 'avif' && s.format !== 'gif') warn(f, '', 'media/format-mismatch', `the file is ${s.format} data with a .${x} name; browsers still show it, but rename it or convert it`);
+        else err(f, '', 'media/format', `the file does not look like a .${x} file: ${s ? `it looks like ${s.format}` : `it starts with bytes ${first || '(empty file)'}`} (${b.length} bytes)`);
+      } else if (isImage(f)) {
         const s = imageSize(b);
         if (!s) warn(f, '', 'media/size-unknown', 'could not read the image size');
         else if (s.w > LIMITS.imagePixels || s.h > LIMITS.imagePixels) warn(f, '', 'limit/image-pixels', `image is ${s.w} x ${s.h}; keep each side to ${LIMITS.imagePixels} pixels or less`);
