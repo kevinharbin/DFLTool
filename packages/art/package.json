@@ -1,0 +1,13 @@
+{
+  "name": "@dfl/art",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Renders the demo pack's enemy sprite sheets from low-poly 3D models",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "devDependencies": {
+    "three": "0.170.0"
+  }
+}

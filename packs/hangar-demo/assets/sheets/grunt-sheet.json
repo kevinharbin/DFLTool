@@ -5,8 +5,8 @@
   "grid": {
     "cols": 5,
     "rows": 7,
-    "frame_w": 128,
-    "frame_h": 192
+    "frame_w": 256,
+    "frame_h": 384
   },
   "animations": {
     "spawn": {
