@@ -1,0 +1,1516 @@
+/**
+ * Level editor: opens a pack (hosted, or a folder on this computer), edits its levels on a 16:9 picture
+ * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
+ * level from the scene being edited on the play page.
+ */
+import { packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { ASPECT, inBox, layerTransform, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
+
+import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
+import {
+  cameraAt,
+  clamp,
+  EVENT_TYPES,
+  freeId,
+  freeTag,
+  levelText,
+  newEvent,
+  newLevel,
+  newScene,
+  pointerTarget,
+  r3,
+  sceneSpan,
+  shiftEvent,
+  sortCamera,
+  sortEvents,
+  spawnPos,
+  tags,
+  type CamKey,
+  type Ev,
+  type Ids,
+  type LevelJ,
+  type PathPt,
+  type Target,
+} from './model.ts';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const enc = new TextEncoder();
+const ID_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
+
+// ---------- State ----------
+
+let files: PackFiles = new Map();
+let packId = '';
+/** The folder the pack came from, when the browser lets us write to it. */
+let dir: FileSystemDirectoryHandle | null = null;
+/** The pack as last loaded without errors: sheets, actors and pickups to draw with. */
+let pack: Pack | null = null;
+let images = new Map<string, ImageBitmap>();
+let messages: PackMessage[] = [];
+
+let levelFile = '';
+let level: LevelJ | null = null;
+let sceneI = 0;
+
+type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 'cam'; key: CamKey } | null;
+let sel: Sel = null;
+let playhead = 0;
+let playing = false;
+let place: { type: 'spawn' | 'pickup'; id: string } | null = null;
+
+const history = new Map<string, { undo: string[]; redo: string[] }>();
+const dirty = new Set<string>();
+
+const scene = () => level!.scenes[sceneI]!;
+const hist = () => {
+  if (!history.has(levelFile)) history.set(levelFile, { undo: [], redo: [] });
+  return history.get(levelFile)!;
+};
+
+function ids(): Ids {
+  const p = pack;
+  return {
+    actors: p ? [...p.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id) : [],
+    enemies: p ? [...p.actors.values()].filter((a) => a.kind === 'enemy').map((a) => a.id) : [],
+    pickups: p?.pickups?.pickups.map((x) => x.id) ?? [],
+    sfx: Object.keys(p?.audio?.sfx ?? {}),
+    particles: Object.keys(p?.particles?.presets ?? {}),
+    // Projectile sheets last: they are red-hot shots, and red on screen can pass for the laser.
+    sheets: p
+      ? [...p.sheets.values()]
+          .map((s) => ({ id: s.id, anims: Object.keys(s.animations), shot: [...p.actors.values()].some((a) => a.kind === 'projectile' && a.sprite.sheet === s.id) }))
+          .sort((a, b) => Number(a.shot) - Number(b.shot))
+          .map(({ id, anims }) => ({ id, anims }))
+      : [],
+  };
+}
+
+// ---------- Opening ----------
+
+async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHandle | null) {
+  if (!f.has('manifest.json')) throw new Error('This folder has no manifest.json. Pick the pack folder itself.');
+  files = f;
+  dir = handle;
+  history.clear();
+  dirty.clear();
+  sel = null;
+  images = (await decodeImages(files)).images;
+  const r = validatePack(files);
+  pack = r.pack;
+  messages = r.messages;
+  try {
+    packId = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).id ?? id;
+  } catch {
+    packId = id;
+  }
+  $('packName').textContent = `${packId}${dir ? ' (folder)' : ''}`;
+  $('open').hidden = true;
+  $('closeOpen').hidden = false;
+  fillLevels();
+  const first = levelFiles()[0];
+  if (first) openLevel(first);
+  else {
+    level = null;
+    refresh();
+  }
+  buildPalette();
+}
+
+const levelFiles = () => [...files.keys()].filter((f) => /^levels\/[^/]+\.json$/.test(f)).sort();
+
+function fillLevels() {
+  const s = $<HTMLSelectElement>('levelSel');
+  s.innerHTML = levelFiles()
+    .map((f) => `<option value="${f}">${f.slice(7, -5)}${dirty.has(f) ? ' •' : ''}</option>`)
+    .join('');
+  s.value = levelFile;
+}
+
+function openLevel(f: string) {
+  try {
+    const l = JSON.parse(new TextDecoder().decode(files.get(f))) as LevelJ;
+    if (!Array.isArray(l.scenes) || !l.scenes.length) throw new Error('it has no scenes');
+    for (const s of l.scenes) {
+      s.events ??= [];
+      s.camera ??= [{ t: 0, x: 0.5, y: 0.5 }];
+      s.background ??= [];
+    }
+    level = l;
+    levelFile = f;
+  } catch (e) {
+    setStatus(`Could not open ${f}: ${e instanceof Error ? e.message : e}`);
+    return;
+  }
+  sceneI = 0;
+  sel = null;
+  playhead = 0;
+  fillLevels();
+  refresh();
+}
+
+async function readDirHandle(d: FileSystemDirectoryHandle, prefix: string, out: PackFiles) {
+  for await (const [name, h] of (d as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) {
+    if (name.startsWith('.')) continue;
+    if (h.kind === 'directory') await readDirHandle(h as FileSystemDirectoryHandle, `${prefix}${name}/`, out);
+    else out.set(prefix + name, new Uint8Array(await (await (h as FileSystemFileHandle).getFile()).arrayBuffer()));
+  }
+}
+
+async function openDir() {
+  const w = window as unknown as { showDirectoryPicker?: (o: { mode: string }) => Promise<FileSystemDirectoryHandle> };
+  if (!w.showDirectoryPicker) return $('dirInput').click();
+  const d = await w.showDirectoryPicker({ mode: 'readwrite' });
+  const f: PackFiles = new Map();
+  await readDirHandle(d, '', f);
+  await openFiles(f, d.name, d);
+}
+
+/** The fallback folder picker: read-only, so saving downloads instead. */
+async function openDirInput(list: FileList) {
+  const f: PackFiles = new Map();
+  for (const file of list) {
+    const parts = file.webkitRelativePath.split('/').slice(1);
+    if (parts.some((p) => p.startsWith('.'))) continue;
+    f.set(parts.join('/'), new Uint8Array(await file.arrayBuffer()));
+  }
+  await openFiles(packRoot(f), list[0]?.webkitRelativePath.split('/')[0] ?? 'pack', null);
+}
+
+let index: IndexEntry[] = [];
+async function initOpen() {
+  try {
+    index = await fetchIndex();
+  } catch {
+    index = [];
+  }
+  $<HTMLSelectElement>('hosted').innerHTML = index.map((p) => `<option>${p.id}</option>`).join('');
+  const want = new URLSearchParams(location.search).get('pack');
+  if (want && index.some((p) => p.id === want)) {
+    $<HTMLSelectElement>('hosted').value = want;
+    await openHosted();
+  }
+}
+
+async function openHosted() {
+  const e = index.find((p) => p.id === $<HTMLSelectElement>('hosted').value);
+  if (!e) return;
+  $('openMsg').textContent = `Loading ${e.id}…`;
+  await openFiles(await fetchPack(e), e.id, null);
+  $('openMsg').textContent = '';
+}
+
+const openErr = (e: unknown) => {
+  if (e instanceof DOMException && e.name === 'AbortError') return;
+  $('openMsg').textContent = e instanceof Error ? e.message : String(e);
+};
+$('openBtn').onclick = () => ($('open').hidden = false);
+$('closeOpen').onclick = () => ($('open').hidden = true);
+$('openHosted').onclick = () => openHosted().catch(openErr);
+$('openDir').onclick = () => openDir().catch(openErr);
+$<HTMLInputElement>('dirInput').onchange = (e) => {
+  const l = (e.target as HTMLInputElement).files;
+  if (l?.length) openDirInput(l).catch(openErr);
+};
+$<HTMLSelectElement>('levelSel').onchange = (e) => openLevel((e.target as HTMLSelectElement).value);
+
+$('newLevel').onclick = () => {
+  if (!files.size) return;
+  const id = prompt('Id for the new level (lowercase letters, digits and hyphens):', freeId(levelFiles().map((f) => f.slice(7, -5)), 'level-new'));
+  if (id === null) return;
+  if (!ID_RE.test(id)) return alert('The id must be 1 to 48 lowercase letters, digits or hyphens.');
+  const f = `levels/${id}.json`;
+  if (files.has(f)) return alert(`${f} already exists.`);
+  const bg = level?.scenes[0]?.background ?? [];
+  files.set(f, enc.encode(levelText(newLevel(id, id, bg))));
+  dirty.add(f);
+  openLevel(f);
+  validateSoon();
+  setStatus('New level. Add it to a campaign (strings/) so players can reach it; play-testing works without.');
+};
+
+// ---------- Editing, undo ----------
+
+/** Selection as indices, which survive undo (the objects do not). */
+function selIndex() {
+  if (!sel || !level) return null;
+  const s = scene();
+  if (sel.kind === 'cam') return { cam: s.camera.indexOf(sel.key) };
+  return { ev: s.events.indexOf(sel.ev), target: sel.target, point: sel.point };
+}
+function restoreSel(i: ReturnType<typeof selIndex>) {
+  sel = null;
+  if (!i || !level) return;
+  const s = scene();
+  if ('cam' in i && i.cam !== undefined && s.camera[i.cam!]) sel = { kind: 'cam', key: s.camera[i.cam!]! };
+  else if ('ev' in i && i.ev !== undefined && s.events[i.ev]) sel = { kind: 'event', ev: s.events[i.ev]!, target: i.target, point: i.point };
+}
+
+function edit(fn: () => void) {
+  if (!level) return;
+  const before = JSON.stringify(level);
+  fn();
+  commit(before);
+}
+function commit(before: string) {
+  if (JSON.stringify(level) === before) return refresh();
+  const h = hist();
+  h.undo.push(before);
+  if (h.undo.length > 300) h.undo.shift();
+  h.redo.length = 0;
+  changed();
+}
+function changed() {
+  for (const s of level!.scenes) {
+    sortEvents(s);
+    sortCamera(s);
+  }
+  files.set(levelFile, enc.encode(levelText(level!)));
+  dirty.add(levelFile);
+  fillLevels();
+  validateSoon();
+  refresh();
+}
+function undoRedo(back: boolean) {
+  const h = hist();
+  const from = back ? h.undo : h.redo, to = back ? h.redo : h.undo;
+  const snap = from.pop();
+  if (snap === undefined || !level) return;
+  const i = selIndex();
+  to.push(JSON.stringify(level));
+  level = JSON.parse(snap) as LevelJ;
+  sceneI = Math.min(sceneI, level.scenes.length - 1);
+  restoreSel(i);
+  changed();
+}
+$('undo').onclick = () => undoRedo(true);
+$('redo').onclick = () => undoRedo(false);
+
+function select(s: Sel) {
+  sel = s;
+  refresh();
+}
+
+function deleteSelection() {
+  if (!sel || !level) return;
+  const s = scene();
+  const cur = sel;
+  if (cur.kind === 'cam') {
+    if (s.camera.length < 2) return setStatus('A scene needs at least one camera key.');
+    edit(() => s.camera.splice(s.camera.indexOf(cur.key), 1));
+    return select(null);
+  }
+  const path = cur.ev.path as PathPt[] | undefined;
+  if (cur.point !== undefined && path) {
+    if (path.length < 2) return setStatus('A path needs at least one point; remove the path in the inspector instead.');
+    edit(() => path.splice(cur.point!, 1));
+    return select({ ...cur, point: undefined });
+  }
+  const targets = cur.ev.targets as Target[] | undefined;
+  if (cur.target !== undefined && targets && targets.length > 1) {
+    edit(() => targets.splice(cur.target!, 1));
+    return select({ ...cur, target: undefined });
+  }
+  edit(() => s.events.splice(s.events.indexOf(cur.ev), 1));
+  select(null);
+}
+
+function duplicateSelection() {
+  if (sel?.kind !== 'event') return;
+  const copy = structuredClone(sel.ev);
+  copy.t = r3(copy.t + 0.5);
+  if (copy.type === 'spawn' && typeof copy.tag === 'string') copy.tag = freeTag(scene(), copy.tag.replace(/\d+$/, ''));
+  if (copy.type === 'spawn' || copy.type === 'pickup' || copy.type === 'effect') shiftEvent(copy, 0.05, 0);
+  edit(() => scene().events.push(copy));
+  select({ kind: 'event', ev: copy });
+}
+
+// ---------- Scenes ----------
+
+function renderScenes() {
+  const box = $('scenes');
+  box.innerHTML = '';
+  if (!level) return;
+  level.scenes.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = i === sceneI ? 'on' : '';
+    b.innerHTML = `<span></span><span class="k"></span>`;
+    b.children[0]!.textContent = s.name ? `${s.name}` : s.id;
+    b.children[1]!.textContent = `${s.events.length} ev`;
+    b.title = s.id;
+    b.onclick = () => {
+      sceneI = i;
+      sel = null;
+      playhead = 0;
+      refresh();
+    };
+    box.append(b);
+  });
+}
+$('addScene').onclick = () =>
+  edit(() => {
+    const s = newScene(freeId(level!.scenes.map((x) => x.id), `scene-${level!.scenes.length + 1}`), scene().background);
+    level!.scenes.splice(sceneI + 1, 0, s);
+    sceneI++;
+    sel = null;
+    playhead = 0;
+  });
+$('dupScene').onclick = () =>
+  edit(() => {
+    const s = structuredClone(scene());
+    s.id = freeId(level!.scenes.map((x) => x.id), `${s.id}-copy`);
+    level!.scenes.splice(sceneI + 1, 0, s);
+    sceneI++;
+    sel = null;
+  });
+const moveScene = (d: number) => {
+  const j = sceneI + d;
+  if (!level || j < 0 || j >= level.scenes.length) return;
+  edit(() => {
+    const [s] = level!.scenes.splice(sceneI, 1);
+    level!.scenes.splice(j, 0, s!);
+    sceneI = j;
+  });
+};
+$('upScene').onclick = () => moveScene(-1);
+$('downScene').onclick = () => moveScene(1);
+$('delScene').onclick = () => {
+  if (!level || level.scenes.length < 2) return setStatus('A level needs at least one scene.');
+  if (!confirm(`Delete scene ${scene().id} and its ${scene().events.length} events?`)) return;
+  edit(() => {
+    level!.scenes.splice(sceneI, 1);
+    sceneI = Math.max(0, sceneI - 1);
+    sel = null;
+  });
+};
+
+const evType = $<HTMLSelectElement>('evType');
+evType.innerHTML = EVENT_TYPES.map((t) => `<option>${t}</option>`).join('');
+$('addEv').onclick = () => {
+  if (!level) return;
+  const e = newEvent(evType.value, playhead, scene(), ids());
+  if (e.type === 'spawn') e.tag = freeTag(scene(), String(e.actor).slice(0, 1));
+  edit(() => scene().events.push(e));
+  select({ kind: 'event', ev: e });
+};
+
+// ---------- Drawing helpers ----------
+
+function frameRect(sheet: Sheet, n: number) {
+  if (sheet.grid) {
+    const g = sheet.grid;
+    return { x: (n % g.cols) * g.frame_w, y: Math.floor(n / g.cols) * g.frame_h, w: g.frame_w, h: g.frame_h };
+  }
+  return sheet.frames![n] ?? sheet.frames![0]!;
+}
+function frameOf(sheet: Sheet, animation: string, time: number) {
+  const a = sheet.animations[animation] ?? Object.values(sheet.animations)[0]!;
+  let i = Math.floor(Math.max(0, time) * a.fps);
+  i = a.loop ? i % a.frames.length : Math.min(i, a.frames.length - 1);
+  return frameRect(sheet, a.frames[i]!);
+}
+const firstAnim = (a: string | string[]) => (Array.isArray(a) ? a[0]! : a);
+
+/** Draws a sheet frame into a box (canvas pixels); false when the sheet or image is missing. */
+function drawFrame(c: CanvasRenderingContext2D, sheetId: string, anim: string, time: number, x: number, y: number, w: number, h: number) {
+  const sheet = pack?.sheets.get(sheetId);
+  const img = sheet && images.get(sheet.image);
+  if (!sheet || !img) return false;
+  const fr = frameOf(sheet, anim, time);
+  c.drawImage(img, fr.x, fr.y, fr.w, fr.h, x, y, w, h);
+  return true;
+}
+
+function markerBox(view: View, x: number, y: number, depth: number, size: number): Box {
+  const p = project(view, x, y, depth);
+  const h = size * p.s, w = h / ASPECT;
+  return { left: p.x - w / 2, top: p.y - h / 2, w, h };
+}
+
+function unproject(view: View, sx: number, sy: number, depth: number) {
+  const { s, dx, dy } = layerTransform(view, parallax(depth));
+  return { x: (sx - 0.5 - dx) / s + 0.5, y: (sy - 0.5 - dy) / s + 0.5, s };
+}
+
+const COLORS: Record<string, string> = {
+  camera: '#5ad1c4',
+  spawn: '#6fb3ff',
+  move: '#8fd0ff',
+  pickup: '#7be08f',
+  effect: '#c59cff',
+  checkpoint: '#e8b04a',
+  choice: '#ffd166',
+  hold: '#ff9f5a',
+  end_scene: '#ff7a6b',
+  message: '#e9edf2',
+  sound: '#9aa4b1',
+};
+
+// ---------- Viewport ----------
+
+const vc = $<HTMLCanvasElement>('view');
+const vx = vc.getContext('2d')!;
+let P = { x: 0, y: 0, w: 1, h: 1 };
+
+interface Item {
+  depth: number;
+  box: Box | null;
+  ev?: Ev;
+  target?: number;
+  ghost: boolean;
+  draw: () => void;
+}
+
+function pickupDef(id: string) {
+  return pack?.pickups?.pickups.find((p) => p.id === id);
+}
+
+function items(view: View): Item[] {
+  const s = scene();
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  const out: Item[] = s.background.map((l) => ({
+    depth: l.depth ?? 1,
+    box: null,
+    ghost: false,
+    draw: () => {
+      const img = images.get(l.image);
+      if (!img) return;
+      const t = layerTransform(view, l.scroll ?? parallax(l.depth ?? 1));
+      vx.drawImage(img, X(0.5 - 0.5 * t.s + t.dx), Y(0.5 - 0.5 * t.s + t.dy), P.w * t.s, P.h * t.s);
+    },
+  }));
+  const showGhosts = $<HTMLInputElement>('ghosts').checked;
+  const sprite = (box: Box, sheet: string | undefined, anim: string, time: number, color: string, label: string) => () => {
+    if (!sheet || !drawFrame(vx, sheet, anim, time, X(box.left), Y(box.top), box.w * P.w, box.h * P.h)) {
+      vx.fillStyle = color + '55';
+      vx.strokeStyle = color;
+      vx.fillRect(X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
+      vx.strokeRect(X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
+      vx.fillStyle = '#fff';
+      vx.font = '11px system-ui';
+      vx.textAlign = 'center';
+      vx.fillText(label, X(box.left + box.w / 2), Y(box.top + box.h / 2));
+    }
+  };
+  for (const e of s.events) {
+    const isSel = sel?.kind === 'event' && sel.ev === e;
+    const push = (it: Item) => {
+      if (it.ghost && !showGhosts && !isSel) return;
+      out.push(it);
+    };
+    if (e.type === 'spawn') {
+      const def = pack?.actors.get(e.actor as string);
+      const pos = spawnPos(s, e, Math.max(playhead, e.t));
+      const ghost = playhead < e.t;
+      if (def && pack?.sheets.get(def.sprite.sheet)) {
+        const box = spriteBox(view, pack.sheets.get(def.sprite.sheet)!, pos.x, pos.y, pos.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale);
+        push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, def.sprite.sheet, firstAnim(def.animations.idle), playhead - e.t, COLORS.spawn!, String(e.actor)) });
+      } else {
+        const box = markerBox(view, pos.x, pos.y - 0.06, pos.depth, 0.12);
+        push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, undefined, '', 0, COLORS.spawn!, String(e.actor)) });
+      }
+    } else if (e.type === 'pickup') {
+      const def = pickupDef(e.pickup as string);
+      const [x, y] = e.at as [number, number];
+      const d = (e.depth as number | undefined) ?? 0.5;
+      const life = (e.lifetime as number | undefined) ?? def?.lifetime ?? 8;
+      const sh = def?.sprite && pack?.sheets.get(def.sprite.sheet);
+      const box = sh ? spriteBox(view, sh, x, y, d, 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, 0.08);
+      push({ depth: d, box, ev: e, ghost: playhead < e.t || playhead > e.t + life, draw: sprite(box, def?.sprite?.sheet, def?.sprite?.animation ?? '', playhead - e.t, COLORS.pickup!, String(e.pickup)) });
+    } else if (e.type === 'choice') {
+      const timeout = e.timeout as number | undefined;
+      ((e.targets as Target[] | undefined) ?? []).forEach((t, i) => {
+        const d = t.depth ?? 0.5;
+        const sh = pack?.sheets.get(t.sprite?.sheet);
+        const box = sh ? spriteBox(view, sh, t.at[0], t.at[1], d, 0.2, [0.5, 0.5], 1) : markerBox(view, t.at[0], t.at[1], d, 0.2);
+        const draw = sprite(box, t.sprite?.sheet, t.sprite?.animation, playhead - e.t, COLORS.choice!, t.id);
+        push({
+          depth: d,
+          box,
+          ev: e,
+          target: i,
+          ghost: playhead < e.t || (timeout !== undefined && playhead > e.t + timeout),
+          draw: () => {
+            draw();
+            vx.fillStyle = COLORS.choice!;
+            vx.font = '600 12px system-ui';
+            vx.textAlign = 'center';
+            vx.fillText(`${t.id} → ${t.goto}`, X(box.left + box.w / 2), Y(box.top + box.h) + 14);
+          },
+        });
+      });
+    } else if (e.type === 'effect') {
+      const [x, y] = e.at as [number, number];
+      const d = (e.depth as number | undefined) ?? 0.5;
+      const box = markerBox(view, x, y, d, 0.06);
+      push({
+        depth: d,
+        box,
+        ev: e,
+        ghost: playhead < e.t || playhead > e.t + 1,
+        draw: () => {
+          const cx = X(box.left + box.w / 2), cy = Y(box.top + box.h / 2), r = (box.h * P.h) / 2;
+          vx.strokeStyle = COLORS.effect!;
+          vx.lineWidth = 2;
+          vx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            vx.moveTo(cx + Math.cos(a) * r * 0.3, cy + Math.sin(a) * r * 0.3);
+            vx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+          }
+          vx.stroke();
+          vx.fillStyle = COLORS.effect!;
+          vx.font = '11px system-ui';
+          vx.textAlign = 'center';
+          vx.fillText(String(e.particle), cx, cy + r + 12);
+        },
+      });
+    }
+  }
+  return out;
+}
+
+/** Path points of the selected event, with their screen positions. */
+function pathHandles(view: View): { k: PathPt; sx: number; sy: number; depth: number }[] {
+  if (sel?.kind !== 'event') return [];
+  const e = sel.ev;
+  const path = e.path as PathPt[] | undefined;
+  if (!path) return [];
+  let d = (e.depth as number | undefined) ?? 0.5;
+  if (e.type === 'move') {
+    const sp = scene().events.find((x) => x.type === 'spawn' && x.tag === e.target);
+    d = sp ? spawnPos(scene(), sp, e.t).depth : 0.5;
+  }
+  return path.map((k) => {
+    const depth = k.depth ?? d;
+    const p = project(view, k.x, k.y, depth);
+    return { k, sx: p.x, sy: p.y, depth };
+  });
+}
+
+function drawView() {
+  const dpr = devicePixelRatio || 1;
+  const W = vc.clientWidth, H = vc.clientHeight;
+  if (vc.width !== Math.round(W * dpr) || vc.height !== Math.round(H * dpr)) {
+    vc.width = Math.round(W * dpr);
+    vc.height = Math.round(H * dpr);
+  }
+  vx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  vx.fillStyle = '#05070a';
+  vx.fillRect(0, 0, W, H);
+  const pad = 12;
+  const w = Math.min(W - 2 * pad, (H - 2 * pad) * ASPECT);
+  P = { x: (W - w) / 2, y: (H - w / ASPECT) / 2, w, h: w / ASPECT };
+  if (!level) {
+    vx.fillStyle = '#9aa4b1';
+    vx.font = '14px system-ui';
+    vx.textAlign = 'center';
+    vx.fillText(files.size ? 'This pack has no levels yet. Press New level.' : 'Open a pack to start.', W / 2, H / 2);
+    return;
+  }
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  const view = cameraAt(scene(), playhead);
+  vx.save();
+  vx.beginPath();
+  vx.rect(P.x, P.y, P.w, P.h);
+  vx.clip();
+  vx.fillStyle = '#000';
+  vx.fillRect(P.x, P.y, P.w, P.h);
+  const list = items(view);
+  list.sort((a, b) => b.depth - a.depth + (a.box ? 1e-6 : 0) - (b.box ? 1e-6 : 0));
+  for (const it of list) {
+    vx.globalAlpha = it.ghost ? 0.35 : 1;
+    it.draw();
+  }
+  vx.globalAlpha = 1;
+
+  // Paths of every spawn and move, faint; the selected one strong with handles.
+  for (const e of scene().events) {
+    const path = e.path as PathPt[] | undefined;
+    if (!path || path.length < 2) continue;
+    const isSel = sel?.kind === 'event' && sel.ev === e;
+    if (isSel) continue;
+    const d = (e.depth as number | undefined) ?? 0.5;
+    vx.strokeStyle = (COLORS[e.type] ?? '#fff') + '66';
+    vx.lineWidth = 1;
+    vx.setLineDash([4, 4]);
+    vx.beginPath();
+    path.forEach((k, i) => {
+      const p = project(view, k.x, k.y, k.depth ?? d);
+      if (i) vx.lineTo(X(p.x), Y(p.y));
+      else vx.moveTo(X(p.x), Y(p.y));
+    });
+    vx.stroke();
+    vx.setLineDash([]);
+  }
+  const hs = pathHandles(view);
+  if (hs.length) {
+    vx.strokeStyle = '#e8b04a';
+    vx.lineWidth = 2;
+    vx.beginPath();
+    hs.forEach((h, i) => (i ? vx.lineTo(X(h.sx), Y(h.sy)) : vx.moveTo(X(h.sx), Y(h.sy))));
+    vx.stroke();
+    hs.forEach((h, i) => {
+      vx.fillStyle = sel?.kind === 'event' && sel.point === i ? '#e8b04a' : '#14181e';
+      vx.strokeStyle = '#e8b04a';
+      vx.beginPath();
+      vx.arc(X(h.sx), Y(h.sy), 6, 0, 7);
+      vx.fill();
+      vx.stroke();
+      vx.fillStyle = '#e9edf2';
+      vx.font = '11px system-ui';
+      vx.textAlign = 'left';
+      vx.fillText(`${h.k.t}s`, X(h.sx) + 9, Y(h.sy) - 6);
+    });
+  }
+
+  // Selection outline and hit zones.
+  const showZones = $<HTMLInputElement>('zones').checked;
+  for (const it of list) {
+    if (!it.box || !it.ev) continue;
+    const isSel = sel?.kind === 'event' && sel.ev === it.ev && (it.target === undefined || sel.target === undefined || sel.target === it.target);
+    const b = it.box;
+    if (showZones && it.ev.type === 'spawn') {
+      const def = pack?.actors.get(it.ev.actor as string);
+      for (const z of def?.zones ?? []) {
+        vx.strokeStyle = z.weak ? '#ffd166' : '#5ad1c4';
+        vx.lineWidth = 1;
+        vx.beginPath();
+        if (z.shape === 'polygon') z.points!.forEach(([u, v], i) => (i ? vx.lineTo(X(b.left + u * b.w), Y(b.top + v * b.h)) : vx.moveTo(X(b.left + u * b.w), Y(b.top + v * b.h))));
+        else {
+          const [cx, cy, w, h] = z.box!;
+          if (z.shape === 'rect') vx.rect(X(b.left + (cx - w / 2) * b.w), Y(b.top + (cy - h / 2) * b.h), w * b.w * P.w, h * b.h * P.h);
+          else vx.ellipse(X(b.left + cx * b.w), Y(b.top + cy * b.h), (w / 2) * b.w * P.w, (h / 2) * b.h * P.h, 0, 0, 7);
+        }
+        vx.closePath();
+        vx.stroke();
+      }
+    }
+    if (isSel) {
+      vx.strokeStyle = '#e8b04a';
+      vx.lineWidth = 2;
+      vx.strokeRect(X(b.left) - 2, Y(b.top) - 2, b.w * P.w + 4, b.h * P.h + 4);
+    }
+  }
+
+  // Reload spot and messages showing at the playhead.
+  vx.setLineDash([5, 4]);
+  vx.strokeStyle = '#ffffff55';
+  vx.lineWidth = 1;
+  vx.strokeRect(X(RELOAD_SPOT.left), Y(RELOAD_SPOT.top), RELOAD_SPOT.w * P.w, RELOAD_SPOT.h * P.h);
+  vx.setLineDash([]);
+  vx.fillStyle = '#ffffff77';
+  vx.font = '11px system-ui';
+  vx.textAlign = 'center';
+  vx.fillText('reload spot', X(RELOAD_SPOT.left + RELOAD_SPOT.w / 2), Y(RELOAD_SPOT.top + RELOAD_SPOT.h / 2));
+  for (const e of scene().events) {
+    if (e.type !== 'message' || playhead < e.t || playhead > e.t + ((e.duration as number | undefined) ?? 2)) continue;
+    const pos = (e.position as string | undefined) ?? 'center';
+    const y = pos === 'top' ? 0.12 : pos === 'bottom' ? 0.88 : 0.5;
+    vx.font = `700 ${Math.round(P.h * 0.05)}px system-ui`;
+    vx.lineWidth = 4;
+    vx.strokeStyle = '#000';
+    vx.fillStyle = '#fff';
+    const text = typeof e.text === 'string' ? e.text : JSON.stringify(e.text);
+    vx.strokeText(text, X(0.5), Y(y));
+    vx.fillText(text, X(0.5), Y(y));
+  }
+  vx.restore();
+
+  vx.strokeStyle = place ? '#e8b04a' : '#2c333d';
+  vx.lineWidth = place ? 2 : 1;
+  vx.strokeRect(P.x - 0.5, P.y - 0.5, P.w + 1, P.h + 1);
+  if (place) {
+    vx.fillStyle = '#e8b04a';
+    vx.font = '12px system-ui';
+    vx.textAlign = 'left';
+    vx.fillText(`Click to place ${place.id} at ${playhead.toFixed(1)} s · Esc to stop`, P.x + 6, P.y - 2 > 12 ? P.y - 2 : P.y + 14);
+  }
+}
+
+// Viewport mouse.
+type Drag =
+  | { kind: 'body'; ev: Ev; target?: number; orig: Ev; sx: number; sy: number; scale: number; before: string }
+  | { kind: 'point'; ev: Ev; i: number; orig: PathPt; sx: number; sy: number; scale: number; before: string };
+let drag: Drag | null = null;
+
+function pictureXY(e: MouseEvent) {
+  const r = vc.getBoundingClientRect();
+  return { sx: (e.clientX - r.left - P.x) / P.w, sy: (e.clientY - r.top - P.y) / P.h };
+}
+
+vc.addEventListener('pointerdown', (e) => {
+  if (!level) return;
+  const { sx, sy } = pictureXY(e);
+  const view = cameraAt(scene(), playhead);
+  if (place) {
+    const p = unproject(view, sx, sy, 0.5);
+    const at: [number, number] = [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))];
+    const ev: Ev =
+      place.type === 'spawn'
+        ? { t: r3(playhead), type: 'spawn', actor: place.id, at, tag: freeTag(scene(), place.id.slice(0, 1)) }
+        : { t: r3(playhead), type: 'pickup', pickup: place.id, at };
+    edit(() => scene().events.push(ev));
+    select({ kind: 'event', ev });
+    if (!e.shiftKey) setPlace(null);
+    return;
+  }
+  const before = JSON.stringify(level);
+  const hs = pathHandles(view);
+  const hit = hs.findIndex((h) => Math.hypot((h.sx - sx) * P.w, (h.sy - sy) * P.h) < 9);
+  if (hit >= 0 && sel?.kind === 'event') {
+    sel.point = hit;
+    drag = { kind: 'point', ev: sel.ev, i: hit, orig: { ...hs[hit]!.k }, sx, sy, scale: layerTransform(view, parallax(hs[hit]!.depth)).s, before };
+    vc.setPointerCapture(e.pointerId);
+    return refresh();
+  }
+  const list = items(view)
+    .filter((it) => it.box && it.ev)
+    .sort((a, b) => a.depth - b.depth);
+  const it = list.find((x) => inBox(x.box!, sx, sy));
+  if (!it) return select(null);
+  sel = { kind: 'event', ev: it.ev!, target: it.target };
+  const orig = structuredClone(it.ev!);
+  drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: layerTransform(view, parallax(it.depth)).s, before };
+  vc.setPointerCapture(e.pointerId);
+  refresh();
+});
+
+vc.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const { sx, sy } = pictureXY(e);
+  const dx = (sx - drag.sx) / drag.scale, dy = (sy - drag.sy) / drag.scale;
+  if (drag.kind === 'point') {
+    const k = (drag.ev.path as PathPt[])[drag.i]!;
+    k.x = r3(clamp(drag.orig.x + dx, -0.5, 1.5));
+    k.y = r3(clamp(drag.orig.y + dy, -0.5, 1.5));
+    // The spawn point is where a path starting at 0 s begins; keep them together.
+    if (drag.i === 0 && k.t === 0 && Array.isArray(drag.ev.at)) drag.ev.at = [k.x, k.y];
+  } else if (drag.target !== undefined) {
+    const t = (drag.ev.targets as Target[])[drag.target]!, o = (drag.orig.targets as Target[])[drag.target]!;
+    t.at = [r3(clamp(o.at[0] + dx, -0.5, 1.5)), r3(clamp(o.at[1] + dy, -0.5, 1.5))];
+  } else {
+    const o = structuredClone(drag.orig);
+    shiftEvent(o, dx, dy);
+    if (Array.isArray(o.at)) drag.ev.at = o.at;
+    if (o.path) drag.ev.path = o.path;
+  }
+});
+
+const endDrag = () => {
+  if (!drag) return;
+  const before = drag.before;
+  drag = null;
+  commit(before);
+};
+vc.addEventListener('pointerup', endDrag);
+vc.addEventListener('pointercancel', endDrag);
+
+let wheelSnap: { before: string; at: number } | null = null;
+vc.addEventListener(
+  'wheel',
+  (e) => {
+    if (sel?.kind !== 'event' || !level) return;
+    const ev = sel.ev;
+    const holder: { depth?: number } | null = sel.target !== undefined ? (ev.targets as Target[])[sel.target]! : ['spawn', 'pickup', 'effect'].includes(ev.type) ? (ev as { depth?: number }) : null;
+    if (!holder) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (!wheelSnap || now - wheelSnap.at > 600) wheelSnap = { before: JSON.stringify(level), at: now };
+    wheelSnap.at = now;
+    holder.depth = r3(clamp((holder.depth ?? 0.5) + (e.deltaY > 0 ? 0.02 : -0.02), 0, 1));
+    const before = wheelSnap.before;
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      wheelSnap = null;
+      commit(before);
+    }, 600);
+    setStatus(`Depth ${holder.depth}`);
+  },
+  { passive: false },
+);
+let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+
+// ---------- Palette ----------
+
+function setPlace(p: typeof place) {
+  place = p;
+  for (const b of $('palette').querySelectorAll('button')) b.classList.toggle('on', !!p && b.dataset.id === `${p.type}:${p.id}`);
+}
+
+function buildPalette() {
+  const box = $('palette');
+  box.innerHTML = '';
+  if (!pack) {
+    box.innerHTML = '<p class="hint">The pack has errors; fix them to place actors.</p>';
+    return;
+  }
+  const add = (type: 'spawn' | 'pickup', id: string, sheet: string | undefined, anim: string) => {
+    const b = document.createElement('button');
+    b.dataset.id = `${type}:${id}`;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 96;
+    const sh = sheet ? pack!.sheets.get(sheet) : undefined;
+    if (sh) {
+      const fr = frameOf(sh, anim, 0);
+      const s = Math.min(128 / fr.w, 96 / fr.h);
+      drawFrame(c.getContext('2d')!, sh.id, anim, 0, (128 - fr.w * s) / 2, (96 - fr.h * s) / 2, fr.w * s, fr.h * s);
+    }
+    const l = document.createElement('span');
+    l.textContent = id;
+    b.append(c, l);
+    b.title = type === 'spawn' ? `Place actor ${id} (Shift+click to place several)` : `Place pickup ${id}`;
+    b.onclick = () => setPlace(place?.id === id && place.type === type ? null : { type, id });
+    box.append(b);
+  };
+  for (const a of pack.actors.values()) if (a.kind !== 'projectile') add('spawn', a.id, a.sprite.sheet, firstAnim(a.animations.idle));
+  for (const p of pack.pickups?.pickups ?? []) add('pickup', p.id, p.sprite?.sheet, p.sprite?.animation ?? '');
+}
+
+// ---------- Timeline ----------
+
+const tc = $<HTMLCanvasElement>('timeline');
+const tx = tc.getContext('2d')!;
+const GUTTER = 78, RULER = 20, LANE = 33;
+const LANES = ['camera', 'actors', 'items', 'flow', 'text, sound'];
+const laneOf = (type: string) => ({ spawn: 1, move: 1, pickup: 2, effect: 2, checkpoint: 3, choice: 3, hold: 3, end_scene: 3, message: 4, sound: 4 })[type] ?? 3;
+let tlHits: { x: number; y: number; w: number; h: number; sel: Exclude<Sel, null> }[] = [];
+let span = 10;
+const tX = (t: number) => GUTTER + (t / span) * (tc.clientWidth - GUTTER - 14);
+const xT = (x: number) => ((x - GUTTER) / (tc.clientWidth - GUTTER - 14)) * span;
+
+function label(e: Ev): string {
+  switch (e.type) {
+    case 'spawn':
+      return `${e.actor}${e.tag ? ' #' + e.tag : ''}`;
+    case 'move':
+      return `move #${e.target}`;
+    case 'pickup':
+      return String(e.pickup);
+    case 'checkpoint':
+      return `✓ ${e.id}`;
+    case 'choice':
+      return `choice${e.id ? ' ' + e.id : ''}`;
+    case 'hold':
+      return `hold ${e.until ?? 'clear'}`;
+    case 'sound':
+      return `♪ ${e.sfx}`;
+    case 'message':
+      return `“${typeof e.text === 'string' ? e.text : '…'}”`;
+    case 'effect':
+      return `✶ ${e.particle}`;
+    default:
+      return `end → ${e.goto ?? 'next'}`;
+  }
+}
+
+function barLength(e: Ev): number {
+  const path = e.path as PathPt[] | undefined;
+  if (path?.length) return path[path.length - 1]!.t;
+  if (e.type === 'message') return (e.duration as number | undefined) ?? 2;
+  if (e.type === 'hold') return ((e.until === 'time' ? e.time : e.max_hold) as number | undefined) ?? 0;
+  if (e.type === 'choice') return (e.timeout as number | undefined) ?? 0;
+  if (e.type === 'pickup') return (e.lifetime as number | undefined) ?? pickupDef(e.pickup as string)?.lifetime ?? 8;
+  return 0;
+}
+
+function drawTimeline() {
+  const dpr = devicePixelRatio || 1;
+  const W = tc.clientWidth, H = tc.clientHeight;
+  if (tc.width !== Math.round(W * dpr) || tc.height !== Math.round(H * dpr)) {
+    tc.width = Math.round(W * dpr);
+    tc.height = Math.round(H * dpr);
+  }
+  tx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  tx.fillStyle = '#0f1216';
+  tx.fillRect(0, 0, W, H);
+  tlHits = [];
+  if (!level) return;
+  const s = scene();
+  span = Math.max(sceneSpan(s), Math.ceil(playhead + 1));
+  // Ruler.
+  tx.fillStyle = '#14181e';
+  tx.fillRect(0, 0, W, RULER);
+  const step = span > 60 ? 10 : span > 24 ? 5 : span > 10 ? 2 : 1;
+  tx.font = '10px system-ui';
+  tx.textAlign = 'left';
+  for (let t = 0; t <= span; t += step) {
+    tx.fillStyle = '#2c333d';
+    tx.fillRect(Math.round(tX(t)), RULER, 1, H - RULER);
+    tx.fillStyle = '#9aa4b1';
+    tx.fillText(`${t}s`, tX(t) + 3, 13);
+  }
+  LANES.forEach((n, i) => {
+    const y = RULER + i * LANE;
+    tx.fillStyle = i % 2 ? '#12161b' : '#0f1216';
+    tx.fillRect(GUTTER, y, W - GUTTER, LANE);
+    tx.fillStyle = '#14181e';
+    tx.fillRect(0, y, GUTTER, LANE);
+    tx.fillStyle = '#9aa4b1';
+    tx.fillText(n, 6, y + LANE / 2 + 4);
+  });
+  if (s.duration) {
+    tx.fillStyle = '#ff7a6b';
+    tx.fillRect(Math.round(tX(s.duration)), RULER, 2, H - RULER);
+  }
+  // Camera keys.
+  s.camera.forEach((k) => {
+    const x = tX(k.t), y = RULER + LANE / 2;
+    const on = sel?.kind === 'cam' && sel.key === k;
+    tx.fillStyle = on ? '#e8b04a' : COLORS.camera!;
+    tx.beginPath();
+    tx.moveTo(x, y - 7);
+    tx.lineTo(x + 7, y);
+    tx.lineTo(x, y + 7);
+    tx.lineTo(x - 7, y);
+    tx.fill();
+    tlHits.push({ x: x - 7, y: y - 8, w: 14, h: 16, sel: { kind: 'cam', key: k } });
+  });
+  // Events, two rows per lane so neighbours do not cover each other.
+  const lastX = [-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9];
+  for (const e of s.events) {
+    const lane = laneOf(e.type);
+    const x = tX(e.t);
+    const row = x - lastX[lane * 2]! > 90 ? 0 : x - lastX[lane * 2 + 1]! > 90 ? 1 : 0;
+    const text = label(e);
+    tx.font = '11px system-ui';
+    lastX[lane * 2 + row] = x + Math.min(tx.measureText(text).width, 140) - 80;
+    const y = RULER + lane * LANE + 4 + row * 13;
+    const on = sel?.kind === 'event' && sel.ev === e;
+    const col = COLORS[e.type] ?? '#fff';
+    const bar = barLength(e);
+    if (bar > 0) {
+      tx.fillStyle = col + '33';
+      tx.fillRect(x, y + 3, tX(e.t + bar) - x, 6);
+    }
+    tx.fillStyle = on ? '#e8b04a' : col;
+    tx.fillRect(x - 3, y, 6, 12);
+    tx.fillStyle = on ? '#e8b04a' : '#cfd6de';
+    tx.fillText(text.length > 22 ? text.slice(0, 21) + '…' : text, x + 6, y + 10);
+    tlHits.push({ x: x - 5, y: y - 1, w: 10 + Math.min(tx.measureText(text).width, 120), h: 14, sel: { kind: 'event', ev: e } });
+  }
+  // Playhead.
+  const px = tX(playhead);
+  tx.fillStyle = '#e8b04a';
+  tx.fillRect(Math.round(px) - 1, 0, 2, H);
+  tx.beginPath();
+  tx.moveTo(px - 6, 0);
+  tx.lineTo(px + 6, 0);
+  tx.lineTo(px, 8);
+  tx.fill();
+  $('time').textContent = `${playhead.toFixed(2)} s / ${s.duration ? s.duration + ' s' : '—'}`;
+}
+
+type TDrag = { kind: 'playhead' } | { kind: 'item'; target: Exclude<Sel, null>; orig: number; x0: number; before: string };
+let tdrag: TDrag | null = null;
+const snap = (t: number, fine: boolean) => r3(Math.max(0, fine ? Math.round(t * 100) / 100 : Math.round(t * 10) / 10));
+
+tc.addEventListener('pointerdown', (e) => {
+  if (!level) return;
+  const r = tc.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  tc.setPointerCapture(e.pointerId);
+  const hit = y > RULER ? [...tlHits].reverse().find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) : undefined;
+  if (hit) {
+    select(hit.sel);
+    const orig = hit.sel.kind === 'cam' ? hit.sel.key.t : hit.sel.ev.t;
+    tdrag = { kind: 'item', target: hit.sel, orig, x0: x, before: JSON.stringify(level) };
+    return;
+  }
+  if (x < GUTTER) return;
+  tdrag = { kind: 'playhead' };
+  playhead = snap(xT(x), true);
+});
+tc.addEventListener('pointermove', (e) => {
+  if (!tdrag) return;
+  const r = tc.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  if (tdrag.kind === 'playhead') playhead = Math.max(0, xT(x));
+  else {
+    const t = snap(tdrag.orig + xT(x) - xT(tdrag.x0), e.shiftKey);
+    if (tdrag.target.kind === 'cam') tdrag.target.key.t = t;
+    else tdrag.target.ev.t = t;
+  }
+});
+const endT = () => {
+  const d = tdrag;
+  tdrag = null;
+  if (d?.kind === 'item') commit(d.before);
+};
+tc.addEventListener('pointerup', endT);
+tc.addEventListener('pointercancel', endT);
+tc.addEventListener('dblclick', (e) => {
+  if (!level) return;
+  const r = tc.getBoundingClientRect();
+  const y = e.clientY - r.top;
+  if (y < RULER || y > RULER + LANE) return;
+  const t = snap(xT(e.clientX - r.left), e.shiftKey);
+  const v = cameraAt(scene(), t);
+  const key: CamKey = { t, x: r3(v.x), y: r3(v.y) };
+  if (v.zoom !== 1) key.zoom = r3(v.zoom);
+  edit(() => scene().camera.push(key));
+  select({ kind: 'cam', key });
+});
+
+// ---------- Inspector ----------
+
+const insp = $('inspector');
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'style') n.setAttribute('style', String(v));
+    else (n as unknown as Record<string, unknown>)[k] = v;
+  }
+  n.append(...kids);
+  return n;
+}
+function field(name: string, ...controls: (Node | string)[]) {
+  return el('label', { className: 'field' }, el('span', {}, name), el('div', {}, ...controls));
+}
+function num(get: () => number | undefined, set: (v: number | undefined) => void, o: { step?: number; min?: number; max?: number; optional?: boolean; placeholder?: string } = {}) {
+  const i = el('input', { type: 'number', step: String(o.step ?? 0.1), placeholder: o.placeholder ?? '' });
+  if (o.min !== undefined) i.min = String(o.min);
+  if (o.max !== undefined) i.max = String(o.max);
+  const v = get();
+  i.value = v === undefined ? '' : String(v);
+  i.onchange = () => {
+    if (i.value === '') {
+      if (o.optional) edit(() => set(undefined));
+      else refresh();
+      return;
+    }
+    let n = Number(i.value);
+    if (!Number.isFinite(n)) return refresh();
+    if (o.min !== undefined) n = Math.max(o.min, n);
+    if (o.max !== undefined) n = Math.min(o.max, n);
+    edit(() => set(r3(n)));
+  };
+  return i;
+}
+function txt(get: () => string | undefined, set: (v: string | undefined) => void, o: { optional?: boolean; placeholder?: string; maxLength?: number } = {}) {
+  const i = el('input', { type: 'text', value: get() ?? '', placeholder: o.placeholder ?? '' });
+  if (o.maxLength) i.maxLength = o.maxLength;
+  i.onchange = () => edit(() => set(i.value === '' && o.optional ? undefined : i.value));
+  return i;
+}
+function pick(options: string[], get: () => string | undefined, set: (v: string | undefined) => void, o: { optional?: boolean } = {}) {
+  const s = el('select');
+  const cur = get();
+  const opts = [...options];
+  if (cur !== undefined && !opts.includes(cur)) opts.unshift(cur);
+  if (o.optional) s.append(el('option', { value: '' }, '(none)'));
+  for (const v of opts) s.append(el('option', { value: v }, v === cur && !options.includes(v) ? `${v} (missing)` : v));
+  s.value = cur ?? '';
+  s.onchange = () => edit(() => set(s.value === '' && o.optional ? undefined : s.value));
+  return s;
+}
+function btn(text: string, onclick: () => void, title = '') {
+  return el('button', { className: 'small', textContent: text, title, onclick });
+}
+/** Sets or deletes an optional field. */
+function put(o: object, k: string, v: unknown) {
+  const r = o as Record<string, unknown>;
+  if (v === undefined) delete r[k];
+  else r[k] = v;
+}
+const vec = (o: { at: [number, number] } | Ev) => [
+  num(() => (o.at as [number, number])[0], (v) => (o.at = [v!, (o.at as [number, number])[1]]), { step: 0.01, min: -0.5, max: 1.5 }),
+  num(() => (o.at as [number, number])[1], (v) => (o.at = [(o.at as [number, number])[0], v!]), { step: 0.01, min: -0.5, max: 1.5 }),
+];
+const EASE = ['linear', 'ease-in', 'ease-out', 'ease-in-out'];
+
+function pathTable(e: Ev) {
+  const path = e.path as PathPt[];
+  const t = el('table', { className: 'pts' }, el('tr', {}, ...['t (s)', 'x', 'y', 'depth', 'easing', ''].map((h) => el('th', {}, h))));
+  path.forEach((k, i) => {
+    const row = el(
+      'tr',
+      { className: sel?.kind === 'event' && sel.point === i ? 'sel' : '' },
+      el('td', {}, num(() => k.t, (v) => (k.t = v!), { min: 0 })),
+      el('td', {}, num(() => k.x, (v) => (k.x = v!), { step: 0.01, min: -0.5, max: 1.5 })),
+      el('td', {}, num(() => k.y, (v) => (k.y = v!), { step: 0.01, min: -0.5, max: 1.5 })),
+      el('td', {}, num(() => k.depth, (v) => put(k, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true })),
+      el('td', {}, pick(EASE, () => k.easing ?? 'linear', (v) => put(k, 'easing', v === 'linear' ? undefined : v))),
+      el('td', {}, path.length > 1 ? btn('✕', () => edit(() => path.splice(i, 1)), 'Remove point') : ''),
+    );
+    row.onclick = (ev) => {
+      if ((ev.target as HTMLElement).tagName === 'TD' && sel?.kind === 'event') {
+        sel.point = i;
+        refresh();
+      }
+    };
+    t.append(row);
+  });
+  return el(
+    'div',
+    {},
+    t,
+    el(
+      'div',
+      { className: 'row' },
+      btn('Add point', () =>
+        edit(() => {
+          path.sort((a, b) => a.t - b.t);
+          const l = path[path.length - 1]!;
+          path.push({ t: r3(l.t + 1), x: r3(clamp(l.x + 0.1, -0.5, 1.5)), y: l.y });
+        }),
+      ),
+      el('span', { className: 'hint' }, 'Times count from the event. Drag the points in the picture.'),
+    ),
+  );
+}
+
+function eventForm(e: Ev): Node[] {
+  const s = scene();
+  const I = ids();
+  const out: Node[] = [field('time (s)', num(() => e.t, (v) => (e.t = v!), { min: 0 }))];
+  const depthField = () => field('depth', num(() => e.depth as number | undefined, (v) => put(e, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.5' }), el('span', { className: 'hint' }, '0 near, 1 far'));
+  switch (e.type) {
+    case 'spawn': {
+      out.push(field('actor', pick(I.actors, () => e.actor as string, (v) => (e.actor = v))));
+      out.push(field('at (x, y)', ...vec(e)));
+      out.push(depthField());
+      out.push(field('tag', txt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
+      if (e.path) {
+        out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, btn('Remove path', () => edit(() => delete e.path))));
+      } else {
+        const [x, y] = e.at as [number, number];
+        out.push(el('div', { className: 'row' }, btn('Add path', () => edit(() => (e.path = [{ t: 0, x, y }, { t: 2, x: r3(clamp(x + 0.2, -0.5, 1.5)), y }]))), el('span', { className: 'hint' }, 'Makes it move after it appears.')));
+      }
+      const def = pack?.actors.get(e.actor as string);
+      if (def) out.push(el('p', { className: 'hint' }, `${def.kind}, health ${def.health}, ${def.points} points${def.attack ? `, attacks after ${def.attack.delay} s for ${def.attack.damage}` : ''}.`));
+      break;
+    }
+    case 'move':
+      out.push(field('target tag', pick(tags(s), () => e.target as string, (v) => (e.target = v))));
+      out.push(el('h3', {}, 'Path'), pathTable(e));
+      break;
+    case 'pickup':
+      out.push(field('pickup', pick(I.pickups, () => e.pickup as string, (v) => (e.pickup = v))));
+      out.push(field('at (x, y)', ...vec(e)));
+      out.push(depthField());
+      out.push(field('lifetime (s)', num(() => e.lifetime as number | undefined, (v) => put(e, 'lifetime', v), { min: 0.1, optional: true, placeholder: String(pickupDef(e.pickup as string)?.lifetime ?? 8) })));
+      break;
+    case 'checkpoint':
+      out.push(field('id', txt(() => e.id as string, (v) => (e.id = v ?? ''))));
+      break;
+    case 'choice': {
+      out.push(field('id', txt(() => e.id as string | undefined, (v) => put(e, 'id', v), { optional: true, placeholder: 'for conditions' })));
+      out.push(field('timeout (s)', num(() => e.timeout as number | undefined, (v) => put(e, 'timeout', v), { min: 0.1, optional: true })));
+      const targets = e.targets as Target[];
+      out.push(field('default', pick(targets.map((t) => t.id), () => e.default as string | undefined, (v) => put(e, 'default', v), { optional: true })));
+      const gotos = ['next', 'end', ...level!.scenes.map((x) => x.id)];
+      targets.forEach((t, i) => {
+        const on = sel?.kind === 'event' && sel.target === i;
+        out.push(el('h3', { style: on ? 'color:#e8b04a' : '' }, `Target ${i + 1}`));
+        out.push(field('id', txt(() => t.id, (v) => (t.id = v ?? ''))));
+        out.push(field('goes to', pick(gotos, () => t.goto, (v) => (t.goto = v!))));
+        out.push(field('sets flag', txt(() => t.sets_flag, (v) => put(t, 'sets_flag', v), { optional: true })));
+        out.push(field('at (x, y)', ...vec(t)));
+        out.push(field('depth', num(() => t.depth, (v) => put(t, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.5' })));
+        const sh = I.sheets.find((x) => x.id === t.sprite.sheet);
+        out.push(field('sprite', pick(I.sheets.map((x) => x.id), () => t.sprite.sheet, (v) => (t.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? t.sprite.animation })), pick(sh?.anims ?? [], () => t.sprite.animation, (v) => (t.sprite.animation = v!))));
+        if (targets.length > 1) out.push(el('div', { className: 'row' }, btn('Remove target', () => edit(() => targets.splice(i, 1)))));
+      });
+      out.push(el('div', { className: 'row' }, btn('Add target', () => edit(() => targets.push({ ...structuredClone(targets[targets.length - 1]!), id: freeId(targets.map((x) => x.id), 'target') })))));
+      break;
+    }
+    case 'hold':
+      out.push(field('until', pick(['clear', 'time'], () => (e.until as string | undefined) ?? 'clear', (v) => put(e, 'until', v === 'clear' ? undefined : v))));
+      if (e.until === 'time') out.push(field('time (s)', num(() => e.time as number | undefined, (v) => put(e, 'time', v), { min: 0.1, optional: true })));
+      out.push(field('max hold (s)', num(() => e.max_hold as number | undefined, (v) => put(e, 'max_hold', v), { min: 0.1, optional: true })));
+      out.push(el('p', { className: 'hint' }, 'Stops the scene clock until the enemies are cleared (or for a time).'));
+      break;
+    case 'sound':
+      out.push(field('sound', pick(I.sfx, () => e.sfx as string, (v) => (e.sfx = v))));
+      out.push(field('volume', num(() => e.volume as number | undefined, (v) => put(e, 'volume', v), { step: 0.05, min: 0, max: 1, optional: true })));
+      break;
+    case 'message':
+      if (typeof e.text === 'string' || e.text === undefined) out.push(field('text', txt(() => e.text as string, (v) => (e.text = v ?? ''), { maxLength: 120 })));
+      out.push(field('duration (s)', num(() => e.duration as number | undefined, (v) => put(e, 'duration', v), { min: 0.1, optional: true, placeholder: '2' })));
+      out.push(field('position', pick(['top', 'center', 'bottom'], () => (e.position as string | undefined) ?? 'center', (v) => put(e, 'position', v === 'center' ? undefined : v))));
+      break;
+    case 'effect':
+      out.push(field('particles', pick(I.particles, () => e.particle as string, (v) => (e.particle = v))));
+      out.push(field('at (x, y)', ...vec(e)));
+      out.push(depthField());
+      break;
+    case 'end_scene':
+      out.push(field('goes to', pick(['next', 'end', ...level!.scenes.map((x) => x.id)], () => (e.goto as string | undefined) ?? 'next', (v) => (e.goto = v))));
+      break;
+  }
+  return out;
+}
+
+function sceneForm(): Node[] {
+  const l = level!, s = scene();
+  const imgs = [...files.keys()].filter(isImage).sort();
+  const out: Node[] = [el('h3', {}, `Scene ${sceneI + 1} of ${l.scenes.length}`)];
+  out.push(
+    field(
+      'id',
+      txt(
+        () => s.id,
+        (v) => {
+          if (!v || v === s.id) return;
+          // Keep links to this scene in the level pointing at it.
+          for (const sc of l.scenes)
+            for (const e of sc.events) {
+              if (e.type === 'end_scene' && e.goto === s.id) e.goto = v;
+              if (e.type === 'choice') for (const t of e.targets as Target[]) if (t.goto === s.id) t.goto = v;
+            }
+          s.id = v;
+        },
+      ),
+    ),
+  );
+  out.push(field('name', txt(() => s.name, (v) => put(s, 'name', v), { optional: true })));
+  out.push(field('duration (s)', num(() => s.duration, (v) => put(s, 'duration', v), { min: 0.1, optional: true, placeholder: 'until clear' })));
+  out.push(el('h3', {}, 'Background layers'), el('p', { className: 'hint' }, 'Far to near. Depth 1 is the far wall; a near layer hides actors deeper than it.'));
+  s.background.forEach((b, i) => {
+    out.push(
+      el(
+        'div',
+        { className: 'row' },
+        pick(imgs, () => b.image, (v) => (b.image = v!)),
+        el('span', { className: 'hint' }, 'depth'),
+        num(() => b.depth, (v) => put(b, 'depth', v), { step: 0.05, min: 0, max: 1, optional: true, placeholder: '1' }),
+        el('span', { className: 'hint' }, 'scroll'),
+        num(() => b.scroll, (v) => put(b, 'scroll', v), { step: 0.05, min: 0, max: 1, optional: true }),
+        s.background.length > 1 ? btn('✕', () => edit(() => s.background.splice(i, 1)), 'Remove layer') : '',
+      ),
+    );
+  });
+  out.push(el('div', { className: 'row' }, btn('Add layer', () => edit(() => s.background.push({ image: imgs[0] ?? 'assets/images/layer.png', depth: 0.5 })))));
+  out.push(el('h3', {}, 'Camera'), el('p', { className: 'hint' }, `${s.camera.length} key${s.camera.length > 1 ? 's' : ''}. Double-click the camera lane to add one; click a key to edit it.`));
+  out.push(el('div', { className: 'row' }, btn('Add key at playhead', () => {
+    const v = cameraAt(s, playhead);
+    const key: CamKey = { t: r3(playhead), x: r3(v.x), y: r3(v.y) };
+    if (v.zoom !== 1) key.zoom = r3(v.zoom);
+    edit(() => s.camera.push(key));
+    select({ kind: 'cam', key });
+  })));
+  out.push(el('h3', {}, 'Level'));
+  out.push(field('id', el('span', {}, l.id)));
+  out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
+  out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
+  out.push(field('par score', num(() => l.par_score as number | undefined, (v) => put(l, 'par_score', v === undefined ? undefined : Math.round(v)), { min: 0, step: 100, optional: true })));
+  return out;
+}
+
+function camForm(k: CamKey): Node[] {
+  return [
+    el('h3', {}, 'Camera key'),
+    field('time (s)', num(() => k.t, (v) => (k.t = v!), { min: 0 })),
+    field('x', num(() => k.x, (v) => (k.x = v!), { step: 0.01 })),
+    field('y', num(() => k.y, (v) => (k.y = v!), { step: 0.01 })),
+    field('zoom', num(() => k.zoom, (v) => put(k, 'zoom', v), { step: 0.05, min: 0.1, optional: true, placeholder: '1' })),
+    field('easing', pick(EASE, () => k.easing ?? 'linear', (v) => put(k, 'easing', v === 'linear' ? undefined : v))),
+    el('p', { className: 'hint' }, 'x and y are where the picture centre looks, 0.5 straight ahead. Easing shapes the move into this key.'),
+    el('div', { className: 'row' }, btn('Go to', () => ((playhead = k.t), refresh())), scene().camera.length > 1 ? btn('Delete', deleteSelection) : ''),
+  ];
+}
+
+function renderInspector() {
+  insp.innerHTML = '';
+  if (!level) return;
+  if (sel?.kind === 'event') {
+    const e = sel.ev;
+    insp.append(
+      el('h3', { style: `color:${COLORS[e.type] ?? ''}` }, e.type.replace('_', ' ')),
+      ...eventForm(e),
+      el('div', { className: 'row', style: 'margin-top:10px' }, btn('Go to', () => ((playhead = e.t), refresh())), btn('Duplicate', duplicateSelection, 'Ctrl+D'), btn('Delete', deleteSelection, 'Del'), btn('Done', () => select(null), 'Esc')),
+    );
+    const i = scene().events.indexOf(e);
+    const mine = messages.filter((m) => m.file === levelFile && (m.path.startsWith(`/scenes/${sceneI}/events/${i}/`) || m.path === `/scenes/${sceneI}/events/${i}`));
+    for (const m of mine) insp.append(el('p', { className: m.severity === 'error' ? 'warn' : 'hint', style: m.severity === 'error' ? 'color:#ff7a6b' : '' }, `${m.severity}: ${m.text}`));
+  } else if (sel?.kind === 'cam') insp.append(...camForm(sel.key));
+  else insp.append(...sceneForm());
+}
+
+// ---------- Problems ----------
+
+let vTimer: ReturnType<typeof setTimeout> | undefined;
+function validateSoon() {
+  clearTimeout(vTimer);
+  vTimer = setTimeout(() => {
+    const r = validatePack(files);
+    messages = r.messages;
+    if (r.pack) {
+      const had = !!pack;
+      pack = r.pack;
+      if (!had) buildPalette();
+    }
+    renderProblems();
+    renderInspector();
+  }, 250);
+}
+
+function renderProblems() {
+  const box = $('problems');
+  box.innerHTML = '';
+  const errs = messages.filter((m) => m.severity === 'error').length;
+  const warns = messages.length - errs;
+  box.append(el('h3', {}, errs || warns ? `Pack check: ${errs} error${errs === 1 ? '' : 's'}, ${warns} warning${warns === 1 ? '' : 's'}` : 'Pack check: no problems'));
+  if (errs) box.append(el('p', { className: 'hint' }, 'The game will not load the pack until the errors are fixed.'));
+  const sorted = [...messages].sort((a, b) => Number(b.file === levelFile) - Number(a.file === levelFile) || Number(b.severity === 'error') - Number(a.severity === 'error'));
+  for (const m of sorted.slice(0, 200)) {
+    const b = el('button', { className: `msg ${m.severity}` }, el('b', {}, m.severity), ' ', m.text, ' ', el('small', {}, `${m.file}${m.path}`));
+    b.onclick = () => {
+      if (m.file !== levelFile && /^levels\//.test(m.file) && files.has(m.file)) openLevel(m.file);
+      if (m.file !== levelFile) return;
+      const p = pointerTarget(m.path);
+      if (!p || !level?.scenes[p.scene]) return;
+      sceneI = p.scene;
+      const s = scene();
+      if (p.event !== undefined && s.events[p.event]) {
+        sel = { kind: 'event', ev: s.events[p.event]! };
+        playhead = s.events[p.event]!.t;
+      } else if (p.camera !== undefined && s.camera[p.camera]) sel = { kind: 'cam', key: s.camera[p.camera]! };
+      else sel = null;
+      refresh();
+    };
+    box.append(b);
+  }
+}
+
+// ---------- Saving, play-testing ----------
+
+function setStatus(t: string) {
+  $('status').textContent = t;
+}
+
+async function writeFile(path: string, data: Uint8Array) {
+  const parts = path.split('/');
+  let d = dir!;
+  for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+  const w = await (await d.getFileHandle(parts[parts.length - 1]!, { create: true })).createWritable();
+  await w.write(data as BlobPart);
+  await w.close();
+}
+
+async function save() {
+  if (!dir) return setStatus('This pack was not opened from a folder this browser can write to: download the level or the pack instead.');
+  for (const f of [...dirty]) {
+    await writeFile(f, files.get(f)!);
+    dirty.delete(f);
+  }
+  fillLevels();
+  setStatus(`Saved to ${dir.name} at ${new Date().toLocaleTimeString()}.`);
+  updateButtons();
+}
+$('save').onclick = () => save().catch((e) => setStatus(`Could not save: ${e}`));
+$('dlLevel').onclick = () => {
+  if (!level) return;
+  download(new Blob([files.get(levelFile)! as BlobPart], { type: 'application/json' }), `${level.id}.json`);
+  dirty.delete(levelFile);
+  setStatus(`Downloaded ${level.id}.json: put it in the pack's levels folder.`);
+  fillLevels();
+  updateButtons();
+};
+$('dlZip').onclick = () => {
+  if (!files.size) return;
+  download(zip(files, packId), `${packId}.zip`);
+  dirty.clear();
+  fillLevels();
+  updateButtons();
+};
+$('playtest').onclick = async () => {
+  if (!level) return;
+  // Open the window now, while the click still allows it, and point it at the play page once the pack is stored.
+  const w = window.open('', 'dfl-playtest');
+  try {
+    await savePlaytest({ files: [...files], level: level.id, scene: sceneI, label: `${level.name}, from scene ${scene().name ?? scene().id}` });
+    const url = new URL('play.html?playtest', location.href).href;
+    if (w) w.location.href = url;
+    else location.href = url;
+  } catch (e) {
+    w?.close();
+    setStatus(`Could not start the play-test: ${e}`);
+  }
+};
+
+function updateButtons() {
+  const h = level ? hist() : null;
+  $<HTMLButtonElement>('undo').disabled = !h?.undo.length;
+  $<HTMLButtonElement>('redo').disabled = !h?.redo.length;
+  $<HTMLButtonElement>('save').disabled = !dir || !dirty.size;
+  $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : 'Open a pack folder in Chrome or Edge to save to it directly';
+  for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;
+  $<HTMLButtonElement>('dlZip').disabled = !files.size;
+  $<HTMLButtonElement>('newLevel').disabled = !files.size;
+  if (dirty.size && !$('status').textContent) setStatus('Unsaved changes');
+}
+
+addEventListener('beforeunload', (e) => {
+  if (dirty.size) e.preventDefault();
+});
+
+function refresh() {
+  renderScenes();
+  renderInspector();
+  renderProblems();
+  updateButtons();
+}
+
+// ---------- Keys, playback ----------
+
+addEventListener('keydown', (e) => {
+  const tag = (e.target as HTMLElement).tagName;
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    return void (dir ? save().catch((x) => setStatus(`Could not save: ${x}`)) : $('dlLevel').click());
+  }
+  if (typing) return;
+  if (mod && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    return undoRedo(!e.shiftKey);
+  }
+  if (mod && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    return undoRedo(false);
+  }
+  if (mod && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    return duplicateSelection();
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelection();
+  if (e.key === 'Escape') {
+    if (place) return setPlace(null);
+    return select(null);
+  }
+  if (e.key === ' ') {
+    e.preventDefault();
+    return togglePlay();
+  }
+  if (e.key === 'Home') playhead = 0;
+  if (e.key === 'ArrowLeft') playhead = Math.max(0, r3(playhead - (e.shiftKey ? 1 : 0.1)));
+  if (e.key === 'ArrowRight') playhead = r3(playhead + (e.shiftKey ? 1 : 0.1));
+});
+
+function togglePlay() {
+  playing = !playing;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+}
+$('play').onclick = togglePlay;
+$('toStart').onclick = () => (playhead = 0);
+
+let last = performance.now();
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (playing && level) {
+    playhead += dt;
+    if (playhead > sceneSpan(scene())) playhead = 0;
+  }
+  drawView();
+  drawTimeline();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+refresh();
+initOpen().catch(openErr);

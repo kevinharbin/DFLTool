@@ -1,0 +1,86 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { validatePack } from '@dfl/schema';
+
+import { levelText, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+
+const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
+
+describe('editor model', () => {
+  it('places a spawn along its path, then along a later move from where it was', () => {
+    const s = scene([
+      { t: 1, type: 'spawn', actor: 'a', at: [0, 0.5], tag: 'x', path: [{ t: 0, x: 0, y: 0.5 }, { t: 2, x: 1, y: 0.5 }] },
+      { t: 2, type: 'move', target: 'x', path: [{ t: 1, x: 0.5, y: 0 }] },
+    ]);
+    const sp = s.events[0]!;
+    expect(spawnPos(s, sp, 1).x).toBeCloseTo(0);
+    expect(spawnPos(s, sp, 1.5).x).toBeCloseTo(0.25);
+    // At the move (t 2) it is at x 0.5, and goes to (0.5, 0) over one second.
+    expect(spawnPos(s, sp, 2).x).toBeCloseTo(0.5);
+    expect(spawnPos(s, sp, 2.5).y).toBeCloseTo(0.25);
+    expect(spawnPos(s, sp, 9).y).toBeCloseTo(0);
+  });
+
+  it('keeps the order of events at the same time when sorting', () => {
+    const s = scene([
+      { t: 3, type: 'sound', sfx: 'a' },
+      { t: 1, type: 'sound', sfx: 'b' },
+      { t: 1, type: 'sound', sfx: 'c' },
+    ]);
+    sortEvents(s);
+    expect(s.events.map((e) => e.sfx)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('moves a path with its spawn point', () => {
+    const e: Ev = { t: 0, type: 'spawn', at: [0.1, 0.2], path: [{ t: 0, x: 0.1, y: 0.2 }] };
+    shiftEvent(e, 0.1, -0.1);
+    expect(e.at).toEqual([0.2, 0.1]);
+    expect((e.path as { x: number }[])[0]!.x).toBe(0.2);
+  });
+
+  it('reads validator pointers', () => {
+    expect(pointerTarget('/scenes/2/events/5/actor')).toEqual({ scene: 2, event: 5 });
+    expect(pointerTarget('/scenes/0/camera/1')).toEqual({ scene: 0, camera: 1 });
+    expect(pointerTarget('/name')).toBeNull();
+  });
+
+  it('spans the scene to past its last event', () => {
+    expect(sceneSpan(scene([{ t: 14, type: 'message', text: 'x', duration: 3 }]))).toBe(19);
+    expect(sceneSpan({ ...scene([]), duration: 30 })).toBe(30);
+  });
+
+  it('makes new levels and events that pass the pack check', () => {
+    const dir = resolve(import.meta.dirname, '../../../packs/hangar-demo');
+    const files = new Map<string, Uint8Array>();
+    const add = (f: string) => files.set(f, readFileSync(resolve(dir, f)));
+    const walk = (sub: string) => {
+      for (const n of readdirSync(resolve(dir, sub), { withFileTypes: true })) {
+        const p = sub ? `${sub}/${n.name}` : n.name;
+        if (n.isDirectory()) walk(p);
+        else add(p);
+      }
+    };
+    walk('');
+    const r0 = validatePack(files);
+    const pack = r0.pack!;
+    const ids = {
+      actors: [...pack.actors.keys()],
+      enemies: [...pack.actors.values()].filter((a) => a.kind === 'enemy').map((a) => a.id),
+      pickups: pack.pickups?.pickups.map((p) => p.id) ?? [],
+      sfx: Object.keys(pack.audio?.sfx ?? {}),
+      particles: Object.keys(pack.particles?.presets ?? {}),
+      sheets: [...pack.sheets.values()].map((s) => ({ id: s.id, anims: Object.keys(s.animations) })),
+    };
+    const first = [...pack.levels.values()][0]!;
+    const lv = newLevel('test-level', 'Test', first.scenes[0]!.background);
+    const sc = lv.scenes[0]!;
+    sc.events.push({ ...newEvent('spawn', 1, sc, ids), tag: 'a1' });
+    for (const t of EVENT_TYPES) if (t !== 'spawn' && t !== 'end_scene') sc.events.push(newEvent(t, 2, sc, ids));
+    sc.events.push(newEvent('end_scene', 9, sc, ids));
+    files.set('levels/test-level.json', new TextEncoder().encode(levelText(lv)));
+    const r = validatePack(files);
+    const errors = r.messages.filter((m) => m.severity === 'error');
+    expect(errors).toEqual([]);
+  });
+});

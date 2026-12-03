@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level editor</title>
+<style>
+:root { --bg:#0b0d10; --panel:#14181e; --panel2:#1b2028; --ink:#e9edf2; --muted:#9aa4b1; --accent:#e8b04a; --line:#2c333d; --err:#ff7a6b; --warn:#ffb454; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:13px/1.4 system-ui, sans-serif; }
+body { display:grid; grid-template-rows:auto 1fr; height:100vh; overflow:hidden; }
+header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line); background:var(--panel); }
+header .sep { width:1px; align-self:stretch; background:var(--line); margin:0 4px; }
+header .title { font-weight:700; margin-right:6px; }
+header .status { color:var(--muted); margin-left:auto; }
+main { display:grid; grid-template-columns:220px minmax(0,1fr) 340px; min-height:0; }
+aside { background:var(--panel); overflow:auto; padding:10px; min-height:0; }
+aside.left { border-right:1px solid var(--line); }
+aside.right { border-left:1px solid var(--line); display:flex; flex-direction:column; gap:10px; padding:0; }
+aside.right > section { padding:10px; }
+#inspector { flex:1 1 auto; overflow:auto; }
+#problems { flex:0 0 auto; max-height:35%; overflow:auto; border-top:1px solid var(--line); }
+.center { display:flex; flex-direction:column; min-width:0; min-height:0; }
+#viewWrap { flex:1 1 auto; position:relative; min-height:0; background:#000; }
+#view { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#transport { display:flex; gap:8px; align-items:center; padding:6px 10px; border-top:1px solid var(--line); background:var(--panel); }
+#tlWrap { flex:0 0 190px; position:relative; border-top:1px solid var(--line); }
+#timeline { position:absolute; inset:0; width:100%; height:100%; display:block; }
+h3 { margin:12px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+h3:first-child { margin-top:0; }
+button, select, input, textarea { font:inherit; color:var(--ink); background:#232a33; border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
+button { cursor:pointer; }
+button:hover:not(:disabled) { border-color:#4a5463; }
+button:disabled { opacity:.45; cursor:default; }
+button.primary { background:var(--accent); color:#1a1407; border-color:var(--accent); font-weight:600; }
+button.on { border-color:var(--accent); color:var(--accent); }
+button.small { padding:1px 6px; font-size:12px; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+input[type=number] { width:72px; }
+input[type=checkbox] { width:auto; }
+textarea { width:100%; min-height:90px; font:12px/1.4 ui-monospace, monospace; }
+.list { display:flex; flex-direction:column; gap:3px; }
+.list button { text-align:left; display:flex; gap:6px; align-items:center; }
+.list button .k { color:var(--muted); margin-left:auto; font-size:11px; }
+.row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+.field { display:grid; grid-template-columns:90px 1fr; gap:6px; align-items:center; margin:5px 0; }
+.field > span { color:var(--muted); }
+.field > div { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+.field select, .field input[type=text] { width:100%; }
+table.pts { border-collapse:collapse; width:100%; margin:4px 0; }
+table.pts td, table.pts th { padding:2px; text-align:left; font-weight:normal; color:var(--muted); }
+table.pts input { width:100%; min-width:0; padding:2px 3px; }
+table.pts td:nth-child(5), table.pts th:nth-child(5) { width:80px; }
+table.pts td:last-child, table.pts th:last-child { width:26px; }
+table.pts select { padding:2px 0; width:76px; font-size:11px; }
+table.pts { table-layout:fixed; }
+table.pts tr.sel td { background:#e8b04a22; }
+.hint { color:var(--muted); font-size:12px; margin:6px 0; }
+.msg { display:block; width:100%; text-align:left; border:0; background:none; padding:3px 0; border-bottom:1px solid var(--line); border-radius:0; }
+.msg.error b { color:var(--err); }
+.msg.warning b { color:var(--warn); }
+.msg small { color:var(--muted); }
+.swatch { display:inline-block; width:9px; height:9px; border-radius:2px; flex:0 0 auto; }
+.palette { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.palette button { display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px; font-size:11px; }
+.palette canvas { width:64px; height:48px; }
+#open { position:fixed; inset:0; background:#000c; display:flex; align-items:center; justify-content:center; padding:16px; z-index:5; }
+#open[hidden] { display:none; }
+#open .card { background:var(--panel2); border:1px solid var(--line); border-radius:12px; padding:20px 22px; max-width:520px; width:100%; }
+#open h1 { margin:0 0 6px; font-size:20px; }
+#open p { color:var(--muted); }
+a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <span class="title">Level editor</span>
+  <button id="openBtn">Open pack…</button>
+  <span id="packName" class="status" style="margin-left:0"></span>
+  <span class="sep"></span>
+  <label>Level <select id="levelSel"></select></label>
+  <button id="newLevel">New level</button>
+  <span class="sep"></span>
+  <button id="undo" title="Ctrl+Z">Undo</button>
+  <button id="redo" title="Ctrl+Shift+Z">Redo</button>
+  <span class="sep"></span>
+  <button id="save" title="Ctrl+S">Save to folder</button>
+  <button id="dlLevel">Download level</button>
+  <button id="dlZip">Download pack (.zip)</button>
+  <span class="sep"></span>
+  <button id="playtest" class="primary">Play-test from this scene</button>
+  <span id="status" class="status"></span>
+</header>
+<main>
+  <aside class="left">
+    <h3>Scenes</h3>
+    <div id="scenes" class="list"></div>
+    <div class="row">
+      <button id="addScene" class="small">Add</button>
+      <button id="dupScene" class="small">Duplicate</button>
+      <button id="upScene" class="small" title="Move up">↑</button>
+      <button id="downScene" class="small" title="Move down">↓</button>
+      <button id="delScene" class="small">Delete</button>
+    </div>
+    <h3>Add event at playhead</h3>
+    <div class="row">
+      <select id="evType"></select>
+      <button id="addEv" class="small">Add</button>
+    </div>
+    <h3>Place</h3>
+    <p class="hint">Pick one, then click in the picture to place it at the playhead time. Esc stops placing.</p>
+    <div id="palette" class="palette"></div>
+  </aside>
+  <div class="center">
+    <div id="viewWrap"><canvas id="view"></canvas></div>
+    <div id="transport">
+      <button id="play" class="small" title="Space">Play</button>
+      <button id="toStart" class="small" title="Home">⏮</button>
+      <span id="time" style="font-variant-numeric:tabular-nums;min-width:110px"></span>
+      <label><input type="checkbox" id="ghosts" checked> Show later events</label>
+      <label><input type="checkbox" id="zones"> Hit zones</label>
+      <span class="hint" style="margin:0 0 0 auto">Drag to move · wheel changes depth · Del deletes · Ctrl+D duplicates</span>
+    </div>
+    <div id="tlWrap"><canvas id="timeline"></canvas></div>
+  </div>
+  <aside class="right">
+    <section id="inspector"></section>
+    <section id="problems"></section>
+  </aside>
+</main>
+<div id="open">
+  <div class="card">
+    <h1>Open a pack</h1>
+    <p>Pick a pack from this site, or a pack folder on your computer (the folder with manifest.json). In Chrome and Edge, a folder can be saved back to directly; elsewhere, download the level or the pack as a zip.</p>
+    <div class="row"><select id="hosted"></select><button id="openHosted" class="primary">Open</button></div>
+    <div class="row"><button id="openDir">Open folder…</button><input type="file" id="dirInput" webkitdirectory multiple hidden><button id="closeOpen" hidden>Cancel</button></div>
+    <p id="openMsg" class="warn"></p>
+  </div>
+</div>
+<script type="module" src="./src/editor/main.ts"></script>
+</body>
+</html>

@@ -5,14 +5,16 @@
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, type Difficulty, type Outgoing, type Sprite } from '@dfl/engine';
 
+import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
 const ctx = cv.getContext('2d')!;
 
-interface IndexEntry { id: string; path: string; files: string[] }
 let index: IndexEntry[] = [];
+/** Set when the editor opened this page to play-test a level from a scene (play.html?playtest). */
+let playtest: Playtest | null = null;
 let pack: Pack | null = null;
 const images = new Map<string, ImageBitmap>();
 const audioBytes = new Map<string, ArrayBuffer>();
@@ -28,8 +30,14 @@ let showZones = false;
 // ---------- Loading ----------
 
 async function loadIndex() {
-  const r = await fetch('./packs/index.json');
-  index = (await r.json()).packs;
+  if (new URLSearchParams(location.search).has('playtest')) {
+    playtest = await loadPlaytest();
+    if (!playtest) throw new Error('No play-test found: open it from the level editor.');
+    $<HTMLSelectElement>('pack').closest('label')!.hidden = true;
+    await loadFiles(new Map(playtest.files), playtest.label);
+    return;
+  }
+  index = await fetchIndex();
   const sel = $<HTMLSelectElement>('pack');
   sel.innerHTML = index.map((p) => `<option value="${p.id}">${p.id}</option>`).join('');
   sel.onchange = () => loadPack(sel.value).catch((e) => ($('pname').textContent = `Could not load ${sel.value}: ${e}`));
@@ -40,15 +48,11 @@ async function loadPack(id: string) {
   const entry = index.find((p) => p.id === id)!;
   $('pname').textContent = `Loading ${id}…`;
   $<HTMLButtonElement>('go').disabled = true;
-  const files = new Map<string, Uint8Array>();
-  // no-cache: check with the server rather than reuse a cached copy, which a browser or proxy may have re-encoded.
-  await Promise.all(
-    entry.files.map(async (f) => {
-      const r = await fetch(entry.path + f, { cache: 'no-cache' });
-      if (!r.ok) throw new Error(`${entry.path + f}: HTTP ${r.status}`);
-      files.set(f, new Uint8Array(await r.arrayBuffer()));
-    }),
-  );
+  await loadFiles(await fetchPack(entry), id);
+}
+
+async function loadFiles(files: PackFiles, id: string) {
+  $<HTMLButtonElement>('go').disabled = true;
   const r = validatePack(files);
   const msgs = $('msgs');
   msgs.hidden = !r.messages.length;
@@ -61,26 +65,18 @@ async function loadPack(id: string) {
   images.clear();
   audioBytes.clear();
   sounds.clear();
-  const broken: string[] = [];
-  await Promise.all(
-    [...files].map(async ([f, b]) => {
-      if (/\.(png|webp|jpg)$/.test(f)) {
-        try {
-          images.set(f, await createImageBitmap(new Blob([b as BlobPart])));
-        } catch {
-          broken.push(f); // drawn as nothing rather than stopping the whole pack
-        }
-      }
-      else if (/\.(ogg|mp3|wav)$/.test(f)) audioBytes.set(f, b.slice().buffer);
-    }),
-  );
+  // Images that fail to decode are drawn as nothing rather than stopping the whole pack.
+  const dec = await decodeImages(files);
+  for (const [f, b] of dec.images) images.set(f, b);
+  const broken = dec.broken;
+  for (const [f, b] of files) if (isAudio(f)) audioBytes.set(f, b.slice().buffer);
   if (broken.length) {
     msgs.hidden = false;
     msgs.textContent += `${msgs.textContent ? '\n' : ''}This browser could not decode: ${broken.join(', ')}`;
   }
   const m = pack.manifest;
-  $('pname').textContent = m.name;
-  $('pdesc').textContent = `${m.description ?? ''} Version ${m.version} by ${m.author}.`;
+  $('pname').textContent = playtest ? 'Play-test' : m.name;
+  $('pdesc').textContent = playtest ? `${id}. Changes in the editor need a new play-test from there.` : `${m.description ?? ''} Version ${m.version} by ${m.author}.`;
   const img = $<HTMLImageElement>('pimg');
   if (m.preview && files.has(m.preview)) {
     // From the bytes already fetched and checked, not a second request.
@@ -109,14 +105,15 @@ async function startAudio() {
 
 function startCampaign() {
   if (!pack) return;
+  if (playtest) return startLevel();
   campaign = pack.strings.get(pack.manifest.strings[0]!)!;
   nodeId = campaign.start;
   startLevel();
 }
 
 function startLevel() {
-  const node = campaign!.nodes.find((n) => n.id === nodeId)!;
-  game = new Game(pack!, node.level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty, gunMagazine: gun().magazine });
+  const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
+  game = new Game(pack!, level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene });
   particles = [];
   floaters = [];
   markers = [];
@@ -147,6 +144,7 @@ $('cont').onclick = () => {
 };
 for (const id of ['quit', 'quit2', 'quit3']) $(id).onclick = toMenu;
 $('next').onclick = () => {
+  if (playtest) return startLevel();
   const g = game!;
   const n = nextNode(campaign!, nodeId, { score: g.summary!.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
   if (n) nodeId = n.id;
@@ -535,7 +533,7 @@ function frame(now: number) {
 
 function showSummary(g: Game) {
   const s = g.summary!;
-  const more = nextNode(campaign!, nodeId, { score: s.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
+  const more = !playtest && nextNode(campaign!, nodeId, { score: s.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
   $('dtitle').textContent = `${g.level.name} complete`;
   $('rank').textContent = s.rank;
   const rows: [string, string][] = [

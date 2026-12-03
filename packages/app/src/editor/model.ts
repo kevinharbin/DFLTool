@@ -1,0 +1,210 @@
+/**
+ * The level as the editor holds it: the raw JSON of a level file, with no defaults filled in, so saving
+ * writes back only what the author set. Pure helpers here are unit-tested in Node.
+ */
+import { along } from '@dfl/engine';
+
+export interface PathPt {
+  t: number;
+  x: number;
+  y: number;
+  depth?: number;
+  easing?: string;
+}
+export interface CamKey {
+  t: number;
+  x: number;
+  y: number;
+  zoom?: number;
+  easing?: string;
+}
+export interface Layer {
+  image: string;
+  depth?: number;
+  scroll?: number;
+}
+export interface Target {
+  id: string;
+  at: [number, number];
+  depth?: number;
+  sprite: { sheet: string; animation: string };
+  goto: string;
+  sets_flag?: string;
+}
+/** One level event. Fields beyond t and type depend on the type (spec 6.11.7). */
+export interface Ev {
+  t: number;
+  type: string;
+  [k: string]: unknown;
+}
+export interface SceneJ {
+  id: string;
+  name?: string;
+  background: Layer[];
+  camera: CamKey[];
+  duration?: number;
+  events: Ev[];
+  [k: string]: unknown;
+}
+export interface LevelJ {
+  id: string;
+  name: string;
+  scenes: SceneJ[];
+  [k: string]: unknown;
+}
+
+export const EVENT_TYPES = ['spawn', 'move', 'pickup', 'checkpoint', 'choice', 'hold', 'sound', 'message', 'effect', 'end_scene'] as const;
+
+/** Rounds to 3 decimals, which is plenty for share-of-screen positions and keeps the JSON tidy. */
+export const r3 = (v: number) => Math.round(v * 1000) / 1000;
+export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Sorts events by time, keeping the order of events at the same time (the engine runs them in order). */
+export function sortEvents(scene: SceneJ) {
+  scene.events = scene.events.map((e, i) => [e, i] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
+}
+
+export function sortCamera(scene: SceneJ) {
+  scene.camera = scene.camera.map((k, i) => [k, i] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([k]) => k);
+}
+
+export function cameraAt(scene: SceneJ, t: number) {
+  const c = scene.camera;
+  return { x: along(c, t, (k) => k.x, c[0]!.x), y: along(c, t, (k) => k.y, c[0]!.y), zoom: along(c, t, (k) => k.zoom, 1) };
+}
+
+const at = (e: Ev) => (e.at as [number, number] | undefined) ?? [0.5, 0.5];
+const depthOf = (e: Ev) => (e.depth as number | undefined) ?? 0.5;
+
+function onPath(path: PathPt[], t: number, x: number, y: number, depth: number) {
+  return { x: along(path, t, (k) => k.x, x), y: along(path, t, (k) => k.y, y), depth: along(path, t, (k) => k.depth, depth) };
+}
+
+/**
+ * Where a spawned actor is at scene time t, as the engine moves it: along its path from its spawn time,
+ * then along the path of each later move event that names its tag, from where it was.
+ */
+export function spawnPos(scene: SceneJ, e: Ev, t: number) {
+  const [x0, y0] = at(e);
+  let path = e.path as PathPt[] | undefined;
+  let born = e.t;
+  let p = { x: x0, y: y0, depth: depthOf(e) };
+  const moves = e.tag ? scene.events.filter((m) => m.type === 'move' && m.target === e.tag && m.t >= e.t && m.t <= t) : [];
+  for (const m of moves) {
+    if (path) p = onPath(path, m.t - born, p.x, p.y, p.depth);
+    path = m.path as PathPt[];
+    born = m.t;
+  }
+  return path ? onPath(path, Math.max(0, t - born), p.x, p.y, p.depth) : p;
+}
+
+/** The scene length the timeline shows: the duration if set, else a little past the last event or camera key. */
+export function sceneSpan(scene: SceneJ): number {
+  if (scene.duration) return scene.duration;
+  let end = 0;
+  for (const e of scene.events) {
+    let x = e.t;
+    const p = e.path as PathPt[] | undefined;
+    if (p?.length) x += p[p.length - 1]!.t;
+    if (e.type === 'message') x += (e.duration as number | undefined) ?? 2;
+    end = Math.max(end, x);
+  }
+  for (const k of scene.camera) end = Math.max(end, k.t);
+  return Math.max(10, Math.ceil(end + 2));
+}
+
+/** Tags of spawns in the scene, for move targets. */
+export const tags = (scene: SceneJ) => [...new Set(scene.events.filter((e) => e.type === 'spawn' && typeof e.tag === 'string').map((e) => e.tag as string))];
+
+/** A tag no spawn in the scene uses yet. */
+export function freeTag(scene: SceneJ, base: string) {
+  const used = new Set(tags(scene));
+  for (let i = 1; ; i++) if (!used.has(`${base}${i}`)) return `${base}${i}`;
+}
+
+/** An id like base, base-2, base-3 not in the list. */
+export function freeId(used: string[], base: string) {
+  if (!used.includes(base)) return base;
+  for (let i = 2; ; i++) if (!used.includes(`${base}-${i}`)) return `${base}-${i}`;
+}
+
+/** Moves a whole path (and the spawn point) by a scene offset. */
+export function shiftEvent(e: Ev, dx: number, dy: number) {
+  if (Array.isArray(e.at)) e.at = [r3(e.at[0] + dx), r3(e.at[1] + dy)];
+  for (const k of (e.path as PathPt[] | undefined) ?? []) {
+    k.x = r3(k.x + dx);
+    k.y = r3(k.y + dy);
+  }
+}
+
+/** Which event a validator JSON pointer points into: /scenes/2/events/5/... gives scene 2, event 5. */
+export function pointerTarget(path: string): { scene: number; event?: number; camera?: number } | null {
+  const m = /^\/scenes\/(\d+)(?:\/(events|camera)\/(\d+))?/.exec(path);
+  if (!m) return null;
+  const scene = Number(m[1]);
+  if (m[2] === 'events') return { scene, event: Number(m[3]) };
+  if (m[2] === 'camera') return { scene, camera: Number(m[3]) };
+  return { scene };
+}
+
+export function newScene(id: string, background: Layer[]): SceneJ {
+  return { id, background: structuredClone(background), camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [] };
+}
+
+export interface Ids {
+  actors: string[];
+  enemies: string[];
+  pickups: string[];
+  sfx: string[];
+  particles: string[];
+  sheets: { id: string; anims: string[] }[];
+}
+
+/** A new event of a type at time t, filled with the first ids the pack offers so it is valid at once. */
+export function newEvent(type: string, t: number, scene: SceneJ, ids: Ids): Ev {
+  t = r3(t);
+  switch (type) {
+    case 'spawn':
+      return { t, type, actor: ids.enemies[0] ?? ids.actors[0] ?? 'actor', at: [0.5, 0.65] };
+    case 'move': {
+      const tag = tags(scene)[0] ?? 'tag';
+      return { t, type, target: tag, path: [{ t: 0, x: 0.5, y: 0.6 }, { t: 2, x: 0.7, y: 0.6 }] };
+    }
+    case 'pickup':
+      return { t, type, pickup: ids.pickups[0] ?? 'pickup', at: [0.5, 0.5] };
+    case 'checkpoint':
+      return { t, type, id: freeId(scene.events.filter((e) => e.type === 'checkpoint').map((e) => e.id as string), 'checkpoint') };
+    case 'choice': {
+      const sh = ids.sheets[0];
+      const sprite = { sheet: sh?.id ?? 'sheet', animation: sh?.anims[0] ?? 'idle' };
+      return {
+        t,
+        type,
+        targets: [
+          { id: 'left', at: [0.3, 0.5], sprite, goto: 'next' },
+          { id: 'right', at: [0.7, 0.5], sprite: { ...sprite }, goto: 'next' },
+        ],
+        timeout: 5,
+        default: 'left',
+      };
+    }
+    case 'hold':
+      return { t, type, until: 'clear', max_hold: 15 };
+    case 'sound':
+      return { t, type, sfx: ids.sfx[0] ?? 'sound' };
+    case 'message':
+      return { t, type, text: 'Text', duration: 2 };
+    case 'effect':
+      return { t, type, particle: ids.particles[0] ?? 'effect', at: [0.5, 0.5] };
+    default:
+      return { t, type: 'end_scene', goto: 'next' };
+  }
+}
+
+/** A level to start from, using the first scene's background of a level already in the pack. */
+export function newLevel(id: string, name: string, background: Layer[]): LevelJ {
+  return { schema: 1, id, name, scenes: [newScene('scene-1', background)] };
+}
+
+/** How a level file is written: two-space JSON with a final newline, as the sample pack is. */
+export const levelText = (l: LevelJ) => JSON.stringify(l, null, 2) + '\n';
