@@ -1,0 +1,64 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": [
+        "packs/*/manifest.json"
+      ],
+      "url": "./packages/schema/json/manifest.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/rules.json"
+      ],
+      "url": "./packages/schema/json/rules.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/weapons.json"
+      ],
+      "url": "./packages/schema/json/weapons.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/pickups.json"
+      ],
+      "url": "./packages/schema/json/pickups.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/assets/audio.json"
+      ],
+      "url": "./packages/schema/json/audio.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/assets/particles.json"
+      ],
+      "url": "./packages/schema/json/particles.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/assets/sheets/*.json"
+      ],
+      "url": "./packages/schema/json/sheet.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/actors/*.json"
+      ],
+      "url": "./packages/schema/json/actor.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/levels/*.json"
+      ],
+      "url": "./packages/schema/json/level.schema.json"
+    },
+    {
+      "fileMatch": [
+        "packs/*/strings/*.json"
+      ],
+      "url": "./packages/schema/json/string.schema.json"
+    }
+  ]
+}

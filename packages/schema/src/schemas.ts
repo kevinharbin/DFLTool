@@ -1,0 +1,334 @@
+/**
+ * The pack file formats from spec 6.11, as zod schemas. Each file type is built twice: a strict build
+ * that reports unknown fields (the validator turns those into warnings, and the JSON Schema files use
+ * it so editors flag typos) and a lenient build that drops unknown fields, so a pack written for a
+ * newer engine still loads where it can.
+ */
+import { z } from 'zod';
+
+export const SCHEMA_VERSION = 1;
+export const MODES = ['one', 'color', 'split'] as const;
+export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
+export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav'] as const;
+export const IMAGE_EXTENSIONS = ['png', 'webp', 'jpg'] as const;
+export const AUDIO_EXTENSIONS = ['ogg', 'mp3', 'wav'] as const;
+
+const ID_RE = /^[a-z0-9-]{1,48}$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const FILE_RE = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[^\\:*?"<>|]+\.(png|webp|jpg|ogg|mp3|wav|json)$/;
+
+function build(strict: boolean) {
+  const obj = <T extends z.ZodRawShape>(shape: T) => (strict ? z.strictObject(shape) : z.object(shape));
+
+  // 6.11.1 Common types
+  const id = z.string().regex(ID_RE, { message: 'must be 1 to 48 lowercase letters, digits or hyphens' });
+  const ref = id;
+  const coord = z.number().min(-0.5).max(1.5);
+  const vec2 = z.tuple([coord, coord]);
+  const unit = z.number().min(0).max(1);
+  const depth = unit;
+  const time = z.number().min(0);
+  const positive = z.number().positive();
+  const count = z.number().int().min(0);
+  const range = z.tuple([z.number(), z.number()]);
+  const easing = z.enum(EASINGS);
+  const file = z.string().regex(FILE_RE, {
+    message: 'must be a path inside the pack (no leading slash or ..) ending in png, webp, jpg, ogg, mp3, wav or json',
+  });
+  const text = z.string().max(120);
+  const mode = z.enum(MODES);
+  const head = { $schema: z.string().optional(), schema: z.literal(SCHEMA_VERSION), id };
+
+  // 6.11.2 manifest.json
+  const assetEntry = obj({
+    file,
+    license: z.string().min(1).describe('An SPDX identifier such as CC0-1.0, or custom'),
+    author: z.string().min(1),
+    source: z.string().optional(),
+    attribution: z.string().optional(),
+    origin: z.enum(['human', 'ai', 'unknown']).default('unknown'),
+  });
+  const manifest = obj({
+    ...head,
+    name: z.string().min(1).max(60),
+    version: z.string().regex(SEMVER_RE, { message: 'must be a version such as 1.0.0' }),
+    author: z.string().min(1),
+    description: z.string().max(500).optional(),
+    tags: z.array(z.string()).optional(),
+    engine_min: z.string().regex(SEMVER_RE, { message: 'must be a version such as 0.1.0' }),
+    modes: z.array(mode).min(1),
+    strings: z.array(ref).min(1),
+    preview: file.optional(),
+    changes: z.string().max(500).optional(),
+    assets: z.array(assetEntry),
+  });
+
+  // 6.11.3 Asset files
+  const frameRect = obj({ x: count, y: count, w: z.number().int().positive(), h: z.number().int().positive() });
+  const sheet = obj({
+    ...head,
+    image: file,
+    grid: obj({
+      cols: z.number().int().positive(),
+      rows: z.number().int().positive(),
+      frame_w: z.number().int().positive(),
+      frame_h: z.number().int().positive(),
+    }).optional(),
+    frames: z.array(frameRect).min(1).optional(),
+    animations: z.record(z.string().min(1), obj({
+      frames: z.array(count).min(1),
+      fps: positive.default(12),
+      loop: z.boolean().default(false),
+    })),
+  }).superRefine((s, ctx) => {
+    if (!s.grid === !s.frames) ctx.addIssue({ code: 'custom', path: ['grid'], message: 'give either grid or frames, not both or neither' });
+  });
+  const audio = obj({
+    ...head,
+    sfx: z.record(id, obj({ file, volume: unit.default(1), variations: z.array(file).optional() })),
+  });
+  const particles = obj({
+    ...head,
+    presets: z.record(id, obj({
+      image: file.optional(),
+      sheet: ref.optional(),
+      count: z.number().int().positive(),
+      lifetime: positive,
+      speed: range,
+      angle: range,
+      gravity: z.number().default(0),
+      scale: range.default([1, 1]),
+      fade: z.boolean().default(true),
+      additive: z.boolean().default(false),
+    }).superRefine((p, ctx) => {
+      if (!p.image === !p.sheet) ctx.addIssue({ code: 'custom', path: ['image'], message: 'give either image or sheet, not both or neither' });
+    })),
+  });
+
+  // 6.11.4 actors/*.json
+  const zone = obj({
+    name: z.string().min(1),
+    shape: z.enum(['ellipse', 'rect', 'polygon']),
+    box: z.tuple([z.number(), z.number(), positive, positive]).optional(),
+    points: z.array(z.tuple([z.number(), z.number()])).min(3).optional(),
+    damage_mult: z.number().min(0).default(1),
+    score_mult: z.number().min(0).default(1),
+    weak: z.boolean().default(false),
+  }).superRefine((zn, ctx) => {
+    if (zn.shape === 'polygon' && !zn.points) ctx.addIssue({ code: 'custom', path: ['points'], message: 'a polygon zone needs points' });
+    if (zn.shape !== 'polygon' && !zn.box) ctx.addIssue({ code: 'custom', path: ['box'], message: `a ${zn.shape} zone needs box [center x, center y, width, height]` });
+  });
+  const attack = obj({
+    type: z.enum(['telegraph', 'projectile', 'both']),
+    delay: time,
+    damage: z.number().min(0),
+    telegraph_sfx: ref.optional(),
+    repeat: positive.optional(),
+    projectile: obj({ actor: ref, speed: positive }).optional(),
+  }).superRefine((a, ctx) => {
+    if (a.type !== 'telegraph' && !a.projectile) ctx.addIssue({ code: 'custom', path: ['projectile'], message: `an attack of type ${a.type} needs a projectile block` });
+  });
+  const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional() });
+  const actor = obj({
+    ...head,
+    kind: z.enum(['enemy', 'friendly', 'boss', 'projectile']),
+    name: z.string().optional(),
+    sprite: obj({
+      sheet: ref,
+      anchor: z.tuple([z.number(), z.number()]).default([0.5, 1]),
+      height: positive,
+      depth_scale: z.number().min(0).default(1),
+    }),
+    animations: obj({
+      idle: z.string().min(1),
+      spawn: z.string().min(1).optional(),
+      attack: z.string().min(1).optional(),
+      hit: z.string().min(1).optional(),
+      die: z.string().min(1).optional(),
+    }),
+    health: z.number().int().min(1),
+    points: count.default(0),
+    shared: z.boolean().default(false),
+    zones: z.array(zone).min(1),
+    attack: attack.optional(),
+    movement: obj({ type: z.enum(['none', 'walk', 'run', 'fly', 'custom']).default('none'), speed: z.number().min(0).optional() }).optional(),
+    sounds: obj({ spawn: ref.optional(), hit: ref.optional(), die: ref.optional() }).optional(),
+    effects: obj({ hit: ref.optional(), die: ref.optional() }).optional(),
+    difficulty: obj({ easy: mults.optional(), normal: mults.optional(), hard: mults.optional() }).optional(),
+  }).superRefine((a, ctx) => {
+    if ((a.kind === 'enemy' || a.kind === 'boss') && !a.attack) ctx.addIssue({ code: 'custom', path: ['attack'], message: `an actor of kind ${a.kind} needs an attack` });
+  });
+
+  // 6.11.5 weapons.json, pickups.json
+  const weapon = obj({
+    id,
+    name: z.string().min(1),
+    icon: file.optional(),
+    hit_radius: positive.default(0.02),
+    damage_mult: z.number().min(0).default(1),
+    pellets: z.number().int().min(1).default(1),
+    pellet_spread: z.number().min(0).default(0),
+    magazine_bonus: count.default(0),
+    free_rounds: count.default(0),
+    duration_seconds: positive.optional(),
+    duration_rounds: z.number().int().positive().optional(),
+    fire_sfx: ref.optional(),
+    hit_effect: ref.optional(),
+  }).superRefine((w, ctx) => {
+    if (w.duration_seconds === undefined && w.duration_rounds === undefined) ctx.addIssue({ code: 'custom', path: ['duration_seconds'], message: 'give duration_seconds, duration_rounds or both' });
+  });
+  const weapons = obj({
+    ...head,
+    weapons: z.array(weapon).default([]),
+    grenade: obj({
+      max_carried: count.default(3),
+      radius: positive,
+      damage: z.number().min(0),
+      score_mult: z.number().min(0).default(0.75),
+      arm_sfx: ref.optional(),
+      explode_sfx: ref.optional(),
+      effect: ref.optional(),
+    }).optional(),
+  });
+  const pickup = obj({
+    id,
+    type: z.enum(['health', 'armor', 'weapon', 'grenade', 'score']),
+    value: z.number().min(0).optional(),
+    weapon: ref.optional(),
+    sprite: obj({ sheet: ref, animation: z.string().min(1) }).optional(),
+    lifetime: positive.default(8),
+    points: count.default(100),
+    collect_sfx: ref.optional(),
+    effect: ref.optional(),
+  }).superRefine((p, ctx) => {
+    if (p.type === 'weapon' && !p.weapon) ctx.addIssue({ code: 'custom', path: ['weapon'], message: 'a weapon pickup needs weapon' });
+  });
+  const pickups = obj({ ...head, pickups: z.array(pickup) });
+
+  // 6.11.6 rules.json. Every field is optional here; the engine fills the rest from DEFAULT_RULES.
+  const diffPreset = obj({ timer_mult: positive.optional(), damage_mult: positive.optional(), score_mult: positive.optional() });
+  const rulesBody = {
+    player: obj({
+      health: z.number().int().positive().optional(),
+      armor_max: count.optional(),
+      magazine: z.number().int().min(1).max(30).optional(),
+      reload_time: time.optional(),
+    }).optional(),
+    score: obj({
+      speed_bonus_factor: z.number().min(0).optional(),
+      projectile_points: count.optional(),
+      grenade_kill_factor: z.number().min(0).optional(),
+      pickup_points: count.optional(),
+      friendly_penalty: count.optional(),
+      accuracy_bonus: count.optional(),
+      accuracy_power: z.number().min(0).optional(),
+      clear_time_bonus: count.optional(),
+      flawless_bonus: count.optional(),
+      health_bonus_per_point: z.number().min(0).optional(),
+      friendlies_saved: count.optional(),
+      restart_bonus_cut: unit.optional(),
+    }).optional(),
+    combo_steps: z.array(obj({ at: count, mult: positive })).min(1).optional(),
+    ranks: obj({ S: positive.optional(), A: positive.optional(), B: positive.optional(), C: positive.optional() }).optional(),
+    difficulty: obj({ easy: diffPreset.optional(), normal: diffPreset.optional(), hard: diffPreset.optional() }).optional(),
+  };
+  const rulesOverride = obj(rulesBody);
+  const rules = obj({ ...head, ...rulesBody });
+
+  // 6.11.7 levels/*.json
+  const pathPoint = obj({ t: time, x: coord, y: coord, depth: depth.optional(), easing: easing.default('linear') });
+  const path = z.array(pathPoint).min(1);
+  const spriteRef = obj({ sheet: ref, animation: z.string().min(1) });
+  const t = { t: time };
+  const event = z.discriminatedUnion('type', [
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), tag: id.optional(), mirror: z.boolean().optional() }),
+    obj({ ...t, type: z.literal('move'), target: id, path }),
+    obj({ ...t, type: z.literal('pickup'), pickup: ref, at: vec2, depth: depth.default(0.5), lifetime: positive.optional() }),
+    obj({ ...t, type: z.literal('checkpoint'), id }),
+    obj({
+      ...t,
+      type: z.literal('choice'),
+      id: id.optional().describe('Names the choice so string conditions can ask which target was shot'),
+      targets: z.array(obj({ id, at: vec2, depth: depth.default(0.5), sprite: spriteRef, goto: id, sets_flag: id.optional() })).min(1),
+      timeout: positive.optional(),
+      default: id.optional(),
+    }),
+    obj({ ...t, type: z.literal('hold'), until: z.enum(['clear', 'time']).default('clear'), time: positive.optional(), max_hold: positive.optional() }),
+    obj({ ...t, type: z.literal('sound'), sfx: ref, volume: unit.optional() }),
+    obj({ ...t, type: z.literal('message'), text: text.min(1), duration: positive.default(2), position: z.enum(['top', 'center', 'bottom']).default('center') }),
+    obj({ ...t, type: z.literal('effect'), particle: ref, at: vec2, depth: depth.default(0.5) }),
+    obj({ ...t, type: z.literal('end_scene'), goto: id.default('next').describe('A scene id in this level, next or end') }),
+  ]);
+  const scene = obj({
+    id,
+    name: z.string().optional(),
+    background: z.array(obj({ image: file, depth: depth.default(1), scroll: unit.optional() })).min(1),
+    camera: z.array(obj({ t: time, x: z.number(), y: z.number(), zoom: positive.default(1), easing: easing.default('linear') })).min(1),
+    duration: positive.optional(),
+    events: z.array(event),
+  });
+  const level = obj({
+    ...head,
+    name: z.string().min(1),
+    modes: z.array(mode).min(1).optional(),
+    par_time: positive.optional(),
+    par_score: count.optional(),
+    mirror_spawns: z.boolean().default(false),
+    rules: rulesOverride.optional(),
+    scenes: z.array(scene).min(1),
+  });
+
+  // 6.11.8 strings/*.json
+  type Cond =
+    | { score_at_least: number }
+    | { health_at_least: number }
+    | { flag: string }
+    | { choice: { id: string; target: string } }
+    | { all: Cond[] }
+    | { any: Cond[] };
+  const condition: z.ZodType<Cond> = z.lazy(() =>
+    z.union([
+      obj({ score_at_least: count }),
+      obj({ health_at_least: z.number().min(0).max(100) }),
+      obj({ flag: id }),
+      obj({ choice: obj({ id, target: id }) }),
+      obj({ all: z.array(condition).min(1) }),
+      obj({ any: z.array(condition).min(1) }),
+    ]),
+  );
+  const campaign = obj({
+    ...head,
+    name: z.string().min(1),
+    start: id,
+    nodes: z.array(obj({
+      id,
+      level: ref,
+      next: z.array(obj({ to: id, when: condition.optional(), label: text.optional() })).default([]),
+      end: z.boolean().default(false),
+    })).min(1),
+    difficulty_lock: z.enum(DIFFICULTIES).optional(),
+  });
+
+  return { manifest, sheet, audio, particles, actor, weapons, pickups, rules, level, string: campaign, condition, event };
+}
+
+/** Drops unknown fields; what the engine loads. */
+export const schemas = build(false);
+/** Reports unknown fields; used for warnings and for the JSON Schema files. */
+export const strictSchemas = build(true);
+
+export type FileKind = 'manifest' | 'sheet' | 'audio' | 'particles' | 'actor' | 'weapons' | 'pickups' | 'rules' | 'level' | 'string';
+export type Manifest = z.output<typeof schemas.manifest>;
+export type Sheet = z.output<typeof schemas.sheet>;
+export type Audio = z.output<typeof schemas.audio>;
+export type Particles = z.output<typeof schemas.particles>;
+export type Actor = z.output<typeof schemas.actor>;
+export type Weapons = z.output<typeof schemas.weapons>;
+export type Pickups = z.output<typeof schemas.pickups>;
+export type Rules = z.output<typeof schemas.rules>;
+export type Level = z.output<typeof schemas.level>;
+export type Scene = Level['scenes'][number];
+export type LevelEvent = z.output<typeof schemas.event>;
+export type Campaign = z.output<typeof schemas.string>;
+export type Condition = z.output<typeof schemas.condition>;

@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "actor.schema.json",
+  "title": "Actor",
+  "description": "DFL Tool level pack, actors/*.json (schema version 1, spec 6.11).",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,48}$"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "enemy",
+        "friendly",
+        "boss",
+        "projectile"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "sprite": {
+      "type": "object",
+      "properties": {
+        "sheet": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "anchor": {
+          "default": [
+            0.5,
+            1
+          ],
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "height": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "depth_scale": {
+          "default": 1,
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sheet",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "animations": {
+      "type": "object",
+      "properties": {
+        "idle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spawn": {
+          "type": "string",
+          "minLength": 1
+        },
+        "attack": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "die": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "idle"
+      ],
+      "additionalProperties": false
+    },
+    "health": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "points": {
+      "default": 0,
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "shared": {
+      "default": false,
+      "type": "boolean"
+    },
+    "zones": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "ellipse",
+              "rect",
+              "polygon"
+            ]
+          },
+          "box": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            ],
+            "items": false,
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "points": {
+            "minItems": 3,
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "damage_mult": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0
+          },
+          "score_mult": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0
+          },
+          "weak": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shape"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "attack": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "telegraph",
+            "projectile",
+            "both"
+          ]
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0
+        },
+        "damage": {
+          "type": "number",
+          "minimum": 0
+        },
+        "telegraph_sfx": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "repeat": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "projectile": {
+          "type": "object",
+          "properties": {
+            "actor": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,48}$"
+            },
+            "speed": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "actor",
+            "speed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "type",
+        "delay",
+        "damage"
+      ],
+      "additionalProperties": false
+    },
+    "movement": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "default": "none",
+          "type": "string",
+          "enum": [
+            "none",
+            "walk",
+            "run",
+            "fly",
+            "custom"
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "sounds": {
+      "type": "object",
+      "properties": {
+        "spawn": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "hit": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "die": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "effects": {
+      "type": "object",
+      "properties": {
+        "hit": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "die": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "difficulty": {
+      "type": "object",
+      "properties": {
+        "easy": {
+          "type": "object",
+          "properties": {
+            "health_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "delay_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "damage_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "normal": {
+          "type": "object",
+          "properties": {
+            "health_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "delay_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "damage_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        },
+        "hard": {
+          "type": "object",
+          "properties": {
+            "health_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "delay_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "damage_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "kind",
+    "sprite",
+    "animations",
+    "health",
+    "zones"
+  ],
+  "additionalProperties": false
+}

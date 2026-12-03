@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "bolt-sheet",
+  "image": "assets/sheets/bolt.png",
+  "grid": {
+    "cols": 4,
+    "rows": 1,
+    "frame_w": 64,
+    "frame_h": 64
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "die": {
+      "frames": [
+        2,
+        3
+      ],
+      "fps": 12
+    }
+  }
+}

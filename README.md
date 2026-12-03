@@ -13,6 +13,8 @@ Status: design complete. The M0 detection test page is ready for the hardware ex
 A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 
 - `packages/detector` (`@dfl/detector`): laser spot detection, strike tracking (debounce and pulse length) and screen mapping (homography), with unit tests and the clip replay command. The M0 page and the replay use this same code.
+- `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
+- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds.
 - `packages/app` (`@dfl/app`): the pages deployed to GitHub Pages.
   - `index.html` is the M0 detection test page: camera and exposure controls, screen mapping, the detector in a Web Worker, test runs for the M0 experiments with target, mid-gray and game-like screens, live stats, strike log, JSON export and clip recording.
   - `renderer.html` is the M2 renderer comparison: the same scene (camera path, parallax layers, depth-sorted sprites behind cover, particles) in Canvas 2D and PixiJS, with frame timing and JSON export.
@@ -64,6 +66,27 @@ pnpm replay laser-suite-A-1796269262683.webm --log laser-log.json --signal red,l
 ```
 
 `pnpm replay --help` lists every option.
+
+## Level packs
+A pack is a folder of JSON files and assets, laid out as in spec 6.10. `pnpm check-pack` validates one and lists errors and warnings by file, with a JSON pointer to each problem:
+
+```bash
+pnpm check-pack packs/hangar-demo
+```
+
+Errors block loading, and the command exits 1 when there are any. Warnings do not block loading: unknown fields, unused levels, holds without a maximum time, and similar. Besides each file's schema, the validator checks that:
+- every id a file refers to exists, with a "did you mean" hint;
+- every animation exists in its sprite sheet, and every frame fits the image;
+- every image and sound has a license entry in the manifest;
+- event and path times are in order, and holds can end;
+- every scene and campaign node can be reached, and every campaign can finish;
+- the limits in spec 6.11.9 hold.
+
+The same `validatePack` function takes a map of file paths to bytes, so the app can run it on a folder or zip the player loads.
+
+In VS Code, `.vscode/settings.json` links pack files under `packs/` to the JSON Schema files, which gives autocomplete and inline errors. Other packs can add `"$schema"` to each file instead. After changing `packages/schema/src/schemas.ts`, run `pnpm gen-schema`; a test fails if the JSON Schema files are out of date.
+
+One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
 
 ## Safety
 Dry fire only. Firearm unloaded, no live ammunition in the room, laser trainer only. Never point a laser at people, pets or mirror-like surfaces.

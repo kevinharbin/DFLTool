@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "id": "hangar-demo",
+  "name": "Hangar Demo",
+  "version": "0.1.0",
+  "author": "Example Author",
+  "description": "A tiny pack: one level, two enemies, one pickup.",
+  "tags": [
+    "sci-fi",
+    "demo"
+  ],
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "hangar-campaign"
+  ],
+  "preview": "assets/images/preview.png",
+  "assets": [
+    {
+      "file": "assets/images/preview.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/hangar-far.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/hangar-near.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/dock-far.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/spark.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/grunt.png",
+      "license": "custom",
+      "author": "Example",
+      "origin": "ai",
+      "attribution": "Generated for this pack"
+    },
+    {
+      "file": "assets/sheets/drone.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/bolt.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/health-pack.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/grunt-aim.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hit.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/drone-hum.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/explosion.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/pickup.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    }
+  ]
+}

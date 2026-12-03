@@ -1,0 +1,221 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { formatMessages, jsonSchemas, resolveRules, validatePack, type PackMessage } from '../src/index.ts';
+import { edited, readDir, SAMPLE } from './helpers.ts';
+
+const errors = (ms: PackMessage[]) => ms.filter((m) => m.severity === 'error');
+const codes = (ms: PackMessage[]) => ms.map((m) => m.code);
+
+describe('the Hangar Demo sample pack', () => {
+  const r = validatePack(readDir(SAMPLE));
+
+  it('loads with no errors or warnings', () => {
+    expect(formatMessages(r.messages)).toBe('');
+    expect(r.ok).toBe(true);
+  });
+
+  it('gives the engine typed content with defaults filled in', () => {
+    const p = r.pack!;
+    expect([...p.actors.keys()].sort()).toEqual(['bolt', 'drone', 'grunt']);
+    expect(p.manifest.assets).toHaveLength(14);
+    const grunt = p.actors.get('grunt')!;
+    expect(grunt.sprite.anchor).toEqual([0.5, 1]);
+    expect(grunt.zones[1]!.damage_mult).toBe(1);
+    const ev = p.levels.get('level-1')!.scenes[0]!.events[0]!;
+    expect(ev.type === 'spawn' && ev.depth).toBe(0.5);
+    expect(p.sheets.get('grunt-sheet')!.animations.spawn!.loop).toBe(false);
+  });
+
+  it('accepts a zip whose files sit inside the pack folder', () => {
+    const nested = new Map([...readDir(SAMPLE)].map(([f, b]) => [`hangar-demo/${f}`, b]));
+    expect(validatePack(nested).ok).toBe(true);
+  });
+});
+
+describe('the broken variants from spec 6.12', () => {
+  it('a spawn referring to an actor that does not exist', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].actor = 'grunts')));
+    expect(r.ok).toBe(false);
+    expect(errors(r.messages)).toEqual([
+      expect.objectContaining({ file: 'levels/level-1.json', path: '/scenes/0/events/0/actor', code: 'ref/missing', text: expect.stringContaining('did you mean "grunt"') }),
+    ]);
+  });
+
+  it('an event time after the scene ends', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[1].duration = 7.5)));
+    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/7/t', 'event/after-end']]);
+  });
+
+  it('a path with a time that goes backwards', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => j.scenes[0].events[2].path.push({ t: 3, x: 0.5, y: 0.3 })));
+    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/0/events/2/path/2/t', 'path/backwards']]);
+  });
+
+  it('a media file with no license entry in the manifest', () => {
+    const r = validatePack(edited('manifest.json', (j) => (j.assets = j.assets.filter((a: { file: string }) => a.file !== 'assets/audio/hit.ogg'))));
+    expect(errors(r.messages)).toEqual([expect.objectContaining({ file: 'assets/audio/hit.ogg', code: 'asset/no-license' })]);
+  });
+
+  it('a projectile attack with no projectile block', () => {
+    const r = validatePack(edited('actors/drone.json', (j) => delete j.attack.projectile));
+    expect(errors(r.messages).map((m) => [m.file, m.path, m.text])).toEqual([['actors/drone.json', '/attack/projectile', 'an attack of type projectile needs a projectile block']]);
+  });
+
+  it('a hold with no way to clear and no max_hold', () => {
+    const r = validatePack(
+      edited('levels/level-1.json', (j) => {
+        j.scenes[1].events = j.scenes[1].events.filter((e: { type: string }) => e.type !== 'spawn');
+        delete j.scenes[1].events.find((e: { type: string }) => e.type === 'hold').max_hold;
+      }),
+    );
+    expect(codes(errors(r.messages))).toEqual(['hold/never-clears']);
+  });
+
+  it('a scene jump to a scene that does not exist', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events.at(-1).goto = 'docks')));
+    expect(errors(r.messages)).toEqual([expect.objectContaining({ path: '/scenes/0/events/7/goto', code: 'ref/scene', text: expect.stringContaining('did you mean "dock"') })]);
+    // The dock scene is then only reached by... nothing.
+    expect(codes(r.messages)).toContain('scene/unreachable');
+  });
+
+  it('a pack over the size limit', () => {
+    const files = readDir(SAMPLE);
+    files.set('assets/audio/huge.ogg', Object.assign(new Uint8Array(201 * 1024 * 1024), { 0: 0x4f, 1: 0x67, 2: 0x67, 3: 0x53 }));
+    const r = validatePack(files);
+    expect(codes(errors(r.messages))).toEqual(expect.arrayContaining(['limit/pack-size', 'limit/file-size', 'asset/no-license']));
+  });
+});
+
+describe('other checks', () => {
+  it('reports schema problems with a JSON pointer and plain words', () => {
+    const r = validatePack(
+      edited('actors/grunt.json', (j) => {
+        j.health = 0;
+        delete j.zones;
+        j.kind = 'monster';
+        j.colour = 'red';
+      }),
+    );
+    expect(r.messages.map((m) => `${m.severity} ${m.path} ${m.text}`).sort()).toEqual([
+      'error /health health must be at least 1',
+      'error /kind kind must be one of enemy, friendly, boss, projectile',
+      'error /zones zones is required',
+      'warning /colour unknown field "colour" is ignored',
+    ]);
+  });
+
+  it('only warns about unknown fields, so newer packs still load', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].glow = true)));
+    expect(r.ok).toBe(true);
+    expect(r.messages).toEqual([expect.objectContaining({ severity: 'warning', path: '/scenes/0/events/0/glow', code: 'schema/unknown-field' })]);
+    expect(r.pack!.levels.get('level-1')!.scenes[0]!.events[0]).not.toHaveProperty('glow');
+  });
+
+  it('names the allowed event types for an unknown one', () => {
+    const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].type = 'spwan')));
+    expect(errors(r.messages)[0]!.text).toMatch(/^type must be one of spawn, move, pickup, checkpoint, choice, hold, sound, message, effect, end_scene$/);
+  });
+
+  it('checks animations exist in the sheet and frame numbers exist in the grid', () => {
+    let r = validatePack(edited('actors/bolt.json', (j) => (j.animations.die = 'dying')));
+    expect(errors(r.messages)[0]).toMatchObject({ path: '/animations/die', code: 'ref/animation' });
+    r = validatePack(edited('assets/sheets/bolt-sheet.json', (j) => j.animations.die.frames.push(4)));
+    expect(errors(r.messages)[0]).toMatchObject({ path: '/animations/die/frames/2', code: 'sheet/frame-range' });
+    r = validatePack(edited('assets/sheets/bolt-sheet.json', (j) => (j.grid.cols = 5)));
+    expect(codes(errors(r.messages))).toEqual(['sheet/grid-size']);
+  });
+
+  it('checks a projectile is fired as an actor of kind projectile', () => {
+    const r = validatePack(edited('actors/drone.json', (j) => (j.attack.projectile.actor = 'grunt')));
+    expect(codes(errors(r.messages))).toEqual(['actor/projectile-kind']);
+  });
+
+  it('checks the json file is valid JSON and in a known place', () => {
+    const files = readDir(SAMPLE);
+    files.set('rules.json', new TextEncoder().encode('{ "schema": 1, '));
+    files.set('notes/todo.json', new TextEncoder().encode('{}'));
+    files.set('README.md', new TextEncoder().encode('hi'));
+    const r = validatePack(files);
+    expect(codes(r.messages).sort()).toEqual(['file/ignored', 'file/unknown-json', 'json/parse']);
+  });
+
+  it('checks media files are what their extension says', () => {
+    const files = readDir(SAMPLE);
+    files.set('assets/images/spark.png', new TextEncoder().encode('not a png'));
+    expect(codes(errors(validatePack(files).messages))).toEqual(['media/format']);
+  });
+
+  it('checks strings: branches, conditions, dead ends and loops with no exit', () => {
+    const base = edited('levels/level-1.json', (j) =>
+      j.scenes[1].events.splice(7, 0, {
+        t: 7.5,
+        type: 'choice',
+        id: 'exit',
+        default: 'left',
+        timeout: 5,
+        targets: [
+          { id: 'left', at: [0.25, 0.5], sprite: { sheet: 'pack-sheet', animation: 'idle' }, goto: 'hangar', sets_flag: 'went-left' },
+          { id: 'right', at: [0.75, 0.5], sprite: { sheet: 'pack-sheet', animation: 'idle' }, goto: 'dock' },
+        ],
+      }),
+    );
+    const campaign = (nodes: unknown[]) => edited('strings/hangar-campaign.json', (j) => (j.nodes = nodes), base);
+    const ok = validatePack(
+      campaign([
+        { id: 'n1', level: 'level-1', next: [{ to: 'n2', when: { all: [{ choice: { id: 'exit', target: 'left' } }, { flag: 'went-left' }] } }, { to: 'n3' }] },
+        { id: 'n2', level: 'level-1', end: true },
+        { id: 'n3', level: 'level-1', end: true },
+      ]),
+    );
+    expect(ok.messages).toEqual([]);
+
+    const bad = validatePack(
+      campaign([
+        { id: 'n1', level: 'level-1', next: [{ to: 'n2' }, { to: 'n3', when: { choice: { id: 'exit', target: 'middle' } } }] },
+        { id: 'n2', level: 'level-1', next: [{ to: 'n1', when: { flag: 'never' } }, { to: 'n1' }] },
+        { id: 'n3', level: 'level-1' },
+        { id: 'n4', level: 'level-1', end: true },
+      ]),
+    );
+    expect(bad.messages.map((m) => `${m.severity} ${m.path} ${m.code}`).sort()).toEqual([
+      'error /nodes/0 string/no-exit',
+      'error /nodes/0/next/1/when/choice/target ref/choice-target',
+      'error /nodes/1 string/no-exit',
+      'error /nodes/2 string/dead-end',
+      'warning /nodes/0/next/0 string/default-not-last',
+      'warning /nodes/1/next/0/when/flag flag/never-set',
+      'warning /nodes/3 string/unreachable',
+    ]);
+  });
+
+  it('checks move targets, checkpoints and choice defaults', () => {
+    const r = validatePack(
+      edited('levels/level-1.json', (j) => {
+        j.scenes[0].events.splice(3, 0, { t: 4, type: 'move', target: 'd1', path: [{ t: 0, x: 0.5, y: 0.5 }] });
+        j.scenes[1].events.push({ t: 8, type: 'checkpoint', id: 'cp1' });
+        j.scenes[1].events.push({ t: 8, type: 'choice', timeout: 3, targets: [{ id: 'a', at: [0.5, 0.5], sprite: { sheet: 'pack-sheet', animation: 'idle' }, goto: 'dock' }] });
+      }),
+    );
+    expect(codes(errors(r.messages)).sort()).toEqual(['choice/no-default', 'id/duplicate', 'ref/tag']);
+  });
+});
+
+describe('rules', () => {
+  it('layers engine defaults, the pack, the level and the gun profile', () => {
+    expect(resolveRules(null, null).player).toEqual({ health: 100, armor_max: 50, magazine: 10, reload_time: 0.6 });
+    expect(resolveRules(null, null, 17).player.magazine).toBe(17);
+    expect(resolveRules({ player: { magazine: 8 } }, null, 17).player.magazine).toBe(8);
+    const r = resolveRules({ player: { health: 150 }, difficulty: { hard: { damage_mult: 2 } } }, { player: { reload_time: 1 }, combo_steps: [{ at: 0, mult: 1 }] });
+    expect(r.player).toEqual({ health: 150, armor_max: 50, magazine: 10, reload_time: 1 });
+    expect(r.difficulty.hard).toEqual({ timer_mult: 0.8, damage_mult: 2, score_mult: 1.5 });
+    expect(r.combo_steps).toEqual([{ at: 0, mult: 1 }]);
+  });
+});
+
+describe('JSON Schema files', () => {
+  it('are up to date with the schemas (run pnpm gen-schema)', () => {
+    for (const [name, text] of jsonSchemas()) {
+      expect(readFileSync(new URL(`../json/${name}`, import.meta.url), 'utf8'), name).toBe(text);
+    }
+  });
+});

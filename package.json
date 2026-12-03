@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "replay": "tsx packages/detector/bin/replay.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "check-pack": "tsx packages/schema/bin/check-pack.ts",
+    "gen-schema": "tsx packages/schema/bin/gen-json-schema.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "hangar-campaign",
+  "name": "Hangar Campaign",
+  "start": "n1",
+  "nodes": [
+    {
+      "id": "n1",
+      "level": "level-1",
+      "end": true
+    }
+  ]
+}

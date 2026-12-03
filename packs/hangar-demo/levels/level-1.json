@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "id": "level-1",
+  "name": "Hangar",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 25,
+  "scenes": [
+    {
+      "id": "hangar",
+      "background": [
+        {
+          "image": "assets/images/hangar-far.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/hangar-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 12,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.1,
+          "easing": "ease-in-out"
+        }
+      ],
+      "events": [
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.2,
+            0.65
+          ]
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.8,
+            0.65
+          ]
+        },
+        {
+          "t": 5.0,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.1,
+            0.3
+          ],
+          "depth": 0.4,
+          "tag": "d1",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.3
+            },
+            {
+              "t": 6,
+              "x": 0.9,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.85,
+            0.75
+          ]
+        },
+        {
+          "t": 8.0,
+          "type": "message",
+          "text": "Hold the line",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 9.0,
+          "type": "checkpoint",
+          "id": "cp1"
+        },
+        {
+          "t": 12.0,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 13.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "dock",
+      "background": [
+        {
+          "image": "assets/images/dock-far.png",
+          "depth": 1.0
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 8,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "events": [
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.15,
+            0.7
+          ]
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.85,
+            0.7
+          ]
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.9,
+            0.3
+          ],
+          "depth": 0.4,
+          "tag": "d2",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.3
+            },
+            {
+              "t": 6,
+              "x": 0.1,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 5.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.35,
+            0.65
+          ]
+        },
+        {
+          "t": 5.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.65,
+            0.65
+          ]
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.15,
+            0.75
+          ]
+        },
+        {
+          "t": 7.0,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 8.0,
+          "type": "end_scene",
+          "goto": "end"
+        }
+      ]
+    }
+  ]
+}
