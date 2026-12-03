@@ -1,0 +1,316 @@
+{
+  "schema": 1,
+  "id": "stage-1",
+  "name": "Stage 1: Bay 4",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 20,
+  "scenes": [
+    {
+      "id": "box-a",
+      "name": "Start box",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.44,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 20,
+        "goto": "next"
+      },
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "walls-sheet",
+            "animation": "port-wall"
+          },
+          "at": [
+            0.5,
+            0.74
+          ],
+          "depth": 0.42,
+          "height": 0.32,
+          "openings": [
+            [
+              0.545,
+              0.382,
+              0.2,
+              0.17
+            ]
+          ]
+        },
+        {
+          "sprite": {
+            "sheet": "props-sheet",
+            "animation": "fault-line"
+          },
+          "at": [
+            0.44,
+            0.9
+          ],
+          "depth": 0.3,
+          "height": 0.17,
+          "blocks": false
+        }
+      ],
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Shooter ready",
+          "duration": 1.2,
+          "position": "center"
+        },
+        {
+          "t": 1.4,
+          "type": "message",
+          "text": "Standby",
+          "duration": 1,
+          "position": "center"
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.22,
+            0.68
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.32,
+            0.66
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "no-shoot-classic",
+          "at": [
+            0.29,
+            0.7
+          ],
+          "depth": 0.45
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.535,
+            0.66
+          ],
+          "depth": 0.85
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "popper",
+          "at": [
+            0.66,
+            0.66
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.74,
+            0.65
+          ],
+          "depth": 0.57
+        },
+        {
+          "t": 3,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 17
+        },
+        {
+          "t": 3.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "box-b",
+      "name": "Second position",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "enter": {
+        "type": "move",
+        "time": 1.4
+      },
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.6,
+          "y": 0.52,
+          "zoom": 1.2
+        }
+      ],
+      "timer": {
+        "time": 20,
+        "goto": "end"
+      },
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "props-sheet",
+            "animation": "drums"
+          },
+          "at": [
+            0.55,
+            0.76
+          ],
+          "depth": 0.44,
+          "height": 0.17
+        },
+        {
+          "sprite": {
+            "sheet": "props-sheet",
+            "animation": "low-wall"
+          },
+          "at": [
+            0.74,
+            0.78
+          ],
+          "depth": 0.42,
+          "height": 0.17
+        }
+      ],
+      "events": [
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.5,
+            0.67
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.6,
+            0.67
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "no-shoot-defensive",
+          "at": [
+            0.68,
+            0.7
+          ],
+          "depth": 0.48
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "paper-defensive",
+          "at": [
+            0.78,
+            0.68
+          ],
+          "depth": 0.58
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "popper",
+          "at": [
+            0.42,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.74,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.45,
+            0.66
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.45,
+              "y": 0.66
+            },
+            {
+              "t": 1.6,
+              "x": 0.66,
+              "y": 0.66,
+              "easing": "ease-in-out"
+            }
+          ],
+          "loop": "bounce"
+        },
+        {
+          "t": 1,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 19
+        },
+        {
+          "t": 1.5,
+          "type": "end_scene",
+          "goto": "end"
+        }
+      ]
+    }
+  ]
+}

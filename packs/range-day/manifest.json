@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "id": "range-day",
+  "name": "Range Day",
+  "version": "0.1.0",
+  "author": "DFLTool",
+  "description": "Practical-shooting stage pieces on an outdoor bay: paper targets with A/C/D and -0/-1/-3 zones, no-shoots, steel poppers and plates, walls with ports, drums, fault lines. Every hit scores by zone; no-shoots cost 10.",
+  "tags": [
+    "practical",
+    "range",
+    "demo"
+  ],
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "range-campaign"
+  ],
+  "preview": "assets/images/preview.png",
+  "assets": [
+    {
+      "file": "assets/images/preview.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/range-bay.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/range-bay-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/targets.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/walls.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/props.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    }
+  ]
+}

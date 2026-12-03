@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "paper-defensive",
+  "kind": "target",
+  "name": "Paper target, -0/-1/-3",
+  "sprite": {
+    "sheet": "targets-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "defensive",
+    "die": "defensive-turn",
+    "spawn": "defensive-show"
+  },
+  "health": 2,
+  "points": 5,
+  "zones": [
+    {
+      "name": "-0",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.1675,
+        0.075,
+        0.05
+      ],
+      "score_mult": 1,
+      "weak": true
+    },
+    {
+      "name": "-0",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.31,
+        0.15,
+        0.1
+      ],
+      "score_mult": 1,
+      "weak": true
+    },
+    {
+      "name": "-1",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.1675,
+        0.12,
+        0.1
+      ],
+      "score_mult": 0.6
+    },
+    {
+      "name": "-1",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.3325,
+        0.225,
+        0.215
+      ],
+      "score_mult": 0.6
+    },
+    {
+      "name": "-3",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.355,
+        0.345,
+        0.27
+      ],
+      "score_mult": 0.2
+    }
+  ]
+}

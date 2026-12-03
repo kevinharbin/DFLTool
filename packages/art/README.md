@@ -9,6 +9,7 @@ down into its cell.
 ```bash
 pnpm --filter @dfl/art render            # all sheets
 pnpm --filter @dfl/art render grunt      # one sheet
+pnpm --filter @dfl/art render targets walls props range-bay range-bay-near   # the range-day pack
 ```
 
 It needs Playwright with Chromium (`npm i -g playwright && npx playwright install chromium`); WebGL
@@ -26,6 +27,13 @@ runs in headless Chromium through SwiftShader.
 - `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
   frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is
   for ducking behind them.
+- `src/targets.js` (range-day pack): paper targets (A/C/D and -0/-1/-3), their no-shoots, a popper
+  and a plate on a stand, at the grunt's scale. Paper turns edge-on in frames 1-4 of its row; steel
+  falls back in frames 1-5. Its exported outlines and zones are where the actors' hit zones come from
+  (cell x = (m + 0.6667) / 1.3333, y = (1.96 - m) / 2, paper bottom at 0.98 m).
+- `src/stage.js`: plywood walls (one with a port) in 512 x 512 cells, and drums, a low wall, a fault
+  line and a start box in 512 x 256 cells. The port's place in the cell is the barrier's opening.
+- `src/bay.js`: the outdoor bay backgrounds, painted in 2D.
 - Glows are cyan, not red: the laser detector looks for red, so red glows on screen read as strikes.
 
 The frame layouts must match the sheet JSON files next to the PNGs, and the hit zones in the actor

@@ -22,8 +22,10 @@
         "enemy",
         "friendly",
         "boss",
+        "target",
         "projectile"
-      ]
+      ],
+      "description": "target: shot for score and never shoots back (paper and steel); every hit scores points times the zone's score_mult"
     },
     "name": {
       "type": "string"

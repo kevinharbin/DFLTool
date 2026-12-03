@@ -1,15 +1,27 @@
 // Renders the demo pack's enemy sheets: serves this folder, opens page.html in headless Chromium
 // (WebGL through SwiftShader works) and writes each sheet's PNG into the pack.
-// Usage: pnpm --filter @dfl/art render [grunt drone bolt barriers]   (Playwright with Chromium must be installed)
+// Usage: pnpm --filter @dfl/art render [grunt drone bolt barriers targets walls props range-bay range-bay-near]   (Playwright with Chromium must be installed)
 import { createServer } from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, '../../packs/hangar-demo/assets/sheets');
-const names = process.argv.slice(2).length ? process.argv.slice(2) : ['grunt', 'drone', 'bolt', 'barriers'];
+const packs = join(here, '../../packs');
+// Where each picture goes: the sheets and backgrounds of the two demo packs.
+const OUT = {
+  grunt: 'hangar-demo/assets/sheets',
+  drone: 'hangar-demo/assets/sheets',
+  bolt: 'hangar-demo/assets/sheets',
+  barriers: 'hangar-demo/assets/sheets',
+  targets: 'range-day/assets/sheets',
+  walls: 'range-day/assets/sheets',
+  props: 'range-day/assets/sheets',
+  'range-bay': 'range-day/assets/images',
+  'range-bay-near': 'range-day/assets/images',
+};
+const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(OUT);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
 
 const require = createRequire(import.meta.url);
@@ -44,7 +56,8 @@ await page.waitForFunction(() => window.ready, null, { timeout: 30000 });
 for (const n of names) {
   const t = Date.now();
   const url = await page.evaluate((n) => window.renderSheet(n), n);
-  await writeFile(join(out, `${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  await mkdir(join(packs, OUT[n]), { recursive: true });
+  await writeFile(join(packs, OUT[n], `${n}.png`), Buffer.from(url.split(',')[1], 'base64'));
   console.log(`${n}.png ${((Date.now() - t) / 1000).toFixed(1)} s`);
 }
 await browser.close();

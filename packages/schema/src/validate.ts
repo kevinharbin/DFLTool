@@ -511,7 +511,7 @@ export function validatePack(input: PackFiles): PackResult {
           case 'hold': {
             if (e.until === 'time' && e.time === undefined) err(file, `${ep}/time`, 'hold/no-time', 'a hold until time needs time');
             if (e.until === 'clear' && e.max_hold === undefined) {
-              const foes = s.events.some((x) => x.type === 'spawn' && x.t <= e.t && ['enemy', 'boss'].includes(actors.get(x.actor)?.v.kind ?? ''));
+              const foes = s.events.some((x) => x.type === 'spawn' && x.t <= e.t && ['enemy', 'boss', 'target'].includes(actors.get(x.actor)?.v.kind ?? ''));
               if (!foes) err(file, ep, 'hold/never-clears', 'this hold waits for the scene to clear, but no enemies spawn before it, and it has no max_hold');
               else warn(file, `${ep}/max_hold`, 'hold/no-max', 'without max_hold, an idle player can stall the level here');
             }

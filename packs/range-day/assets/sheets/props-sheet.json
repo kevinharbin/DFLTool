@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "props-sheet",
+  "image": "assets/sheets/props.png",
+  "grid": {
+    "cols": 2,
+    "rows": 2,
+    "frame_w": 512,
+    "frame_h": 256
+  },
+  "animations": {
+    "drums": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "low-wall": {
+      "frames": [
+        1
+      ],
+      "fps": 1
+    },
+    "fault-line": {
+      "frames": [
+        2
+      ],
+      "fps": 1
+    },
+    "start-box": {
+      "frames": [
+        3
+      ],
+      "fps": 1
+    }
+  }
+}

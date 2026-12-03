@@ -98,7 +98,7 @@ describe('other checks', () => {
     );
     expect(r.messages.map((m) => `${m.severity} ${m.path} ${m.text}`).sort()).toEqual([
       'error /health health must be at least 1',
-      'error /kind kind must be one of enemy, friendly, boss, projectile',
+      'error /kind kind must be one of enemy, friendly, boss, target, projectile',
       'error /zones zones is required',
       'warning /colour unknown field "colour" is ignored',
     ]);

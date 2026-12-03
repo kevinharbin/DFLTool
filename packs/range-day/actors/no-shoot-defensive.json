@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "no-shoot-defensive",
+  "kind": "friendly",
+  "name": "No-shoot with hands",
+  "sprite": {
+    "sheet": "targets-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "no-shoot-defensive",
+    "die": "no-shoot-defensive-turn",
+    "spawn": "no-shoot-defensive-show"
+  },
+  "health": 1,
+  "points": 0,
+  "zones": [
+    {
+      "name": "no-shoot",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.1675,
+        0.12,
+        0.1
+      ],
+      "score_mult": 1
+    },
+    {
+      "name": "no-shoot",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.355,
+        0.345,
+        0.27
+      ],
+      "score_mult": 1
+    }
+  ]
+}

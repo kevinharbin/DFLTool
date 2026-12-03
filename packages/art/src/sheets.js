@@ -7,6 +7,9 @@ import { gruntFrames } from './grunt-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { boltSheet } from './bolt.js';
 import { barrierFrames, buildBarriers } from './barriers.js';
+import { buildTargets, targetFrames } from './targets.js';
+import { buildProps, buildWalls, propFrames, wallFrames } from './stage.js';
+import { bayImage, bayNear } from './bay.js';
 
 const SS = 2;
 
@@ -50,4 +53,10 @@ export const SHEETS = {
   drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
+  // The range-day pack: same scale as the grunt, so a target stands as tall in the game as a person.
+  targets: () => sheet({ cols: 8, rows: 6, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildTargets, frames: targetFrames }),
+  walls: () => sheet({ cols: 2, rows: 1, w: 512, h: 512, view: [-1.1, 1.1, -0.03, 2.17], build: buildWalls, frames: wallFrames }),
+  props: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildProps, frames: propFrames }),
+  'range-bay': bayImage,
+  'range-bay-near': bayNear,
 };

@@ -543,7 +543,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| kind | enemy, friendly, boss, projectile | req |
+| kind | enemy, friendly, boss, target, projectile | req; a target is shot for score and never attacks (paper and steel in practical shooting): every hit scores points × the zone's score\_mult, and it counts toward clearing the scene |
 | name | string |  |
 | sprite | {sheet (ref, req), anchor (vec2, default \[0.5, 1\]), height (number, req, fraction of scene height at depth 0.5), depth\_scale (default 1; 0 means no size change with depth)} | req |
 | animations | map of idle (req), spawn, attack, hit, die, crouch, move, move_left, move_right, move_toward, move_away to animation names in the sheet. While an actor moves along a path it shows the animation for its direction, else move, else idle | req |
@@ -551,7 +551,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | points | int, default 0 | base score |
 | shared | bool, default false | bosses and large actors hit by either player in split-screen |
 | zones | list of Zone | req, at least one |
-| attack | Attack | req for enemy and boss |
+| attack | Attack | req for enemy and boss; not used by friendly or target |
 | movement | {type (none, walk, run, fly, custom; default none), speed (number)} | default behavior; event paths override it |
 | sounds | {spawn, hit, die} sfx refs |  |
 | effects | {hit, die} particle refs |  |
