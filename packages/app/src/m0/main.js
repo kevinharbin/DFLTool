@@ -1,4 +1,5 @@
-import { StrikeTracker, applyHomography, cameraToScreen } from '@dfl/detector';
+import { StrikeTracker, applyHomography, cameraToScreen, scoreSuite } from '@dfl/detector';
+import { SUITES, drawBackground, drawScreen, makeGame, rng } from './suite.ts';
 
 const $=id=>document.getElementById(id);
 const video=$('v'),ov=$('ov'),oc=ov.getContext('2d'),scr=$('scr');
@@ -17,7 +18,7 @@ const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[
 let Hm=cameraToScreen(quad);
 const remap=()=>{try{Hm=cameraToScreen(quad)}catch{/* keep the last good mapping while a corner is dragged across another */}};
 
-function params(){tracker.debounceMs=+$('deb').value;if(worker)worker.postMessage({type:'params',p:{threshold:+$('thr').value,minArea:+$('mina').value,maxArea:+$('maxa').value,color:$('col').value,quad},debug:$('dbg').checked})}
+function params(){tracker.debounceMs=+$('deb').value;if(worker)worker.postMessage({type:'params',p:{signal:$('sig').value,threshold:+$('thr').value,minArea:+$('mina').value,maxArea:+$('maxa').value,color:$('col').value,quad},debug:$('dbg').checked})}
 
 // One message per camera frame from the worker. Strike, pulse and debounce logic run here on frame timestamps.
 function onMsg(e){const r=e.data;
@@ -32,6 +33,7 @@ const c=r.spot;if(c){lastHit=c;hitAt=performance.now()}
 const u=tracker.push(now,c);
 if(u.started){const k=u.started,s=applyHomography(Hm,k.x,k.y);
 const rec={n:strikes.length+1,run:curRun?curRun.id:null,t:Math.round(k.t),ts:+now.toFixed(1),cam:[Math.round(k.x*video.videoWidth),Math.round(k.y*video.videoHeight)],screen:s.map(v=>+v.toFixed(4)),conf:+k.confidence.toFixed(2),area:k.area,peak:k.peak,color:k.color,pulseFrames:null,pulseMs:null};
+if(suiteRun)rec.rt=Math.round(performance.now()-suiteRun.recStart);
 strikes.push(rec);pending={k,rec};beep()}
 if(u.ended&&pending&&pending.k===u.ended){pending.rec.pulseFrames=u.ended.pulseFrames;pending.rec.pulseMs=u.ended.pulseMs;pending=null}
 draw()}
@@ -81,37 +83,25 @@ $('ea').onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous'
 $('em').onclick=()=>setExp();$('es').oninput=()=>{expText();setExp()};
 function setExp(){track.applyConstraints({advanced:[{exposureMode:'manual',exposureTime:+$('es').value}]}).catch(e=>$('ev').textContent=e.message)}
 [['thr','tv'],['deb','dv'],['mina','av'],['maxa','bv']].forEach(([a,b])=>$(a).oninput=()=>{$(b).textContent=$(a).value;params()});
-$('col').onchange=params;$('dbg').onchange=params;
+$('col').onchange=params;$('dbg').onchange=params;$('sig').onchange=params;
 $('rb').onclick=()=>{if(worker)worker.postMessage({type:'reset'})};
-$('rec').onclick=()=>{if(rec&&rec.state=='recording'){rec.stop();$('rec').textContent='Record clip';return}chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>save(new Blob(chunks,{type:rec.mimeType||'video/webm'}),'laser-clip-'+Date.now()+'.webm');rec.start();$('rec').textContent='Stop recording'};
+$('rec').onclick=()=>{if(rec&&rec.state=='recording'){rec.stop();$('rec').textContent='Record clip';return}chunks=[];rec=recorder();rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>save(new Blob(chunks,{type:rec.mimeType||'video/webm'}),'laser-clip-'+Date.now()+'.webm');rec.start();$('rec').textContent='Stop recording'};
+// A higher bitrate than the default keeps small, faint laser spots from being smoothed away.
+function recorder(){try{return new MediaRecorder(stream,{videoBitsPerSecond:8e6})}catch{return new MediaRecorder(stream)}}
 function save(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click()}
 [$('pw'),$('ph')].forEach(i=>i.onchange=()=>{keep('m0pic',[+$('pw').value,+$('ph').value]);renderRuns()});
 
-// Test screens: target dots, mid gray, or bright red-heavy game-like content for false-positive tests.
+// Test screens: target dots, mid gray, or bright red-heavy game-like content (suite.ts) for false-positive tests.
 DOTS.forEach(([x,y])=>{const i=document.createElement('i');i.style.left=x*100+'%';i.style.top=y*100+'%';scr.appendChild(i)});
 let game=null;
 function openScreen(mode){scr.dataset.mode=mode;scr.style.display='block';if(mode=='game')game=startGame();if(scr.requestFullscreen)scr.requestFullscreen().catch(()=>{})}
 function closeScreen(){if(scr.style.display=='none')return;scr.style.display='none';if(game){game();game=null}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
-function leaveScreen(){if(curRun&&curRun.screen!='none')endRun();else closeScreen()}
+function leaveScreen(){if(suiteRun){suiteRun.aborted=true;return}if(curRun&&curRun.screen!='none')endRun();else closeScreen()}
 scr.onclick=leaveScreen;addEventListener('keydown',e=>{if(e.key=='Escape'&&scr.style.display!='none')leaveScreen()});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&scr.style.display!='none')leaveScreen()});
 $('tgb').onclick=()=>openScreen('target');
-function startGame(){const c=$('gc'),x=c.getContext('2d');let raf=0,last=0,nextBoom=.5,nextBig=4;const booms=[],muz=[],R=Math.random;
-const foes=Array.from({length:10},()=>({x:R(),y:.25+.5*R(),v:(R()-.5)*.15,s:.05+.08*R(),c:R()<.6?'#c8262b':'#e8641c'}));
-function f(ms){const t=ms/1000,dt=last?Math.min(.05,t-last):0;last=t;
-if(c.width!=innerWidth||c.height!=innerHeight){c.width=innerWidth;c.height=innerHeight}
-const w=c.width,h=c.height,m=Math.min(w,h);
-x.fillStyle='#1a1410';x.fillRect(0,0,w,h);x.fillStyle='#2b2018';for(let k=0;k<12;k++){const X=((k*w/6-t*120)%(w*2)+w*2)%(w*2)-w/6;x.fillRect(X,h*.68,w/10,h*.32)}
-for(const o of foes){o.x+=o.v*dt;if(o.x<-.1||o.x>1.1)o.v=-o.v;const r=o.s*m;x.fillStyle=o.c;x.beginPath();x.arc(o.x*w,o.y*h,r*.45,0,7);x.fill();x.fillRect(o.x*w-r*.4,o.y*h+r*.4,r*.8,r*1.1)}
-if(R()<dt*3){const o=foes[(R()*foes.length)|0];muz.push({x:o.x*w+o.s*m*.6,y:o.y*h+o.s*m*.7,l:.07})}
-x.fillStyle='#fff7d8';for(let i=muz.length-1;i>=0;i--){const q=muz[i];x.beginPath();x.arc(q.x,q.y,m*.012,0,7);x.fill();q.l-=dt;if(q.l<=0)muz.splice(i,1)}
-if(t>nextBoom){booms.push({x:R()*w,y:(.2+.6*R())*h,a:0});nextBoom=t+.8+R()*1.4}
-for(let i=booms.length-1;i>=0;i--){const b=booms[i];b.a+=dt;const k=b.a/.5,r=m*(.05+.2*k);if(k>=1){booms.splice(i,1);continue}
-const g=x.createRadialGradient(b.x,b.y,0,b.x,b.y,r);g.addColorStop(0,'rgba(255,255,240,'+(1-k)+')');g.addColorStop(.4,'rgba(255,200,60,'+(1-k)*.9+')');g.addColorStop(1,'rgba(220,60,20,0)');x.fillStyle=g;x.fillRect(b.x-r,b.y-r,2*r,2*r)}
-if(t>nextBig){x.fillStyle='rgba(255,246,208,.85)';x.fillRect(w*.2,h*.2,w*.5,h*.6);if(t>nextBig+.1)nextBig=t+6+R()*4}
-x.fillStyle='#b01e23';x.fillRect(0,h*.93,w*.35,h*.07);x.fillStyle='#f0f0f0';for(let i=0;i<10;i++)x.fillRect(w*.62+i*w*.03,h*.95,w*.015,h*.03);
-x.fillStyle='#e23b3b';x.font='bold '+Math.round(m*.05)+'px system-ui';x.fillText('12450',w*.04,h*.08);
-raf=requestAnimationFrame(f)}
+function startGame(){const c=$('gc'),x=c.getContext('2d'),g=makeGame();let raf=0;
+function f(ms){if(c.width!=innerWidth||c.height!=innerHeight){c.width=innerWidth;c.height=innerHeight}g(x,c.width,c.height,ms/1000);raf=requestAnimationFrame(f)}
 raf=requestAnimationFrame(f);return()=>cancelAnimationFrame(raf)}
 
 // Runs tag strikes with a test name and work out the M0 measures for each one.
@@ -132,15 +122,15 @@ if(a.length>1){nx+=a.length-1;vx+=sd(X)**2*(a.length-1);vy+=sd(Y)**2*(a.length-1
 return{dot:DOTS[i],n:a.length,meanMm:[+mx.toFixed(2),+my.toFixed(2)],sdMm:[+sd(X).toFixed(2),+sd(Y).toFixed(2)]}}).filter(Boolean);
 if(nx)o.spreadMm=[+Math.sqrt(vx/nx).toFixed(2),+Math.sqrt(vy/nx).toFixed(2)];o.offsetMm=+mean(off).toFixed(2)}
 return o}
-const SCRN={none:'This page',target:'Target dots',gray:'Mid gray',game:'Game-like'};
+const SCRN={none:'This page',target:'Target dots',gray:'Mid gray',game:'Game-like',suite:'Suite screens'};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderRuns(){$('runs').innerHTML=runs.map(R=>{const s=summary(R);return'<tr><td>'+R.id+'</td><td>'+R.test+'</td><td>'+esc(R.label)+'</td><td>'+SCRN[R.screen]+'</td><td>'+Math.round(s.seconds)+' s'+(R.dur==null?' (running)':'')+'</td><td>'+s.strikes+'</td><td><input type="number" min="0" data-run="'+R.id+'" value="'+(R.shots??'')+'" aria-label="Shots fired in run '+R.id+'"></td><td>'+(s.detectedPct!=null?s.detectedPct+'%':'')+'</td><td>'+(s.falsePer5min??'')+'</td><td>'+(s.pulseFrames!=null?s.pulseFrames+' fr, '+s.pulseMs+' ms':'')+'</td><td>'+(s.spreadMm?s.spreadMm.join(', '):'')+'</td><td>'+(s.offsetMm??'')+'</td></tr>'}).join('')}
 $('runs').addEventListener('change',e=>{const id=+e.target.dataset.run;if(!id)return;const R=runs.find(r=>r.id==id);R.shots=e.target.value===''?null:+e.target.value;renderRuns()});
 
 $('exp').onclick=()=>save(new Blob([JSON.stringify({when:new Date().toISOString(),ua:navigator.userAgent,detectorPath:path,detectorSize:work,video:track?[video.videoWidth,video.videoHeight]:null,settings:track&&track.getSettings(),capabilities:caps,
-params:{thr:+$('thr').value,deb:+$('deb').value,mina:+$('mina').value,maxa:+$('maxa').value,color:$('col').value},quad,pictureMm:[+$('pw').value,+$('ph').value],targetDots:DOTS,
+params:{signal:$('sig').value,thr:+$('thr').value,deb:+$('deb').value,mina:+$('mina').value,maxa:+$('maxa').value,color:$('col').value},quad,suites,pictureMm:[+$('pw').value,+$('ph').value],targetDots:DOTS,
 runs:runs.map(R=>({id:R.id,test:R.test,label:R.label,screen:R.screen,start:R.startIso,seconds:R.dur,shotsFired:R.shots,summary:summary(R)})),strikes,timeline},null,1)],{type:'application/json'}),'laser-log-'+Date.now()+'.json');
-$('clr').onclick=()=>{if(curRun)endRun();strikes.length=0;runs.length=0;timeline.length=0;flash=0;dropped=0;renderRuns()};
+$('clr').onclick=()=>{if(curRun)endRun();strikes.length=0;runs.length=0;timeline.length=0;flash=0;dropped=0;suites.length=0;keep('m0suites',suites);renderRuns();renderSuites()};
 
 // Live stats four times a second; one timeline sample per second for the sustained-load test.
 setInterval(()=>{if(ints.length>20)med=median(ints);
@@ -153,3 +143,70 @@ if(curRun)$('runst').textContent='Run '+curRun.id+': '+Math.round((performance.n
 $('log').innerHTML=strikes.slice(-8).reverse().map(s=>'<tr><td>'+s.n+'</td><td>'+(s.run??'')+'</td><td>'+s.screen[0].toFixed(3)+', '+s.screen[1].toFixed(3)+'</td><td>'+s.conf+'</td><td>'+s.area+'</td><td>'+s.peak+'</td><td>'+s.color+'</td><td>'+(s.pulseFrames??'')+'</td><td>'+(s.pulseMs??'')+'</td></tr>').join('')},250);
 setInterval(()=>{if(!running)return;timeline.push({t:Math.round((performance.now()-sessionT0)/1000),run:curRun?curRun.id:null,fps:tickInts.length?+(1000/mean(tickInts)).toFixed(1):0,jitterMs:+sd(tickInts).toFixed(2),procMs:+mean(tickProcs).toFixed(2),procMaxMs:tickProcs.length?+Math.max(...tickProcs).toFixed(2):0,dropped,flash});tickInts=[];tickProcs=[]},1000);
 draw();
+
+// Recorded test suites (suite.ts): record the camera while a fixed series of screens with three
+// targets each runs full screen. The suite record (screen times from the start of the recording, and
+// target positions) goes into the JSON export, so the clip can be replayed and scored offline.
+const suites=[];let suiteRun=null;
+load('m0suites',v=>{if(Array.isArray(v))suites.push(...v)});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const hasManualExposure=()=>!!(caps.exposureTime&&caps.exposureMode&&caps.exposureMode.includes('manual'));
+function setExposureMs(e){if(!track)return Promise.resolve();
+if(e=='auto')return track.applyConstraints({advanced:[{exposureMode:'continuous'}]}).catch(()=>{});
+const ex=caps.exposureTime,v=Math.min(ex.max,Math.max(ex.min,e*10));// exposureTime is in 100 microsecond units
+return track.applyConstraints({advanced:[{exposureMode:'manual',exposureTime:v}]}).catch(()=>{})}
+function suiteButtons(){if(running)$('runb').disabled=!!suiteRun;SUITES.forEach(S=>{const b=$('suite'+S.id);b.disabled=!running||!!suiteRun||!!curRun||(S.needsExposure&&!hasManualExposure())});
+$('suiteB-note').hidden=!running||hasManualExposure()}
+
+async function runSuite(S){if(!running||suiteRun||curRun)return;
+const secs=Math.max(1,+$('ssec').value||2),countdown=Math.max(0,+$('scnt').value||0)*1000,settle=800;
+const name='laser-suite-'+S.id+'-'+Date.now()+'.webm';
+const run={id:runs.length+1,test:'Suite '+S.id,label:$('lab').value,screen:'suite',startIso:new Date().toISOString(),start:performance.now(),dur:null,shots:S.screens.length*3};
+runs.push(run);curRun=run;renderRuns();
+const R={suite:S.id,clip:name,startedAt:run.startIso,screens:[],pictureMm:[+$('pw').value,+$('ph').value],secondsPerScreen:secs,countdownMs:countdown,label:run.label,
+detector:{signal:$('sig').value,thr:+$('thr').value,mina:+$('mina').value,maxa:+$('maxa').value,deb:+$('deb').value,width:work[0]}};
+const st=suiteRun={recStart:0,aborted:false,phase:'countdown',screen:null,showTargets:false,left:0};
+const c=$('gc'),x=c.getContext('2d'),game=makeGame(rng(7));let raf;
+function frame(ms){if(c.width!=innerWidth||c.height!=innerHeight){c.width=innerWidth;c.height=innerHeight}const w=c.width,h=c.height,m=Math.min(w,h);
+if(st.phase=='countdown'){x.fillStyle='#808080';x.fillRect(0,0,w,h);x.fillStyle='#2a2a2a';x.textAlign='center';
+x.font='600 '+Math.round(m*.05)+'px system-ui';x.fillText(S.title,w/2,h*.3);
+x.font='600 '+Math.round(m*.25)+'px system-ui';x.fillText(String(Math.max(1,Math.ceil(st.left/1000))),w/2,h*.62);
+x.font=Math.round(m*.035)+'px system-ui';x.fillText('Hit each target once. Targets change every '+secs+' s.',w/2,h*.8)}
+else if(st.screen){const sc=st.screen;if(sc.bg.kind=='game')game(x,w,h,ms/1000);else drawBackground(x,w,h,sc.bg);
+if(st.showTargets)drawScreen(x,w,h,sc)}
+else{x.fillStyle='#808080';x.fillRect(0,0,w,h)}
+raf=requestAnimationFrame(frame)}
+const chunksS=[],mr=recorder();mr.ondataavailable=e=>{if(e.data.size)chunksS.push(e.data)};
+const stopped=new Promise(r=>mr.onstop=r);
+await new Promise(r=>{mr.onstart=()=>{st.recStart=performance.now();r()};mr.start()});
+$('suitest').textContent='Recording suite '+S.id+'.';suiteButtons();
+scr.dataset.mode='suite';scr.style.display='block';raf=requestAnimationFrame(frame);
+if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
+const t0=performance.now();while(!st.aborted&&(st.left=countdown-(performance.now()-t0))>0)await sleep(100);
+let changedExposure=false;
+for(let i=0;i<S.screens.length&&!st.aborted;i++){const sc=S.screens[i];st.phase='screens';st.screen=sc;st.showTargets=false;
+if(sc.exposureMs!==undefined){await setExposureMs(sc.exposureMs);changedExposure=true;await sleep(settle)}
+st.showTargets=true;await new Promise(r=>requestAnimationFrame(r));
+const startMs=Math.round(performance.now()-st.recStart),camera=track&&track.getSettings?track.getSettings():{};
+const exp={};if(sc.exposureMs!==undefined)exp.exposureMs=sc.exposureMs;
+const rec={n:i+1,name:sc.name,startMs,endMs:startMs,targets:sc.targets,...exp,camera:{exposureMode:camera.exposureMode,exposureTime:camera.exposureTime,iso:camera.iso,frameRate:camera.frameRate,width:camera.width,height:camera.height}};
+R.screens.push(rec);
+const end=performance.now()+secs*1000;while(!st.aborted&&performance.now()<end)await sleep(50);
+rec.endMs=Math.round(performance.now()-st.recStart)}
+st.phase='done';st.screen=null;await sleep(300);
+if(changedExposure)await setExposureMs('auto');
+R.aborted=st.aborted||undefined;mr.stop();await stopped;cancelAnimationFrame(raf);
+suiteRun=null;closeScreen();
+save(new Blob(chunksS,{type:mr.mimeType||'video/webm'}),name);
+R.live=liveScore(R,run.id);suites.push(R);keep('m0suites',suites);
+endRun();suiteButtons();renderSuites();
+$('suitest').textContent='Suite '+S.id+(R.aborted?' stopped early':' done')+'. The clip is downloading. Press Export JSON afterwards: the export holds the suite timing that replay needs.'}
+
+// Score the live detector's strikes from the suite run, on the page's clock (ms from the recording start).
+function liveScore(R,runId){const S=strikes.filter(s=>s.run==runId&&s.rt!=null).map(s=>({t:s.rt,screen:s.screen}));
+const sc=scoreSuite(S,R,video.videoWidth&&video.videoHeight?video.videoWidth/video.videoHeight:16/9);
+return{found:sc.found,targets:sc.targets,extra:sc.extra,outside:sc.outside,screens:sc.screens.map(s=>[s.found,s.extra])}}
+function renderSuites(){$('suites').innerHTML=suites.map((R,i)=>{const l=R.live;
+return'<tr><td>'+(i+1)+'</td><td>'+R.suite+'</td><td>'+esc(R.clip)+'</td><td>'+R.screens.length+(R.aborted?' (stopped)':'')+'</td><td>'+(l?l.found+' of '+l.targets:'')+'</td><td>'+(l?l.extra:'')+'</td></tr>'}).join('')}
+SUITES.forEach(S=>{$('suite'+S.id).onclick=()=>runSuite(S)});
+setInterval(suiteButtons,500);renderSuites();

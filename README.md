@@ -35,8 +35,12 @@ pnpm dev
 ## Running the M0 test
 1. Open the Pages URL on the phone or computer (camera access needs HTTPS or localhost).
 2. Start the camera and drag the four corner handles onto the corners of the picture.
-3. Under Test run, pick an experiment (E2 to E10), start the run and fire. Enter the shots fired afterwards.
-4. Export the JSON log, record clips for offline testing, and fill in `docs/m0-results.md`.
+3. Under Test suites, press **Record suite A** (screen content) or **Record suite B** (camera exposure; needs manual exposure). After a countdown that lets the browser's messages clear, ten full-screen screens with three targets each run for 2 seconds each. Hit each target once. The clip downloads at the end.
+4. Press **Export JSON**. The export holds the suite timing and target positions that replay needs to score the clip.
+5. For single experiments, use Test run instead: pick E2 to E10, start the run and fire, then enter the shots fired.
+6. Fill in `docs/m0-results.md`.
+
+The detector's default signal is **red rise**: a pixel counts when its red channel rises by the threshold more than its green channel does. On the first Pixel clip, a Blackbeard spot on a gray screen raised red by about 40 but brightness by only about 25, so the brightness detector missed every hit.
 
 ## Replaying recorded clips
 `pnpm replay` runs a clip recorded on the test page through the same detector, frame by frame with the clip's own timestamps, so detector settings can be tuned without firing again. It needs ffmpeg.
@@ -49,6 +53,12 @@ pnpm replay laser-clip.webm --log laser-log.json
 
 ```bash
 pnpm replay laser-clip.webm --log laser-log.json --threshold 30,40,50 --min-area 2,3,5
+```
+
+For a test suite clip, give the JSON export that holds the suite. Replay finds the suite by the clip's file name and scores it screen by screen (targets found, extra strikes, aim offset in mm). With a comma list, the comparison table shows targets found per setting:
+
+```bash
+pnpm replay laser-suite-A-1796269262683.webm --log laser-log.json --signal red,luma --threshold 15,18,22 --width 640,1280
 ```
 
 `pnpm replay --help` lists every option.
