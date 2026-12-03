@@ -3,7 +3,7 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, type Difficulty, type Outgoing, type Sprite } from '@dfl/engine';
+import { ASPECT, ease, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
 
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
@@ -307,6 +307,15 @@ function draw() {
   ctx.rect(P.x, P.y, P.w, P.h);
   ctx.clip();
 
+  // On the rails between scenes: the backgrounds of both, moving (the new scene has nothing in it yet).
+  const tr = g.transition();
+  if (tr && tr.kind !== 'move') {
+    drawTransition(g, tr, X, Y, P);
+    drawHud(g, X, Y, P);
+    ctx.restore();
+    return;
+  }
+
   // Background layers and sprites together, far to near, so a near layer (cover) hides sprites behind it.
   const view = g.view();
   type Item = { depth: number; draw: () => void };
@@ -383,6 +392,56 @@ function draw() {
   }
   drawHud(g, X, Y, P);
   ctx.restore();
+}
+
+/** A scene's background layers for a view, shifted across by ox (share of the picture width). */
+function drawLayers(scene: Game['scene'], view: View, X: (x: number) => number, Y: (y: number) => number, P: { w: number; h: number }, ox = 0) {
+  // Background layers and barriers (the scene's fixed parts), far to near.
+  const parts: { depth: number; draw: () => void }[] = scene.background.map((l) => ({
+    depth: l.depth,
+    draw: () => {
+      const img = images.get(l.image);
+      if (!img) return;
+      const t = layerTransform(view, l.scroll ?? parallax(l.depth));
+      ctx.drawImage(img, X(0.5 - 0.5 * t.s + t.dx + ox), Y(0.5 - 0.5 * t.s + t.dy), P.w * t.s, P.h * t.s);
+    },
+  }));
+  for (const b of scene.barriers) {
+    const sheet = pack!.sheets.get(b.sprite.sheet);
+    const img = sheet && images.get(sheet.image);
+    if (!sheet || !img) continue;
+    parts.push({
+      depth: b.depth - 1e-6,
+      draw: () => {
+        const box = spriteBox(view, sheet, b.at[0], b.at[1], b.depth, b.height, [0.5, 1], 1);
+        const fr = frameOf(sheet, b.sprite.animation, 0);
+        ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, X(box.left + ox), Y(box.top), box.w * P.w, box.h * P.h);
+      },
+    });
+  }
+  for (const it of parts.sort((a, b) => b.depth - a.depth)) it.draw();
+}
+
+function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
+  const f = ease('ease-in-out', tr.progress);
+  const view = g.view();
+  if (tr.kind === 'fade') {
+    if (f < 0.5) drawLayers(tr.from, tr.fromView, X, Y, P);
+    else drawLayers(g.scene, view, X, Y, P);
+    ctx.fillStyle = `rgba(0,0,0,${f < 0.5 ? f * 2 : (1 - f) * 2})`;
+    ctx.fillRect(P.x, P.y, P.w, P.h);
+  } else if (tr.kind === 'dolly') {
+    // Rushing forward: the old view grows past the camera and fades as the new one comes up to size.
+    drawLayers(g.scene, { ...view, zoom: view.zoom * (0.7 + 0.3 * f) }, X, Y, P);
+    ctx.globalAlpha = 1 - f;
+    drawLayers(tr.from, { ...tr.fromView, zoom: tr.fromView.zoom * (1 + 1.5 * f) }, X, Y, P);
+    ctx.globalAlpha = 1;
+  } else {
+    // Turning: the old view slides out one side as the new one comes in from the other.
+    const d = tr.kind === 'turn_left' ? 1 : -1;
+    drawLayers(tr.from, tr.fromView, X, Y, P, d * f);
+    drawLayers(g.scene, view, X, Y, P, -d * (1 - f));
+  }
 }
 
 function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number) {
@@ -462,6 +521,17 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.fillText(h.score.toLocaleString(), X(0.985) + 2, Y(0.02) + 2);
   ctx.fillStyle = '#fff';
   ctx.fillText(h.score.toLocaleString(), X(0.985), Y(0.02));
+  if (h.timeLeft !== null) {
+    // Scene timer, top centre. Not red: the laser detector looks for red.
+    const low = h.timeLeft < 5;
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${4.4 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(h.timeLeft.toFixed(1), X(0.5) + 2, Y(0.02) + 2);
+    ctx.fillStyle = low && Math.floor(clock * 4) % 2 ? '#ffe38a' : '#fff';
+    ctx.fillText(h.timeLeft.toFixed(1), X(0.5), Y(0.02));
+    ctx.textAlign = 'right';
+  }
   if (h.combo > 0) {
     ctx.font = `700 ${2.6 * u}px system-ui, sans-serif`;
     ctx.fillStyle = h.comboMult > 1 ? '#ffd23f' : '#cfd6df';

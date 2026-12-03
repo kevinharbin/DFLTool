@@ -5,7 +5,7 @@ import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { expandPath, Game, moveAnimation, moveDirection, nextNode, pathAt, RELOAD_SPOT, type Sprite } from '../src/index.ts';
 
-function loadSample(): Pack {
+function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
   const files = new Map<string, Uint8Array>();
   const walk = (d: string) => {
@@ -16,6 +16,7 @@ function loadSample(): Pack {
     }
   };
   walk(dir);
+  for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   if (!r.pack) throw new Error('sample pack does not load');
   return r.pack;
@@ -228,5 +229,65 @@ describe('campaigns', () => {
     expect(nextNode(c, 'a', o)?.id).toBe('b');
     expect(nextNode(c, 'a', { ...o, score: 10 })?.id).toBe('c');
     expect(nextNode(c, 'b', o)).toBeNull();
+  });
+});
+
+describe('rails, triggers and scene timers', () => {
+  const bg = [{ image: 'assets/images/hangar-far.png' }];
+  const crates = { sheet: 'barriers-sheet', animation: 'crates' };
+  const rails = loadSample({
+    'levels/rails.json': {
+      schema: 1,
+      id: 'rails',
+      name: 'Rails',
+      scenes: [
+        { id: 's1', background: bg, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0.5, type: 'trigger', id: 'switch', sprite: crates, at: [0.5, 0.5], height: 0.2, goto: 's3' }, { t: 3, type: 'end_scene' }] },
+        {
+          id: 's2',
+          background: bg,
+          enter: { type: 'move', time: 1 },
+          camera: [{ t: 0, x: 0.7, y: 0.5, zoom: 1.2 }],
+          timer: { time: 2, goto: 's3' },
+          events: [{ t: 0.5, type: 'spawn', actor: 'grunt', at: [0.5, 0.65] }, { t: 1, type: 'hold' }],
+        },
+        { id: 's3', background: [{ image: 'assets/images/dock-far.png' }], enter: { type: 'fade', time: 0.5 }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0.5, type: 'end_scene', goto: 'end' }] },
+      ],
+    },
+  });
+  const run = (g: Game, s: number) => {
+    for (let f = 0; f < s * 60; f++) g.update(DT);
+  };
+
+  it('glides to the next vantage point, then a timer moves on before the scene is clear', () => {
+    const g = new Game(rails, 'rails');
+    run(g, 3.05);
+    expect(g.scene.id).toBe('s2');
+    expect(g.transition()?.kind).toBe('move');
+    run(g, 0.5);
+    // Halfway along the rails between the two views, and nothing in the new scene yet.
+    expect(g.view().x).toBeGreaterThan(0.55);
+    expect(g.view().x).toBeLessThan(0.65);
+    expect(g.sprites().filter((s) => s.kind === 'enemy')).toHaveLength(0);
+    expect(g.strike(0.5, 0.5)).toBe('ignored');
+    run(g, 0.6);
+    expect(g.transition()).toBeNull();
+    expect(g.view()).toMatchObject({ x: 0.7, zoom: 1.2 });
+    run(g, 1);
+    expect(g.sprites().some((s) => s.id === 'grunt')).toBe(true);
+    expect(g.hud().timeLeft).toBeGreaterThan(0);
+    // The grunt is still up and the hold is on, but the 2 s timer takes the level on to s3, fading over.
+    run(g, 1.1);
+    expect(g.scene.id).toBe('s3');
+    expect(g.transition()?.kind).toBe('fade');
+  });
+
+  it('goes where a shot trigger says when the scene ends', () => {
+    const g = new Game(rails, 'rails');
+    run(g, 1);
+    const sw = g.sprites().find((s) => s.kind === 'trigger')!;
+    expect(g.strike(sw.box.left + sw.box.w / 2, sw.box.top + sw.box.h / 2)).toBe('trigger');
+    expect(g.sprites().some((s) => s.kind === 'trigger')).toBe(false);
+    run(g, 2.1);
+    expect(g.scene.id).toBe('s3');
   });
 });

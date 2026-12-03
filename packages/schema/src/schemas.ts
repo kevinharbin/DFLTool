@@ -278,6 +278,22 @@ function build(strict: boolean) {
     obj({ ...t, type: z.literal('message'), text: text.min(1), duration: positive.default(2), position: z.enum(['top', 'center', 'bottom']).default('center') }),
     obj({ ...t, type: z.literal('effect'), particle: ref, at: vec2, depth: depth.default(0.5) }),
     obj({ ...t, type: z.literal('end_scene'), goto: id.default('next').describe('A scene id in this level, next or end') }),
+    obj({
+      ...t,
+      type: z.literal('trigger'),
+      id,
+      sprite: spriteRef,
+      at: vec2,
+      depth: depth.default(0.5),
+      height: positive.default(0.1),
+      lifetime: positive.optional().describe('Seconds it stays shootable; for the rest of the scene when not given'),
+      goto: id.optional().describe('When shot: where this scene goes when it ends (a scene id, next or end)'),
+      now: z.boolean().default(false).describe('When shot: go to goto at once instead of when the scene ends'),
+      sets_flag: id.optional(),
+      points: count.default(0),
+      sfx: ref.optional(),
+      effect: ref.optional(),
+    }).describe('A shootable item that changes where the level goes'),
   ]);
   const scene = obj({
     id,
@@ -289,6 +305,19 @@ function build(strict: boolean) {
       .default([])
       .describe('Cover in the scene, drawn at its depth: shots that land on a blocking barrier do not reach actors behind it'),
     duration: positive.optional(),
+    enter: obj({
+      type: z.enum(['cut', 'fade', 'move', 'dolly', 'turn_left', 'turn_right']).default('cut'),
+      time: positive.default(1.2),
+    })
+      .optional()
+      .describe('How the view arrives at this scene: move glides the camera to its first key (another vantage point on the same background); dolly rushes forward into it; fade goes through black; turn pans sideways'),
+    timer: obj({
+      time: positive,
+      goto: id.optional().describe('Where to go when time runs out; the scene ends as usual when not given'),
+      show: z.boolean().default(true),
+    })
+      .optional()
+      .describe('Moves on after this many seconds even if enemies are left; holds do not stop it'),
     events: z.array(event),
   });
   const level = obj({
