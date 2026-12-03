@@ -60,7 +60,7 @@ ov.addEventListener('pointerup',()=>{if(drag>=0){drag=-1;keep('m0quad',quad);par
 function hint(e){return e.name=='NotAllowedError'?' Allow the camera for this page (lock icon, Site settings). If this page is inside a preview or an app, open it in a normal browser tab from the HTTPS or localhost address.':e.name=='NotFoundError'?' No camera found.':e.name=='NotReadableError'?' Another app is using the camera. Close it and try again.':e.name=='OverconstrainedError'?' This camera does not support that mode. Pick another mode.':''}
 async function start(){
 stop();if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{/* no audio */}}
-const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};
+const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};else c.video.facingMode={ideal:'environment'};
 try{stream=await navigator.mediaDevices.getUserMedia(c)}catch(e){$('act').textContent='Error ('+e.name+'): '+e.message+hint(e);return}
 track=stream.getVideoTracks()[0];video.srcObject=stream;await video.play();
 const vw=video.videoWidth,vh=video.videoHeight,ww=+$('wres').value;work=[ww,Math.round(ww*vh/vw)];
