@@ -439,6 +439,10 @@ export function validatePack(input: PackFiles): PackResult {
         if (i > 0 && k.t <= s.camera[i - 1]!.t) err(file, `${at}/camera/${i}/t`, 'camera/order', `camera key times must increase; ${k.t} comes after ${s.camera[i - 1]!.t}`);
       });
       if (s.camera[0]!.t !== 0) warn(file, `${at}/camera/0/t`, 'camera/start', 'the first camera key should be at t 0');
+      s.barriers.forEach((b, bi) => {
+        needSheet(file, `${at}/barriers/${bi}/sprite/sheet`, b.sprite.sheet);
+        needAnim(file, `${at}/barriers/${bi}/sprite/animation`, b.sprite.sheet, b.sprite.animation);
+      });
       const n = s.events.length;
       if (n > LIMITS.eventsPerScene[1]) err(file, `${at}/events`, 'limit/events', `${n} events; the limit is ${LIMITS.eventsPerScene[1]}`);
       else if (n > LIMITS.eventsPerScene[0]) warn(file, `${at}/events`, 'limit/events', `${n} events; keep it to ${LIMITS.eventsPerScene[0]} or fewer`);
@@ -458,9 +462,10 @@ export function validatePack(input: PackFiles): PackResult {
         const ep = `${at}/events/${ei}`;
         if (s.duration !== undefined && e.t > s.duration) err(file, `${ep}/t`, 'event/after-end', `the event at t ${e.t} comes after the scene ends at ${s.duration}`);
         if (ei > 0 && e.t < s.events[ei - 1]!.t) warn(file, `${ep}/t`, 'event/order', `events should be in time order; t ${e.t} comes after ${s.events[ei - 1]!.t}`);
-        const pathOk = (path: { t: number }[], p: string) =>
+        const pathOk = (path: { t: number; dwell?: number | undefined; crouch?: boolean | undefined }[], p: string) =>
           path.forEach((pt, i) => {
             if (i > 0 && pt.t < path[i - 1]!.t) err(file, `${p}/${i}/t`, 'path/backwards', `path time ${pt.t} goes back from ${path[i - 1]!.t}`);
+            if (pt.crouch && !pt.dwell) warn(file, `${p}/${i}/crouch`, 'path/crouch-no-dwell', 'crouch only shows while stopped; give this point a dwell');
           });
         switch (e.type) {
           case 'spawn':

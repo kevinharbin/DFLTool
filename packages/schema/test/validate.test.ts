@@ -17,7 +17,7 @@ describe('the Hangar Demo sample pack', () => {
   it('gives the engine typed content with defaults filled in', () => {
     const p = r.pack!;
     expect([...p.actors.keys()].sort()).toEqual(['bolt', 'drone', 'grunt']);
-    expect(p.manifest.assets).toHaveLength(14);
+    expect(p.manifest.assets).toHaveLength(15);
     const grunt = p.actors.get('grunt')!;
     expect(grunt.sprite.anchor).toEqual([0.5, 1]);
     expect(grunt.zones[1]!.damage_mult).toBe(1);

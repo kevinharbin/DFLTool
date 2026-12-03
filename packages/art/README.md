@@ -23,6 +23,9 @@ runs in headless Chromium through SwiftShader.
 - The drone's flying frames bank into turns to the left and right and dip toward or away from the
   camera.
 - `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
+- `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
+  frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is
+  for ducking behind them.
 - Glows are cyan, not red: the laser detector looks for red, so red glows on screen read as strikes.
 
 The frame layouts must match the sheet JSON files next to the PNGs, and the hit zones in the actor

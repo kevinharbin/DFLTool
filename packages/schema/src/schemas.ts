@@ -154,11 +154,13 @@ function build(strict: boolean) {
       move_right: animName.optional().describe('While moving toward the right of the screen'),
       move_toward: animName.optional().describe('While coming toward the camera'),
       move_away: animName.optional().describe('While going away from the camera'),
+      crouch: animName.optional().describe('While stopped at a path point with crouch set'),
     }),
     health: z.number().int().min(1),
     points: count.default(0),
     shared: z.boolean().default(false),
     zones: z.array(zone).min(1),
+    crouch_zones: z.array(zone).min(1).optional().describe('Hit zones while crouched; zones when not given'),
     attack: attack.optional(),
     movement: obj({ type: z.enum(['none', 'walk', 'run', 'fly', 'custom']).default('none'), speed: z.number().min(0).optional() }).optional(),
     sounds: obj({ spawn: ref.optional(), hit: ref.optional(), die: ref.optional() }).optional(),
@@ -245,13 +247,22 @@ function build(strict: boolean) {
   const rules = obj({ ...head, ...rulesBody });
 
   // 6.11.7 levels/*.json
-  const pathPoint = obj({ t: time, x: coord, y: coord, depth: depth.optional(), easing: easing.default('linear') });
+  const pathPoint = obj({
+    t: time,
+    x: coord,
+    y: coord,
+    depth: depth.optional(),
+    easing: easing.default('linear'),
+    dwell: positive.optional().describe('Seconds to stop here; later points come that much later. An actor whose path has stops attacks only while stopped'),
+    crouch: z.boolean().optional().describe('Crouch while stopped here (needs dwell)'),
+  });
   const path = z.array(pathPoint).min(1);
+  const loop = z.enum(['cycle', 'bounce']).describe('After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again');
   const spriteRef = obj({ sheet: ref, animation: z.string().min(1) });
   const t = { t: time };
   const event = z.discriminatedUnion('type', [
-    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), tag: id.optional(), mirror: z.boolean().optional() }),
-    obj({ ...t, type: z.literal('move'), target: id, path }),
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), tag: id.optional(), mirror: z.boolean().optional() }),
+    obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional() }),
     obj({ ...t, type: z.literal('pickup'), pickup: ref, at: vec2, depth: depth.default(0.5), lifetime: positive.optional() }),
     obj({ ...t, type: z.literal('checkpoint'), id }),
     obj({
@@ -273,6 +284,10 @@ function build(strict: boolean) {
     name: z.string().optional(),
     background: z.array(obj({ image: file, depth: depth.default(1), scroll: unit.optional() })).min(1),
     camera: z.array(obj({ t: time, x: z.number(), y: z.number(), zoom: positive.default(1), easing: easing.default('linear') })).min(1),
+    barriers: z
+      .array(obj({ sprite: spriteRef, at: vec2, depth: depth.default(0.45), height: positive.default(0.24), blocks: z.boolean().default(true) }))
+      .default([])
+      .describe('Cover in the scene, drawn at its depth: shots that land on a blocking barrier do not reach actors behind it'),
     duration: positive.optional(),
     events: z.array(event),
   });

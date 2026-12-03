@@ -14,6 +14,7 @@ import {
   freeId,
   freeTag,
   levelText,
+  pathLength,
   newEvent,
   newLevel,
   newScene,
@@ -25,6 +26,7 @@ import {
   sortEvents,
   spawnPos,
   tags,
+  type Barrier,
   type CamKey,
   type Ev,
   type Ids,
@@ -52,11 +54,11 @@ let levelFile = '';
 let level: LevelJ | null = null;
 let sceneI = 0;
 
-type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 'cam'; key: CamKey } | null;
+type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 'cam'; key: CamKey } | { kind: 'barrier'; b: Barrier } | null;
 let sel: Sel = null;
 let playhead = 0;
 let playing = false;
-let place: { type: 'spawn' | 'pickup'; id: string } | null = null;
+let place: { type: 'spawn' | 'pickup' | 'barrier'; id: string; anim?: string } | null = null;
 
 const history = new Map<string, { undo: string[]; redo: string[] }>();
 const dirty = new Set<string>();
@@ -235,6 +237,7 @@ function selIndex() {
   if (!sel || !level) return null;
   const s = scene();
   if (sel.kind === 'cam') return { cam: s.camera.indexOf(sel.key) };
+  if (sel.kind === 'barrier') return { bar: (s.barriers ?? []).indexOf(sel.b) };
   return { ev: s.events.indexOf(sel.ev), target: sel.target, point: sel.point };
 }
 function restoreSel(i: ReturnType<typeof selIndex>) {
@@ -242,6 +245,7 @@ function restoreSel(i: ReturnType<typeof selIndex>) {
   if (!i || !level) return;
   const s = scene();
   if ('cam' in i && i.cam !== undefined && s.camera[i.cam!]) sel = { kind: 'cam', key: s.camera[i.cam!]! };
+  else if ('bar' in i && i.bar !== undefined && s.barriers?.[i.bar]) sel = { kind: 'barrier', b: s.barriers[i.bar]! };
   else if ('ev' in i && i.ev !== undefined && s.events[i.ev]) sel = { kind: 'event', ev: s.events[i.ev]!, target: i.target, point: i.point };
 }
 
@@ -299,6 +303,13 @@ function deleteSelection() {
     edit(() => s.camera.splice(s.camera.indexOf(cur.key), 1));
     return select(null);
   }
+  if (cur.kind === 'barrier') {
+    edit(() => {
+      s.barriers!.splice(s.barriers!.indexOf(cur.b), 1);
+      if (!s.barriers!.length) delete s.barriers;
+    });
+    return select(null);
+  }
   const path = cur.ev.path as PathPt[] | undefined;
   if (cur.point !== undefined && path) {
     if (path.length < 2) return setStatus('A path needs at least one point; remove the path in the inspector instead.');
@@ -315,6 +326,12 @@ function deleteSelection() {
 }
 
 function duplicateSelection() {
+  if (sel?.kind === 'barrier') {
+    const copy = structuredClone(sel.b);
+    copy.at = [r3(clamp(copy.at[0] + 0.12, -0.5, 1.5)), copy.at[1]];
+    edit(() => scene().barriers!.push(copy));
+    return select({ kind: 'barrier', b: copy });
+  }
   if (sel?.kind !== 'event') return;
   const copy = structuredClone(sel.ev);
   copy.t = r3(copy.t + 0.5);
@@ -456,6 +473,7 @@ interface Item {
   box: Box | null;
   ev?: Ev;
   target?: number;
+  bar?: Barrier;
   ghost: boolean;
   draw: () => void;
 }
@@ -506,7 +524,7 @@ function items(view: View): Item[] {
         // While it moves, the animation for its direction, as the game shows it.
         const q = spawnPos(s, e, Math.max(playhead, e.t) - 0.1);
         const named = Object.fromEntries(Object.entries(def.animations).filter(([, v]) => v !== undefined).map(([k, v]) => [k, firstAnim(v!)]));
-        const anim = (playhead > e.t && moveAnimation(named, moveDirection(pos.x - q.x, pos.y - q.y, pos.depth - q.depth, 0.1))) || firstAnim(def.animations.idle);
+        const anim = (playhead >= e.t && pos.crouch && named.crouch) || (playhead > e.t && moveAnimation(named, moveDirection(pos.x - q.x, pos.y - q.y, pos.depth - q.depth, 0.1))) || firstAnim(def.animations.idle);
         push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
       } else {
         const box = markerBox(view, pos.x, pos.y - 0.06, pos.depth, 0.12);
@@ -569,6 +587,12 @@ function items(view: View): Item[] {
         },
       });
     }
+  }
+  for (const b of s.barriers ?? []) {
+    const sh = pack?.sheets.get(b.sprite.sheet);
+    const d = b.depth ?? 0.45, hgt = b.height ?? 0.24;
+    const box = sh ? spriteBox(view, sh, b.at[0], b.at[1], d, hgt, [0.5, 1], 1) : markerBox(view, b.at[0], b.at[1] - hgt / 2, d, hgt);
+    out.push({ depth: d, box, bar: b, ghost: false, draw: sprite(box, b.sprite.sheet, b.sprite.animation, 0, '#b9a37a', b.sprite.animation) });
   }
   return out;
 }
@@ -734,7 +758,8 @@ function drawView() {
 // Viewport mouse.
 type Drag =
   | { kind: 'body'; ev: Ev; target?: number; orig: Ev; sx: number; sy: number; scale: number; before: string }
-  | { kind: 'point'; ev: Ev; i: number; orig: PathPt; sx: number; sy: number; scale: number; before: string };
+  | { kind: 'point'; ev: Ev; i: number; orig: PathPt; sx: number; sy: number; scale: number; before: string }
+  | { kind: 'bar'; b: Barrier; orig: [number, number]; sx: number; sy: number; scale: number; before: string };
 let drag: Drag | null = null;
 
 function pictureXY(e: MouseEvent) {
@@ -746,6 +771,14 @@ vc.addEventListener('pointerdown', (e) => {
   if (!level) return;
   const { sx, sy } = pictureXY(e);
   const view = cameraAt(scene(), playhead);
+  if (place?.type === 'barrier') {
+    const p = unproject(view, sx, sy, 0.45);
+    const b: Barrier = { sprite: { sheet: place.id, animation: place.anim! }, at: [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))], depth: 0.45 };
+    edit(() => (scene().barriers ??= []).push(b));
+    select({ kind: 'barrier', b });
+    if (!e.shiftKey) setPlace(null);
+    return;
+  }
   if (place) {
     const p = unproject(view, sx, sy, 0.5);
     const at: [number, number] = [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))];
@@ -768,10 +801,16 @@ vc.addEventListener('pointerdown', (e) => {
     return refresh();
   }
   const list = items(view)
-    .filter((it) => it.box && it.ev)
+    .filter((it) => it.box && (it.ev || it.bar))
     .sort((a, b) => a.depth - b.depth);
   const it = list.find((x) => inBox(x.box!, sx, sy));
   if (!it) return select(null);
+  if (it.bar) {
+    sel = { kind: 'barrier', b: it.bar };
+    drag = { kind: 'bar', b: it.bar, orig: [...it.bar.at], sx, sy, scale: layerTransform(view, parallax(it.depth)).s, before };
+    vc.setPointerCapture(e.pointerId);
+    return refresh();
+  }
   sel = { kind: 'event', ev: it.ev!, target: it.target };
   const orig = structuredClone(it.ev!);
   drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: layerTransform(view, parallax(it.depth)).s, before };
@@ -783,7 +822,8 @@ vc.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const { sx, sy } = pictureXY(e);
   const dx = (sx - drag.sx) / drag.scale, dy = (sy - drag.sy) / drag.scale;
-  if (drag.kind === 'point') {
+  if (drag.kind === 'bar') drag.b.at = [r3(clamp(drag.orig[0] + dx, -0.5, 1.5)), r3(clamp(drag.orig[1] + dy, -0.5, 1.5))];
+  else if (drag.kind === 'point') {
     const k = (drag.ev.path as PathPt[])[drag.i]!;
     k.x = r3(clamp(drag.orig.x + dx, -0.5, 1.5));
     k.y = r3(clamp(drag.orig.y + dy, -0.5, 1.5));
@@ -813,15 +853,16 @@ let wheelSnap: { before: string; at: number } | null = null;
 vc.addEventListener(
   'wheel',
   (e) => {
-    if (sel?.kind !== 'event' || !level) return;
-    const ev = sel.ev;
-    const holder: { depth?: number } | null = sel.target !== undefined ? (ev.targets as Target[])[sel.target]! : ['spawn', 'pickup', 'effect'].includes(ev.type) ? (ev as { depth?: number }) : null;
+    if (!sel || sel.kind === 'cam' || !level) return;
+    const cur = sel;
+    const holder: { depth?: number } | null =
+      cur.kind === 'barrier' ? cur.b : cur.target !== undefined ? (cur.ev.targets as Target[])[cur.target]! : ['spawn', 'pickup', 'effect'].includes(cur.ev.type) ? (cur.ev as { depth?: number }) : null;
     if (!holder) return;
     e.preventDefault();
     const now = performance.now();
     if (!wheelSnap || now - wheelSnap.at > 600) wheelSnap = { before: JSON.stringify(level), at: now };
     wheelSnap.at = now;
-    holder.depth = r3(clamp((holder.depth ?? 0.5) + (e.deltaY > 0 ? 0.02 : -0.02), 0, 1));
+    holder.depth = r3(clamp((holder.depth ?? (cur.kind === 'barrier' ? 0.45 : 0.5)) + (e.deltaY > 0 ? 0.02 : -0.02), 0, 1));
     const before = wheelSnap.before;
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => {
@@ -838,7 +879,7 @@ let wheelTimer: ReturnType<typeof setTimeout> | undefined;
 
 function setPlace(p: typeof place) {
   place = p;
-  for (const b of $('palette').querySelectorAll('button')) b.classList.toggle('on', !!p && b.dataset.id === `${p.type}:${p.id}`);
+  for (const b of $('palette').querySelectorAll('button')) b.classList.toggle('on', !!p && b.dataset.id === `${p.type}:${p.id}:${p.anim ?? ''}`);
 }
 
 function buildPalette() {
@@ -848,9 +889,10 @@ function buildPalette() {
     box.innerHTML = '<p class="hint">The pack has errors; fix them to place actors.</p>';
     return;
   }
-  const add = (type: 'spawn' | 'pickup', id: string, sheet: string | undefined, anim: string) => {
+  const add = (type: 'spawn' | 'pickup' | 'barrier', id: string, sheet: string | undefined, anim: string) => {
     const b = document.createElement('button');
-    b.dataset.id = `${type}:${id}`;
+    const want = type === 'barrier' ? anim : undefined;
+    b.dataset.id = `${type}:${id}:${want ?? ''}`;
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 96;
@@ -861,14 +903,24 @@ function buildPalette() {
       drawFrame(c.getContext('2d')!, sh.id, anim, 0, (128 - fr.w * s) / 2, (96 - fr.h * s) / 2, fr.w * s, fr.h * s);
     }
     const l = document.createElement('span');
-    l.textContent = id;
+    l.textContent = want ?? id;
     b.append(c, l);
-    b.title = type === 'spawn' ? `Place actor ${id} (Shift+click to place several)` : `Place pickup ${id}`;
-    b.onclick = () => setPlace(place?.id === id && place.type === type ? null : { type, id });
+    b.title = type === 'spawn' ? `Place actor ${id} (Shift+click to place several)` : type === 'pickup' ? `Place pickup ${id}` : `Place barrier ${anim} from ${id}`;
+    b.onclick = () => setPlace(place?.id === id && place.type === type && place.anim === want ? null : { type, id, anim: want });
     box.append(b);
   };
   for (const a of pack.actors.values()) if (a.kind !== 'projectile') add('spawn', a.id, a.sprite.sheet, firstAnim(a.animations.idle));
   for (const p of pack.pickups?.pickups ?? []) add('pickup', p.id, p.sprite?.sheet, p.sprite?.animation ?? '');
+  // Barriers: every frame of the sheets no actor, pickup or choice uses (prop sheets), and any sheet a barrier uses already.
+  const used = new Set<string>([...pack.actors.values()].map((a) => a.sprite.sheet));
+  for (const p of pack.pickups?.pickups ?? []) if (p.sprite) used.add(p.sprite.sheet);
+  const barrierSheets = new Set<string>();
+  for (const lv of pack.levels.values())
+    for (const sc of lv.scenes) {
+      for (const b of sc.barriers) barrierSheets.add(b.sprite.sheet);
+      for (const e of sc.events) if (e.type === 'choice') for (const t of e.targets) used.add(t.sprite.sheet);
+    }
+  for (const sh of pack.sheets.values()) if (barrierSheets.has(sh.id) || !used.has(sh.id)) for (const anim of Object.keys(sh.animations)) add('barrier', sh.id, sh.id, anim);
 }
 
 // ---------- Timeline ----------
@@ -878,7 +930,8 @@ const tx = tc.getContext('2d')!;
 const GUTTER = 78, RULER = 20, LANE = 33;
 const LANES = ['camera', 'actors', 'items', 'flow', 'text, sound'];
 const laneOf = (type: string) => ({ spawn: 1, move: 1, pickup: 2, effect: 2, checkpoint: 3, choice: 3, hold: 3, end_scene: 3, message: 4, sound: 4 })[type] ?? 3;
-let tlHits: { x: number; y: number; w: number; h: number; sel: Exclude<Sel, null> }[] = [];
+let tlHits: { x: number; y: number; w: number; h: number; sel: TimedSel }[] = [];
+type TimedSel = Exclude<Sel, null | { kind: 'barrier' }>;
 let span = 10;
 const tX = (t: number) => GUTTER + (t / span) * (tc.clientWidth - GUTTER - 14);
 const xT = (x: number) => ((x - GUTTER) / (tc.clientWidth - GUTTER - 14)) * span;
@@ -910,7 +963,7 @@ function label(e: Ev): string {
 
 function barLength(e: Ev): number {
   const path = e.path as PathPt[] | undefined;
-  if (path?.length) return path[path.length - 1]!.t;
+  if (path?.length) return pathLength(path);
   if (e.type === 'message') return (e.duration as number | undefined) ?? 2;
   if (e.type === 'hold') return ((e.until === 'time' ? e.time : e.max_hold) as number | undefined) ?? 0;
   if (e.type === 'choice') return (e.timeout as number | undefined) ?? 0;
@@ -1005,7 +1058,7 @@ function drawTimeline() {
   $('time').textContent = `${playhead.toFixed(2)} s / ${s.duration ? s.duration + ' s' : '—'}`;
 }
 
-type TDrag = { kind: 'playhead' } | { kind: 'item'; target: Exclude<Sel, null>; orig: number; x0: number; before: string };
+type TDrag = { kind: 'playhead' } | { kind: 'item'; target: TimedSel; orig: number; x0: number; before: string };
 let tdrag: TDrag | null = null;
 const snap = (t: number, fine: boolean) => r3(Math.max(0, fine ? Math.round(t * 100) / 100 : Math.round(t * 10) / 10));
 
@@ -1144,7 +1197,15 @@ function pathTable(e: Ev) {
         refresh();
       }
     };
-    t.append(row);
+    // Stop here: dwell seconds, crouched or not.
+    const crouch = el('input', { type: 'checkbox', checked: !!k.crouch, title: 'Crouch while stopped (behind cover)' });
+    crouch.onchange = () => edit(() => put(k, 'crouch', crouch.checked || undefined));
+    const stop = el(
+      'tr',
+      { className: sel?.kind === 'event' && sel.point === i ? 'sel' : '' },
+      el('td', { colSpan: 6 }, el('div', { className: 'row', style: 'margin:0 0 4px' }, el('span', { className: 'hint' }, 'stop for'), num(() => k.dwell, (v) => put(k, 'dwell', v), { min: 0.1, optional: true, placeholder: '0' }), el('span', { className: 'hint' }, 's'), el('label', { className: 'hint' }, crouch, ' crouch'))),
+    );
+    t.append(row, stop);
   });
   return el(
     'div',
@@ -1160,9 +1221,33 @@ function pathTable(e: Ev) {
           path.push({ t: r3(l.t + 1), x: r3(clamp(l.x + 0.1, -0.5, 1.5)), y: l.y });
         }),
       ),
-      el('span', { className: 'hint' }, 'Times count from the event. Drag the points in the picture.'),
+      el('span', { className: 'hint' }, 'Times count from the event, not counting stops. Drag the points in the picture.'),
     ),
+    field(
+      'then',
+      pick(['stay at the end', 'cycle', 'bounce'], () => (e.loop as string | undefined) ?? 'stay at the end', (v) => put(e, 'loop', v === 'stay at the end' ? undefined : v)),
+    ),
+    el('p', { className: 'hint' }, 'Cycle walks back to the first point and goes round again; bounce goes back along the path. An actor whose path has stops shoots only while stopped.'),
   );
+}
+
+function barrierForm(b: Barrier): Node[] {
+  const I = ids();
+  const sh = I.sheets.find((x) => x.id === b.sprite.sheet);
+  return [
+    el('h3', {}, 'Barrier'),
+    field('sprite', pick(I.sheets.map((x) => x.id), () => b.sprite.sheet, (v) => (b.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? b.sprite.animation })), pick(sh?.anims ?? [], () => b.sprite.animation, (v) => (b.sprite.animation = v!))),
+    field('at (x, y)', ...vec(b)),
+    field('depth', num(() => b.depth, (v) => put(b, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.45' }), el('span', { className: 'hint' }, 'nearer than the actors it hides')),
+    field('height', num(() => b.height, (v) => put(b, 'height', v), { step: 0.01, min: 0.01, optional: true, placeholder: '0.24' })),
+    field('blocks shots', (() => {
+      const c = el('input', { type: 'checkbox', checked: b.blocks !== false });
+      c.onchange = () => edit(() => put(b, 'blocks', c.checked ? undefined : false));
+      return c;
+    })()),
+    el('p', { className: 'hint' }, 'Drawn at its depth like a sprite. Shots that land on it do not reach actors behind it. Its bottom edge sits at y.'),
+    el('div', { className: 'row', style: 'margin-top:10px' }, btn('Duplicate', duplicateSelection, 'Ctrl+D'), btn('Delete', deleteSelection, 'Del'), btn('Done', () => select(null), 'Esc')),
+  ];
 }
 
 function eventForm(e: Ev): Node[] {
@@ -1330,6 +1415,7 @@ function renderInspector() {
     const mine = messages.filter((m) => m.file === levelFile && (m.path.startsWith(`/scenes/${sceneI}/events/${i}/`) || m.path === `/scenes/${sceneI}/events/${i}`));
     for (const m of mine) insp.append(el('p', { className: m.severity === 'error' ? 'warn' : 'hint', style: m.severity === 'error' ? 'color:#ff7a6b' : '' }, `${m.severity}: ${m.text}`));
   } else if (sel?.kind === 'cam') insp.append(...camForm(sel.key));
+  else if (sel?.kind === 'barrier') insp.append(...barrierForm(sel.b));
   else insp.append(...sceneForm());
 }
 
@@ -1372,6 +1458,7 @@ function renderProblems() {
         sel = { kind: 'event', ev: s.events[p.event]! };
         playhead = s.events[p.event]!.t;
       } else if (p.camera !== undefined && s.camera[p.camera]) sel = { kind: 'cam', key: s.camera[p.camera]! };
+      else if (p.barrier !== undefined && s.barriers?.[p.barrier]) sel = { kind: 'barrier', b: s.barriers[p.barrier]! };
       else sel = null;
       refresh();
     };

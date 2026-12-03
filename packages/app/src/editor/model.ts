@@ -2,7 +2,7 @@
  * The level as the editor holds it: the raw JSON of a level file, with no defaults filled in, so saving
  * writes back only what the author set. Pure helpers here are unit-tested in Node.
  */
-import { along } from '@dfl/engine';
+import { along, expandPath, pathAt, type Loop, type PathState } from '@dfl/engine';
 
 export interface PathPt {
   t: number;
@@ -10,6 +10,8 @@ export interface PathPt {
   y: number;
   depth?: number;
   easing?: string;
+  dwell?: number;
+  crouch?: boolean;
 }
 export interface CamKey {
   t: number;
@@ -37,10 +39,18 @@ export interface Ev {
   type: string;
   [k: string]: unknown;
 }
+export interface Barrier {
+  sprite: { sheet: string; animation: string };
+  at: [number, number];
+  depth?: number;
+  height?: number;
+  blocks?: boolean;
+}
 export interface SceneJ {
   id: string;
   name?: string;
   background: Layer[];
+  barriers?: Barrier[];
   camera: CamKey[];
   duration?: number;
   events: Ev[];
@@ -76,26 +86,29 @@ export function cameraAt(scene: SceneJ, t: number) {
 const at = (e: Ev) => (e.at as [number, number] | undefined) ?? [0.5, 0.5];
 const depthOf = (e: Ev) => (e.depth as number | undefined) ?? 0.5;
 
-function onPath(path: PathPt[], t: number, x: number, y: number, depth: number) {
-  return { x: along(path, t, (k) => k.x, x), y: along(path, t, (k) => k.y, y), depth: along(path, t, (k) => k.depth, depth) };
-}
-
 /**
- * Where a spawned actor is at scene time t, as the engine moves it: along its path from its spawn time,
- * then along the path of each later move event that names its tag, from where it was.
+ * Where a spawned actor is at scene time t, as the engine moves it: along its path from its spawn time
+ * (with stops and loops), then along the path of each later move event that names its tag, from where it was.
  */
-export function spawnPos(scene: SceneJ, e: Ev, t: number) {
+export function spawnPos(scene: SceneJ, e: Ev, t: number): PathState {
   const [x0, y0] = at(e);
-  let path = e.path as PathPt[] | undefined;
+  const route = (p: PathPt[] | undefined, loop: unknown, depth: number) => (p?.length ? expandPath(p, loop as Loop | undefined, depth) : undefined);
+  let r = route(e.path as PathPt[] | undefined, e.loop, depthOf(e));
   let born = e.t;
-  let p = { x: x0, y: y0, depth: depthOf(e) };
+  let p: PathState = { x: x0, y: y0, depth: depthOf(e), dwelling: false, crouch: false };
   const moves = e.tag ? scene.events.filter((m) => m.type === 'move' && m.target === e.tag && m.t >= e.t && m.t <= t) : [];
   for (const m of moves) {
-    if (path) p = onPath(path, m.t - born, p.x, p.y, p.depth);
-    path = m.path as PathPt[];
+    if (r) p = pathAt(r, m.t - born, p.x, p.y, p.depth);
+    r = route(m.path as PathPt[], m.loop, p.depth);
     born = m.t;
   }
-  return path ? onPath(path, Math.max(0, t - born), p.x, p.y, p.depth) : p;
+  return r ? pathAt(r, Math.max(0, t - born), p.x, p.y, p.depth) : p;
+}
+
+/** How long a path takes once through, stops included (a loop then repeats). */
+export function pathLength(path: PathPt[] | undefined): number {
+  if (!path?.length) return 0;
+  return path[path.length - 1]!.t + path.reduce((s, k) => s + (k.dwell ?? 0), 0);
 }
 
 /** The scene length the timeline shows: the duration if set, else a little past the last event or camera key. */
@@ -104,8 +117,7 @@ export function sceneSpan(scene: SceneJ): number {
   let end = 0;
   for (const e of scene.events) {
     let x = e.t;
-    const p = e.path as PathPt[] | undefined;
-    if (p?.length) x += p[p.length - 1]!.t;
+    x += pathLength(e.path as PathPt[] | undefined);
     if (e.type === 'message') x += (e.duration as number | undefined) ?? 2;
     end = Math.max(end, x);
   }
@@ -138,12 +150,13 @@ export function shiftEvent(e: Ev, dx: number, dy: number) {
 }
 
 /** Which event a validator JSON pointer points into: /scenes/2/events/5/... gives scene 2, event 5. */
-export function pointerTarget(path: string): { scene: number; event?: number; camera?: number } | null {
-  const m = /^\/scenes\/(\d+)(?:\/(events|camera)\/(\d+))?/.exec(path);
+export function pointerTarget(path: string): { scene: number; event?: number; camera?: number; barrier?: number } | null {
+  const m = /^\/scenes\/(\d+)(?:\/(events|camera|barriers)\/(\d+))?/.exec(path);
   if (!m) return null;
   const scene = Number(m[1]);
   if (m[2] === 'events') return { scene, event: Number(m[3]) };
   if (m[2] === 'camera') return { scene, camera: Number(m[3]) };
+  if (m[2] === 'barriers') return { scene, barrier: Number(m[3]) };
   return { scene };
 }
 

@@ -20,7 +20,8 @@
     "move_left": "walk-left",
     "move_right": "walk-right",
     "move_toward": "walk-toward",
-    "move_away": "walk-away"
+    "move_away": "walk-away",
+    "crouch": "crouch"
   },
   "health": 2,
   "points": 100,
@@ -46,6 +47,31 @@
         0.6,
         0.6,
         0.7
+      ]
+    }
+  ],
+  "crouch_zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.43,
+        0.45,
+        0.26,
+        0.17
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.45,
+        0.76,
+        0.42,
+        0.48
       ]
     }
   ],

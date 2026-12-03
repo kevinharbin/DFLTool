@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, moveAnimation, moveDirection, nextNode, RELOAD_SPOT, type Sprite } from '../src/index.ts';
+import { expandPath, Game, moveAnimation, moveDirection, nextNode, pathAt, RELOAD_SPOT, type Sprite } from '../src/index.ts';
 
 function loadSample(): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -25,11 +25,12 @@ const DT = 1 / 60;
 
 /** Screen point of a sprite's first zone (the weak point on both enemies). */
 function aim(s: Sprite, zone = 0): [number, number] {
-  const z = pack.actors.get(s.id)?.zones[zone];
+  const def = pack.actors.get(s.id);
+  const z = (s.crouched ? (def?.crouch_zones ?? def?.zones) : def?.zones)?.[zone];
   if (!z?.box) return [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
   return [s.box.left + z.box[0] * s.box.w, s.box.top + z.box[1] * s.box.h];
 }
-const shootable = (g: Game) => g.sprites().filter((s) => s.alpha === 1 && s.kind !== "choice" && (s.kind !== "enemy" || s.animation !== "spawn") && !s.animation.startsWith("die"));
+const shootable = (g: Game) => g.sprites().filter((s) => s.alpha === 1 && s.kind !== "choice" && s.kind !== "barrier" && !s.crouched && (s.kind !== "enemy" || s.animation !== "spawn") && !s.animation.startsWith("die"));
 
 /** Plays until the level ends: shoots one target every `every` frames, reloads when empty. */
 function play(g: Game, every = 6, maxSeconds = 120) {
@@ -113,8 +114,61 @@ describe('playing the Hangar level', () => {
     }
     expect(seen).toContain('fly-right');
     expect(seen).not.toContain('idle');
-    // Grunts spawned without a path stand still.
-    expect(g.sprites().filter((s) => s.id === 'grunt').every((s) => !s.animation.startsWith('walk'))).toBe(true);
+  });
+
+  it('walks a grunt to cover, crouches it there, and stands it up to shoot', () => {
+    const g = new Game(pack, 'level-1');
+    const byUid = new Map<number, Set<string>>();
+    let crouchedOnce = false;
+    for (let f = 0; f < 9 * 60; f++) {
+      g.update(DT);
+      for (const s of g.sprites()) {
+        if (s.id !== 'grunt') continue;
+        if (!byUid.has(s.uid)) byUid.set(s.uid, new Set());
+        byUid.get(s.uid)!.add(s.animation);
+        if (s.crouched) crouchedOnce = true;
+      }
+    }
+    const [still, walker] = [...byUid.values()];
+    // The first grunt has no path and stands still; the second walks in from the right and ducks behind the crates.
+    expect([...still!].some((a) => a.startsWith('walk'))).toBe(false);
+    expect(walker).toContain('walk-left');
+    expect(walker).toContain('crouch');
+    expect(walker).toContain('attack');
+    expect(crouchedOnce).toBe(true);
+  });
+
+  it('stops shots at a barrier in front of an actor', () => {
+    const g = new Game(pack, 'level-1');
+    for (let f = 0; f < 2.8 * 60; f++) g.update(DT);
+    const grunt = g.sprites().find((s) => s.id === 'grunt')!;
+    const wall = g.sprites().find((s) => s.kind === 'barrier' && s.box.left < grunt.box.left + grunt.box.w / 2 && s.box.left + s.box.w > grunt.box.left + grunt.box.w / 2)!;
+    expect(wall).toBeDefined();
+    // Its legs are behind the concrete barrier; its head is above it.
+    const x = grunt.box.left + grunt.box.w / 2;
+    expect(g.strike(x, wall.box.top + wall.box.h * 0.5)).toBe('cover');
+    expect(g.strike(...aim(grunt))).not.toBe('cover');
+  });
+
+  it('stops at a dwell, crouches there, and loops', () => {
+    const path = [{ t: 0, x: 0, y: 0 }, { t: 1, x: 1, y: 0, dwell: 2, crouch: true }, { t: 2, x: 1, y: 1 }];
+    const once = expandPath(path);
+    expect(pathAt(once, 0.5, 0, 0, 0.5).x).toBeCloseTo(0.5);
+    expect(pathAt(once, 2, 0, 0, 0.5)).toMatchObject({ x: 1, y: 0, dwelling: true, crouch: true });
+    // The last point comes the dwell later: at 4 s, not 2 s.
+    expect(pathAt(once, 3.5, 0, 0, 0.5).y).toBeCloseTo(0.5);
+    expect(pathAt(once, 9, 0, 0, 0.5)).toMatchObject({ x: 1, y: 1, dwelling: false });
+    // Cycle: back to the first point (an average leg, 1 s), then round again.
+    const cyc = expandPath(path, 'cycle');
+    expect(cyc.end).toBe(5);
+    expect(pathAt(cyc, 4.5, 0, 0, 0.5).x).toBeCloseTo(0.5);
+    expect(pathAt(cyc, 5.5, 0, 0, 0.5).x).toBeCloseTo(0.5);
+    expect(pathAt(cyc, 7, 0, 0, 0.5).dwelling).toBe(true);
+    // Bounce: back along the path from the end.
+    const bnc = expandPath(path, 'bounce');
+    expect(pathAt(bnc, 4.5, 0, 0, 0.5).y).toBeCloseTo(0.5);
+    expect(pathAt(bnc, 6, 0, 0, 0.5).dwelling).toBe(true);
+    expect(pathAt(bnc, 8, 0, 0, 0.5).x).toBeCloseTo(0);
   });
 
   it('reads a movement direction, falling back to the plain move animation', () => {
