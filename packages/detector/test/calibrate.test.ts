@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureCorners, findScreenQuad, insideQuad, type Quad } from '../src/index.ts';
+import { captureCorners, exposureRatio, findScreenQuad, insideQuad, type Quad } from '../src/index.ts';
 
 const W = 640, H = 360;
 
@@ -178,14 +178,20 @@ describe('findScreenQuad', () => {
 });
 
 describe('findScreenQuad on real Pixel frames', () => {
-  it('refuses a picture that was not plain dark and plain light, rather than returning wrong corners', async () => {
-    // The dark M0 page (light text and panels) and the mid-gray screen, from the first Pixel clip.
+  it('finds corner 1 under glare from a webcam whose exposure moved between dark and light', async () => {
+    // Real frames, from the end of the dark and light phases while flashing: the exposure rose in the
+    // dark and fell in the light, and a ceiling light's reflection lies over the picture's top left.
     const { readFileSync } = await import('node:fs');
     const { gunzipSync } = await import('node:zlib');
-    const raw = gunzipSync(readFileSync(new URL('./fixtures/pixel-page-and-gray.gray.gz', import.meta.url)));
+    const raw = gunzipSync(readFileSync(new URL('./fixtures/webcam-glare-autoexposure.gray.gz', import.meta.url)));
     const w = 320, h = 180; // stored small; the clip is 1280x720
     const dark = Float32Array.from(raw.subarray(0, w * h)), light = Float32Array.from(raw.subarray(w * h, 2 * w * h));
+    expect(exposureRatio(dark, light)).toBeLessThan(0.7);
     const r = findScreenQuad(dark, light, w, h);
-    expect(r.ok).toBe(false);
+    expect(r.ok).toBe(true);
+    // Corners found from frames taken before the exposure moved.
+    const truth: Quad = [[0.175, 0.186], [0.884, 0.048], [0.873, 0.977], [0.088, 0.861]];
+    const err = Math.max(...r.quad!.map((p, i) => Math.hypot((p[0] - truth[i]![0]) * w, (p[1] - truth[i]![1]) * h)));
+    expect(err).toBeLessThan(2);
   });
 });

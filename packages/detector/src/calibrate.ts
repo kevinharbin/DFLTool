@@ -126,12 +126,40 @@ function fitLine(us: number[], vs: number[]): { a: number; b: number; spread: nu
   return { a, b, spread: 1.4826 * d[d.length >> 1]!, n: keep.length };
 }
 
+/** Pixels this far from black or white are used to compare the two images' exposure. */
+const EXPOSURE_MIN = 12, EXPOSURE_MAX = 235;
+/** Share of the usable pixels, from the lowest light / dark ratio, taken to be the room. */
+const ROOM_SHARE = 0.15;
+/** Where the picture's region starts, from the room's mean change (0) to the picture's (1). */
+const REGION_LEVEL = 0.35;
+
+/**
+ * How much brighter the camera made the light image than the dark one, from what the screen does not
+ * light: an automatic exposure scales the room, the bezel and any glare on the screen alike, while
+ * the picture itself gets much brighter. Taken as a low percentile of light / dark over pixels that
+ * are neither black nor clipped (the room's ratio is the lowest), and never above 1.
+ */
+export function exposureRatio(dark: Float32Array, light: Float32Array): number {
+  const ratios: number[] = [];
+  for (let i = 0; i < dark.length; i += 3) {
+    const d = dark[i]!, l = light[i]!;
+    if (d >= EXPOSURE_MIN && d <= EXPOSURE_MAX && l >= EXPOSURE_MIN / 2 && l <= EXPOSURE_MAX) ratios.push(l / d);
+  }
+  if (ratios.length < 100) return 1;
+  ratios.sort((a, b) => a - b);
+  return Math.min(1, ratios[Math.floor(ratios.length * ROOM_SHARE)]!);
+}
+
 export function findScreenQuad(dark: Float32Array, light: Float32Array, w: number, h: number): CornerResult {
   const n = w * h;
   if (dark.length !== n || light.length !== n) throw new Error('Images must both be w x h');
+  const k = exposureRatio(dark, light);
   const diff = new Float32Array(n);
-  for (let i = 0; i < n; i++) diff[i] = light[i]! - dark[i]!;
-  const { t, low, high } = otsu(diff);
+  for (let i = 0; i < n; i++) diff[i] = light[i]! - k * dark[i]!;
+  const { low, high } = otsu(diff);
+  // Below Otsu's split, nearer the room: glare dims the picture's change near some edges, and the
+  // room's change is close to nothing once the exposure is matched.
+  const t = low + REGION_LEVEL * (high - low);
   if (high - low < MIN_CONTRAST) return { ok: false, reason: 'The screen barely changed between dark and light. Point the camera at the screen and try again.' };
 
   // Largest 4-connected region above the threshold.
