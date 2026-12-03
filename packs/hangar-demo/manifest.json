@@ -52,22 +52,24 @@
     },
     {
       "file": "assets/sheets/grunt.png",
-      "license": "custom",
-      "author": "Example",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
       "origin": "ai",
-      "attribution": "Generated for this pack"
+      "attribution": "Rendered from code in packages/art"
     },
     {
       "file": "assets/sheets/drone.png",
       "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
     },
     {
       "file": "assets/sheets/bolt.png",
       "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
     },
     {
       "file": "assets/sheets/health-pack.png",
