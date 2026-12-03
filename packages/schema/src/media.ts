@@ -48,3 +48,17 @@ export function looksLike(ext: string, b: Uint8Array): boolean {
       return true;
   }
 }
+
+/** What the bytes look like, whatever the file is called; null when unknown. */
+export function sniff(b: Uint8Array): { format: string; kind: 'image' | 'audio' | 'other' } | null {
+  for (const f of ['png', 'jpg', 'webp', 'ogg', 'wav', 'mp3'] as const) {
+    if (looksLike(f, b)) return { format: f, kind: f === 'png' || f === 'jpg' || f === 'webp' ? 'image' : 'audio' };
+  }
+  const ascii = String.fromCharCode(...b.subarray(0, 6));
+  if (ascii === 'GIF87a' || ascii === 'GIF89a') return { format: 'gif', kind: 'image' };
+  if (b.length >= 12 && String.fromCharCode(...b.subarray(4, 12)) === 'ftypavif') return { format: 'avif', kind: 'image' };
+  const head = new TextDecoder().decode(b.subarray(0, 200)).trimStart().toLowerCase();
+  if (head.startsWith('<!doctype html') || head.startsWith('<html')) return { format: 'an HTML page', kind: 'other' };
+  if (head.startsWith('{') || head.startsWith('[')) return { format: 'JSON', kind: 'other' };
+  return null;
+}

@@ -139,10 +139,20 @@ describe('other checks', () => {
     expect(codes(r.messages).sort()).toEqual(['file/ignored', 'file/unknown-json', 'json/parse']);
   });
 
-  it('checks media files are what their extension says', () => {
+  it('checks media files are what their extension says, and says what they look like', () => {
     const files = readDir(SAMPLE);
+    files.set('assets/images/spark.png', new TextEncoder().encode('<!DOCTYPE html><title>404</title>'));
+    let ms = validatePack(files).messages;
+    expect(errors(ms)).toEqual([expect.objectContaining({ code: 'media/format', text: expect.stringContaining('it looks like an HTML page') })]);
     files.set('assets/images/spark.png', new TextEncoder().encode('not a png'));
-    expect(codes(errors(validatePack(files).messages))).toEqual(['media/format']);
+    ms = validatePack(files).messages;
+    expect(errors(ms)[0]!.text).toMatch(/starts with bytes 6e 6f 74 20 61 20 70 6e \(9 bytes\)/);
+    // A real image in another format (say a re-encoded WebP) still shows in a browser: a warning, not an error.
+    const webp = Uint8Array.from([...new TextEncoder().encode('RIFF'), 0, 0, 0, 0, ...new TextEncoder().encode('WEBPVP8 '), ...new Array(20).fill(0)]);
+    files.set('assets/images/spark.png', webp);
+    const r = validatePack(files);
+    expect(r.ok).toBe(true);
+    expect(codes(r.messages)).toContain('media/format-mismatch');
   });
 
   it('checks strings: branches, conditions, dead ends and loops with no exit', () => {

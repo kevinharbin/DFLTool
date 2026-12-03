@@ -30,7 +30,7 @@ async function loadIndex() {
   index = (await r.json()).packs;
   const sel = $<HTMLSelectElement>('pack');
   sel.innerHTML = index.map((p) => `<option value="${p.id}">${p.id}</option>`).join('');
-  sel.onchange = () => loadPack(sel.value);
+  sel.onchange = () => loadPack(sel.value).catch((e) => ($('pname').textContent = `Could not load ${sel.value}: ${e}`));
   if (index[0]) await loadPack(index[0].id);
 }
 
@@ -39,7 +39,14 @@ async function loadPack(id: string) {
   $('pname').textContent = `Loading ${id}…`;
   $<HTMLButtonElement>('go').disabled = true;
   const files = new Map<string, Uint8Array>();
-  await Promise.all(entry.files.map(async (f) => files.set(f, new Uint8Array(await (await fetch(entry.path + f)).arrayBuffer()))));
+  // no-cache: check with the server rather than reuse a cached copy, which a browser or proxy may have re-encoded.
+  await Promise.all(
+    entry.files.map(async (f) => {
+      const r = await fetch(entry.path + f, { cache: 'no-cache' });
+      if (!r.ok) throw new Error(`${entry.path + f}: HTTP ${r.status}`);
+      files.set(f, new Uint8Array(await r.arrayBuffer()));
+    }),
+  );
   const r = validatePack(files);
   const msgs = $('msgs');
   msgs.hidden = !r.messages.length;
@@ -52,18 +59,31 @@ async function loadPack(id: string) {
   images.clear();
   audioBytes.clear();
   sounds.clear();
+  const broken: string[] = [];
   await Promise.all(
     [...files].map(async ([f, b]) => {
-      if (/\.(png|webp|jpg)$/.test(f)) images.set(f, await createImageBitmap(new Blob([b as BlobPart])));
+      if (/\.(png|webp|jpg)$/.test(f)) {
+        try {
+          images.set(f, await createImageBitmap(new Blob([b as BlobPart])));
+        } catch {
+          broken.push(f); // drawn as nothing rather than stopping the whole pack
+        }
+      }
       else if (/\.(ogg|mp3|wav)$/.test(f)) audioBytes.set(f, b.slice().buffer);
     }),
   );
+  if (broken.length) {
+    msgs.hidden = false;
+    msgs.textContent += `${msgs.textContent ? '\n' : ''}This browser could not decode: ${broken.join(', ')}`;
+  }
   const m = pack.manifest;
   $('pname').textContent = m.name;
   $('pdesc').textContent = `${m.description ?? ''} Version ${m.version} by ${m.author}.`;
   const img = $<HTMLImageElement>('pimg');
-  if (m.preview) {
-    img.src = entry.path + m.preview;
+  if (m.preview && files.has(m.preview)) {
+    // From the bytes already fetched and checked, not a second request.
+    if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(new Blob([files.get(m.preview)! as BlobPart]));
     img.hidden = false;
   } else img.hidden = true;
   $<HTMLButtonElement>('go').disabled = false;
