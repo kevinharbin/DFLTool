@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play test</title>
+<style>
+:root { --bg:#0b0d10; --panel:#161a20ee; --ink:#e9edf2; --muted:#9aa4b1; --accent:#e8b04a; --line:#2c333d; }
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; overflow:hidden; }
+canvas { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+.overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:16px; background:#000a; }
+.overlay[hidden] { display:none; }
+.card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px 22px; max-width:560px; width:100%; max-height:100%; overflow:auto; }
+h1 { margin:0 0 4px; font-size:22px; }
+h2 { margin:0 0 10px; font-size:20px; }
+p { margin:6px 0; }
+.muted { color:var(--muted); }
+img.preview { width:100%; border-radius:8px; margin:10px 0; aspect-ratio:16/9; object-fit:cover; background:#000; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+button, select { font:inherit; color:var(--ink); background:#232a33; border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+button.primary { background:var(--accent); color:#1a1407; border-color:var(--accent); font-weight:600; }
+button:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+table { width:100%; border-collapse:collapse; margin:8px 0; }
+td { padding:3px 0; border-bottom:1px solid var(--line); }
+td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.rank { font-size:44px; font-weight:800; color:var(--accent); float:right; line-height:1; }
+pre { white-space:pre-wrap; font-size:12px; background:#0006; padding:10px; border-radius:6px; }
+a { color:var(--accent); }
+ul { margin:6px 0; padding-left:20px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <h1 id="pname">Loading pack…</h1>
+    <p class="muted" id="pdesc"></p>
+    <img class="preview" id="pimg" alt="" hidden>
+    <div class="row">
+      <label>Pack <select id="pack"></select></label>
+      <label>Difficulty <select id="diff"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="zones"> Show hit zones</label>
+      <label><input type="checkbox" id="fs" checked> Full screen</label>
+    </div>
+    <ul class="muted">
+      <li>Click or tap to shoot. Each click counts as a laser strike.</li>
+      <li>Shoot <b>RELOAD</b> in the bottom right corner to reload, or press R.</li>
+      <li>Red rings close in before an enemy attacks. Shoot the bolts the drones fire.</li>
+      <li>P or Escape pauses. H shows hit zones.</li>
+    </ul>
+    <div class="row"><button class="primary" id="go" disabled>Start</button><a href="./index.html">Detection test page</a></div>
+    <pre id="msgs" hidden></pre>
+  </div>
+</div>
+
+<div class="overlay" id="paused" hidden>
+  <div class="card"><h2>Paused</h2><div class="row"><button class="primary" id="resume">Resume</button><button id="quit">Quit to menu</button></div></div>
+</div>
+
+<div class="overlay" id="down" hidden>
+  <div class="card"><h2>You're down</h2><p class="muted">You go back to the last checkpoint with the score you had there. Each restart cuts the end-of-level bonuses by 25%.</p>
+  <div class="row"><button class="primary" id="cont">Continue from checkpoint</button><button id="quit2">Quit to menu</button></div></div>
+</div>
+
+<div class="overlay" id="done" hidden>
+  <div class="card"><div class="rank" id="rank"></div><h2 id="dtitle">Level complete</h2>
+  <table id="sum"></table>
+  <p class="muted" id="par"></p>
+  <div class="row"><button class="primary" id="next">Play again</button><button id="quit3">Back to menu</button></div></div>
+</div>
+
+<script type="module" src="./src/play/main.ts"></script>
+</body>
+</html>

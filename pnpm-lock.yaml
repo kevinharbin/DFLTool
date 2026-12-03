@@ -41,8 +41,20 @@ importers:
       '@dfl/detector':
         specifier: workspace:*
         version: link:../detector
+      '@dfl/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@dfl/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/detector: {}
+
+  packages/engine:
+    dependencies:
+      '@dfl/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/schema:
     dependencies:

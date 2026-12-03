@@ -1,0 +1,531 @@
+/**
+ * Play test page: loads a hosted pack, validates it, and plays its campaign with the engine, drawn in
+ * Canvas 2D. Mouse clicks and taps stand in for laser strikes until camera input joins the game.
+ */
+import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
+import { ASPECT, Game, layerTransform, nextNode, parallax, RELOAD_SPOT, type Difficulty, type Outgoing, type Sprite } from '@dfl/engine';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const cv = $<HTMLCanvasElement>('cv');
+const ctx = cv.getContext('2d')!;
+
+interface IndexEntry { id: string; path: string; files: string[] }
+let index: IndexEntry[] = [];
+let pack: Pack | null = null;
+const images = new Map<string, ImageBitmap>();
+const audioBytes = new Map<string, ArrayBuffer>();
+const sounds = new Map<string, AudioBuffer>();
+let audio: AudioContext | null = null;
+
+let game: Game | null = null;
+let campaign: Campaign | null = null;
+let nodeId = '';
+let paused = false;
+let showZones = false;
+
+// ---------- Loading ----------
+
+async function loadIndex() {
+  const r = await fetch('./packs/index.json');
+  index = (await r.json()).packs;
+  const sel = $<HTMLSelectElement>('pack');
+  sel.innerHTML = index.map((p) => `<option value="${p.id}">${p.id}</option>`).join('');
+  sel.onchange = () => loadPack(sel.value);
+  if (index[0]) await loadPack(index[0].id);
+}
+
+async function loadPack(id: string) {
+  const entry = index.find((p) => p.id === id)!;
+  $('pname').textContent = `Loading ${id}…`;
+  $<HTMLButtonElement>('go').disabled = true;
+  const files = new Map<string, Uint8Array>();
+  await Promise.all(entry.files.map(async (f) => files.set(f, new Uint8Array(await (await fetch(entry.path + f)).arrayBuffer()))));
+  const r = validatePack(files);
+  const msgs = $('msgs');
+  msgs.hidden = !r.messages.length;
+  msgs.textContent = r.messages.length ? `Pack check: ${r.ok ? 'loads' : 'does not load'}\n${formatMessages(r.messages)}` : '';
+  if (!r.pack) {
+    $('pname').textContent = `${id} has errors`;
+    return;
+  }
+  pack = r.pack;
+  images.clear();
+  audioBytes.clear();
+  sounds.clear();
+  await Promise.all(
+    [...files].map(async ([f, b]) => {
+      if (/\.(png|webp|jpg)$/.test(f)) images.set(f, await createImageBitmap(new Blob([b as BlobPart])));
+      else if (/\.(ogg|mp3|wav)$/.test(f)) audioBytes.set(f, b.slice().buffer);
+    }),
+  );
+  const m = pack.manifest;
+  $('pname').textContent = m.name;
+  $('pdesc').textContent = `${m.description ?? ''} Version ${m.version} by ${m.author}.`;
+  const img = $<HTMLImageElement>('pimg');
+  if (m.preview) {
+    img.src = entry.path + m.preview;
+    img.hidden = false;
+  } else img.hidden = true;
+  $<HTMLButtonElement>('go').disabled = false;
+}
+
+async function startAudio() {
+  if (audio) return;
+  audio = new AudioContext();
+  await Promise.all(
+    [...audioBytes].map(async ([f, b]) => {
+      try {
+        sounds.set(f, await audio!.decodeAudioData(b.slice(0)));
+      } catch {
+        /* a browser without this codec plays the game silently */
+      }
+    }),
+  );
+}
+
+// ---------- Flow ----------
+
+function startCampaign() {
+  if (!pack) return;
+  campaign = pack.strings.get(pack.manifest.strings[0]!)!;
+  nodeId = campaign.start;
+  startLevel();
+}
+
+function startLevel() {
+  const node = campaign!.nodes.find((n) => n.id === nodeId)!;
+  game = new Game(pack!, node.level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty });
+  particles = [];
+  floaters = [];
+  markers = [];
+  hurtFlash = 0;
+  for (const id of ['start', 'down', 'done', 'paused']) $(id).hidden = true;
+  paused = false;
+}
+
+function toMenu() {
+  game = null;
+  for (const id of ['down', 'done', 'paused']) $(id).hidden = true;
+  $('start').hidden = false;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+
+$('go').onclick = async () => {
+  showZones = $<HTMLInputElement>('zones').checked;
+  if ($<HTMLInputElement>('fs').checked) await document.documentElement.requestFullscreen?.().catch(() => {});
+  await startAudio();
+  startCampaign();
+};
+$('resume').onclick = () => setPaused(false);
+$('cont').onclick = () => {
+  game?.restart();
+  $('down').hidden = true;
+};
+for (const id of ['quit', 'quit2', 'quit3']) $(id).onclick = toMenu;
+$('next').onclick = () => {
+  const g = game!;
+  const n = nextNode(campaign!, nodeId, { score: g.summary!.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
+  if (n) nodeId = n.id;
+  else nodeId = campaign!.start;
+  startLevel();
+};
+
+function setPaused(p: boolean) {
+  if (!game || game.phase !== 'playing') return;
+  paused = p;
+  $('paused').hidden = !p;
+}
+
+addEventListener('keydown', (e) => {
+  if (!game) return;
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
+  else if (e.key === 'h' || e.key === 'H') showZones = !showZones;
+  else if ((e.key === 'r' || e.key === 'R') && !paused) shoot(RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2);
+});
+
+// ---------- Input: a click or tap is a strike ----------
+
+/** The 16:9 picture inside the canvas, in CSS pixels. */
+function picture() {
+  const W = innerWidth, H = innerHeight;
+  const w = Math.min(W, H * ASPECT), h = w / ASPECT;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+
+cv.addEventListener('pointerdown', (e) => {
+  if (!game || paused || game.phase !== 'playing') return;
+  e.preventDefault();
+  const p = picture();
+  const x = (e.clientX - p.x) / p.w, y = (e.clientY - p.y) / p.h;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  shoot(x, y);
+});
+
+function shoot(x: number, y: number) {
+  game?.strike(x, y);
+}
+
+// ---------- Sound ----------
+
+function play(file: string, volume = 1) {
+  const b = sounds.get(file);
+  if (!audio || !b) return;
+  const src = audio.createBufferSource();
+  const g = audio.createGain();
+  g.gain.value = volume;
+  src.buffer = b;
+  src.connect(g).connect(audio.destination);
+  src.start();
+}
+
+function tone(name: string) {
+  if (!audio) return;
+  const t = audio.currentTime;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.connect(g).connect(audio.destination);
+  const set = (type: OscillatorType, f0: number, f1: number, dur: number, vol: number) => {
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.start(t);
+    o.stop(t + dur);
+  };
+  if (name === 'shot') set('square', 300, 80, 0.08, 0.12);
+  else if (name === 'empty') set('square', 1400, 1300, 0.03, 0.15);
+  else if (name === 'reload') set('triangle', 500, 250, 0.12, 0.2);
+  else if (name === 'reloaded') set('triangle', 400, 900, 0.1, 0.2);
+  else if (name === 'hurt') set('sawtooth', 160, 60, 0.3, 0.25);
+  else if (name === 'collect') set('sine', 700, 1400, 0.15, 0.2);
+}
+
+// ---------- Effects ----------
+
+interface Particle { x: number; y: number; vx: number; vy: number; born: number; life: number; img: ImageBitmap | undefined; s0: number; s1: number; fade: boolean; additive: boolean; gravity: number }
+let particles: Particle[] = [];
+let floaters: { x: number; y: number; text: string; born: number; good: boolean }[] = [];
+let markers: { x: number; y: number; born: number; hit: boolean }[] = [];
+let hurtFlash = 0;
+let clock = 0;
+
+function handle(o: Outgoing) {
+  switch (o.type) {
+    case 'sound': {
+      const s = pack!.audio?.sfx[o.sfx];
+      if (s) {
+        const vars = s.variations?.length ? [s.file, ...s.variations] : [s.file];
+        play(vars[Math.floor(Math.random() * vars.length)]!, (o.volume ?? 1) * s.volume);
+      }
+      break;
+    }
+    case 'tone':
+      tone(o.name);
+      break;
+    case 'effect': {
+      const p = pack!.particles?.presets[o.particle];
+      if (!p) break;
+      const img = p.image ? images.get(p.image) : undefined;
+      for (let i = 0; i < p.count; i++) {
+        const a = ((p.angle[0] + Math.random() * (p.angle[1] - p.angle[0])) * Math.PI) / 180;
+        const sp = p.speed[0] + Math.random() * (p.speed[1] - p.speed[0]);
+        particles.push({ x: o.x, y: o.y, vx: (Math.cos(a) * sp) / ASPECT, vy: -Math.sin(a) * sp, born: clock, life: p.lifetime, img, s0: p.scale[0], s1: p.scale[1], fade: p.fade, additive: p.additive, gravity: p.gravity });
+      }
+      break;
+    }
+    case 'points':
+      floaters.push({ x: o.x, y: o.y, text: `${o.points > 0 ? '+' : ''}${o.points}${o.label ? ' ' + o.label : ''}`, born: clock, good: o.points >= 0 });
+      break;
+    case 'marker':
+      if (o.result !== 'reload' && o.result !== 'ignored') markers.push({ x: o.x, y: o.y, born: clock, hit: o.result !== 'miss' && o.result !== 'empty' });
+      break;
+    case 'damage':
+      hurtFlash = 1;
+      break;
+  }
+}
+
+// ---------- Drawing ----------
+
+function frameRect(sheet: Sheet, n: number) {
+  if (sheet.grid) {
+    const g = sheet.grid;
+    return { x: (n % g.cols) * g.frame_w, y: Math.floor(n / g.cols) * g.frame_h, w: g.frame_w, h: g.frame_h };
+  }
+  return sheet.frames![n]!;
+}
+
+function frameOf(sheet: Sheet, animation: string, time: number) {
+  const a = sheet.animations[animation] ?? Object.values(sheet.animations)[0]!;
+  let i = Math.floor(Math.max(0, time) * a.fps);
+  i = a.loop ? i % a.frames.length : Math.min(i, a.frames.length - 1);
+  return frameRect(sheet, a.frames[i]!);
+}
+
+function draw() {
+  const dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(innerWidth * dpr) || cv.height !== Math.round(innerHeight * dpr)) {
+    cv.width = Math.round(innerWidth * dpr);
+    cv.height = Math.round(innerHeight * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+  const g = game;
+  if (!g || !pack) return;
+  const P = picture();
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(P.x, P.y, P.w, P.h);
+  ctx.clip();
+
+  // Background layers and sprites together, far to near, so a near layer (cover) hides sprites behind it.
+  const view = g.view();
+  type Item = { depth: number; draw: () => void };
+  const items: Item[] = g.scene.background.map((l) => ({
+    depth: l.depth,
+    draw: () => {
+      const img = images.get(l.image);
+      if (!img) return;
+      const t = layerTransform(view, l.scroll ?? parallax(l.depth));
+      ctx.drawImage(img, X(0.5 - 0.5 * t.s + t.dx), Y(0.5 - 0.5 * t.s + t.dy), P.w * t.s, P.h * t.s);
+    },
+  }));
+  // A layer is drawn before (behind) a sprite at the same depth; projectiles flying out are always in front.
+  for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h) });
+  items.sort((a, b) => b.depth - a.depth);
+  for (const it of items) it.draw();
+
+  // Particles.
+  particles = particles.filter((p) => clock - p.born < p.life);
+  for (const p of particles) {
+    const age = clock - p.born, f = age / p.life;
+    const x = p.x + p.vx * age, y = p.y + p.vy * age + 0.5 * p.gravity * age * age;
+    const size = 0.04 * (p.s0 + (p.s1 - p.s0) * f) * P.h;
+    ctx.globalAlpha = p.fade ? 1 - f : 1;
+    ctx.globalCompositeOperation = p.additive ? 'lighter' : 'source-over';
+    if (p.img) ctx.drawImage(p.img, X(x) - size / 2, Y(y) - size / 2, size, size);
+    else {
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(X(x) - size / 4, Y(y) - size / 4, size / 2, size / 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Strike markers and points.
+  markers = markers.filter((m) => clock - m.born < 0.6);
+  for (const m of markers) {
+    const f = (clock - m.born) / 0.6;
+    ctx.globalAlpha = 1 - f;
+    ctx.strokeStyle = m.hit ? '#fff' : '#ff5a5a';
+    ctx.lineWidth = 2;
+    const r = P.h * (0.012 + 0.02 * f);
+    ctx.beginPath();
+    if (m.hit) ctx.arc(X(m.x), Y(m.y), r, 0, 7);
+    else {
+      ctx.moveTo(X(m.x) - r, Y(m.y) - r);
+      ctx.lineTo(X(m.x) + r, Y(m.y) + r);
+      ctx.moveTo(X(m.x) + r, Y(m.y) - r);
+      ctx.lineTo(X(m.x) - r, Y(m.y) + r);
+    }
+    ctx.stroke();
+  }
+  floaters = floaters.filter((f) => clock - f.born < 1);
+  ctx.textAlign = 'center';
+  ctx.font = `700 ${Math.round(P.h * 0.032)}px system-ui, sans-serif`;
+  for (const f of floaters) {
+    const a = clock - f.born;
+    ctx.globalAlpha = 1 - a;
+    ctx.fillStyle = f.good ? '#ffe38a' : '#ff6b6b';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3;
+    ctx.strokeText(f.text, X(f.x), Y(f.y - 0.04 - a * 0.06));
+    ctx.fillText(f.text, X(f.x), Y(f.y - 0.04 - a * 0.06));
+  }
+  ctx.globalAlpha = 1;
+
+  if (hurtFlash > 0) {
+    const grd = ctx.createRadialGradient(X(0.5), Y(0.5), P.h * 0.3, X(0.5), Y(0.5), P.w * 0.7);
+    grd.addColorStop(0, 'rgba(255,0,0,0)');
+    grd.addColorStop(1, `rgba(255,0,0,${0.55 * hurtFlash})`);
+    ctx.fillStyle = grd;
+    ctx.fillRect(P.x, P.y, P.w, P.h);
+  }
+  drawHud(g, X, Y, P);
+  ctx.restore();
+}
+
+function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number) {
+  const sheet = pack!.sheets.get(s.sheet)!;
+  const img = images.get(sheet.image);
+  const fr = frameOf(sheet, s.animation, s.time);
+  const bx = X(s.box.left), by = Y(s.box.top), bw = s.box.w * W, bh = s.box.h * H;
+  ctx.globalAlpha = s.alpha;
+  if (s.flash) ctx.filter = 'brightness(2.5)';
+  if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+
+  if (s.threat !== null) {
+    // A ring closing in on the actor as its attack comes; red and blinking at the end.
+    const cx = bx + bw / 2, cy = by + bh * 0.35;
+    const r = Math.max(bw, bh * 0.5) * (0.4 + 0.45 * (1 - s.threat));
+    const late = s.threat > 0.7;
+    if (!late || Math.floor(clock * 10) % 2 === 0) {
+      ctx.strokeStyle = late ? '#ff3030' : `rgba(255,${Math.round(220 - 180 * s.threat)},60,0.9)`;
+      ctx.lineWidth = Math.max(2, H * 0.005);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, 7);
+      ctx.stroke();
+    }
+  }
+  if (s.kind === 'projectile') {
+    ctx.strokeStyle = '#ff9a3c';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(bx + bw / 2, by + bh / 2, Math.max(bw, bh) * 0.75, 0, 7);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (showZones) {
+    ctx.strokeStyle = '#30ff9a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, bw, bh);
+    for (const z of pack!.actors.get(s.id)?.zones ?? []) {
+      ctx.beginPath();
+      if (z.shape === 'polygon') z.points!.forEach(([u, v], i) => (i ? ctx.lineTo(bx + u * bw, by + v * bh) : ctx.moveTo(bx + u * bw, by + v * bh)));
+      else if (z.shape === 'rect') ctx.rect(bx + (z.box![0] - z.box![2] / 2) * bw, by + (z.box![1] - z.box![3] / 2) * bh, z.box![2] * bw, z.box![3] * bh);
+      else ctx.ellipse(bx + z.box![0] * bw, by + z.box![1] * bh, (z.box![2] / 2) * bw, (z.box![3] / 2) * bh, 0, 0, 7);
+      ctx.closePath();
+      ctx.strokeStyle = z.weak ? '#ffd23f' : '#30ff9a';
+      ctx.stroke();
+    }
+  }
+}
+
+function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
+  const h = g.hud();
+  const u = P.h / 100; // 1% of picture height
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  // Health and armor, top left.
+  const hw = 26 * u;
+  ctx.fillStyle = '#000a';
+  ctx.fillRect(X(0.015), Y(0.025), hw + 0.8 * u, 3.6 * u);
+  ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#3fd16b' : '#ff4d4d';
+  ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 0.4 * u, (hw * h.health) / h.healthMax, 2.8 * u);
+  if (h.armor > 0) {
+    ctx.fillStyle = '#5ab0ff';
+    ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 4 * u, (hw * h.armor) / g.rules.player.armor_max, 1.2 * u);
+  }
+  ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#fff';
+  ctx.fillText(`${Math.round(h.health)}`, X(0.015) + hw + 2 * u, Y(0.025) + 0.5 * u);
+
+  // Score and combo, top right.
+  ctx.textAlign = 'right';
+  ctx.font = `800 ${5 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#000';
+  ctx.fillText(h.score.toLocaleString(), X(0.985) + 2, Y(0.02) + 2);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(h.score.toLocaleString(), X(0.985), Y(0.02));
+  if (h.combo > 0) {
+    ctx.font = `700 ${2.6 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = h.comboMult > 1 ? '#ffd23f' : '#cfd6df';
+    ctx.fillText(`combo ${h.combo}${h.comboMult > 1 ? `  x${h.comboMult}` : ''}`, X(0.985), Y(0.02) + 6 * u);
+  }
+
+  // Rounds, bottom left.
+  const rw = 1.4 * u, rh = 4.2 * u, gap = 0.6 * u;
+  for (let i = 0; i < h.magazine; i++) {
+    ctx.fillStyle = i < h.ammo ? '#e8b04a' : '#ffffff22';
+    ctx.fillRect(X(0.015) + i * (rw + gap), Y(0.95) - rh, rw, rh);
+  }
+
+  // Reload spot, bottom right (spec 6.4).
+  const R = RELOAD_SPOT;
+  const pulse = h.low || h.ammo === 0 ? 0.5 + 0.5 * Math.sin(clock * 10) : 0;
+  ctx.fillStyle = `rgba(20,24,30,${0.55 + 0.25 * pulse})`;
+  ctx.fillRect(X(R.left), Y(R.top), R.w * P.w, R.h * P.h);
+  if (h.reloading) {
+    ctx.fillStyle = '#e8b04a55';
+    ctx.fillRect(X(R.left), Y(R.top), R.w * P.w * h.reloadProgress, R.h * P.h);
+  }
+  ctx.strokeStyle = h.ammo === 0 ? `rgba(255,80,80,${0.6 + 0.4 * pulse})` : h.low ? '#e8b04a' : '#ffffff66';
+  ctx.lineWidth = Math.max(2, 0.5 * u);
+  ctx.strokeRect(X(R.left), Y(R.top), R.w * P.w, R.h * P.h);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${3.6 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#fff';
+  ctx.fillText(h.reloading ? 'RELOADING' : 'RELOAD', X(R.left + R.w / 2), Y(R.top + R.h / 2));
+
+  if (h.empty || (h.ammo === 0 && !h.reloading)) {
+    ctx.font = `900 ${7 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = h.empty ? '#ff4d4d' : '#ff4d4d99';
+    ctx.fillText('EMPTY', X(0.5), Y(0.82));
+  }
+
+  // Messages.
+  for (const m of g.messages) {
+    const y = m.position === 'top' ? 0.14 : m.position === 'bottom' ? 0.75 : 0.45;
+    ctx.font = `800 ${5.5 * u}px system-ui, sans-serif`;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#000';
+    ctx.strokeText(m.text, X(0.5), Y(y));
+    ctx.fillStyle = '#fff';
+    ctx.fillText(m.text, X(0.5), Y(y));
+  }
+  ctx.textBaseline = 'alphabetic';
+}
+
+// ---------- Loop ----------
+
+let last = performance.now();
+function frame(now: number) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  clock += dt;
+  hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
+  const g = game;
+  if (g && !paused) {
+    g.update(dt);
+    for (const o of g.drain()) handle(o);
+    if (g.phase === 'down' && $('down').hidden) $('down').hidden = false;
+    if (g.phase === 'complete' && $('done').hidden) showSummary(g);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+function showSummary(g: Game) {
+  const s = g.summary!;
+  const more = nextNode(campaign!, nodeId, { score: s.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
+  $('dtitle').textContent = `${g.level.name} complete`;
+  $('rank').textContent = s.rank;
+  const rows: [string, string][] = [
+    ['Kills', `${s.kills}`],
+    ['Shots and hits', `${s.shots} / ${s.hits}`],
+    ['Average time to kill', s.reaction !== null ? `${s.reaction.toFixed(2)} s` : '-'],
+    ['Score', s.score.toLocaleString()],
+    ...s.bonuses.map((b) => [b.name, `+${b.points.toLocaleString()}`] as [string, string]),
+    ['Total', s.total.toLocaleString()],
+  ];
+  $('sum').innerHTML = rows.map(([a, b], i) => `<tr${i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('');
+  $('par').textContent = `Par ${s.par.toLocaleString()}${s.parEstimated ? ' (estimated; the level sets none)' : ''}.${s.restarts ? ` ${s.restarts} restart${s.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
+  $('next').textContent = more ? 'Next level' : 'Play again';
+  $('done').hidden = false;
+}
+
+// For automated checks.
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot };
+
+requestAnimationFrame(frame);
+loadIndex().catch((e) => {
+  $('pname').textContent = 'Could not load packs';
+  $('pdesc').textContent = String(e);
+});

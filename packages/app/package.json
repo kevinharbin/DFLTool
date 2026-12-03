@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@dfl/detector": "workspace:*"
+    "@dfl/detector": "workspace:*",
+    "@dfl/engine": "workspace:*",
+    "@dfl/schema": "workspace:*"
   }
 }
