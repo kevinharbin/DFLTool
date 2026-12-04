@@ -17,7 +17,7 @@
     "grenades": 1
   },
   "world": {
-    "kit": "hangar",
+    "kit": "base",
     "seed": 7,
     "clutter": false,
     "speed": 12,
@@ -44,14 +44,16 @@
         "at": [
           -3.5,
           7
-        ]
+        ],
+        "scale": 0.8
       },
       {
         "type": "pillar",
         "at": [
           4,
           9
-        ]
+        ],
+        "scale": 0.8
       },
       {
         "type": "console",
@@ -143,28 +145,16 @@
         "at": [
           -9.4,
           49
-        ]
+        ],
+        "scale": 0.8
       },
       {
         "type": "pillar",
         "at": [
           -0.6,
           49
-        ]
-      },
-      {
-        "type": "lamp",
-        "at": [
-          -9.4,
-          60
-        ]
-      },
-      {
-        "type": "lamp",
-        "at": [
-          -0.6,
-          60
-        ]
+        ],
+        "scale": 0.8
       }
     ],
     "walls": [
@@ -318,6 +308,121 @@
           ]
         ],
         "closed": true
+      }
+    ],
+    "textures": {
+      "wall": "assets/images/tex-wall.png",
+      "floor": "assets/images/tex-floor.png",
+      "carpet": "assets/images/tex-carpet.png",
+      "sludge": "assets/images/tex-sludge.png",
+      "catwalk": "assets/images/tex-catwalk.png",
+      "ceiling": "assets/images/tex-ceiling.png"
+    },
+    "floors": [
+      {
+        "type": "carpet",
+        "pts": [
+          [
+            -7,
+            -2
+          ],
+          [
+            7,
+            -2
+          ],
+          [
+            7,
+            15
+          ],
+          [
+            -7,
+            15
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -18,
+            6.2
+          ],
+          [
+            -26,
+            6.2
+          ],
+          [
+            -26,
+            8.4
+          ],
+          [
+            -18,
+            8.4
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -39.6,
+            18
+          ],
+          [
+            -36,
+            18
+          ],
+          [
+            -36,
+            25
+          ],
+          [
+            -39.6,
+            25
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -32,
+            18
+          ],
+          [
+            -28.4,
+            18
+          ],
+          [
+            -28.4,
+            25
+          ],
+          [
+            -32,
+            25
+          ]
+        ]
+      },
+      {
+        "type": "catwalk",
+        "pts": [
+          [
+            -36,
+            17
+          ],
+          [
+            -32,
+            17
+          ],
+          [
+            -32,
+            26
+          ],
+          [
+            -36,
+            26
+          ]
+        ]
       }
     ]
   },

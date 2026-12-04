@@ -9,7 +9,11 @@ import { z } from 'zod';
 export const SCHEMA_VERSION = 1;
 export const MODES = ['one', 'color', 'split'] as const;
 /** Low-poly set kits a 3D world level can be built from. */
-export const WORLD_KITS = ['canyon', 'hangar', 'street'] as const;
+export const WORLD_KITS = ['canyon', 'hangar', 'street', 'base'] as const;
+/** What a floor area of the base kit is: plated tech floor, carpet, a sunken pit of glowing sludge, or a grated catwalk with rails. */
+export const FLOOR_TYPES = ['tech', 'carpet', 'sludge', 'catwalk'] as const;
+/** Surfaces of the base kit a pack image can cover: drawn at 32 pixels a meter, repeating. */
+export const WORLD_TEXTURES = ['wall', 'floor', 'carpet', 'sludge', 'catwalk', 'ceiling'] as const;
 /** What a status bar panel can show. */
 export const BAR_PANELS = ['ammo', 'grenade', 'health', 'armor', 'arms', 'face', 'score', 'timer'] as const;
 /** Props a world can have placed in it. */
@@ -488,6 +492,19 @@ function build(strict: boolean) {
         )
         .optional()
         .describe("Hand-placed walls, instead of the ones the kit builds along the ways: canyon rock, the hangar's hall walls, or the street's rows of buildings, on the right of each line"),
+      floors: z
+        .array(
+          obj({
+            type: z.enum(FLOOR_TYPES).describe('tech: plated floor; carpet; sludge: a sunken pit of glowing sludge; catwalk: a grated walkway with rails, drawn over sludge as a bridge'),
+            pts: z.array(z.tuple([z.number(), z.number()])).min(3).describe('Corners of the area, [x, z] m, in order'),
+          }),
+        )
+        .optional()
+        .describe('Floor areas of the base kit, drawn over its tech floor in order: carpet, sludge pits and catwalks'),
+      textures: z
+        .partialRecord(z.enum(WORLD_TEXTURES), file)
+        .optional()
+        .describe("Pack images for the base kit's surfaces instead of its own painted ones, at 32 pixels a meter: wall (its height is 4 m, 128 pixels), floor, carpet, sludge, catwalk and ceiling"),
     })
       .optional()
       .describe('Makes this a 3D world level: each scene is a station in it, and the camera travels between them'),

@@ -9,6 +9,8 @@
  * The level's own walls (world.walls) are lines with ticks on their solid side: drag a point or a whole
  * wall, double-click a wall to add a point and a point to remove it. Red dots mark a way crossing one.
  * An actor that explodes (a barrel) shows where its blast reaches, dashed in orange.
+ * The base kit's floor areas (world.floors) are filled by type: click one to select it, then drag it or its
+ * corners; double-click its edge to add a corner and a corner to remove it.
  */
 import type { WallLine, WorldPlan } from '../world/build.ts';
 import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
@@ -23,7 +25,8 @@ export type StationJ = {
   arrive_from?: Record<string, { via?: [number, number][]; speed?: number }>;
 };
 export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number };
-export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[] } & Record<string, unknown>;
+export type FloorJ = { type: string; pts: [number, number][] };
+export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[]; floors?: FloorJ[] } & Record<string, unknown>;
 type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown; events?: unknown[]; timer?: unknown }[] };
 
 /** A marker for something placed in the current scene (an actor's spawn point), seen from above. */
@@ -70,6 +73,8 @@ const ACCENT = '#e8b04a';
 const BLAST = '#ffb347';
 /** The level's own walls on the map. */
 const WALL = '#d6c7a1';
+/** The base kit's floor areas on the map, by type. */
+const FLOOR_COLORS: Record<string, string> = { tech: '#7d8794', carpet: '#5a6bc0', sludge: '#3fb8ad', catwalk: '#c9a940' };
 
 type Pt = [number, number];
 type Drag =
@@ -80,7 +85,9 @@ type Drag =
   | { kind: 'prop'; i: number; from: Pt; o: Pt; before: string }
   | { kind: 'turn'; i: number; before: string }
   | { kind: 'wallPt'; w: number; j: number; from: Pt; o: Pt; before: string }
-  | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string };
+  | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string }
+  | { kind: 'floorPt'; f: number; j: number; from: Pt; o: Pt; before: string }
+  | { kind: 'floor'; f: number; from: Pt; o: Pt[]; before: string };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -142,6 +149,12 @@ export class MapView {
   selectedWall: number | null = null;
   /** Drawing a wall: each click adds its next point, until stopped. The wall's index, or null. */
   drawingWall: number | null = null;
+  /** Index of the selected floor area in the world's floors, or null. */
+  selectedFloor: number | null = null;
+  /** Drawing a floor area: each click adds its next corner, until stopped. Its index, or null. */
+  drawingFloor: number | null = null;
+  /** The type a new floor area gets. */
+  floorType = 'tech';
   private cx = 0;
   private cz = 0;
   /** Pixels per meter. */
@@ -277,6 +290,53 @@ export class MapView {
     return best;
   }
 
+  // ---------- Floors ----------
+
+  /** Starts drawing a new floor area of floorType: clicks add its corners. */
+  drawFloor() {
+    if (!this.world()) return;
+    this.drawingFloor = this.world()!.floors?.length ?? 0;
+    this.selectedFloor = this.selectedWall = this.selectedProp = null;
+    this.drawingWall = null;
+    this.placing = null;
+    this.placingVia = null;
+    this.host.refresh();
+  }
+  /** Stops drawing a floor area; one with fewer than three corners is dropped. */
+  stopFloor() {
+    const w = this.world(), i = this.drawingFloor;
+    this.drawingFloor = null;
+    const f = i !== null ? w?.floors?.[i] : undefined;
+    if (f && f.pts.length < 3) {
+      const before = this.host.snapshot();
+      w!.floors!.splice(i!, 1);
+      if (!w!.floors!.length) delete w!.floors;
+      this.host.commit(before);
+    } else if (f) this.selectedFloor = i;
+    this.host.refresh();
+  }
+  /** Sets the type for new floor areas, and of the selected one. */
+  setFloorType(t: string) {
+    this.floorType = t;
+    const f = this.selectedFloor !== null ? this.world()?.floors?.[this.selectedFloor] : undefined;
+    if (!f || f.type === t) return this.host.refresh();
+    const before = this.host.snapshot();
+    f.type = t;
+    this.host.commit(before);
+  }
+  /** The nearest floor edge to a point: the floor, the edge's first corner, and the distance. */
+  private nearestFloorEdge(p: Pt, only?: number): { f: number; j: number; d: number } | null {
+    let best: { f: number; j: number; d: number } | null = null;
+    (this.world()?.floors ?? []).forEach((fl, f) => {
+      if (only !== undefined && f !== only) return;
+      for (let j = 0; j < fl.pts.length; j++) {
+        const d = segDist(p, fl.pts[j]!, fl.pts[(j + 1) % fl.pts.length]!).d;
+        if (!best || d < best.d) best = { f, j, d };
+      }
+    });
+    return best;
+  }
+
   // ---------- Coordinates ----------
 
   private W() {
@@ -345,6 +405,27 @@ export class MapView {
     // The set's walls, buildings and boulders, as the 3D set is built: the camera's ways must stay clear of them.
     const plan = this.host.plan(!this.drag || this.drag.kind === 'pan');
     if (plan) this.drawPlan(plan, w.kit);
+    // The base kit's floor areas, in order, under everything else.
+    (w.floors ?? []).forEach((f, i) => {
+      const sel = i === this.selectedFloor || i === this.drawingFloor, col = FLOOR_COLORS[f.type] ?? '#888';
+      x.beginPath();
+      f.pts.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
+      x.closePath();
+      x.fillStyle = col;
+      x.globalAlpha = 0.28;
+      x.fill();
+      x.globalAlpha = 1;
+      x.strokeStyle = sel ? ACCENT : col;
+      x.lineWidth = sel ? 2.5 : 1.2;
+      x.setLineDash(f.type === 'catwalk' ? [5, 3] : []);
+      x.stroke();
+      x.setLineDash([]);
+      if (this.k > 3 && f.pts.length) {
+        const cx = f.pts.reduce((a, q) => a + q[0], 0) / f.pts.length, cz = f.pts.reduce((a, q) => a + q[1], 0) / f.pts.length;
+        this.text(f.type, this.sx(cx), this.sy(cz) + 4, sel ? ACCENT : col, 10);
+      }
+      if (sel) for (const q of f.pts) this.handle(q, ACCENT);
+    });
     // The roads the camera takes, smoothed as the game smooths them: one per way, forks and rejoins included.
     const ways = levelPaths(this.scenesForWays());
     const legs = this.legs();
@@ -520,6 +601,7 @@ export class MapView {
     x.stroke();
     this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
     if (this.placing) this.banner(`Click to place a ${this.placing}. Esc stops.`);
+    if (this.drawingFloor !== null) this.banner(`Click to add the corners of the ${this.floorType} area, in order. Esc or Enter stops.`);
     if (this.drawingWall !== null) this.banner('Click to add the points of the wall, in order: the solid side is on the right. Esc or Enter stops.');
     const pv = this.placingVia;
     if (pv) {
@@ -701,6 +783,8 @@ export class MapView {
       for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i: l.to, src: l.from, j, from: p, o: [...vs[j]!], before };
     }
     for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7)) return { kind: 'mark', m };
+    const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
+    if (sf) for (let j = 0; j < sf.pts.length; j++) if (d(sf.pts[j]!) < this.near(7)) return { kind: 'floorPt', f: this.selectedFloor!, j, from: p, o: [...sf.pts[j]!], before };
     const walls = w.walls ?? [];
     for (let i = walls.length - 1; i >= 0; i--) {
       const pts = walls[i]!.pts;
@@ -713,6 +797,9 @@ export class MapView {
     }
     const nw = this.nearestWall(p);
     if (nw && nw.d < this.near(5)) return { kind: 'wall', w: nw.w, from: p, o: walls[nw.w]!.pts.map((q) => [...q] as Pt), before };
+    // Inside a floor area: the last drawn on top.
+    const fls = w.floors ?? [];
+    for (let i = fls.length - 1; i >= 0; i--) if (inPoly(fls[i]!.pts, p[0], p[1])) return { kind: 'floor', f: i, from: p, o: fls[i]!.pts.map((q) => [...q] as Pt), before };
     return null;
   }
 
@@ -728,6 +815,15 @@ export class MapView {
       // The next point of the way, before its station: the way goes through them in the order clicked.
       const before = this.host.snapshot();
       this.viaOf(this.placingVia.src, this.placingVia.to, true)!.push([this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
+      this.host.commit(before);
+      return;
+    }
+    if (this.drawingFloor !== null && e.button === 0) {
+      const before = this.host.snapshot();
+      const fls = (w.floors ??= []);
+      const q: Pt = [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)];
+      if (fls[this.drawingFloor]) fls[this.drawingFloor]!.pts.push(q);
+      else this.drawingFloor = fls.push({ type: this.floorType, pts: [q] }) - 1;
       this.host.commit(before);
       return;
     }
@@ -750,14 +846,21 @@ export class MapView {
     }
     const h = e.button === 0 ? this.hit(p) : null;
     if (!h) {
-      if ((this.selectedProp !== null || this.selectedWall !== null) && e.button === 0) {
-        this.selectedProp = this.selectedWall = null;
+      if ((this.selectedProp !== null || this.selectedWall !== null || this.selectedFloor !== null) && e.button === 0) {
+        this.selectedProp = this.selectedWall = this.selectedFloor = null;
         this.host.refresh();
       }
       this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
     } else if (h.kind === 'mark') {
       h.m.pick();
       return;
+    } else if (h.kind === 'floor' && this.selectedFloor !== h.f) {
+      // A first click on a floor area selects it; the map pans as usual.
+      this.selectedFloor = h.f;
+      this.selectedProp = this.selectedWall = null;
+      this.floorType = (this.world()?.floors?.[h.f]?.type as string) ?? this.floorType;
+      this.host.refresh();
+      this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
     } else {
       h.before = this.host.snapshot();
       this.drag = h;
@@ -765,16 +868,16 @@ export class MapView {
         if (h.i !== this.host.sceneIndex()) this.host.setScene(h.i);
       }
       if (h.kind === 'prop' || h.kind === 'turn') {
-        if (this.selectedProp !== h.i || this.selectedWall !== null) {
+        if (this.selectedProp !== h.i || this.selectedWall !== null || this.selectedFloor !== null) {
           this.selectedProp = h.i;
-          this.selectedWall = null;
+          this.selectedWall = this.selectedFloor = null;
           this.host.refresh();
         }
       }
       if (h.kind === 'wall' || h.kind === 'wallPt') {
-        if (this.selectedWall !== h.w || this.selectedProp !== null) {
+        if (this.selectedWall !== h.w || this.selectedProp !== null || this.selectedFloor !== null) {
           this.selectedWall = h.w;
-          this.selectedProp = null;
+          this.selectedProp = this.selectedFloor = null;
           this.host.refresh();
         }
       }
@@ -785,7 +888,7 @@ export class MapView {
   private move(e: PointerEvent) {
     const g = this.drag, w = this.world();
     if (!g || !w) {
-      if (w) this.c.style.cursor = this.placing || this.placingVia || this.drawingWall !== null ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
+      if (w) this.c.style.cursor = this.placing || this.placingVia || this.drawingWall !== null || this.drawingFloor !== null ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
       return;
     }
     const p = this.toWorld(e), fine = e.shiftKey;
@@ -823,6 +926,14 @@ export class MapView {
         w.walls![g.w]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
         break;
       }
+      case 'floorPt':
+        w.floors![g.f]!.pts[g.j] = moved(g);
+        break;
+      case 'floor': {
+        const [dx, dz] = moved({ from: g.from, o: [0, 0] });
+        w.floors![g.f]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
+        break;
+      }
       case 'turn': {
         const pr = w.props![g.i]!, step = fine ? 1 : 5;
         const h = norm360(Math.round(deg(Math.atan2(p[0] - pr.at[0], p[1] - pr.at[1])) / step) * step);
@@ -838,7 +949,7 @@ export class MapView {
     this.drag = null;
     if (!g || g.kind === 'pan') return;
     // A click on a wall selects it; only a drag that moved it is a change.
-    if (g.kind === 'wall' && JSON.stringify(this.host.level()) === g.before) return;
+    if ((g.kind === 'wall' || g.kind === 'floor') && JSON.stringify(this.host.level()) === g.before) return;
     this.host.commit(g.before);
   }
 
@@ -853,6 +964,21 @@ export class MapView {
       if (j >= 0) {
         vs.splice(j, 1);
         this.tidy(l.from, l.to);
+        return this.host.commit(before);
+      }
+    }
+    // A corner of the selected floor area goes (it keeps three); on its edge, a corner is added.
+    const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
+    if (sf) {
+      const j = sf.pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < this.near(7));
+      if (j >= 0) {
+        if (sf.pts.length <= 3) return;
+        sf.pts.splice(j, 1);
+        return this.host.commit(before);
+      }
+      const ne = this.nearestFloorEdge(p, this.selectedFloor!);
+      if (ne && ne.d < this.near(6)) {
+        sf.pts.splice(ne.j + 1, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
         return this.host.commit(before);
       }
     }
@@ -902,9 +1028,17 @@ export class MapView {
     this.cz += before[1] - after[1];
   }
 
-  /** Remove the selected prop or wall; false when none is selected. */
+  /** Remove the selected floor area, wall or prop; false when none is selected. */
   deleteSelected(): boolean {
     const w = this.world();
+    if (this.selectedFloor !== null && w?.floors?.[this.selectedFloor]) {
+      const before = this.host.snapshot();
+      w.floors.splice(this.selectedFloor, 1);
+      if (!w.floors.length) delete w.floors;
+      this.selectedFloor = null;
+      this.host.commit(before);
+      return true;
+    }
     if (this.selectedWall !== null && w?.walls?.[this.selectedWall]) {
       const before = this.host.snapshot();
       w.walls.splice(this.selectedWall, 1);
@@ -932,6 +1066,8 @@ export class MapView {
     this.selectedProp = null;
     this.selectedWall = null;
     this.drawingWall = null;
+    this.selectedFloor = null;
+    this.drawingFloor = null;
     this.placing = null;
     this.placingVia = null;
   }

@@ -59,3 +59,4 @@ It needs Pillow and ffmpeg (with libvorbis).
 - Walk angles map to `move_toward` (1), `move_right` (7), `move_away` (5) and `move_left` (3); idle, attack, hit and die use the front.
 - Recolouring: strong reds turn steel blue, greens teal and leftover orange amber, and the script stops if any pixel still passes the laser detector's red or green test. Fireballs are cyan and the barrel's burst amber.
 - It writes the actors (with our names and stats), `items`, `switch` and `face` sheets, the sounds as Ogg, `assets/audio.json`, the manifest's asset entries with credit, and copies Freedoom's licence to `LICENSE-freedoom.txt`.
+- Textures for the base kit, at 32 pixels a meter: `tex-wall` (patch `BASE2`), `tex-floor` (`FLOOR4_8`), `tex-carpet` (`FLAT14`), `tex-sludge` (`NUKAGE1`, turned teal), `tex-catwalk` (`FCGRATE1`) and `tex-ceiling` (`CEIL5_1`).
