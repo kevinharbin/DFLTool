@@ -263,8 +263,9 @@ export function legOf(scenes: readonly SceneLinked[], from: number, to: number):
   const st = scenes[to]?.station, id = scenes[from]?.id;
   if (!st) return { via: [] };
   const own = id !== undefined ? st.arrive_from?.[id] : undefined;
-  if (own) return { via: own.via, ...(own.speed !== undefined ? { speed: own.speed } : st.speed !== undefined ? { speed: st.speed } : {}) };
-  return { via: from === to - 1 ? st.via : [], ...(st.speed !== undefined ? { speed: st.speed } : {}) };
+  // Raw level JSON (the editor's) may leave an empty via out.
+  if (own) return { via: own.via ?? [], ...(own.speed !== undefined ? { speed: own.speed } : st.speed !== undefined ? { speed: st.speed } : {}) };
+  return { via: from === to - 1 ? (st.via ?? []) : [], ...(st.speed !== undefined ? { speed: st.speed } : {}) };
 }
 
 /** One way between two stations, as raw points: from, its via points, to. */

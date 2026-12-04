@@ -338,6 +338,13 @@ describe('branching ways', () => {
     expect(legOf(scenes, 0, 2).via).toEqual([]);
   });
 
+  it('the editor\'s raw level, with empty via lists left out, still gives every way', () => {
+    const raw = [{ id: 'a', events: [], station: { at: [0, 0] } }, { id: 'b', events: [], station: { at: [0, 30] } }, { id: 'c', events: [], station: { at: [20, 50], arrive_from: { a: { speed: 9 } } } }];
+    expect(legOf(raw as never, 0, 1).via).toEqual([]);
+    expect(legOf(raw as never, 0, 2)).toEqual({ via: [], speed: 9 });
+    expect(levelPaths(raw as never)).toHaveLength(1);
+  });
+
   it('a level that runs scene after scene is one path, the same as the route', () => {
     const line = [sc('a', [0, 0]), sc('b', [0, 30], [], { via: [[10, 15]] }), sc('c', [20, 50])];
     const paths = levelPaths(line as never);
