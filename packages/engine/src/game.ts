@@ -4,9 +4,10 @@
  * returns. Times: the game clock always runs; the scene clock drives scene events and the camera and
  * pauses during holds and choices, while enemies keep attacking.
  */
-import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Weapons } from '@dfl/schema';
+import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
-import { along, ASPECT, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
+import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
+import { makeRoute, projectScene, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -148,7 +149,8 @@ interface TriggerInst {
 
 /** The view on its way from one scene to the next (spec addition: scene enter). */
 export interface Transition {
-  kind: 'fade' | 'move' | 'dolly' | 'turn_left' | 'turn_right';
+  /** travel: a world level's camera on its way along the route to the next station. */
+  kind: 'fade' | 'move' | 'dolly' | 'turn_left' | 'turn_right' | 'travel';
   /** 0 to 1. */
   progress: number;
   /** The scene being left and where its camera was, for drawing it on the way out. */
@@ -279,7 +281,7 @@ export class Game {
   private nextOverride: string | null = null;
   /** Game time the scene began, for its timer. */
   private sceneStart = 0;
-  private trans: { kind: Transition['kind']; start: number; time: number; from: Scene; fromView: View } | null = null;
+  private trans: { kind: Transition['kind']; start: number; time: number; from: Scene; fromView: View; route?: Route; fromCam?: Cam3 } | null = null;
   private checkpoint: Checkpoint;
   private reactions: number[] = [];
   private friendliesShot = 0;
@@ -337,6 +339,52 @@ export class Game {
     return this.rules.difficulty[this.difficulty];
   }
 
+  /** Whether this is a 3D world level. */
+  get isWorld(): boolean {
+    return !!this.level.world;
+  }
+
+  /** The current scene's station camera, before its camera keys move it; null outside world levels. */
+  frame(): Cam3 | null {
+    const w = this.level.world, st = this.scene.station;
+    return w && st ? stationCam(st, w) : null;
+  }
+
+  /** The 3D camera now: on the route between stations, or at this scene's station moved by its camera keys. Null outside world levels. */
+  cam3(): Cam3 | null {
+    const f = this.frame();
+    if (!f) return null;
+    if (this.trans?.route) return routeCam(this.trans.route, this.time - this.trans.start);
+    if (this.trans?.kind === 'fade' && this.trans.fromCam && this.time - this.trans.start < this.trans.time / 2) return this.trans.fromCam;
+    return sceneCam(f, this.flatView());
+  }
+
+  /** Screen point of a scene position, and s: screen units per scene unit there. */
+  private proj(x: number, y: number, depth: number): { x: number; y: number; s: number } {
+    const cam = this.cam3(), f = this.frame();
+    if (!cam || !f) return project(this.view(), x, y, depth);
+    const p = projectScene(cam, f, x, y, depth);
+    return { x: p.x, y: p.y, s: p.k / depthSize(depth) };
+  }
+
+  /** Screen box of a sprite at a scene position, through the flat view or the 3D camera. */
+  private sbox(sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number], depthScale: number): Box {
+    const cam = this.cam3(), f = this.frame();
+    if (!cam || !f) return spriteBox(this.view(), sheet, x, y, depth, height, anchor, depthScale);
+    const b = spriteBox3(cam, f, sheet, x, y, depth, height, anchor);
+    return { left: b.left, top: b.top, w: b.w, h: b.h };
+  }
+
+  /** The scene's camera keys at the scene clock: the flat view (a world level moves its station camera by it). */
+  private flatView(): View {
+    const c = this.scene.camera;
+    return {
+      x: along(c, this.sceneClock, (k) => k.x, c[0]!.x),
+      y: along(c, this.sceneClock, (k) => k.y, c[0]!.y),
+      zoom: along(c, this.sceneClock, (k) => k.zoom, 1),
+    };
+  }
+
   /** Camera for the current scene clock; during a move transition, gliding there from the last scene's view. */
   view(): View {
     const c = this.scene.camera;
@@ -368,7 +416,7 @@ export class Game {
   }
 
   private startScene(i: number, enter = false) {
-    const from = this.scene, fromView = this.view();
+    const from = this.scene, fromView = this.view(), fromCam = this.cam3();
     this.trans = null;
     this.sceneIndex = i;
     this.sceneStart = this.time;
@@ -380,6 +428,17 @@ export class Game {
       const same = from.background.length === this.scene.background.length && from.background.every((l, k) => l.image === this.scene.background[k]!.image);
       this.trans = { kind: en.type === 'move' && !same ? 'fade' : en.type, start: this.time, time: en.time, from, fromView };
     }
+    // In a world level the camera travels the route to the new station, unless the scene cuts or fades in.
+    const w = this.level.world, st = this.scene.station;
+    if (w && st && fromCam && enter && en?.type !== 'cut') {
+      if (en?.type === 'fade') this.trans = { kind: 'fade', start: this.time, time: en.time, from, fromView, fromCam };
+      else {
+        this.sceneClock = 0;
+        const to = sceneCam(stationCam(st, w), this.flatView());
+        const route = makeRoute(fromCam, to, st.via, st.speed ?? w.speed, w.turn_rate);
+        this.trans = { kind: 'travel', start: this.time, time: route.time, from, fromView, route, fromCam };
+      }
+    } else if (w && this.trans) this.trans = null;
     this.sceneClock = 0;
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
@@ -548,7 +607,7 @@ export class Game {
         this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration, at: e.at, blink: e.blink, from: this.time, font: e.font, bold: e.bold, size: e.size, color: e.color, outline: e.outline });
         break;
       case 'effect': {
-        const p = project(this.view(), e.at[0], e.at[1], e.depth);
+        const p = this.proj(e.at[0], e.at[1], e.depth);
         this.outbox.push({ type: 'effect', particle: e.particle, x: p.x, y: p.y });
         break;
       }
@@ -646,8 +705,7 @@ export class Game {
     const p = this.actorPos(from);
     const fromBox = this.boxOf(from, p);
     // Start at the shooter's middle: convert its screen centre back to a scene point at its depth.
-    const view = this.view();
-    const c = project(view, p.x, p.y, p.depth);
+    const c = this.proj(p.x, p.y, p.depth);
     const midY = p.y + (fromBox.top + fromBox.h / 2 - c.y) / c.s;
     this.actors.push({
       uid: ++this.uid,
@@ -686,12 +744,11 @@ export class Game {
 
   private boxOf(a: ActorInst, p = this.actorPos(a)): Box {
     const sheet = this.pack.sheets.get(a.def.sprite.sheet)!;
-    return spriteBox(this.view(), sheet, p.x, p.y, p.depth, a.def.sprite.height, a.def.sprite.anchor, a.def.sprite.depth_scale);
+    return this.sbox(sheet, p.x, p.y, p.depth, a.def.sprite.height, a.def.sprite.anchor, a.def.sprite.depth_scale);
   }
 
   /** Everything to draw, far to near. */
   sprites(): Sprite[] {
-    const view = this.view();
     const out: Sprite[] = [];
     for (const a of this.actors) {
       const p = this.actorPos(a);
@@ -731,7 +788,7 @@ export class Game {
     this.scene.barriers.forEach((b, i) => {
       const sheet = this.pack.sheets.get(b.sprite.sheet);
       if (!sheet) return;
-      const box = spriteBox(view, sheet, b.at[0], b.at[1], b.depth, b.height, [0.5, 1], 1);
+      const box = this.sbox(sheet, b.at[0], b.at[1], b.depth, b.height, [0.5, 1], 1);
       out.push({ uid: -2 - i, sheet: b.sprite.sheet, animation: b.sprite.animation, time: this.time, box, depth: b.depth, alpha: 1, flash: false, threat: null, kind: 'barrier', id: `barrier-${i}` });
     });
     for (const p of this.pickups) {
@@ -739,19 +796,19 @@ export class Game {
       if (!def.sprite) continue;
       const sheet = this.pack.sheets.get(def.sprite.sheet)!;
       const left = p.until - this.time;
-      out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box: spriteBox(view, sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
+      out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box: this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
     }
     for (const t of this.triggers) {
       const e = t.e;
       const sheet = this.pack.sheets.get(e.sprite.sheet);
       if (!sheet) continue;
       const left = t.until - this.time;
-      out.push({ uid: t.uid, sheet: e.sprite.sheet, animation: e.sprite.animation, time: this.time, box: spriteBox(view, sheet, e.at[0], e.at[1], e.depth, e.height, [0.5, 0.5], 1), depth: e.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'trigger', id: e.id });
+      out.push({ uid: t.uid, sheet: e.sprite.sheet, animation: e.sprite.animation, time: this.time, box: this.sbox(sheet, e.at[0], e.at[1], e.depth, e.height, [0.5, 0.5], 1), depth: e.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'trigger', id: e.id });
     }
     if (this.choice) {
       for (const t of this.choice.event.targets) {
         const sheet = this.pack.sheets.get(t.sprite.sheet)!;
-        out.push({ uid: -1, sheet: t.sprite.sheet, animation: t.sprite.animation, time: this.time, box: spriteBox(view, sheet, t.at[0], t.at[1], t.depth, 0.2, [0.5, 0.5], 1), depth: t.depth, alpha: 1, flash: false, threat: null, kind: 'choice', id: t.id });
+        out.push({ uid: -1, sheet: t.sprite.sheet, animation: t.sprite.animation, time: this.time, box: this.sbox(sheet, t.at[0], t.at[1], t.depth, 0.2, [0.5, 0.5], 1), depth: t.depth, alpha: 1, flash: false, threat: null, kind: 'choice', id: t.id });
       }
     }
     return out.sort((a, b) => b.depth - a.depth);

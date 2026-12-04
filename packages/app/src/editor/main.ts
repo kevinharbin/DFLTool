@@ -3,8 +3,9 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { MESSAGE_FONTS, packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
+import { MESSAGE_FONTS, packRoot, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { WorldView } from '../world/view.ts';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -32,6 +33,7 @@ import {
   type Ev,
   type Ids,
   type LevelJ,
+  type SceneJ,
   type PathPt,
   type Target,
 } from './model.ts';
@@ -369,7 +371,8 @@ function renderScenes() {
 }
 $('addScene').onclick = () =>
   edit(() => {
-    const s = newScene(freeId(level!.scenes.map((x) => x.id), `scene-${level!.scenes.length + 1}`), scene().background);
+    const s = newScene(freeId(level!.scenes.map((x) => x.id), `scene-${level!.scenes.length + 1}`), level!.world ? [] : scene().background);
+    if (level!.world) s.station = stationAhead(scene().station as StationJ | undefined, 30);
     level!.scenes.splice(sceneI + 1, 0, s);
     sceneI++;
     sel = null;
@@ -441,13 +444,41 @@ function drawFrame(c: CanvasRenderingContext2D, sheetId: string, anim: string, t
   return true;
 }
 
-function markerBox(view: View, x: number, y: number, depth: number, size: number): Box {
-  const p = project(view, x, y, depth);
+/** The editor's view of a scene: the flat camera, and in a world level the 3D camera and the station it is laid out from. */
+type EView = View & { cam?: Cam3; frame?: Cam3 };
+
+/** The station camera of a scene in a world level (defaults filled in); null otherwise. */
+function frameOf3(s: SceneJ): Cam3 | null {
+  const w = level?.world as { eye?: number; fov?: number } | undefined, st = s.station as { at: [number, number]; heading?: number; pitch?: number; eye?: number } | undefined;
+  if (!w || !st) return null;
+  return stationCam({ at: st.at, heading: st.heading ?? 0, pitch: st.pitch ?? 0, eye: st.eye, via: [] }, { speed: 6, turn_rate: 90, eye: w.eye ?? 1.7, fov: w.fov ?? 55 });
+}
+function viewAt(s: SceneJ, t: number): EView {
+  const v = cameraAt(s, t), frame = frameOf3(s);
+  return frame ? { ...v, frame, cam: sceneCam(frame, v) } : v;
+}
+/** Screen point of a scene position, and s: screen units per scene unit there. */
+function proj(view: EView, x: number, y: number, depth: number): { x: number; y: number; s: number } {
+  if (!view.cam || !view.frame) return project(view, x, y, depth);
+  const p = projectScene(view.cam, view.frame, x, y, depth);
+  return { x: p.x, y: p.y, s: p.k / depthSize(depth) };
+}
+function sbox(view: EView, sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number] = [0.5, 1], depthScale = 1): Box {
+  if (!view.cam || !view.frame) return spriteBox(view, sheet, x, y, depth, height, anchor, depthScale);
+  const b = spriteBox3(view.cam, view.frame, sheet, x, y, depth, height, anchor);
+  return { left: b.left, top: b.top, w: b.w, h: b.h };
+}
+/** Screen units per scene unit at a depth: how far a drag moves things there. */
+const dscale = (view: EView, depth: number) => (view.cam ? proj(view, 0.5, 0.5, depth).s : layerTransform(view, parallax(depth)).s);
+
+function markerBox(view: EView, x: number, y: number, depth: number, size: number): Box {
+  const p = proj(view, x, y, depth);
   const h = size * p.s, w = h / ASPECT;
   return { left: p.x - w / 2, top: p.y - h / 2, w, h };
 }
 
-function unproject(view: View, sx: number, sy: number, depth: number) {
+function unproject(view: EView, sx: number, sy: number, depth: number) {
+  if (view.cam && view.frame) return { ...unprojectScene(view.cam, view.frame, sx, sy, depth), s: dscale(view, depth) };
   const { s, dx, dy } = layerTransform(view, parallax(depth));
   return { x: (sx - 0.5 - dx) / s + 0.5, y: (sy - 0.5 - dy) / s + 0.5, s };
 }
@@ -512,7 +543,7 @@ function pickupDef(id: string) {
   return pack?.pickups?.pickups.find((p) => p.id === id);
 }
 
-function items(view: View): Item[] {
+function items(view: EView): Item[] {
   const s = scene();
   const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
   const out: Item[] = s.background.map((l) => ({
@@ -550,7 +581,7 @@ function items(view: View): Item[] {
       const pos = spawnPos(s, e, Math.max(playhead, e.t));
       const ghost = playhead < e.t;
       if (def && pack?.sheets.get(def.sprite.sheet)) {
-        const box = spriteBox(view, pack.sheets.get(def.sprite.sheet)!, pos.x, pos.y, pos.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale);
+        const box = sbox(view, pack.sheets.get(def.sprite.sheet)!, pos.x, pos.y, pos.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale);
         // While it moves, the animation for its direction, as the game shows it.
         const q = spawnPos(s, e, Math.max(playhead, e.t) - 0.1);
         const named = Object.fromEntries(Object.entries(def.animations).filter(([, v]) => v !== undefined).map(([k, v]) => [k, firstAnim(v!)]));
@@ -566,14 +597,14 @@ function items(view: View): Item[] {
       const d = (e.depth as number | undefined) ?? 0.5;
       const life = (e.lifetime as number | undefined) ?? def?.lifetime ?? 8;
       const sh = def?.sprite && pack?.sheets.get(def.sprite.sheet);
-      const box = sh ? spriteBox(view, sh, x, y, d, def?.height ?? 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, def?.height ?? 0.08);
+      const box = sh ? sbox(view, sh, x, y, d, def?.height ?? 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, def?.height ?? 0.08);
       push({ depth: d, box, ev: e, ghost: playhead < e.t || playhead > e.t + life, draw: sprite(box, def?.sprite?.sheet, def?.sprite?.animation ?? '', playhead - e.t, COLORS.pickup!, String(e.pickup)) });
     } else if (e.type === 'choice') {
       const timeout = e.timeout as number | undefined;
       ((e.targets as Target[] | undefined) ?? []).forEach((t, i) => {
         const d = t.depth ?? 0.5;
         const sh = pack?.sheets.get(t.sprite?.sheet);
-        const box = sh ? spriteBox(view, sh, t.at[0], t.at[1], d, 0.2, [0.5, 0.5], 1) : markerBox(view, t.at[0], t.at[1], d, 0.2);
+        const box = sh ? sbox(view, sh, t.at[0], t.at[1], d, 0.2, [0.5, 0.5], 1) : markerBox(view, t.at[0], t.at[1], d, 0.2);
         const draw = sprite(box, t.sprite?.sheet, t.sprite?.animation, playhead - e.t, COLORS.choice!, t.id);
         push({
           depth: d,
@@ -597,7 +628,7 @@ function items(view: View): Item[] {
       const sh = pack?.sheets.get(spr.sheet);
       const hgt = (e.height as number | undefined) ?? 0.1;
       const life = e.lifetime as number | undefined;
-      const box = sh ? spriteBox(view, sh, x, y, d, hgt, [0.5, 0.5], 1) : markerBox(view, x, y, d, hgt);
+      const box = sh ? sbox(view, sh, x, y, d, hgt, [0.5, 0.5], 1) : markerBox(view, x, y, d, hgt);
       const draw = sprite(box, spr.sheet, spr.animation, playhead - e.t, COLORS.trigger!, String(e.id));
       push({
         depth: d,
@@ -668,14 +699,14 @@ function items(view: View): Item[] {
   for (const b of s.barriers ?? []) {
     const sh = pack?.sheets.get(b.sprite.sheet);
     const d = b.depth ?? 0.45, hgt = b.height ?? 0.24;
-    const box = sh ? spriteBox(view, sh, b.at[0], b.at[1], d, hgt, [0.5, 1], 1) : markerBox(view, b.at[0], b.at[1] - hgt / 2, d, hgt);
+    const box = sh ? sbox(view, sh, b.at[0], b.at[1], d, hgt, [0.5, 1], 1) : markerBox(view, b.at[0], b.at[1] - hgt / 2, d, hgt);
     out.push({ depth: d, box, bar: b, ghost: false, draw: sprite(box, b.sprite.sheet, b.sprite.animation, 0, '#b9a37a', b.sprite.animation) });
   }
   return out;
 }
 
 /** Path points of the selected event, with their screen positions. */
-function pathHandles(view: View): { k: PathPt; sx: number; sy: number; depth: number }[] {
+function pathHandles(view: EView): { k: PathPt; sx: number; sy: number; depth: number }[] {
   if (sel?.kind !== 'event') return [];
   const e = sel.ev;
   const path = e.path as PathPt[] | undefined;
@@ -687,9 +718,23 @@ function pathHandles(view: View): { k: PathPt; sx: number; sy: number; depth: nu
   }
   return path.map((k) => {
     const depth = k.depth ?? d;
-    const p = project(view, k.x, k.y, depth);
+    const p = proj(view, k.x, k.y, depth);
     return { k, sx: p.x, sy: p.y, depth };
   });
+}
+
+/** The 3D set of the open level when it is a world level, rebuilt when its world or stations change. */
+let world3: WorldView | null = null;
+function worldView(): WorldView | null {
+  if (!level?.world) return null;
+  const parsed = schemas.level.safeParse(level);
+  if (!parsed.success) return world3;
+  const key = WorldView.keyOf(parsed.data);
+  if (world3?.key !== key) {
+    world3?.dispose();
+    world3 = new WorldView(parsed.data);
+  }
+  return world3;
 }
 
 function drawView() {
@@ -713,13 +758,15 @@ function drawView() {
     return;
   }
   const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
-  const view = cameraAt(scene(), playhead);
+  const view = viewAt(scene(), playhead);
   vx.save();
   vx.beginPath();
   vx.rect(P.x, P.y, P.w, P.h);
   vx.clip();
   vx.fillStyle = '#000';
   vx.fillRect(P.x, P.y, P.w, P.h);
+  const wv = view.cam && worldView();
+  if (wv && view.cam) vx.drawImage(wv.render(view.cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
   const list = items(view);
   list.sort((a, b) => b.depth - a.depth + (a.box ? 1e-6 : 0) - (b.box ? 1e-6 : 0));
   for (const it of list) {
@@ -740,7 +787,7 @@ function drawView() {
     vx.setLineDash([4, 4]);
     vx.beginPath();
     path.forEach((k, i) => {
-      const p = project(view, k.x, k.y, k.depth ?? d);
+      const p = proj(view, k.x, k.y, k.depth ?? d);
       if (i) vx.lineTo(X(p.x), Y(p.y));
       else vx.moveTo(X(p.x), Y(p.y));
     });
@@ -837,7 +884,7 @@ function pictureXY(e: MouseEvent) {
 vc.addEventListener('pointerdown', (e) => {
   if (!level) return;
   const { sx, sy } = pictureXY(e);
-  const view = cameraAt(scene(), playhead);
+  const view = viewAt(scene(), playhead);
   if (place?.type === 'barrier') {
     const p = unproject(view, sx, sy, 0.45);
     const b: Barrier = { sprite: { sheet: place.id, animation: place.anim! }, at: [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))], depth: 0.45 };
@@ -863,7 +910,7 @@ vc.addEventListener('pointerdown', (e) => {
   const hit = hs.findIndex((h) => Math.hypot((h.sx - sx) * P.w, (h.sy - sy) * P.h) < 9);
   if (hit >= 0 && sel?.kind === 'event') {
     sel.point = hit;
-    drag = { kind: 'point', ev: sel.ev, i: hit, orig: { ...hs[hit]!.k }, sx, sy, scale: layerTransform(view, parallax(hs[hit]!.depth)).s, before };
+    drag = { kind: 'point', ev: sel.ev, i: hit, orig: { ...hs[hit]!.k }, sx, sy, scale: dscale(view, hs[hit]!.depth), before };
     vc.setPointerCapture(e.pointerId);
     return refresh();
   }
@@ -874,7 +921,7 @@ vc.addEventListener('pointerdown', (e) => {
   if (!it) return select(null);
   if (it.bar) {
     sel = { kind: 'barrier', b: it.bar };
-    drag = { kind: 'bar', b: it.bar, orig: [...it.bar.at], sx, sy, scale: layerTransform(view, parallax(it.depth)).s, before };
+    drag = { kind: 'bar', b: it.bar, orig: [...it.bar.at], sx, sy, scale: dscale(view, it.depth), before };
     vc.setPointerCapture(e.pointerId);
     return refresh();
   }
@@ -882,7 +929,7 @@ vc.addEventListener('pointerdown', (e) => {
   const orig = structuredClone(it.ev!);
   const isMsg = it.ev!.type === 'message';
   if (isMsg) orig.at = msgAt(it.ev!);
-  drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: isMsg ? 1 : layerTransform(view, parallax(it.depth)).s, before };
+  drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: isMsg ? 1 : dscale(view, it.depth), before };
   vc.setPointerCapture(e.pointerId);
   refresh();
 });
@@ -1367,6 +1414,25 @@ function eventForm(e: Ev): Node[] {
       out.push(field('actor', pick(I.actors, () => e.actor as string, (v) => (e.actor = v))));
       out.push(field('at (x, y)', ...vec(e)));
       out.push(depthField());
+      const fr = frameOf3(scene());
+      if (fr) {
+        out.push(
+          el(
+            'div',
+            { className: 'row' },
+            btn('On the ground', () =>
+              edit(() => {
+                // Feet on the ground at its depth: the spawn point and every path point (each at its own depth).
+                const d = (e.depth as number | undefined) ?? 0.5;
+                const at = e.at as [number, number];
+                e.at = [at[0], r3(groundY(fr, d))];
+                for (const k of (e.path as PathPt[] | undefined) ?? []) k.y = r3(groundY(fr, k.depth ?? d));
+              }),
+            ),
+            el('span', { className: 'hint' }, 'Stands it on the floor of the world at its depth.'),
+          ),
+        );
+      }
       out.push(field('tag', txt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
       if (e.path) {
         out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, btn('Remove path', () => edit(() => delete e.path))));
@@ -1491,6 +1557,141 @@ function eventForm(e: Ev): Node[] {
   return out;
 }
 
+type StationJ = { at: [number, number]; heading?: number; pitch?: number; eye?: number; via?: [number, number][]; speed?: number };
+type WorldJ = { kit: string; seed?: number; speed?: number; turn_rate?: number; eye?: number; fov?: number; props?: { type: string; at: [number, number]; heading?: number; scale?: number }[] };
+
+/** A station some meters on from another, looking the same way. */
+function stationAhead(st: StationJ | undefined, m: number): StationJ {
+  if (!st) return { at: [0, 0] };
+  const h = ((st.heading ?? 0) * Math.PI) / 180;
+  const out: StationJ = { at: [r3(st.at[0] + Math.sin(h) * m), r3(st.at[1] + Math.cos(h) * m)] };
+  if (st.heading) out.heading = st.heading;
+  return out;
+}
+
+/** "x, z; x, z" for a list of points, and back. */
+const ptsText = (pts: [number, number][] | undefined) => (pts ?? []).map((p) => `${p[0]}, ${p[1]}`).join('; ');
+function parsePts(t: string): [number, number][] | null {
+  if (!t.trim()) return [];
+  const out: [number, number][] = [];
+  for (const part of t.split(';')) {
+    const n = part.split(',').map((v) => Number(v.trim()));
+    if (n.length !== 2 || !n.every(Number.isFinite)) return null;
+    out.push([r3(n[0]!), r3(n[1]!)]);
+  }
+  return out;
+}
+
+/** Where this scene's camera stands in the world, and how it gets there. */
+function stationForm(s: SceneJ): Node[] {
+  const st = s.station as StationJ | undefined;
+  const out: Node[] = [el('h3', {}, 'Station')];
+  if (!st) {
+    out.push(el('p', { className: 'hint' }, 'This scene has no place in the world yet.'), el('div', { className: 'row' }, btn('Give it a station', () => edit(() => (s.station = stationAhead(level!.scenes[sceneI - 1]?.station as StationJ | undefined, 30))))));
+    return out;
+  }
+  out.push(
+    field(
+      'at (x, z) m',
+      num(() => st.at[0], (v) => (st.at = [v ?? 0, st.at[1]]), { step: 1 }),
+      num(() => st.at[1], (v) => (st.at = [st.at[0], v ?? 0]), { step: 1 }),
+    ),
+    field('heading (°)', num(() => st.heading, (v) => put(st, 'heading', v === undefined ? undefined : ((Math.round(v) % 360) + 360) % 360 || undefined), { step: 15, optional: true, placeholder: '0 north' }), el('span', { className: 'hint' }, '90 east, 180 south')),
+    field('pitch (°)', num(() => st.pitch, (v) => put(st, 'pitch', v || undefined), { step: 2, min: -60, max: 60, optional: true, placeholder: '0 level' })),
+    field('eye height (m)', num(() => st.eye, (v) => put(st, 'eye', v), { step: 0.1, min: 0.2, max: 50, optional: true, placeholder: String((level!.world as WorldJ).eye ?? 1.7) })),
+  );
+  if (sceneI > 0) {
+    const via = el('input', { type: 'text', value: ptsText(st.via), placeholder: 'straight there' });
+    via.onchange = () => {
+      const pts = parsePts(via.value);
+      if (!pts) return setStatus('Via points: write them as x, z; x, z');
+      edit(() => put(st, 'via', pts.length ? pts : undefined));
+    };
+    out.push(
+      el('h3', {}, 'Arriving'),
+      field('travel via', via),
+      field('speed (m/s)', num(() => st.speed, (v) => put(st, 'speed', v), { step: 1, min: 0.5, optional: true, placeholder: String((level!.world as WorldJ).speed ?? 6) })),
+    );
+    const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
+    out.push(
+      field(
+        'how',
+        pick(['travel', 'fade', 'cut'], () => (enter().type === 'fade' || enter().type === 'cut' ? enter().type : 'travel'), (v) => {
+          if (v === 'travel') delete s.enter;
+          else s.enter = { ...enter(), type: v };
+        }),
+      ),
+      el('p', { className: 'hint' }, 'The camera travels from the last station to this one at the speed, through the via points (x, z in meters), turning as the way turns. Fade goes through black; cut jumps.'),
+    );
+  }
+  return out;
+}
+
+/** The level's 3D world: its kit and look, and the props placed in it. */
+function worldForm(l: LevelJ): Node[] {
+  const w = l.world as WorldJ | undefined;
+  const out: Node[] = [el('h3', {}, 'World')];
+  out.push(
+    field(
+      'set',
+      pick(['flat pictures', ...WORLD_KITS], () => w?.kit ?? 'flat pictures', (v) => {
+        if (v === 'flat pictures') return void delete l.world;
+        if (w) return void (w.kit = v!);
+        l.world = { kit: v };
+        // Give every scene a station: one after another, 30 m apart.
+        let last: StationJ | undefined;
+        for (const sc of l.scenes) last = (sc.station as StationJ | undefined) ?? (sc.station = stationAhead(last, last ? 30 : 0));
+      }),
+    ),
+  );
+  if (!w) {
+    out.push(el('p', { className: 'hint' }, 'Pick a set to make this a 3D world level: each scene becomes a station the camera travels to.'));
+    return out;
+  }
+  const fields: [string, keyof WorldJ, number, number, string][] = [
+    ['seed', 'seed', 1, 0, '1'],
+    ['speed (m/s)', 'speed', 1, 0.5, '6'],
+    ['turn rate (°/s)', 'turn_rate', 10, 10, '90'],
+    ['eye height (m)', 'eye', 0.1, 0.2, '1.7'],
+    ['field of view (°)', 'fov', 5, 20, '55'],
+  ];
+  for (const [name, k, step, min, ph] of fields) out.push(field(name, num(() => w[k] as number | undefined, (v) => put(w, k, v === undefined ? undefined : k === 'seed' ? Math.round(v) : v), { step, min, optional: true, placeholder: ph })));
+  const props = w.props ?? [];
+  out.push(el('h3', {}, 'Props'));
+  if (props.length) {
+    const t = el('table', { className: 'pts' }, el('tr', {}, ...['type', 'x', 'z', 'heading', 'scale', ''].map((h) => el('th', {}, h))));
+    props.forEach((p, i) =>
+      t.append(
+        el(
+          'tr',
+          {},
+          el('td', {}, pick([...WORLD_PROPS], () => p.type, (v) => (p.type = v!))),
+          el('td', {}, num(() => p.at[0], (v) => (p.at = [v ?? 0, p.at[1]]), { step: 1 })),
+          el('td', {}, num(() => p.at[1], (v) => (p.at = [p.at[0], v ?? 0]), { step: 1 })),
+          el('td', {}, num(() => p.heading, (v) => put(p, 'heading', v || undefined), { step: 15, optional: true, placeholder: '0' })),
+          el('td', {}, num(() => p.scale, (v) => put(p, 'scale', v), { step: 0.1, min: 0.1, optional: true, placeholder: '1' })),
+          el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; }), 'Remove prop')),
+        ),
+      ),
+    );
+    out.push(t);
+  }
+  out.push(
+    el(
+      'div',
+      { className: 'row' },
+      btn('Add prop ahead of this station', () =>
+        edit(() => {
+          const st = stationAhead(scene().station as StationJ | undefined, 20);
+          (w.props ??= []).push({ type: 'rock', at: st.at });
+        }),
+      ),
+    ),
+    el('p', { className: 'hint' }, 'Positions are meters: x east, z north. A station looks along its heading, 0 north.'),
+  );
+  return out;
+}
+
 function sceneForm(): Node[] {
   const l = level!, s = scene();
   const imgs = [...files.keys()].filter(isImage).sort();
@@ -1521,8 +1722,9 @@ function sceneForm(): Node[] {
     if (n.type === undefined || n.type === 'cut') delete s.enter;
     else s.enter = n;
   };
-  out.push(el('h3', {}, 'Arriving'));
-  out.push(
+  if (l.world) out.push(...stationForm(s));
+  else out.push(el('h3', {}, 'Arriving'));
+  if (!l.world) out.push(
     field(
       'from last scene',
       pick(['cut', 'move', 'dolly', 'fade', 'turn_left', 'turn_right'], () => enter().type ?? 'cut', (v) => setEnter('type', v)),
@@ -1530,7 +1732,7 @@ function sceneForm(): Node[] {
       enter().type && enter().type !== 'cut' ? el('span', { className: 'hint' }, 's') : '',
     ),
   );
-  out.push(el('p', { className: 'hint' }, 'Move glides the camera from where the last scene left it to this scene\'s first camera key: another vantage point on the same background. Dolly rushes forward into it, turn pans sideways, fade goes through black.'));
+  if (!l.world) out.push(el('p', { className: 'hint' }, 'Move glides the camera from where the last scene left it to this scene\'s first camera key: another vantage point on the same background. Dolly rushes forward into it, turn pans sideways, fade goes through black.'));
   const timer = () => s.timer as { time: number; goto?: string; show?: boolean } | undefined;
   out.push(el('h3', {}, 'Timer'));
   out.push(field('move on after (s)', num(() => timer()?.time, (v) => (v === undefined ? delete s.timer : (s.timer = { ...(timer() ?? {}), time: v })), { min: 1, step: 1, optional: true, placeholder: 'no timer' })));
@@ -1541,7 +1743,7 @@ function sceneForm(): Node[] {
     out.push(field('show countdown', show));
     out.push(el('p', { className: 'hint' }, 'Runs even during holds, so the scene moves on before it is cleared. Without a goto it ends the usual way.'));
   }
-  out.push(el('h3', {}, 'Background layers'), el('p', { className: 'hint' }, 'Far to near. Depth 1 is the far wall; a near layer hides actors deeper than it.'));
+  out.push(el('h3', {}, l.world ? 'Painted layers' : 'Background layers'), el('p', { className: 'hint' }, l.world ? 'Optional pictures drawn over the 3D set, far to near.' : 'Far to near. Depth 1 is the far wall; a near layer hides actors deeper than it.'));
   s.background.forEach((b, i) => {
     out.push(
       el(
@@ -1552,7 +1754,7 @@ function sceneForm(): Node[] {
         depthIn(() => b.depth, (v) => put(b, 'depth', v), '1', 0.05),
         el('span', { className: 'hint' }, 'scroll'),
         num(() => b.scroll, (v) => put(b, 'scroll', v), { step: 0.05, min: 0, max: 1, optional: true }),
-        s.background.length > 1 ? btn('✕', () => edit(() => s.background.splice(i, 1)), 'Remove layer') : '',
+        s.background.length > (l.world ? 0 : 1) ? btn('✕', () => edit(() => s.background.splice(i, 1)), 'Remove layer') : '',
       ),
     );
   });
@@ -1570,6 +1772,7 @@ function sceneForm(): Node[] {
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
   out.push(field('par score', num(() => l.par_score as number | undefined, (v) => put(l, 'par_score', v === undefined ? undefined : Math.round(v)), { min: 0, step: 100, optional: true })));
+  out.push(...worldForm(l));
   // What the player starts with.
   const I = ids();
   if (I.weapons.length || I.grenades) {

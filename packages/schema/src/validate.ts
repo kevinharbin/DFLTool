@@ -442,6 +442,12 @@ export function validatePack(input: PackFiles): PackResult {
     lv.scenes.forEach((s, si) => {
       const at = `/scenes/${si}`;
       s.background.forEach((l, i) => needFile(file, `${at}/background/${i}/image`, l.image, 'image'));
+      if (lv.world) {
+        if (!s.station) err(file, `${at}/station`, 'world/no-station', 'every scene in a world level needs a station: where the camera stands in the world');
+      } else {
+        if (!s.background.length) err(file, `${at}/background`, 'scene/no-background', 'a scene needs at least one background layer (or the level needs a world)');
+        if (s.station) warn(file, `${at}/station`, 'world/unused-station', 'station is for world levels; it is ignored without a world');
+      }
       s.camera.forEach((k, i) => {
         if (i > 0 && k.t <= s.camera[i - 1]!.t) err(file, `${at}/camera/${i}/t`, 'camera/order', `camera key times must increase; ${k.t} comes after ${s.camera[i - 1]!.t}`);
       });

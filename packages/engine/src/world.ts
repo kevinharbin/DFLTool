@@ -1,0 +1,259 @@
+/**
+ * 3D world levels. A level with a world places each scene at a station: where the camera stands, which way
+ * it looks. A scene's own positions (x, y across and down the picture, depth 0 near to 1 far) are laid out
+ * in front of its station, so that from the station they land exactly where they would in a flat scene.
+ * Between scenes the camera travels the route at the world's speed, turning at its turn rate.
+ *
+ * World axes: x east, y up, z north, in meters. Heading is degrees clockwise from north.
+ */
+import { ASPECT, depthSize, frameAspect, type Box, type View } from './view.ts';
+import type { Sheet } from '@dfl/schema';
+
+/** How far (m) a scene's depth 0.5 is from its station; sizes there are as given in the actor's sprite. */
+export const D0 = 10;
+
+export interface Cam3 {
+  x: number;
+  y: number;
+  z: number;
+  /** Radians clockwise from north. */
+  yaw: number;
+  /** Radians up. */
+  pitch: number;
+  /** Vertical field of view in degrees at zoom 1. */
+  fov: number;
+  zoom: number;
+}
+
+export type V3 = [number, number, number];
+
+/** Forward, right and up unit vectors of a camera. */
+export function axes(c: Pick<Cam3, 'yaw' | 'pitch'>): { f: V3; r: V3; u: V3 } {
+  const cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+  return { f: [sy * cp, sp, cy * cp], r: [cy, 0, -sy], u: [-sy * sp, cp, -cy * sp] };
+}
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const tanV = (c: Cam3) => Math.tan((c.fov * Math.PI) / 360) / c.zoom;
+
+/** Distance in front of the station of a scene depth. */
+export const depthDistance = (depth: number) => D0 / depthSize(depth);
+
+/** World point of a scene position, laid out in front of the scene's frame (its station camera). */
+export function scenePoint(frame: Cam3, x: number, y: number, depth: number): V3 {
+  const { f, r, u } = axes(frame);
+  const d = depthDistance(depth), tv = tanV(frame), th = tv * ASPECT;
+  const a = (x - 0.5) * 2 * d * th, b = (0.5 - y) * 2 * d * tv;
+  return [frame.x + f[0] * d + r[0] * a + u[0] * b, frame.y + f[1] * d + r[1] * a + u[1] * b, frame.z + f[2] * d + r[2] * a + u[2] * b];
+}
+
+/** Screen point of a world point, and k: how many times its sprite size it shows at (1 at depth 0.5 seen from its station). */
+export function projectWorld(cam: Cam3, p: V3): { x: number; y: number; k: number; dist: number } {
+  const { f, r, u } = axes(cam);
+  const d: V3 = [p[0] - cam.x, p[1] - cam.y, p[2] - cam.z];
+  const zc = dot(d, f);
+  if (zc < 0.05) return { x: -9, y: -9, k: 0, dist: zc };
+  const tv = tanV(cam), th = tv * ASPECT;
+  return { x: 0.5 + dot(d, r) / (2 * zc * th), y: 0.5 - dot(d, u) / (2 * zc * tv), k: (D0 * cam.zoom) / zc, dist: zc };
+}
+
+/** Scene position seen through a camera; the frame is the scene's station. */
+export function projectScene(cam: Cam3, frame: Cam3, x: number, y: number, depth: number) {
+  return projectWorld(cam, scenePoint(frame, x, y, depth));
+}
+
+/** The scene position at depth whose projection through cam is the screen point (sx, sy). */
+export function unprojectScene(cam: Cam3, frame: Cam3, sx: number, sy: number, depth: number): { x: number; y: number } {
+  const ca = axes(cam), fa = axes(frame);
+  const tv = tanV(cam), th = tv * ASPECT;
+  // The ray through the screen point.
+  const dir: V3 = [0, 1, 2].map((i) => ca.f[i]! + ca.r[i]! * (sx - 0.5) * 2 * th + ca.u[i]! * (0.5 - sy) * 2 * tv) as V3;
+  // The plane of that depth in front of the frame.
+  const dist = depthDistance(depth);
+  const o: V3 = [cam.x - frame.x, cam.y - frame.y, cam.z - frame.z];
+  const den = dot(dir, fa.f);
+  const t = Math.abs(den) < 1e-6 ? 0 : (dist - dot(o, fa.f)) / den;
+  const q: V3 = [o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t];
+  const ftv = tanV(frame), fth = ftv * ASPECT;
+  return { x: 0.5 + dot(q, fa.r) / (2 * dist * fth), y: 0.5 - dot(q, fa.u) / (2 * dist * ftv) };
+}
+
+/** Screen box of a sprite through a 3D camera, as spriteBox does for a flat view. */
+export function spriteBox3(cam: Cam3, frame: Cam3, sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number] = [0.5, 1]): Box & { dist: number } {
+  const p = projectScene(cam, frame, x, y, depth);
+  const h = height * p.k;
+  const w = (h * frameAspect(sheet)) / ASPECT;
+  return { left: p.x - anchor[0] * w, top: p.y - anchor[1] * h, w, h, dist: p.dist };
+}
+
+export interface Station {
+  at: [number, number];
+  heading: number;
+  pitch: number;
+  eye?: number;
+  via: [number, number][];
+  speed?: number;
+}
+export interface WorldDef {
+  speed: number;
+  turn_rate: number;
+  eye: number;
+  fov: number;
+}
+
+const rad = (d: number) => (d * Math.PI) / 180;
+
+/** A station's camera, before the scene's own camera keys move it. */
+export function stationCam(st: Station, w: WorldDef): Cam3 {
+  return { x: st.at[0], y: st.eye ?? w.eye, z: st.at[1], yaw: rad(st.heading), pitch: rad(st.pitch), fov: w.fov, zoom: 1 };
+}
+
+/**
+ * The scene camera at a flat view: the station camera moved by the scene's camera key. Panning by a whole
+ * picture width at depth 0.5 moves it that many meters sideways; zoom narrows the view.
+ */
+export function sceneCam(frame: Cam3, view: View): Cam3 {
+  const { r, u } = axes(frame);
+  const tv = tanV(frame), th = tv * ASPECT;
+  const a = (view.x - 0.5) * 2 * D0 * th, b = (0.5 - view.y) * 2 * D0 * tv;
+  return { ...frame, x: frame.x + r[0] * a + u[0] * b, y: frame.y + r[1] * a + u[1] * b, z: frame.z + r[2] * a + u[2] * b, zoom: frame.zoom * view.zoom };
+}
+
+/** The shortest signed turn from angle a to b, radians. */
+export const turnBetween = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** A route between two stations: turn toward the way, travel it, turn to the new heading. */
+export interface Route {
+  from: Cam3;
+  to: Cam3;
+  pts: [number, number][];
+  /** Cumulative length at each point. */
+  len: number[];
+  turnIn: number;
+  travel: number;
+  turnOut: number;
+  /** Seconds in all. */
+  time: number;
+  speed: number;
+  turnRate: number;
+}
+
+/** Smooth points along a polyline (Catmull-Rom through its points), about one every half meter. */
+export function smoothPath(pts: [number, number][]): [number, number][] {
+  if (pts.length < 3) {
+    const [a, b] = [pts[0]!, pts[pts.length - 1]!];
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5));
+    return Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+  }
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)]!, p1 = pts[i]!, p2 = pts[i + 1]!, p3 = pts[Math.min(pts.length - 1, i + 2)]!;
+    const n = Math.max(2, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 0.5));
+    for (let j = 0; j < n; j++) {
+      const t = j / n, t2 = t * t, t3 = t2 * t;
+      const c = (a: number, b: number, cc: number, d: number) => 0.5 * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3);
+      out.push([c(p0[0], p1[0], p2[0], p3[0]), c(p0[1], p1[1], p2[1], p3[1])]);
+    }
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
+}
+
+/** Seconds to cover a length at top speed v, speeding up and slowing down over ACC seconds at each end. */
+const ACC = 0.8;
+function travelTime(len: number, v: number) {
+  const ramp = v * ACC; // distance covered by both ramps together
+  return len >= ramp ? ACC * 2 + (len - ramp) / v : 2 * Math.sqrt((len * ACC) / v);
+}
+/** Distance covered after t seconds of a travel of length len at top speed v. */
+function travelled(t: number, len: number, v: number) {
+  const T = travelTime(len, v);
+  t = Math.max(0, Math.min(T, t));
+  const a = len >= v * ACC ? v / ACC : len / ((T / 2) * (T / 2));
+  const tr = len >= v * ACC ? ACC : T / 2, vmax = a * tr;
+  if (t <= tr) return 0.5 * a * t * t;
+  const dRamp = 0.5 * a * tr * tr;
+  if (t <= T - tr) return dRamp + vmax * (t - tr);
+  const left = T - t;
+  return len - 0.5 * a * left * left;
+}
+
+/** Heading (radians) to go from a to b. */
+const headingOf = (a: [number, number], b: [number, number]) => Math.atan2(b[0] - a[0], b[1] - a[1]);
+
+export function makeRoute(from: Cam3, to: Cam3, via: [number, number][], speed: number, turnRate: number): Route {
+  const raw: [number, number][] = [[from.x, from.z], ...via, [to.x, to.z]];
+  const pts = smoothPath(raw);
+  const len = [0];
+  for (let i = 1; i < pts.length; i++) len.push(len[i - 1]! + Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]));
+  const total = len[len.length - 1]!;
+  const tr = rad(turnRate);
+  const moving = total > 0.3;
+  const startH = moving ? headingOf(pts[0]!, pts[Math.min(pts.length - 1, 2)]!) : to.yaw;
+  const endH = moving ? headingOf(pts[Math.max(0, pts.length - 3)]!, pts[pts.length - 1]!) : to.yaw;
+  const turnIn = Math.abs(turnBetween(from.yaw, startH)) / tr;
+  const travel = moving ? travelTime(total, speed) : 0;
+  const turnOut = moving ? Math.abs(turnBetween(endH, to.yaw)) / tr : 0;
+  return { from, to, pts, len, turnIn, travel, turnOut, time: Math.max(0.05, turnIn + travel + turnOut), speed, turnRate: tr };
+}
+
+function pointAt(r: Route, s: number): [number, number] {
+  const { pts, len } = r;
+  if (s <= 0) return pts[0]!;
+  let i = 1;
+  while (i < len.length - 1 && len[i]! < s) i++;
+  const a = pts[i - 1]!, b = pts[i]!, seg = len[i]! - len[i - 1]! || 1, f = Math.min(1, (s - len[i - 1]!) / seg);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+
+/** Ease a turn in and out. */
+const easeTurn = (f: number) => (f < 0.5 ? 2 * f * f : 1 - 2 * (1 - f) * (1 - f));
+
+/** The camera t seconds into a route. */
+export function routeCam(r: Route, t: number): Cam3 {
+  const total = r.len[r.len.length - 1]!;
+  const { from, to } = r;
+  const moving = r.travel > 0;
+  const startH = moving ? headingOf(r.pts[0]!, r.pts[Math.min(r.pts.length - 1, 2)]!) : to.yaw;
+  const endH = moving ? headingOf(r.pts[Math.max(0, r.pts.length - 3)]!, r.pts[r.pts.length - 1]!) : to.yaw;
+  // Height, pitch, field of view and zoom ease from one station to the next over the whole route.
+  const g = easeTurn(Math.max(0, Math.min(1, t / r.time)));
+  const mix = (a: number, b: number) => a + (b - a) * g;
+  const base = { y: mix(from.y, to.y), pitch: mix(from.pitch, to.pitch), fov: mix(from.fov, to.fov), zoom: mix(from.zoom, to.zoom) };
+  if (t < r.turnIn) {
+    const f = easeTurn(t / r.turnIn);
+    return { ...base, x: from.x, z: from.z, yaw: from.yaw + turnBetween(from.yaw, startH) * f };
+  }
+  t -= r.turnIn;
+  if (t < r.travel) {
+    const s = travelled(t, total, r.speed);
+    const [x, z] = pointAt(r, s);
+    // Look a little ahead along the way, so the turns through bends are smooth.
+    const ahead = pointAt(r, Math.min(total, s + 3)), behind = pointAt(r, Math.max(0, s - 0.5));
+    const h = Math.hypot(ahead[0] - behind[0], ahead[1] - behind[1]) > 0.01 ? headingOf(behind, ahead) : endH;
+    return { ...base, x, z, yaw: h };
+  }
+  t -= r.travel;
+  const f = r.turnOut > 0 ? easeTurn(Math.min(1, t / r.turnOut)) : 1;
+  return { ...base, x: to.x, z: to.z, yaw: endH + turnBetween(endH, to.yaw) * f };
+}
+
+/** The whole route of a world level in meters: every station in scene order, through each one's via points, smoothed. */
+export function levelRoute(scenes: { station?: Station }[]): [number, number][] {
+  const raw: [number, number][] = [];
+  for (const sc of scenes) {
+    if (!sc.station) continue;
+    if (raw.length) raw.push(...sc.station.via);
+    raw.push(sc.station.at);
+  }
+  const dedup = raw.filter((p, i) => i === 0 || Math.hypot(p[0] - raw[i - 1]![0], p[1] - raw[i - 1]![1]) > 0.01);
+  return dedup.length ? smoothPath(dedup.length === 1 ? [dedup[0]!, dedup[0]!] : dedup) : [[0, 0]];
+}
+
+/** Screen y (in the scene's own layout) of the ground at a depth, seen from the scene's frame: where to stand an actor's feet. */
+export function groundY(frame: Cam3, depth: number): number {
+  const { f, u } = axes(frame);
+  const d = depthDistance(depth), tv = tanV(frame);
+  const b = Math.abs(u[1]) < 1e-6 ? 0 : -(frame.y + f[1] * d) / u[1];
+  return 0.5 - b / (2 * d * tv);
+}

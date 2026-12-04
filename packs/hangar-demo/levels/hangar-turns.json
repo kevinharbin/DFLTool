@@ -1,0 +1,393 @@
+{
+  "schema": 1,
+  "id": "hangar-turns",
+  "name": "Hangar Turns",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 70,
+  "world": {
+    "kit": "hangar",
+    "seed": 2,
+    "speed": 4,
+    "turn_rate": 70,
+    "props": [
+      {
+        "type": "container",
+        "at": [
+          8,
+          14
+        ],
+        "heading": 80
+      },
+      {
+        "type": "crate",
+        "at": [
+          -4,
+          12
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -4.6,
+          13.2
+        ],
+        "heading": 20
+      },
+      {
+        "type": "container",
+        "at": [
+          14,
+          -4
+        ],
+        "heading": 0
+      },
+      {
+        "type": "barrel",
+        "at": [
+          12,
+          3
+        ]
+      },
+      {
+        "type": "barrel",
+        "at": [
+          12.6,
+          3.8
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -12,
+          -6
+        ]
+      },
+      {
+        "type": "container",
+        "at": [
+          -15,
+          6
+        ],
+        "heading": 5
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "bay-north",
+      "name": "North bay",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Clear the hangar",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.2,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.2,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.4,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.72,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.5,
+            0.3
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "bay-east",
+      "name": "Turn east",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.9,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.7,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.25,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 3.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "bay-south",
+      "name": "Across the floor",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          4,
+          -2
+        ],
+        "heading": 200
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.3,
+            0.673
+          ],
+          "depth": 0.45
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.62,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.85,
+            0.32
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.85,
+              "y": 0.32
+            },
+            {
+              "t": 4,
+              "x": 0.2,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "bay-west",
+      "name": "West doors",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 285
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last bay",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.05,
+            0.663
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.05,
+              "y": 0.663
+            },
+            {
+              "t": 3,
+              "x": 0.3,
+              "y": 0.663,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.6,
+            0.673
+          ],
+          "depth": 0.45
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.8,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 3.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 3.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}

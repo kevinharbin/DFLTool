@@ -7,6 +7,33 @@
     {
       "id": "n1",
       "level": "level-1",
+      "next": [
+        {
+          "to": "n2"
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "level": "canyon-run",
+      "next": [
+        {
+          "to": "n3"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "level": "hangar-turns",
+      "next": [
+        {
+          "to": "n4"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "level": "city-blocks",
       "end": true
     }
   ]

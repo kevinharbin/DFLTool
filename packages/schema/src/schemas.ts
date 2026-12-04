@@ -8,6 +8,10 @@ import { z } from 'zod';
 
 export const SCHEMA_VERSION = 1;
 export const MODES = ['one', 'color', 'split'] as const;
+/** Low-poly set kits a 3D world level can be built from. */
+export const WORLD_KITS = ['canyon', 'hangar', 'street'] as const;
+/** Props a world can have placed in it. */
+export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barrel', 'lamp', 'tree'] as const;
 /** Typefaces a message banner can use (each a system font stack). */
 export const MESSAGE_FONTS = ['sans', 'serif', 'mono', 'condensed', 'rounded'] as const;
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
@@ -332,7 +336,17 @@ function build(strict: boolean) {
   const scene = obj({
     id,
     name: z.string().optional(),
-    background: z.array(obj({ image: file, depth: depth.default(1), scroll: unit.optional() })).min(1),
+    background: z.array(obj({ image: file, depth: depth.default(1), scroll: unit.optional() })).default([]).describe('Painted layers; a scene in a world level may have none'),
+    station: obj({
+      at: z.tuple([z.number(), z.number()]).describe('Where the camera stands, in meters: x east, z north'),
+      heading: z.number().default(0).describe('Which way it looks, in degrees clockwise from north'),
+      pitch: z.number().min(-60).max(60).default(0).describe('Degrees up (positive) or down'),
+      eye: z.number().min(0.2).max(50).optional().describe("Camera height in meters; the world's eye height when not given"),
+      via: z.array(z.tuple([z.number(), z.number()])).default([]).describe('Points the camera passes through on its way here from the last scene'),
+      speed: positive.optional().describe("Travel speed in m/s on the way here; the world's speed when not given"),
+    })
+      .optional()
+      .describe('In a world level: where the camera stands for this scene. The scene\'s positions are laid out in front of it'),
     camera: z.array(obj({ t: time, x: z.number(), y: z.number(), zoom: positive.default(1), easing: easing.default('linear') })).min(1),
     barriers: z
       .array(obj({ sprite: spriteRef, at: vec2, depth: depth.default(0.45), height: positive.default(0.24), blocks: z.boolean().default(true), openings: z.array(z.tuple([unit, unit, positive, positive])).default([]).describe('Holes shots pass through, such as a port in a wall: [center x, center y, width, height] as shares of the barrier') }))
@@ -370,6 +384,20 @@ function build(strict: boolean) {
     })
       .optional()
       .describe('What the player starts the level with'),
+    world: obj({
+      kit: z.enum(WORLD_KITS).describe('The low-poly set the world is built from, around the route'),
+      seed: count.default(1).describe('Changes the shapes of rocks, buildings and the like'),
+      speed: positive.default(6).describe('Travel speed between stations, in m/s'),
+      turn_rate: positive.default(90).describe('How fast the camera turns, in degrees per second'),
+      eye: z.number().min(0.2).max(50).default(1.7).describe('Camera height in meters'),
+      fov: z.number().min(20).max(110).default(55).describe('Vertical field of view in degrees'),
+      props: z
+        .array(obj({ type: z.enum(WORLD_PROPS), at: z.tuple([z.number(), z.number()]), heading: z.number().default(0), scale: positive.default(1) }))
+        .default([])
+        .describe('Set pieces placed in the world: a wrecked ship, rocks, crates, cars...'),
+    })
+      .optional()
+      .describe('Makes this a 3D world level: each scene is a station in it, and the camera travels between them'),
     scenes: z.array(scene).min(1),
   });
 
