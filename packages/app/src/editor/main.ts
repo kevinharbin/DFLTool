@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, inBox, layerTransform, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
+import { ASPECT, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -500,6 +500,13 @@ function pickupSettings(e: Ev): Node[] {
   return [];
 }
 
+/** Screen point of a message's middle: its own spot, or its preset position. */
+function msgAt(e: Ev): [number, number] {
+  return (e.at as [number, number] | undefined) ?? [0.5, messageY(e.position as string | undefined)];
+}
+/** The game's banner font at the editor picture's size. */
+const msgFont = () => `800 ${Math.round(P.h * 0.055)}px system-ui, sans-serif`;
+
 function pickupDef(id: string) {
   return pack?.pickups?.pickups.find((p) => p.id === id);
 }
@@ -602,6 +609,31 @@ function items(view: View): Item[] {
           vx.font = '600 11px system-ui';
           vx.textAlign = 'center';
           vx.fillText(`${e.id}${e.goto !== undefined ? ` → ${e.goto}${e.now ? ' now' : ''}` : ''}`, X(box.left + box.w / 2), Y(box.top + box.h) + 13);
+        },
+      });
+    } else if (e.type === 'message') {
+      const [mx, my] = msgAt(e);
+      const text = typeof e.text === 'string' ? e.text : JSON.stringify(e.text);
+      const dur = (e.duration as number | undefined) ?? 2, age = playhead - e.t;
+      vx.font = msgFont();
+      const tw = Math.max(vx.measureText(text).width, 20) / P.w, th = 0.075;
+      const box: Box = { left: mx - tw / 2, top: my - th / 2, w: tw, h: th };
+      push({
+        depth: -1,
+        box,
+        ev: e,
+        ghost: age < 0 || age > dur,
+        draw: () => {
+          if (age >= 0 && age <= dur && !messageOn(e.blink as number | undefined, age)) return;
+          vx.font = msgFont();
+          vx.textAlign = 'center';
+          vx.textBaseline = 'middle';
+          vx.lineWidth = 5;
+          vx.strokeStyle = '#000';
+          vx.fillStyle = '#fff';
+          vx.strokeText(text, X(mx), Y(my));
+          vx.fillText(text, X(mx), Y(my));
+          vx.textBaseline = 'alphabetic';
         },
       });
     } else if (e.type === 'effect') {
@@ -738,11 +770,13 @@ function drawView() {
   // Selection outline and hit zones.
   const showZones = $<HTMLInputElement>('zones').checked;
   for (const it of list) {
-    if (!it.box || !it.ev) continue;
-    const isSel = sel?.kind === 'event' && sel.ev === it.ev && (it.target === undefined || sel.target === undefined || sel.target === it.target);
+    if (!it.box || !(it.ev || it.bar)) continue;
+    const isSel = it.bar
+      ? sel?.kind === 'barrier' && sel.b === it.bar
+      : sel?.kind === 'event' && sel.ev === it.ev && (it.target === undefined || sel.target === undefined || sel.target === it.target);
     const b = it.box;
-    if (showZones && it.ev.type === 'spawn') {
-      const def = pack?.actors.get(it.ev.actor as string);
+    if (showZones && it.ev?.type === 'spawn') {
+      const def = pack?.actors.get(it.ev!.actor as string);
       for (const z of def?.zones ?? []) {
         vx.strokeStyle = z.weak ? '#ffd166' : '#5ad1c4';
         vx.lineWidth = 1;
@@ -774,18 +808,6 @@ function drawView() {
   vx.font = '11px system-ui';
   vx.textAlign = 'center';
   vx.fillText('reload spot', X(RELOAD_SPOT.left + RELOAD_SPOT.w / 2), Y(RELOAD_SPOT.top + RELOAD_SPOT.h / 2));
-  for (const e of scene().events) {
-    if (e.type !== 'message' || playhead < e.t || playhead > e.t + ((e.duration as number | undefined) ?? 2)) continue;
-    const pos = (e.position as string | undefined) ?? 'center';
-    const y = pos === 'top' ? 0.12 : pos === 'bottom' ? 0.88 : 0.5;
-    vx.font = `700 ${Math.round(P.h * 0.05)}px system-ui`;
-    vx.lineWidth = 4;
-    vx.strokeStyle = '#000';
-    vx.fillStyle = '#fff';
-    const text = typeof e.text === 'string' ? e.text : JSON.stringify(e.text);
-    vx.strokeText(text, X(0.5), Y(y));
-    vx.fillText(text, X(0.5), Y(y));
-  }
   vx.restore();
 
   vx.strokeStyle = place ? '#e8b04a' : '#2c333d';
@@ -857,7 +879,9 @@ vc.addEventListener('pointerdown', (e) => {
   }
   sel = { kind: 'event', ev: it.ev!, target: it.target };
   const orig = structuredClone(it.ev!);
-  drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: layerTransform(view, parallax(it.depth)).s, before };
+  const isMsg = it.ev!.type === 'message';
+  if (isMsg) orig.at = msgAt(it.ev!);
+  drag = { kind: 'body', ev: it.ev!, target: it.target, orig, sx, sy, scale: isMsg ? 1 : layerTransform(view, parallax(it.depth)).s, before };
   vc.setPointerCapture(e.pointerId);
   refresh();
 });
@@ -879,7 +903,7 @@ vc.addEventListener('pointermove', (e) => {
   } else {
     const o = structuredClone(drag.orig);
     shiftEvent(o, dx, dy);
-    if (Array.isArray(o.at)) drag.ev.at = o.at;
+    if (Array.isArray(o.at)) drag.ev.at = drag.ev.type === 'message' ? [r3(clamp(o.at[0] as number, 0, 1)), r3(clamp(o.at[1] as number, 0, 1))] : o.at;
     if (o.path) drag.ev.path = o.path;
   }
 });
@@ -1192,6 +1216,25 @@ function num(get: () => number | undefined, set: (v: number | undefined) => void
   };
   return i;
 }
+/** A depth: a slider from 0 (near) to 1 (far) beside a number box. The picture follows the slider as it moves. */
+function depthIn(get: () => number | undefined, set: (v: number | undefined) => void, placeholder: string, step = 0.02) {
+  const n = num(get, set, { step, min: 0, max: 1, optional: true, placeholder });
+  const r = el('input', { type: 'range', min: '0', max: '1', step: String(step), className: 'depth', title: '0 near, 1 far' });
+  r.value = String(get() ?? Number(placeholder));
+  let before: string | null = null;
+  r.oninput = () => {
+    before ??= JSON.stringify(level);
+    set(Number(r.value));
+    n.value = r.value;
+  };
+  r.onchange = () => {
+    const b = before ?? JSON.stringify(level);
+    before = null;
+    set(r3(Number(r.value)));
+    commit(b);
+  };
+  return el('span', { className: 'depthin' }, r, n);
+}
 function txt(get: () => string | undefined, set: (v: string | undefined) => void, o: { optional?: boolean; placeholder?: string; maxLength?: number } = {}) {
   const i = el('input', { type: 'text', value: get() ?? '', placeholder: o.placeholder ?? '' });
   if (o.maxLength) i.maxLength = o.maxLength;
@@ -1293,7 +1336,8 @@ function barrierForm(b: Barrier): Node[] {
     el('h3', {}, 'Barrier'),
     field('sprite', pick(I.sheets.map((x) => x.id), () => b.sprite.sheet, (v) => (b.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? b.sprite.animation })), pick(sh?.anims ?? [], () => b.sprite.animation, (v) => (b.sprite.animation = v!))),
     field('at (x, y)', ...vec(b)),
-    field('depth', num(() => b.depth, (v) => put(b, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.45' }), el('span', { className: 'hint' }, 'nearer than the actors it hides')),
+    field('depth', depthIn(() => b.depth, (v) => put(b, 'depth', v), '0.45')),
+    el('p', { className: 'hint' }, 'Depth: nearer than the actors it hides.'),
     field('height', num(() => b.height, (v) => put(b, 'height', v), { step: 0.01, min: 0.01, optional: true, placeholder: '0.24' })),
     field('blocks shots', (() => {
       const c = el('input', { type: 'checkbox', checked: b.blocks !== false });
@@ -1309,7 +1353,7 @@ function eventForm(e: Ev): Node[] {
   const s = scene();
   const I = ids();
   const out: Node[] = [field('time (s)', num(() => e.t, (v) => (e.t = v!), { min: 0 }))];
-  const depthField = () => field('depth', num(() => e.depth as number | undefined, (v) => put(e, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.5' }), el('span', { className: 'hint' }, '0 near, 1 far'));
+  const depthField = () => field('depth', depthIn(() => e.depth as number | undefined, (v) => put(e, 'depth', v), '0.5'));
   switch (e.type) {
     case 'spawn': {
       out.push(field('actor', pick(I.actors, () => e.actor as string, (v) => (e.actor = v))));
@@ -1353,7 +1397,7 @@ function eventForm(e: Ev): Node[] {
         out.push(field('goes to', pick(gotos, () => t.goto, (v) => (t.goto = v!))));
         out.push(field('sets flag', txt(() => t.sets_flag, (v) => put(t, 'sets_flag', v), { optional: true })));
         out.push(field('at (x, y)', ...vec(t)));
-        out.push(field('depth', num(() => t.depth, (v) => put(t, 'depth', v), { step: 0.02, min: 0, max: 1, optional: true, placeholder: '0.5' })));
+        out.push(field('depth', depthIn(() => t.depth, (v) => put(t, 'depth', v), '0.5')));
         const sh = I.sheets.find((x) => x.id === t.sprite.sheet);
         out.push(field('sprite', pick(I.sheets.map((x) => x.id), () => t.sprite.sheet, (v) => (t.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? t.sprite.animation })), pick(sh?.anims ?? [], () => t.sprite.animation, (v) => (t.sprite.animation = v!))));
         if (targets.length > 1) out.push(el('div', { className: 'row' }, btn('Remove target', () => edit(() => targets.splice(i, 1)))));
@@ -1374,7 +1418,28 @@ function eventForm(e: Ev): Node[] {
     case 'message':
       if (typeof e.text === 'string' || e.text === undefined) out.push(field('text', txt(() => e.text as string, (v) => (e.text = v ?? ''), { maxLength: 120 })));
       out.push(field('duration (s)', num(() => e.duration as number | undefined, (v) => put(e, 'duration', v), { min: 0.1, optional: true, placeholder: '2' })));
-      out.push(field('position', pick(['top', 'center', 'bottom'], () => (e.position as string | undefined) ?? 'center', (v) => put(e, 'position', v === 'center' ? undefined : v))));
+      out.push(
+        field(
+          'position',
+          pick(['top', 'center', 'bottom', 'custom'], () => (e.at ? 'custom' : ((e.position as string | undefined) ?? 'center')), (v) => {
+            if (v === 'custom') return void (e.at = msgAt(e));
+            delete e.at;
+            put(e, 'position', v === 'center' ? undefined : v);
+          }),
+        ),
+      );
+      if (e.at) {
+        const at = e.at as [number, number];
+        out.push(
+          field(
+            'at (x, y)',
+            num(() => at[0], (v) => (at[0] = v ?? 0.5), { step: 0.01, min: 0, max: 1 }),
+            num(() => at[1], (v) => (at[1] = v ?? 0.5), { step: 0.01, min: 0, max: 1 }),
+          ),
+          el('p', { className: 'hint' }, 'Middle of the text: 0 to 1 across and down the screen. Or drag it in the picture.'),
+        );
+      }
+      out.push(field('blink (per s)', num(() => e.blink as number | undefined, (v) => put(e, 'blink', v || undefined), { step: 0.5, min: 0, max: 20, optional: true, placeholder: 'off' }), el('span', { className: 'hint' }, 'on half of each blink')));
       break;
     case 'effect':
       out.push(field('particles', pick(I.particles, () => e.particle as string, (v) => (e.particle = v))));
@@ -1467,7 +1532,7 @@ function sceneForm(): Node[] {
         { className: 'row' },
         pick(imgs, () => b.image, (v) => (b.image = v!)),
         el('span', { className: 'hint' }, 'depth'),
-        num(() => b.depth, (v) => put(b, 'depth', v), { step: 0.05, min: 0, max: 1, optional: true, placeholder: '1' }),
+        depthIn(() => b.depth, (v) => put(b, 'depth', v), '1', 0.05),
         el('span', { className: 'hint' }, 'scroll'),
         num(() => b.scroll, (v) => put(b, 'scroll', v), { step: 0.05, min: 0, max: 1, optional: true }),
         s.background.length > 1 ? btn('✕', () => edit(() => s.background.splice(i, 1)), 'Remove layer') : '',

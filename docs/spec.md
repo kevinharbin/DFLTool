@@ -619,7 +619,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | choice | targets (list of {id, at, depth, sprite {sheet, animation}, goto, sets\_flag}), timeout (time), default (a target id used on timeout) |
 | hold | until (clear or time; default clear), time (when until is time), max\_hold (time, optional; the camera and scene clock move on after this; while a hold is active the scene clock is paused) |
 | sound | sfx (ref, req), volume |
-| message | text (req), duration (default 2), position (top, center or bottom) |
+| message | text (req), duration (default 2), position (top, center or bottom), at ([x, y] screen point 0 to 1 for the middle of the text; overrides position), blink (blinks per second, default 0 = steady) |
 | effect | particle (ref, req), at, depth |
 | end\_scene | goto (a scene id, next or end; default next) |
 

@@ -11,6 +11,14 @@ import { along, ASPECT, ease, inBox, moveAnimation, moveDirection, project, spri
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 /** The on-screen reload spot, bottom right, at the size from spec 6.4 (17% of width, 18% of height). */
+/** Screen height (0 top, 1 bottom) of a message banner's middle for each preset position. */
+export function messageY(position: string | undefined): number {
+  return position === 'top' ? 0.14 : position === 'bottom' ? 0.75 : 0.45;
+}
+/** Whether a blinking message shows at this many seconds after it appeared: on for the first half of each blink. */
+export function messageOn(blink: number | undefined, age: number): boolean {
+  return !blink || (age * blink) % 1 < 0.5;
+}
 export const RELOAD_SPOT: Box = { left: 0.82, top: 0.81, w: 0.17, h: 0.18 };
 /** The grenade button, bottom left (spec 6.4): shoot it to arm a grenade, then shoot where it should land. Only there when the pack has grenades. */
 export const GRENADE_SPOT: Box = { left: 0.01, top: 0.81, w: 0.17, h: 0.18 };
@@ -225,7 +233,7 @@ export class Game {
   flags = new Set<string>();
   /** Choice id to the target shot, for string conditions. */
   choices = new Map<string, string>();
-  messages: { text: string; position: string; until: number }[] = [];
+  messages: { text: string; position: string; until: number; at?: [number, number]; blink?: number; from?: number }[] = [];
   summary: Summary | null = null;
   emptyUntil = 0;
   grenades = 0;
@@ -512,7 +520,7 @@ export class Game {
         this.outbox.push({ type: 'sound', sfx: e.sfx, ...(e.volume !== undefined ? { volume: e.volume } : {}) });
         break;
       case 'message':
-        this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration });
+        this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration, at: e.at, blink: e.blink, from: this.time });
         break;
       case 'effect': {
         const p = project(this.view(), e.at[0], e.at[1], e.depth);

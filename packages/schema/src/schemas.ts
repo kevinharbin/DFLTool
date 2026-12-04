@@ -299,7 +299,10 @@ function build(strict: boolean) {
     }),
     obj({ ...t, type: z.literal('hold'), until: z.enum(['clear', 'time']).default('clear'), time: positive.optional(), max_hold: positive.optional() }),
     obj({ ...t, type: z.literal('sound'), sfx: ref, volume: unit.optional() }),
-    obj({ ...t, type: z.literal('message'), text: text.min(1), duration: positive.default(2), position: z.enum(['top', 'center', 'bottom']).default('center') }),
+    obj({ ...t, type: z.literal('message'), text: text.min(1), duration: positive.default(2), position: z.enum(['top', 'center', 'bottom']).default('center'),
+      at: z.tuple([unit, unit]).optional().describe('Screen point for the middle of the text, 0 to 1 across and down; overrides position'),
+      blink: z.number().min(0).max(20).default(0).describe('Blinks per second; 0 stays on'),
+    }),
     obj({ ...t, type: z.literal('effect'), particle: ref, at: vec2, depth: depth.default(0.5) }),
     obj({ ...t, type: z.literal('end_scene'), goto: id.default('next').describe('A scene id in this level, next or end') }),
     obj({
