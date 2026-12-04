@@ -108,6 +108,16 @@
           "position": "top"
         },
         {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.76,
+            0.673
+          ],
+          "depth": 0.45
+        },
+        {
           "t": 1,
           "type": "spawn",
           "actor": "rifleman",

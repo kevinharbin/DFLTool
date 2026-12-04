@@ -11,6 +11,7 @@ import { buildTargets, targetFrames } from './targets.js';
 import { buildProps, buildWalls, propFrames, wallFrames } from './stage.js';
 import { bayImage, bayNear } from './bay.js';
 import { buildPowerups, powerupFrames } from './powerups.js';
+import { barrelFrames, buildBarrel, paintBlast } from './barrel.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
 import { toonCorn, toonCornNear, toonLake, toonLakeNear, toonMarsh, toonMarshNear } from './toon-marsh.js';
 import { cornfield, cornfieldNear, lakeDusk, lakeDuskNear, marshDawn, marshDawnNear } from './marsh.js';
@@ -28,8 +29,11 @@ function renderer(w, h) {
   return r;
 }
 
-/** Draw frames into a sheet. view: [left, right, bottom, top] in meters. outline: a dark line this many pixels wide around each frame's shape. */
-function sheet({ cols, rows, w, h, view, build, frames, lightOpts, outline = 0 }) {
+/**
+ * Draw frames into a sheet. view: [left, right, bottom, top] in meters. outline: a dark line this many pixels
+ * wide around each frame's shape. over: paints over a frame in 2D, given its pose.
+ */
+function sheet({ cols, rows, w, h, view, build, frames, lightOpts, outline = 0, over }) {
   const out = document.createElement('canvas');
   out.width = cols * w;
   out.height = rows * h;
@@ -51,6 +55,8 @@ function sheet({ cols, rows, w, h, view, build, frames, lightOpts, outline = 0 }
     const fx = (n % cols) * w, fy = Math.floor(n / cols) * h;
     if (outline) drawOutline(o, r.domElement, fx, fy, w, h, outline);
     o.drawImage(r.domElement, fx, fy, w, h);
+    // Painted over the frame in 2D (a blast).
+    over?.(o, p, fx, fy, w, h);
   }
   r.dispose();
   return out.toDataURL('image/png');
@@ -77,6 +83,8 @@ export const SHEETS = {
   drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
+  // The barrel at the grunt's scale (2 m tall cells), so it stands as high as a drum next to him.
+  barrel: () => sheet({ cols: 4, rows: 2, w: 320, h: 384, view: [-0.8333, 0.8333, -0.04, 1.96], build: buildBarrel, frames: barrelFrames, over: (o, p, fx, fy, w, h) => p.blast !== undefined && paintBlast(o, p.blast, fx, fy, w, h) }),
   powerups: () => sheet({ cols: 8, rows: 2, w: 256, h: 256, view: [-0.5, 0.5, -0.45, 0.55], build: buildPowerups, frames: powerupFrames }),
   // The range-day pack: same scale as the grunt, so a target stands as tall in the game as a person.
   targets: () => sheet({ cols: 8, rows: 6, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildTargets, frames: targetFrames }),

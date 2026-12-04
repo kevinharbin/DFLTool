@@ -27,6 +27,7 @@ runs in headless Chromium through SwiftShader.
 - `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
   frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is
   for ducking behind them.
+- `src/barrel.js`: the explosive barrel, a yellow drum with a black hazard band at the grunt's scale (frame 0 standing, 1 rocking from a hit), and its burst (frames 2-7), a fireball and smoke painted in 2D over the cells.
 - `src/powerups.js`: the shotgun (rocking side to side) and grenade (turning) pickups over a cyan
   ring, 8 frames each in 256 x 256 cells.
 - `src/targets.js` (range-day pack): paper targets (A/C/D and -0/-1/-3), their no-shoots, a popper

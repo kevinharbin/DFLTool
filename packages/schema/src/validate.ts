@@ -369,6 +369,9 @@ export function validatePack(input: PackFiles): PackResult {
     }
     for (const [k, s] of Object.entries(a.sounds ?? {})) needSfx(file, `/sounds/${k}`, s);
     for (const [k, e] of Object.entries(a.effects ?? {})) needEffect(file, `/effects/${k}`, e);
+    needEffect(file, '/explode/effect', a.explode?.effect);
+    needSfx(file, '/explode/sfx', a.explode?.sfx);
+    if (a.kind === 'object' && a.attack) warn(file, '/attack', 'actor/object-attack', 'objects do not attack; the attack is ignored');
     if (a.attack) {
       needSfx(file, '/attack/telegraph_sfx', a.attack.telegraph_sfx);
       const p = a.attack.projectile;
