@@ -196,12 +196,12 @@ describe('buttons on a status bar (spots: bar)', () => {
     expect(g.strike(...corner(GRENADE_SPOT))).toBe('miss');
     expect(g.strike(...corner(RELOAD_SPOT))).toBe('miss');
     expect([g.ammo, g.grenadeArmed, g.reloading]).toEqual([ammo - 2, false, false]);
-    expect(g.press('grenade', 0.9, 1.08)).toBe('arm');
+    expect(g.press('grenade', 0.1, 1.08)).toBe('arm');
     expect(g.grenadeArmed).toBe(true);
-    expect(g.press('grenade', 0.9, 1.08)).toBe('arm');
+    expect(g.press('grenade', 0.1, 1.08)).toBe('arm');
     expect(g.grenadeArmed).toBe(false);
     g.drain();
-    expect(g.press('reload', 0.07, 1.08)).toBe('reload');
+    expect(g.press('reload', 0.93, 1.08)).toBe('reload');
     expect(g.reloading).toBe(true);
     expect(g.drain().some((x) => x.type === 'marker' && x.y > 1)).toBe(true);
   });
@@ -209,9 +209,9 @@ describe('buttons on a status bar (spots: bar)', () => {
   it('press() does nothing when there is nothing to do', () => {
     const g = new Game(two, 'arena', { spots: 'bar' });
     run(g, 1);
-    expect(g.press('reload', 0.07, 1.08)).toBe('ignored'); // full
+    expect(g.press('reload', 0.93, 1.08)).toBe('ignored'); // full
     g.grenades = 0;
-    expect(g.press('grenade', 0.9, 1.08)).toBe('ignored');
+    expect(g.press('grenade', 0.1, 1.08)).toBe('ignored');
   });
 });
 

@@ -202,7 +202,7 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
 
 ### Status bar and Relay Station (`packs/relay-station`)
 
-- A manifest's `hud: status_bar` draws the HUD as a bar of panels under the picture: ammo, health, arms (the weapon and what is left of it, or the magazine), a face, armor and grenades, in a blocky amber pixel font with no red in it. The picture shrinks to make room.
+- A manifest's `hud: status_bar` draws the HUD as a bar of panels under the picture: grenades, health, arms (the weapon and what is left of it, or the magazine), a face, armor and ammo (grenades on the left and ammo on the right, where the overlay HUD has its grenade button and reload spot), in a blocky amber pixel font with no red in it. The picture shrinks to make room.
 - The **ammo panel is the reload button** and the **grenade panel is the grenade button**: shoot them as you would the corner spots. There are no spots in the picture then, so a shot in a corner is a shot. The R key presses the ammo panel. The engine side is `GameOptions.spots: 'bar'` and `Game.press('reload' | 'grenade', x, y)`.
 - The face is a stand-in helmet whose visor dims and cracks as health drops, until the pack has a face sheet.
 - A level's `about` (author, description, credits) shows under the level picker. Licences stay per asset in `manifest.json`.

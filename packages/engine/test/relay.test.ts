@@ -37,7 +37,7 @@ describe('relay station', () => {
       g.health = g.rules.player.health;
       seen.add(g.scene.id);
       if (i % 6 === 0) {
-        if (g.ammo === 0) g.press('reload', 0.05, 1.08);
+        if (g.ammo === 0) g.press('reload', 0.93, 1.08);
         const live = g.sprites().filter((s) => (s.kind === 'enemy' || s.kind === 'projectile' || s.kind === 'trigger') && !s.animation.startsWith('die'));
         const t = live.find((s) => s.kind === 'trigger') ?? live[(i / 6) % Math.max(1, live.length)];
         if (t && g.strike(t.box.left + t.box.w / 2, t.box.top + t.box.h * 0.4) === 'trigger') switched = true;
