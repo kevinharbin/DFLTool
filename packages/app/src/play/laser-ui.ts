@@ -27,7 +27,14 @@ export let screen: 'none' | 'dark' | 'light' | 'zero' = 'none';
 export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
 
-let hooks: { picture: () => Picture; onShot: (x: number, y: number) => void; playing: () => boolean; menu: () => void };
+let hooks: {
+  picture: () => Picture;
+  onShot: (x: number, y: number) => void;
+  playing: () => boolean;
+  menu: () => void;
+  /** A strike while a menu or card shows, in CSS pixels on the page: it presses what it lands on. */
+  menuShot: (x: number, y: number) => void;
+};
 
 export function gun() {
   return currentGun(guns);
@@ -50,8 +57,15 @@ export function initLaser(h: typeof hooks) {
   hooks = h;
   laser.onStrike = (u, v, s) => {
     const [x, y] = toPicture(u, v);
-    if (screen === 'zero') return zeroShot(x, y);
-    if (!hooks.playing()) return;
+    // Zeroing takes its shots; once they are in, its result card is shot like any menu.
+    if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) return zeroShot(x, y);
+    if (!hooks.playing()) {
+      // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
+      if (!$('setup').hidden || screen === 'dark' || screen === 'light') return;
+      const [zx, zy] = applyZero(gun().zero, x, y);
+      const P = hooks.picture();
+      return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
+    }
     if (s.peak < MASK_FACTOR * laser.settings.threshold && mask.busyAt(u, v)) {
       masked.push({ x: u, y: v, peak: s.peak });
       if (masked.length > 50) masked.shift();

@@ -62,7 +62,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        m0: resolve(import.meta.dirname, 'index.html'),
+        home: resolve(import.meta.dirname, 'index.html'),
+        m0: resolve(import.meta.dirname, 'laser-test.html'),
         renderer: resolve(import.meta.dirname, 'renderer.html'),
         play: resolve(import.meta.dirname, 'play.html'),
         editor: resolve(import.meta.dirname, 'editor.html'),

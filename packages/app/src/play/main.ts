@@ -30,6 +30,10 @@ let campaign: Campaign | null = null;
 let nodeId = '';
 let paused = false;
 let showZones = false;
+/** The test version of the page (play.html?dev, or a play-test from the editor): hit zones, keys, pack messages. */
+const dev = new URLSearchParams(location.search).has('dev') || new URLSearchParams(location.search).has('playtest');
+/** Choices on the start menu. */
+const opts = { difficulty: 'normal' as Difficulty, campaign: '', fullScreen: true, zones: false };
 
 // ---------- Loading ----------
 
@@ -37,16 +41,96 @@ async function loadIndex() {
   if (new URLSearchParams(location.search).has('playtest')) {
     playtest = await loadPlaytest();
     if (!playtest) throw new Error('No play-test found: open it from the level editor.');
-    $<HTMLSelectElement>('pack').closest('label')!.hidden = true;
+    showMenu('pack');
+    $('back').hidden = true;
     await loadFiles(new Map(playtest.files), playtest.label);
     return;
   }
   index = await fetchIndex();
-  const sel = $<HTMLSelectElement>('pack');
-  sel.innerHTML = index.map((p) => `<option value="${p.id}">${p.id}</option>`).join('');
-  sel.onchange = () => loadPack(sel.value).catch((e) => ($('pname').textContent = `Could not load ${sel.value}: ${e}`));
-  if (index[0]) await loadPack(index[0].id);
+  await packTiles();
 }
+
+/** The first menu: a big tile for each pack, with its name and preview picture. */
+async function packTiles() {
+  const box = $('packTiles');
+  box.replaceChildren(
+    ...index.map((p) => {
+      const b = document.createElement('button');
+      b.className = 'tile';
+      b.innerHTML = '<img alt=""><b></b>';
+      b.querySelector('b')!.textContent = p.id;
+      b.onclick = () => {
+        showMenu('pack');
+        loadPack(p.id).catch((e) => ($('pname').textContent = `Could not load ${p.id}: ${e}`));
+      };
+      return b;
+    }),
+  );
+  // Names and pictures from each pack's manifest, without loading the whole pack.
+  await Promise.all(
+    index.map(async (p, i) => {
+      try {
+        const m = (await (await fetch(`${p.path}manifest.json`)).json()) as { name?: string; preview?: string };
+        const tile = box.children[i] as HTMLElement;
+        if (m.name) tile.querySelector('b')!.textContent = m.name;
+        if (m.preview && p.files.includes(m.preview)) tile.querySelector('img')!.src = `${p.path}${m.preview}`;
+        else tile.querySelector('img')!.remove();
+      } catch {
+        /* the tile keeps its id */
+      }
+    }),
+  );
+}
+
+/** Which start menu shows: the packs, or the chosen pack's options. */
+function showMenu(which: 'packs' | 'pack') {
+  $('mPacks').hidden = which !== 'packs';
+  $('mPack').hidden = which !== 'pack';
+}
+
+/** A row of big buttons, one lit: for choices that would otherwise be drop-downs. */
+function choiceRow(box: HTMLElement, items: [string, string][], get: () => string, set: (v: string) => void) {
+  const draw = () => {
+    box.replaceChildren(
+      ...items.map(([v, label]) => {
+        const b = document.createElement('button');
+        b.className = `big${get() === v ? ' on' : ''}`;
+        b.textContent = label;
+        b.onclick = () => {
+          set(v);
+          draw();
+        };
+        return b;
+      }),
+    );
+  };
+  draw();
+}
+
+function optionButtons() {
+  choiceRow($('diffTiles'), [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], () => opts.difficulty, (v) => (opts.difficulty = v as Difficulty));
+  const toggle = (id: string, label: string, get: () => boolean, set: (v: boolean) => void) => {
+    const b = $(id);
+    const draw = () => {
+      b.textContent = `${label}: ${get() ? 'on' : 'off'}`;
+      b.classList.toggle('on', get());
+    };
+    b.onclick = () => {
+      set(!get());
+      draw();
+    };
+    draw();
+  };
+  toggle('fsBtn', 'Full screen', () => opts.fullScreen, (v) => (opts.fullScreen = v));
+  toggle('zonesBtn', 'Hit zones', () => opts.zones, (v) => (opts.zones = v));
+  $('helpBtn').onclick = () => {
+    $('help').hidden = !$('help').hidden;
+    $('helpBtn').classList.toggle('on', !$('help').hidden);
+  };
+  $('back').onclick = () => showMenu('packs');
+  for (const e of document.querySelectorAll<HTMLElement>('.dev')) e.hidden = !dev;
+}
+optionButtons();
 
 async function loadPack(id: string) {
   const entry = index.find((p) => p.id === id)!;
@@ -59,7 +143,8 @@ async function loadFiles(files: PackFiles, id: string) {
   $<HTMLButtonElement>('go').disabled = true;
   const r = validatePack(files);
   const msgs = $('msgs');
-  msgs.hidden = !r.messages.length;
+  // The pack check is for pack makers: shown on the test page, or when the pack does not load.
+  msgs.hidden = !r.messages.length || (!dev && !!r.pack);
   msgs.textContent = r.messages.length ? `Pack check: ${r.ok ? 'loads' : 'does not load'}\n${formatMessages(r.messages)}` : '';
   if (!r.pack) {
     $('pname').textContent = `${id} has errors`;
@@ -89,23 +174,33 @@ async function loadFiles(files: PackFiles, id: string) {
     img.hidden = false;
   } else img.hidden = true;
   // A pack with more than one campaign (such as a second art style) lets the player pick.
-  const camp = $<HTMLSelectElement>('camp');
-  camp.replaceChildren(...m.strings.map((sid) => new Option(pack!.strings.get(sid)?.name ?? sid, sid)));
-  $('camprow').hidden = playtest !== null || m.strings.length < 2;
+  opts.campaign = m.strings[0]!;
+  choiceRow($('campTiles'), m.strings.map((sid) => [sid, pack!.strings.get(sid)?.name ?? sid]), () => opts.campaign, (v) => (opts.campaign = v));
+  $('campGroup').hidden = playtest !== null || m.strings.length < 2;
   $<HTMLButtonElement>('go').disabled = false;
 }
 
 /** The campaign picked on the start card, or the pack's first. */
 function chosenCampaign() {
-  const sid = $<HTMLSelectElement>('camp').value;
+  const sid = opts.campaign;
   return pack!.strings.get(pack!.strings.has(sid) ? sid : pack!.manifest.strings[0]!)!;
 }
 
+/**
+ * Sound needs a real click, tap or key to start; a laser shot on a menu is not one. So the audio context
+ * starts at the first real one (the laser setup needs a click anyway), and Start decodes the pack's sounds.
+ */
+function unlockAudio() {
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+}
+addEventListener('pointerdown', unlockAudio, { capture: true });
+addEventListener('keydown', unlockAudio, { capture: true });
+
 async function startAudio() {
-  if (audio) return;
-  audio = new AudioContext();
+  unlockAudio();
   await Promise.all(
-    [...audioBytes].map(async ([f, b]) => {
+    [...audioBytes].filter(([f]) => !sounds.has(f)).map(async ([f, b]) => {
       try {
         sounds.set(f, await audio!.decodeAudioData(b.slice(0)));
       } catch {
@@ -127,7 +222,7 @@ function startCampaign() {
 
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
-  game = new Game(pack!, level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene });
+  game = new Game(pack!, level, { difficulty: opts.difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene });
   if (!game.level.world) {
     world?.dispose();
     world = null;
@@ -153,8 +248,8 @@ function toMenu() {
 }
 
 $('go').onclick = async () => {
-  showZones = $<HTMLInputElement>('zones').checked;
-  if ($<HTMLInputElement>('fs').checked) await document.documentElement.requestFullscreen?.().catch(() => {});
+  showZones = dev && opts.zones;
+  if (opts.fullScreen) await document.documentElement.requestFullscreen?.().catch(() => {});
   await startAudio();
   startCampaign();
 };
@@ -182,7 +277,7 @@ function setPaused(p: boolean) {
 addEventListener('keydown', (e) => {
   if (!game) return;
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
-  else if (e.key === 'h' || e.key === 'H') showZones = !showZones;
+  else if ((e.key === 'h' || e.key === 'H') && dev) showZones = !showZones;
   else if ((e.key === 'r' || e.key === 'R') && !paused) shoot(RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2);
 });
 
@@ -853,6 +948,33 @@ function showSummary(g: Game) {
   $('done').hidden = false;
 }
 
+// ---------- Shooting the menus ----------
+
+/** When each card or menu last appeared: shots just after are the game's, not meant for its buttons. */
+const shownAt = new Map<Element, number>();
+const SHOT_GUARD = 0.8;
+const watch = new MutationObserver((list) => {
+  for (const m of list) if (!(m.target as HTMLElement).hidden) shownAt.set(m.target as Element, performance.now());
+});
+for (const o of document.querySelectorAll('.overlay')) watch.observe(o, { attributes: true, attributeFilter: ['hidden'] });
+for (const s of document.querySelectorAll('.screen')) watch.observe(s, { attributes: true, attributeFilter: ['hidden'] });
+
+/** A laser strike on a menu or card: a ring where it landed, and the button there is pressed. */
+function menuShot(x: number, y: number) {
+  const ring = $('menuHit');
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  ring.classList.remove('go');
+  void ring.offsetWidth;
+  ring.classList.add('go');
+  const target = document.elementFromPoint(x, y)?.closest<HTMLElement>('button, a.big');
+  const card = target?.closest('.overlay');
+  if (!target || !card || (card as HTMLElement).hidden || card.id === 'setup' || (target as HTMLButtonElement).disabled) return;
+  const since = Math.min(...[card, target.closest('.screen')].filter((e): e is Element => !!e).map((e) => (performance.now() - (shownAt.get(e) ?? 0)) / 1000));
+  if (since < SHOT_GUARD) return;
+  target.click();
+}
+
 // For automated checks.
 /** For tests and debugging: start the campaign at the node that plays this level. */
 function startAt(levelId: string) {
@@ -863,13 +985,14 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot };
 
 initLaser({
   picture,
   onShot: shoot,
   playing: () => !!game && !paused && game.phase === 'playing',
   menu: () => ($('start').hidden = false),
+  menuShot,
 });
 requestAnimationFrame(frame);
 loadIndex().catch((e) => {
