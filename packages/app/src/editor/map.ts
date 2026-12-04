@@ -7,6 +7,7 @@
  * station from the scene before it in the list keeps its points in the station's via; a way from any other
  * scene keeps them in the station's arrive_from, under that scene's id. Red marks a way through a prop.
  */
+import type { WorldPlan } from '../world/build.ts';
 import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
 
 export type StationJ = {
@@ -45,6 +46,8 @@ export interface MapHost {
   /** The current scene's camera at the playhead, to show where it looks now. */
   camNow(): Cam3 | null;
   marks(): MapMark[];
+  /** The built set seen from above (walls, buildings, boulders); fresh false keeps the last one, for a drag. */
+  plan(fresh: boolean): WorldPlan | null;
 }
 
 const PROP_COLORS: Record<string, string> = {
@@ -238,6 +241,9 @@ export class MapView {
     this.grid();
     const sts = this.stations();
     const cur = this.host.sceneIndex();
+    // The set's walls, buildings and boulders, as the 3D set is built: the camera's ways must stay clear of them.
+    const plan = this.host.plan(!this.drag || this.drag.kind === 'pan');
+    if (plan) this.drawPlan(plan, w.kit);
     // The roads the camera takes, smoothed as the game smooths them: one per way, forks and rejoins included.
     const ways = levelPaths(this.scenesForWays());
     const legs = this.legs();
@@ -353,6 +359,46 @@ export class MapView {
     x.stroke();
     this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
     if (this.placing) this.text(`Click to place a ${this.placing}. Esc stops.`, W / 2, 22, ACCENT, 12);
+  }
+
+  private drawPlan(plan: WorldPlan, kit: string) {
+    const x = this.x;
+    const poly = (pts: Pt[]) => {
+      x.beginPath();
+      pts.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
+    };
+    const rockFill = kit === 'canyon' ? '#3b342b' : '#3a4049';
+    x.fillStyle = rockFill;
+    x.strokeStyle = rockFill;
+    x.lineWidth = 1;
+    for (const p of plan.walls) {
+      poly(p);
+      x.closePath();
+      x.fill();
+      // Stroked too, so neighbouring pieces meet without hairline gaps.
+      x.stroke();
+    }
+    x.strokeStyle = kit === 'canyon' ? '#a08f74' : '#8a96a8';
+    x.lineWidth = 2;
+    for (const e of plan.edges) {
+      poly(e);
+      x.stroke();
+    }
+    x.fillStyle = '#303843';
+    x.strokeStyle = '#5b6673';
+    x.lineWidth = 1;
+    for (const b of plan.blocks) {
+      poly(b);
+      x.closePath();
+      x.fill();
+      x.stroke();
+    }
+    x.fillStyle = '#5a5044';
+    for (const r of plan.rocks) {
+      x.beginPath();
+      x.arc(this.sx(r.at[0]), this.sy(r.at[1]), Math.max(1.5, r.r * this.k), 0, Math.PI * 2);
+      x.fill();
+    }
   }
 
   private niceStep(m: number) {

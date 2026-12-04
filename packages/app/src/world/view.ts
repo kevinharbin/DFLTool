@@ -2,8 +2,8 @@
 // draw under their sprites. Its props are cover: cover() shows where they hide a sprite behind them.
 import * as THREE from 'three';
 import { ASPECT, type Box, type Cam3 } from '@dfl/engine';
-import type { Level } from '@dfl/schema';
-import { buildWorld, COVER_LAYER } from './build.ts';
+import { sceneLinks, type Level } from '@dfl/schema';
+import { buildWorld, COVER_LAYER, type WorldPlan } from './build.ts';
 
 export class WorldView {
   readonly canvas: HTMLCanvasElement;
@@ -21,12 +21,15 @@ export class WorldView {
   });
   /** The world definition this was built from, to tell when the level changed it. */
   readonly key: string;
+  /** The set seen from above: its walls, buildings and boulders, for the editor's map. */
+  readonly plan: WorldPlan;
 
   constructor(level: Level) {
     this.canvas = document.createElement('canvas');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(1);
     this.scene = buildWorld(level);
+    this.plan = this.scene.userData.plan as WorldPlan;
     this.scene.updateMatrixWorld(true);
     this.scene.traverse((o) => {
       if (o.userData.prop) this.props.push(new THREE.Box3().setFromObject(o));
@@ -35,9 +38,9 @@ export class WorldView {
     this.camera.rotation.order = 'YXZ';
   }
 
-  /** What the built world depends on: the world block and the stations. */
+  /** What the built world depends on: the world block, the stations, and the scene links (its ways). */
   static keyOf(level: Level): string {
-    return JSON.stringify([level.world, level.scenes.map((s) => s.station)]);
+    return JSON.stringify([level.world, level.scenes.map((s) => s.station), sceneLinks(level.scenes)]);
   }
 
   private aim(cam: Cam3, w: number, h: number) {

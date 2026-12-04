@@ -87,6 +87,30 @@ function routeDist(route: P2[], p: P2): number {
   return route.length === 1 ? Math.hypot(p[0] - route[0]![0], p[1] - route[0]![1]) : best;
 }
 
+/**
+ * The set seen from above, as it is built: what the editor's map draws so the walls show. In world meters
+ * (x east, z north).
+ */
+export interface WorldPlan {
+  /** Solid ground the camera cannot pass: canyon rock, hangar walls. Filled polygons. */
+  walls: P2[][];
+  /** The faces of those walls, at their foot: polylines. */
+  edges: P2[][];
+  /** Buildings, crates and containers: filled polygons. */
+  blocks: P2[][];
+  /** Boulders: where and how big. */
+  rocks: { at: P2; r: number }[];
+}
+let plan: WorldPlan = { walls: [], edges: [], blocks: [], rocks: [] };
+const flat = (v: THREE.Vector3): P2 => [v.x, -v.z];
+/** Where an object stands, seen from above: its bounding box. */
+function footprint(o: THREE.Object3D): { box: P2[]; at: P2; r: number } {
+  o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o);
+  const [x0, x1, z0, z1] = [b.min.x, b.max.x, -b.max.z, -b.min.z];
+  return { box: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], at: [(x0 + x1) / 2, (z0 + z1) / 2], r: Math.max(x1 - x0, z1 - z0) / 2 };
+}
+
 /** A path the world is built along (see levelPaths), and the ground it keeps clear: itself, run on past its open ends. */
 type Way = WorldPath & { reach: P2[] };
 
@@ -292,8 +316,21 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
       }),
     );
     const clear = ring.map((rw) => waysDist(others, [rw[0]!.x, -rw[0]!.z]) > 9);
+    // For the map: the rock from the wall foot back to its top, and the foot as a line, in unbroken runs.
+    let run: P2[] = [];
+    const endRun = () => {
+      if (run.length > 1) plan.edges.push(run);
+      run = [];
+    };
     for (let i = 1; i < ring.length; i++) {
-      if (!clear[i - 1] || !clear[i]) continue;
+      if (!clear[i - 1] || !clear[i]) {
+        endRun();
+        continue;
+      }
+      const top = rows.length - 1;
+      plan.walls.push([flat(ring[i - 1]![0]!), flat(ring[i]![0]!), flat(ring[i]![top]!), flat(ring[i - 1]![top]!)]);
+      if (!run.length) run.push(flat(ring[i - 1]![0]!));
+      run.push(flat(ring[i]![0]!));
       for (let k = 1; k < rows.length; k++) {
         const a = ring[i - 1]![k - 1]!, b = ring[i]![k - 1]!, c = ring[i]![k]!, d = ring[i - 1]![k]!;
         const tri = side > 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
@@ -304,6 +341,7 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
         }
       }
     }
+    endRun();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -317,7 +355,10 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
       const off = 6.5 + r() * 3;
       const q: P2 = [p[0] + d[1] * side * off, p[1] - d[0] * side * off];
       if (waysDist(ways, q) < 4) continue;
-      g.add(put(rock(r, 0.5 + r() * 1.3), q[0], q[1], r() * 360));
+      const b = put(rock(r, 0.5 + r() * 1.3), q[0], q[1], r() * 360);
+      g.add(b);
+      const f = footprint(b);
+      plan.rocks.push({ at: f.at, r: f.r });
     }
   }
   return { sky, fog: [40, 160] as P2 };
@@ -372,6 +413,9 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
     { at: [x1, cz], len: D, heading: 90 },
     { at: [x0, cz], len: D, heading: 270 },
   ];
+  plan.edges.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+  const T = 1.5;
+  plan.walls.push([[x0 - T, z0 - T], [x1 + T, z0 - T], [x1 + T, z0], [x0 - T, z0]], [[x0 - T, z1], [x1 + T, z1], [x1 + T, z1 + T], [x0 - T, z1 + T]], [[x0 - T, z0], [x0, z0], [x0, z1], [x0 - T, z1]], [[x1, z0], [x1 + T, z0], [x1 + T, z1], [x1, z1]]);
   for (const w of walls) {
     const t = wallTex.clone();
     t.needsUpdate = true;
@@ -430,6 +474,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
     if (waysDist(ways, q) < 5) continue;
     const o = r() < 0.35 ? container(r) : crate(r);
     g.add(put(o, q[0], q[1], wall.heading + (r() - 0.5) * 20));
+    plan.blocks.push(footprint(o).box);
     if (r() < 0.4 && o.children.length === 2) g.add(put(crate(r), q[0], q[1], wall.heading + r() * 40, 1.2));
   }
   return { sky, fog: [30, 120] as P2 };
@@ -504,6 +549,7 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
       const o = new THREE.Group();
       o.add(m, top);
       g.add(put(o, q[0], q[1], heading));
+      plan.blocks.push(corners);
       skip = Math.ceil(wdt) + (r() < 0.15 ? 6 : 0);
     }
   }
@@ -526,6 +572,8 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
 export function buildWorld(level: Level): THREE.Scene {
   const w = level.world!;
   const scene = new THREE.Scene();
+  plan = { walls: [], edges: [], blocks: [], rocks: [] };
+  scene.userData.plan = plan;
   const g = new THREE.Group();
   const r = rng(w.seed);
   // Built along every way the camera can travel: forks and rejoins get corridors of their own that open into each other.

@@ -2121,6 +2121,8 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     if (mapMode) buildMapBar();
   },
   refresh: () => refresh(),
+  // While something is dragged, the last plan: the set is rebuilt once the drag ends.
+  plan: (fresh) => (fresh ? worldView() : world3)?.plan ?? null,
   camNow: () => (level?.world ? (viewAt(scene(), playhead).cam ?? null) : null),
   marks: () => {
     if (!level?.world) return [];
