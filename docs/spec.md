@@ -521,6 +521,7 @@ Every file starts with schema (integer, req, value 1). Every object file also ha
 | strings | list of ref | req, at least one entry campaign |
 | preview | file | image shown in the pack browser. Also optional: changes (string, up to 500 characters, shown on the update screen) (proposal) |
 | hud | overlay or status\_bar, default overlay | how the HUD is drawn: over the picture, or as a status bar under it whose ammo and grenade panels are the buttons (see 6.4) |
+| status\_bar | {panels, colors, face} | optional: how the status bar looks. panels: up to 8, left to right, each {type (ammo, grenade, health, armor, arms, face, score, timer), width (against the others, default 1), label}; colors: digits, digits\_low, label, plate, well, accent; face: {sheet} with animations healthy and any of hurt, low, pain, grin, dead. See the README |
 | assets | list of AssetEntry | req |
 
 AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0, or custom), author (req), source (URL), attribution (text to show in credits), origin (human, ai or unknown; default unknown). Every image and audio file in assets/ must have an entry. AI-generated assets are marked origin ai and the credits screen shows it.

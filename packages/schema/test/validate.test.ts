@@ -243,3 +243,22 @@ describe('JSON Schema files', () => {
     }
   });
 });
+
+describe('status bar settings', () => {
+  const bar = (sb: unknown, hud = 'status_bar') => validatePack(edited('manifest.json', (j) => Object.assign(j, { hud, status_bar: sb })));
+
+  it('a full set passes', () => {
+    const r = bar({ panels: [{ type: 'grenade', width: 2 }, { type: 'score', width: 3, label: 'Pts' }, { type: 'ammo', width: 2 }], colors: { digits: '#ffd060', well: '#101010' }, face: { sheet: 'pack-sheet' } });
+    // pack-sheet has no healthy animation.
+    expect(codes(r.messages)).toEqual(['hud/face-healthy']);
+  });
+
+  it('warns about a missing reload or grenade panel, a small button, a panel twice, laser colours, and an unused bar', () => {
+    expect(codes(bar({ panels: [{ type: 'health' }] }).messages).sort()).toEqual(['hud/no-grenade', 'hud/no-reload']);
+    expect(codes(bar({ panels: [{ type: 'ammo', width: 0.5 }, { type: 'grenade', width: 2 }, { type: 'arms', width: 9 }] }).messages)).toEqual(['hud/small-button']);
+    expect(codes(bar({ panels: [{ type: 'ammo' }, { type: 'grenade' }, { type: 'ammo' }] }).messages)).toEqual(['hud/panel-twice']);
+    expect(codes(bar({ colors: { label: '#ff0000', plate: '#00ff00' } }).messages)).toEqual(['hud/laser-color', 'hud/laser-color']);
+    expect(codes(bar({ colors: {} }, 'overlay').messages)).toEqual(['hud/unused']);
+    expect(codes(bar({ face: { sheet: 'nope' } }).messages)).toEqual(['ref/missing']);
+  });
+});

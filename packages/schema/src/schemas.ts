@@ -10,6 +10,8 @@ export const SCHEMA_VERSION = 1;
 export const MODES = ['one', 'color', 'split'] as const;
 /** Low-poly set kits a 3D world level can be built from. */
 export const WORLD_KITS = ['canyon', 'hangar', 'street'] as const;
+/** What a status bar panel can show. */
+export const BAR_PANELS = ['ammo', 'grenade', 'health', 'armor', 'arms', 'face', 'score', 'timer'] as const;
 /** Props a world can have placed in it. */
 export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barrel', 'lamp', 'tree'] as const;
 /** Typefaces a message banner can use (each a system font stack). */
@@ -37,6 +39,7 @@ function build(strict: boolean) {
   // 6.11.1 Common types
   const id = z.string().regex(ID_RE, { message: 'must be 1 to 48 lowercase letters, digits, hyphens or underscores' });
   const ref = id;
+  const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #ffd060' });
   const coord = z.number().min(-0.5).max(1.5);
   const vec2 = z.tuple([coord, coord]);
   const unit = z.number().min(0).max(1);
@@ -78,6 +81,35 @@ function build(strict: boolean) {
       .enum(['overlay', 'status_bar'])
       .default('overlay')
       .describe('overlay: health, rounds and buttons drawn over the picture; status_bar: a panelled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons'),
+    status_bar: obj({
+      panels: z
+        .array(
+          obj({
+            type: z.enum(BAR_PANELS).describe('What the panel shows: ammo (the reload button), grenade (the grenade button), health, armor, arms (the weapon), face, score or timer'),
+            width: z.number().min(0.2).max(10).default(1).describe('Its width against the others: the panels are scaled to fill the bar'),
+            label: z.string().max(12).optional().describe('The word under it; the default for its type when not given, nothing when empty'),
+          }),
+        )
+        .min(1)
+        .max(8)
+        .optional()
+        .describe('The panels, left to right; when not given: grenade, health, arms, face, armor, ammo'),
+      colors: obj({
+        digits: hexColor.optional().describe('The top of the big digits'),
+        digits_low: hexColor.optional().describe('The bottom of the big digits'),
+        label: hexColor.optional().describe('The words under the panels'),
+        plate: hexColor.optional().describe('The bar around the panels'),
+        well: hexColor.optional().describe('Inside the panels'),
+        accent: hexColor.optional().describe('A weapon pickup: its name and what is left of it'),
+      }).optional(),
+      face: obj({
+        sheet: ref.describe('A sprite sheet with animations healthy, and any of hurt, low, pain, grin and dead'),
+      })
+        .optional()
+        .describe('The face panel draws this sheet: healthy, hurt or low by health, pain when hit, grin after a pickup, dead when down. Without it, a drawn helmet'),
+    })
+      .optional()
+      .describe('How the status bar looks, when hud is status_bar'),
     assets: z.array(assetEntry),
   });
 
