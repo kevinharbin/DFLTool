@@ -463,11 +463,15 @@ function proj(view: EView, x: number, y: number, depth: number): { x: number; y:
   const p = projectScene(view.cam, view.frame, x, y, depth);
   return { x: p.x, y: p.y, s: p.k / depthSize(depth) };
 }
-function sbox(view: EView, sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number] = [0.5, 1], depthScale = 1): Box {
+function sbox(view: EView, sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number] = [0.5, 1], depthScale = 1): Box & { dist?: number } {
   if (!view.cam || !view.frame) return spriteBox(view, sheet, x, y, depth, height, anchor, depthScale);
   const b = spriteBox3(view.cam, view.frame, sheet, x, y, depth, height, anchor);
-  return { left: b.left, top: b.top, w: b.w, h: b.h };
+  return { left: b.left, top: b.top, w: b.w, h: b.h, dist: b.dist };
 }
+
+/** Where a sprite is drawn first when a prop covers part of it. */
+const coverCv = document.createElement('canvas');
+const coverCtx = coverCv.getContext('2d')!;
 /** Screen units per scene unit at a depth: how far a drag moves things there. */
 const dscale = (view: EView, depth: number) => (view.cam ? proj(view, 0.5, 0.5, depth).s : layerTransform(view, parallax(depth)).s);
 
@@ -558,7 +562,26 @@ function items(view: EView): Item[] {
     },
   }));
   const showGhosts = $<HTMLInputElement>('ghosts').checked;
-  const sprite = (box: Box, sheet: string | undefined, anim: string, time: number, color: string, label: string) => () => {
+  const sprite = (box: Box & { dist?: number }, sheet: string | undefined, anim: string, time: number, color: string, label: string) => () => {
+    // In a world, the part behind a nearer prop shows faint: hidden in the game, still there to pick here.
+    const wv = view.cam && box.dist !== undefined ? worldView() : null;
+    const cover = wv && view.cam ? wv.cover(view.cam, P.w * devicePixelRatio, P.h * devicePixelRatio, box.dist!, box) : null;
+    if (sheet && cover) {
+      const cw = Math.max(1, Math.ceil(box.w * P.w)), ch = Math.max(1, Math.ceil(box.h * P.h));
+      if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
+      coverCtx.clearRect(0, 0, coverCv.width, coverCv.height);
+      if (drawFrame(coverCtx, sheet, anim, time, 0, 0, cw, ch)) {
+        const a = vx.globalAlpha;
+        vx.globalAlpha = a * 0.3;
+        vx.drawImage(coverCv, 0, 0, cw, ch, X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
+        vx.globalAlpha = a;
+        coverCtx.globalCompositeOperation = 'destination-out';
+        coverCtx.drawImage(cover, box.left * cover.width, box.top * cover.height, box.w * cover.width, box.h * cover.height, 0, 0, cw, ch);
+        coverCtx.globalCompositeOperation = 'source-over';
+        vx.drawImage(coverCv, 0, 0, cw, ch, X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
+        return;
+      }
+    }
     if (!sheet || !drawFrame(vx, sheet, anim, time, X(box.left), Y(box.top), box.w * P.w, box.h * P.h)) {
       vx.fillStyle = color + '55';
       vx.strokeStyle = color;

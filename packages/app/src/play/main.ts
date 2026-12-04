@@ -379,7 +379,9 @@ function draw() {
     },
   }));
   // A layer is drawn before (behind) a sprite at the same depth; projectiles flying out are always in front.
-  for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h) });
+  // In a world level, the props nearer than a sprite hide the part of it behind them.
+  const cover = (s: Sprite) => (world && cam && s.dist !== undefined ? world.cover(cam, P.w * dpr, P.h * dpr, s.dist, s.box) : null);
+  for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h, cover(s)) });
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) it.draw();
 
@@ -511,15 +513,34 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
   }
 }
 
-function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number) {
+/** Where a sprite is drawn first when something covers part of it. */
+const coverCv = document.createElement('canvas');
+const coverCtx = coverCv.getContext('2d')!;
+
+/** cover: a picture-sized mask, white where props hide the sprite (a world level), or null. */
+function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: HTMLCanvasElement | null = null) {
   const sheet = pack!.sheets.get(s.sheet)!;
   const img = images.get(sheet.image);
   const fr = frameOf(sheet, s.animation, s.time);
   const bx = X(s.box.left), by = Y(s.box.top), bw = s.box.w * W, bh = s.box.h * H;
   ctx.globalAlpha = s.alpha;
-  if (s.flash) ctx.filter = 'brightness(2.5)';
-  if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
-  ctx.filter = 'none';
+  if (img && cover) {
+    // Drawn on its own, the covered part cut out, then onto the picture.
+    const cw = Math.max(1, Math.ceil(bw)), ch = Math.max(1, Math.ceil(bh));
+    if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
+    coverCtx.clearRect(0, 0, cw, ch);
+    coverCtx.filter = s.flash ? 'brightness(2.5)' : 'none';
+    coverCtx.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, cw, ch);
+    coverCtx.filter = 'none';
+    coverCtx.globalCompositeOperation = 'destination-out';
+    coverCtx.drawImage(cover, s.box.left * cover.width, s.box.top * cover.height, s.box.w * cover.width, s.box.h * cover.height, 0, 0, cw, ch);
+    coverCtx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(coverCv, 0, 0, cw, ch, bx, by, bw, bh);
+  } else {
+    if (s.flash) ctx.filter = 'brightness(2.5)';
+    if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+    ctx.filter = 'none';
+  }
   ctx.globalAlpha = 1;
 
   if (s.threat !== null) {

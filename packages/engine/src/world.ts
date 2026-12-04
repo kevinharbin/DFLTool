@@ -257,3 +257,71 @@ export function groundY(frame: Cam3, depth: number): number {
   const b = Math.abs(u[1]) < 1e-6 ? 0 : -(frame.y + f[1] * d) / u[1];
   return 0.5 - b / (2 * d * tv);
 }
+
+/**
+ * Cover shapes of the world's props: boxes [center x, y, z, width, height, length] in a prop's own meters
+ * (x to its right, y up, z toward its back, before its heading and scale), roughly matching the low-poly
+ * models. Shots that meet one before reaching an actor hit the prop.
+ */
+export const PROP_COVER: Record<string, [number, number, number, number, number, number][]> = {
+  wreck: [
+    [0, 1.6, 0, 3.6, 3.4, 13],
+    [0, 1.2, -8.2, 2.6, 2.6, 3.5],
+    [0, 3.3, -4.5, 2.2, 1.2, 2.2],
+    [5, 1.2, 0.5, 9, 0.5, 3.6],
+    [0.5, 4.2, 5.4, 0.5, 3.6, 2.6],
+    [2.6, 1.3, 4.5, 2, 2, 3],
+    [-6.5, 1.6, 7, 4, 3.4, 3.4],
+  ],
+  rock: [[0, 0.7, 0, 2.6, 1.5, 2.6]],
+  crate: [[0, 0.65, 0, 1.3, 1.3, 1.3]],
+  container: [[0, 1.3, 0, 2.4, 2.6, 6]],
+  car: [[0, 0.55, 0, 1.8, 1.1, 4.3], [0, 1.25, 0.2, 1.6, 0.6, 2.2]],
+  barrel: [[0, 0.6, 0, 0.84, 1.2, 0.84]],
+  lamp: [[0, 3, 0, 0.2, 6, 0.2]],
+  tree: [[0, 0.8, 0, 0.4, 1.6, 0.4], [0, 3.4, 0, 2.2, 4, 2.2]],
+};
+
+export interface PropDef {
+  type: string;
+  at: [number, number];
+  heading: number;
+  scale: number;
+}
+
+/**
+ * How far in front of the camera (along its view, as projectWorld's dist) a shot through the screen point
+ * (sx, sy) first meets a prop; Infinity when it meets none.
+ */
+export function propCoverAt(cam: Cam3, props: readonly PropDef[], sx: number, sy: number): number {
+  const { f, r, u } = axes(cam);
+  const tv = tanV(cam), th = tv * ASPECT;
+  // The ray; its forward part is 1, so t along it is the view distance.
+  const dir: V3 = [0, 1, 2].map((i) => f[i]! + r[i]! * (sx - 0.5) * 2 * th + u[i]! * (0.5 - sy) * 2 * tv) as V3;
+  let best = Infinity;
+  for (const p of props) {
+    const boxes = PROP_COVER[p.type];
+    if (!boxes) continue;
+    // Into the prop's own frame: its model axes have z pointing south at heading 0 (z flipped from north).
+    const h = rad(p.heading), c = Math.cos(h), s = Math.sin(h), k = 1 / p.scale;
+    const local = (x: number, y: number, z: number): V3 => [(x * c - z * s) * k, y * k, (-x * s - z * c) * k];
+    const o = local(cam.x - p.at[0], cam.y, cam.z - p.at[1]);
+    const d = local(dir[0], dir[1], dir[2]);
+    for (const [cx, cy, cz, w, hh, l] of boxes) {
+      let t0 = 0, t1 = best;
+      const half = [w / 2, hh / 2, l / 2], ctr = [cx, cy, cz];
+      for (let i = 0; i < 3 && t0 <= t1; i++) {
+        const lo = ctr[i]! - half[i]! - o[i]!, hi = ctr[i]! + half[i]! - o[i]!;
+        if (Math.abs(d[i]!) < 1e-9) {
+          if (lo > 0 || hi < 0) t0 = Infinity;
+          continue;
+        }
+        const a = lo / d[i]!, b = hi / d[i]!;
+        t0 = Math.max(t0, Math.min(a, b));
+        t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (t0 <= t1 && t0 < best) best = t0;
+    }
+  }
+  return best;
+}
