@@ -63,6 +63,10 @@ const TELEGRAPH_LEAD = 0.8;
 const HIT_SHOW = 0.15;
 /** Behind a world prop: seconds to rise from cover or sink back, and to stay up after shooting. */
 const RISE = 0.3;
+/** World levels: how long a living actor left by an ended scene takes to fade out, at most how many are kept, and how far off they go. */
+const LEFT_FADE = 1;
+const MAX_LEFT = 12;
+const LEFT_FAR = 60;
 const STAY_UP = 0.35;
 const FRIENDLY_HIT_DAMAGE = 10;
 
@@ -121,6 +125,10 @@ interface ActorInst {
   escapeAt: number;
   /** Flying up and away: when it went and where from. Not shootable; gone when off the top. */
   fled: { at: number; x: number; y: number; depth: number; s: number } | null;
+  /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
+  frame?: Cam3;
+  /** Left behind by an ended scene (world levels): when. Still alive then, it fades out and does nothing. */
+  leftAt?: number;
 }
 
 interface Anims {
@@ -150,6 +158,8 @@ interface PickupInst {
   /** This one's settings from its event: grenades given or weapon rounds, and weapon seconds. */
   count?: number | undefined;
   seconds?: number | undefined;
+  /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
+  frame?: Cam3;
 }
 
 type TriggerEvent = Extract<LevelEvent, { type: 'trigger' }>;
@@ -298,6 +308,12 @@ export class Game {
   private uid = 0;
   private actors: ActorInst[] = [];
   private pickups: PickupInst[] = [];
+  /**
+   * World levels: actors of ended scenes, still drawn where they were while the camera travels on. The
+   * dying finish dying and the fleeing fly off; any still alive fade out. None can be shot or attacks, and
+   * each goes once it is out of view, behind the camera or far off.
+   */
+  private left: ActorInst[] = [];
   private nextEvent = 0;
   private events: LevelEvent[] = [];
   private hold: { until: 'clear' | 'time'; endsAt: number | null } | null = null;
@@ -399,16 +415,16 @@ export class Game {
   }
 
   /** Screen point of a scene position, and s: screen units per scene unit there. */
-  private proj(x: number, y: number, depth: number): { x: number; y: number; s: number } {
-    const cam = this.cam3(), f = this.frame();
+  private proj(x: number, y: number, depth: number, frame?: Cam3): { x: number; y: number; s: number } {
+    const cam = this.cam3(), f = frame ?? this.frame();
     if (!cam || !f) return project(this.view(), x, y, depth);
     const p = projectScene(cam, f, x, y, depth);
     return { x: p.x, y: p.y, s: p.k / depthSize(depth) };
   }
 
   /** Screen box of a sprite at a scene position, through the flat view or the 3D camera. */
-  private sbox(sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number], depthScale: number): Box & { dist?: number } {
-    const cam = this.cam3(), f = this.frame();
+  private sbox(sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number], depthScale: number, frame?: Cam3): Box & { dist?: number } {
+    const cam = this.cam3(), f = frame ?? this.frame();
     if (!cam || !f) return spriteBox(this.view(), sheet, x, y, depth, height, anchor, depthScale);
     const b = spriteBox3(cam, f, sheet, x, y, depth, height, anchor);
     return { left: b.left, top: b.top, w: b.w, h: b.h, dist: b.dist };
@@ -461,7 +477,7 @@ export class Game {
   }
 
   private startScene(i: number, enter = false) {
-    const from = this.scene, fromView = this.view(), fromCam = this.cam3();
+    const from = this.scene, fromView = this.view(), fromCam = this.cam3(), fromFrame = this.frame();
     this.trans = null;
     this.sceneIndex = i;
     // A scene with its own shots starts with exactly that many; after one, the gun is full again.
@@ -493,8 +509,22 @@ export class Game {
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
     this.events = this.scene.events.map((e, k) => [e, k] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
+    // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
+    if (this.trans?.kind === 'travel' && fromFrame) {
+      for (const a of this.actors) {
+        if (a.impact) continue;
+        a.frame ??= fromFrame;
+        a.leftAt ??= this.time;
+        a.nextAttack = Infinity;
+        this.left.push(a);
+      }
+      this.left = this.left.slice(-MAX_LEFT);
+      for (const p of this.pickups) p.frame ??= fromFrame;
+    } else {
+      this.left = [];
+      this.pickups = [];
+    }
     this.actors = [];
-    this.pickups = [];
     this.hold = null;
     this.choice = null;
   }
@@ -566,7 +596,8 @@ export class Game {
     }
 
     this.updateActors(dt);
-    this.pickups = this.pickups.filter((p) => p.until > this.time);
+    this.updateLeft();
+    this.pickups = this.pickups.filter((p) => p.until > this.time && (!p.frame || this.inView(this.pickupBox(p))));
     this.triggers = this.triggers.filter((t) => t.until > this.time);
 
     // A scene with no end_scene event ends at its duration, or when its events and camera are done and it is clear.
@@ -699,7 +730,7 @@ export class Game {
     if (fall && a.dying !== null && at >= a.dying) {
       // Hit: it stops where it was, hangs a moment, then drops.
       const p = this.pathPos(a, a.dying), k = Math.max(0, at - a.dying - fall.pause);
-      const s = Math.max(0.05, this.proj(p.x, p.y, p.depth).s);
+      const s = Math.max(0.05, this.proj(p.x, p.y, p.depth, a.frame).s);
       return { ...p, y: p.y + (fall.speed / s) * k * (0.7 + 0.6 * k), dwelling: false, crouch: false };
     }
     return this.pathPos(a, at);
@@ -720,6 +751,36 @@ export class Game {
       if (!this.messages.some((m) => m.text === 'Got away' && m.until > this.time + 0.6)) this.messages.push({ text: 'Got away', position: 'center', until: this.time + 1.2 });
     }
     if (a.def.sounds?.escape) this.outbox.push({ type: 'sound', sfx: a.def.sounds.escape });
+  }
+
+  /** Whether something drawn from an earlier station is still worth drawing: in front, near enough and on the picture. */
+  private inView(b: (Box & { dist?: number }) | null): boolean {
+    if (!b || b.dist === undefined) return true;
+    return b.dist > 0.3 && b.dist < LEFT_FAR && b.left < 1.1 && b.left + b.w > -0.1 && b.top < 1.1 && b.top + b.h > -0.1;
+  }
+
+  private pickupBox(p: PickupInst): (Box & { dist?: number }) | null {
+    const def = this.pack.pickups?.pickups.find((d) => d.id === p.id);
+    const sheet = def?.sprite && this.pack.sheets.get(def.sprite.sheet);
+    return def && sheet ? this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1, p.frame) : null;
+  }
+
+  /** Actors left by ended scenes: the living fade out; each goes when its dying or fleeing is done, or out of view. */
+  private updateLeft() {
+    this.left = this.left.filter((a) => {
+      if (!gone(a) && this.time - a.leftAt! >= LEFT_FADE) return false;
+      if (!this.inView(this.boxOf(a))) return false;
+      return this.stillShown(a);
+    });
+  }
+
+  /** Whether an actor's death animation (or a short fade, or a fall) or its flight away is still going. */
+  private stillShown(a: ActorInst): boolean {
+    if (a.fled) return this.time - a.fled.at < FLEE_TIME;
+    if (a.dying === null) return true;
+    const die = a.anims.die, fall = a.def.die_fall;
+    const len = Math.max(die ? this.animLength(a.def.sprite.sheet, die) : 0.3, fall ? fall.pause + 1.2 / fall.speed : 0);
+    return this.time - a.dying < len;
   }
 
   private updateActors(dt: number) {
@@ -768,13 +829,7 @@ export class Game {
       }
     }
     // Remove actors whose death animation (or a short fade, or a fall) has finished, and those that flew off.
-    this.actors = this.actors.filter((a) => {
-      if (a.fled) return this.time - a.fled.at < FLEE_TIME;
-      if (a.dying === null) return true;
-      const die = a.anims.die, fall = a.def.die_fall;
-      const len = Math.max(die ? this.animLength(a.def.sprite.sheet, die) : 0.3, fall ? fall.pause + 1.2 / fall.speed : 0);
-      return this.time - a.dying < len;
-    });
+    this.actors = this.actors.filter((a) => this.stillShown(a));
   }
 
   /**
@@ -877,18 +932,18 @@ export class Game {
 
   private boxOf(a: ActorInst, p = this.actorPos(a)): Box & { dist?: number } {
     const sheet = this.pack.sheets.get(a.def.sprite.sheet)!;
-    return this.sbox(sheet, p.x, p.y, p.depth, a.def.sprite.height, a.def.sprite.anchor, a.def.sprite.depth_scale);
+    return this.sbox(sheet, p.x, p.y, p.depth, a.def.sprite.height, a.def.sprite.anchor, a.def.sprite.depth_scale, a.frame);
   }
 
   /** Everything to draw, far to near. */
   sprites(): Sprite[] {
     const out: Sprite[] = [];
-    for (const a of this.actors) {
+    for (const a of [...this.left, ...this.actors]) {
       const p = this.actorPos(a);
       const anims = a.anims;
       const box = this.boxOf(a, p);
       // Behind a prop in a world level: down out of sight, up to shoot.
-      const duck = box.dist !== undefined ? this.duck(a, box, box.dist) : null;
+      const duck = box.dist !== undefined && a.leftAt === undefined ? this.duck(a, box, box.dist) : null;
       let animation = anims.idle, start = a.shootable, crouched = false;
       if (a.dying !== null) [animation, start] = [anims.die ?? anims.idle, a.dying];
       else if (a.fled) {
@@ -916,7 +971,7 @@ export class Game {
       }
       const delay = a.def.attack ? a.def.attack.delay * a.delayMult : 0;
       const threat = !gone(a) && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
-      const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : 1;
+      const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : a.leftAt !== undefined && !gone(a) ? 1 - (this.time - a.leftAt) / LEFT_FADE : 1;
       const clipBottom = box.top + box.h;
       const by = duck?.by ?? 0;
       if (by > 0) box.top += by;
@@ -948,7 +1003,7 @@ export class Game {
       if (!def.sprite) continue;
       const sheet = this.pack.sheets.get(def.sprite.sheet)!;
       const left = p.until - this.time;
-      const box = this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1);
+      const box = this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1, p.frame);
       out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box, ...(box.dist !== undefined ? { dist: box.dist } : {}), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
     }
     for (const t of this.triggers) {
@@ -965,7 +1020,8 @@ export class Game {
         out.push({ uid: -1, sheet: t.sprite.sheet, animation: t.sprite.animation, time: this.time, box: this.sbox(sheet, t.at[0], t.at[1], t.depth, 0.2, [0.5, 0.5], 1), depth: t.depth, alpha: 1, flash: false, threat: null, kind: 'choice', id: t.id });
       }
     }
-    return out.sort((a, b) => b.depth - a.depth);
+    // Far to near: by distance from the camera in a world level, where things from different stations mix.
+    return out.sort((a, b) => (a.dist !== undefined && b.dist !== undefined ? b.dist - a.dist : b.depth - a.depth));
   }
 
   /**
