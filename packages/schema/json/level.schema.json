@@ -379,7 +379,8 @@
           "enum": [
             "canyon",
             "hangar",
-            "street"
+            "street",
+            "base"
           ],
           "description": "The low-poly set the world is built from, around the route"
         },
@@ -510,6 +511,68 @@
               "pts"
             ],
             "additionalProperties": false
+          }
+        },
+        "floors": {
+          "description": "Floor areas of the base kit, drawn over its tech floor in order: carpet, sludge pits and catwalks",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "tech",
+                  "carpet",
+                  "sludge",
+                  "catwalk"
+                ],
+                "description": "tech: plated floor; carpet; sludge: a sunken pit of glowing sludge; catwalk: a grated walkway with rails, drawn over sludge as a bridge"
+              },
+              "pts": {
+                "minItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "Corners of the area, [x, z] m, in order"
+              }
+            },
+            "required": [
+              "type",
+              "pts"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "textures": {
+          "description": "Pack images for the base kit's surfaces instead of its own painted ones, at 32 pixels a meter: wall (its height is 4 m, 128 pixels), floor, carpet, sludge, catwalk and ceiling",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "enum": [
+              "wall",
+              "floor",
+              "carpet",
+              "sludge",
+              "catwalk",
+              "ceiling"
+            ]
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|json)$"
           }
         }
       },

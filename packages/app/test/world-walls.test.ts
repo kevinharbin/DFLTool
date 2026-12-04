@@ -12,7 +12,8 @@ beforeAll(() => {
   (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
 });
 
-const demo = (id: string): Level => schemas.level.parse(JSON.parse(readFileSync(fileURLToPath(new URL(`../../../packs/hangar-demo/levels/${id}.json`, import.meta.url)), 'utf8')));
+const levelOf = (pack: string, id: string): Level => schemas.level.parse(JSON.parse(readFileSync(fileURLToPath(new URL(`../../../packs/${pack}/levels/${id}.json`, import.meta.url)), 'utf8')));
+const demo = (id: string) => levelOf('hangar-demo', id);
 const planOf = (l: Level) => buildWorld(l).userData.plan as WorldPlan;
 /** Whether p is on the right of the line a to b. */
 const right = (a: [number, number], b: [number, number], p: [number, number]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < 0;
@@ -94,5 +95,62 @@ describe('world walls', () => {
       n++;
     });
     expect(n).toBe(4);
+  });
+
+  describe('base kit', () => {
+    const relay = () => levelOf('relay-station', 'relay-station');
+    const meshes = (g: THREE.Object3D) => {
+      g.updateMatrixWorld(true);
+      const out: THREE.Mesh[] = [];
+      g.traverse((o) => (o as THREE.Mesh).isMesh && out.push(o as THREE.Mesh));
+      return out;
+    };
+    /** Signed distance from p to the nearest wall line: negative on the open side. */
+    const side = (lines: WorldPlan['lines'], p: [number, number]) => {
+      let best = { d: Infinity, s: 1 };
+      for (const l of lines) {
+        const pts = l.closed ? [...l.pts, l.pts[0]!] : l.pts;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1]!, b = pts[i]!, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+          const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / L2));
+          const d = Math.hypot(p[0] - a[0] - t * (b[0] - a[0]), p[1] - a[1] - t * (b[1] - a[1]));
+          if (d < best.d) best = { d, s: right(a, b, p) ? 1 : -1 };
+        }
+      }
+      return best.d * best.s;
+    };
+
+    it('walls face into the rooms', () => {
+      const level = relay();
+      expect(level.world!.kit).toBe('base');
+      const g = buildWorld(level);
+      const plan = g.userData.plan as WorldPlan;
+      let n = 0;
+      for (const m of meshes(g)) {
+        const geo = m.geometry as THREE.PlaneGeometry;
+        if (geo.type !== 'PlaneGeometry' || geo.parameters.height !== 4) continue;
+        const p = m.getWorldPosition(new THREE.Vector3());
+        const f = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
+        // Half a metre in front of the wall, in world x and z (three's z is south).
+        const at = (k: number) => side(plan.lines, [p.x + f.x * k, -(p.z + f.z * k)]);
+        // A block set against an outer wall has a face hidden in that wall, facing out: open on both sides.
+        if (at(-0.5) < 0) continue;
+        expect(at(0.5)).toBeLessThan(0);
+        n++;
+      }
+      expect(n).toBeGreaterThan(20);
+    });
+
+    it('sludge sinks into a pit and a catwalk gets rails where no way crosses', () => {
+      const level = relay();
+      const rails = (l: Level) => meshes(buildWorld(l)).filter((m) => (m.geometry as THREE.BoxGeometry).parameters?.height === 0.05 && (m.geometry as THREE.BoxGeometry).parameters.width > 1);
+      const low = meshes(buildWorld(level)).filter((m) => m.getWorldPosition(new THREE.Vector3()).y < -0.1);
+      expect(low.length).toBeGreaterThan(0);
+      // The relay catwalk runs north, and the way crosses its two short ends: rails on the long sides only.
+      expect(rails(level).length).toBe(4);
+      const none = { ...level, world: { ...level.world!, floors: level.world!.floors!.filter((f) => f.type !== 'catwalk' && f.type !== 'sludge') } };
+      expect(rails(none).length).toBe(0);
+      expect(meshes(buildWorld(none)).filter((m) => m.getWorldPosition(new THREE.Vector3()).y < -0.1).length).toBe(0);
+    });
   });
 });

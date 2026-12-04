@@ -245,6 +245,24 @@ describe('JSON Schema files', () => {
   });
 });
 
+describe('world floors and textures', () => {
+  const world = (w: object) => validatePack(edited('levels/hangar-turns.json', (j) => Object.assign(j.world, w)));
+  const sq = [[0, 0], [4, 0], [4, 4]];
+
+  it('warns that only the base kit uses them', () => {
+    const r = world({ floors: [{ type: 'carpet', pts: sq }], textures: { wall: 'assets/images/spark.png' } });
+    expect(errors(r.messages)).toEqual([]);
+    expect(codes(r.messages).sort()).toEqual(['world/floors-unused', 'world/textures-unused']);
+    expect(world({ kit: 'base', floors: [{ type: 'carpet', pts: sq }] }).messages).toEqual([]);
+  });
+
+  it('needs texture files in the pack, and floors with three corners', () => {
+    expect(codes(world({ kit: 'base', textures: { floor: 'assets/images/nope.png' } }).messages)).toEqual(['file/missing']);
+    expect(errors(world({ kit: 'base', floors: [{ type: 'carpet', pts: sq.slice(0, 2) }] }).messages).length).toBe(1);
+    expect(errors(world({ kit: 'base', floors: [{ type: 'lava', pts: sq }] }).messages).length).toBe(1);
+  });
+});
+
 describe('status bar settings', () => {
   const bar = (sb: unknown, hud = 'status_bar') => validatePack(edited('manifest.json', (j) => Object.assign(j, { hud, status_bar: sb })));
 

@@ -611,6 +611,12 @@ export function validatePack(input: PackFiles): PackResult {
       if (!ends && si + 1 < lv.scenes.length) edges[si]!.push(si + 1);
     });
     if (lv.world) worldWays(err, warn, file, lv.scenes, edges, sent);
+    if (lv.world) {
+      const w = lv.world;
+      for (const [k, f] of Object.entries(w.textures ?? {})) if (f) needFile(file, `/world/textures/${k}`, f, 'image');
+      if (w.kit !== 'base' && w.floors?.length) warn(file, '/world/floors', 'world/floors-unused', `floors are drawn by the base kit; the ${w.kit} kit ignores them`);
+      if (w.kit !== 'base' && w.textures && Object.keys(w.textures).length) warn(file, '/world/textures', 'world/textures-unused', `textures are for the base kit; the ${w.kit} kit ignores them`);
+    }
     if (lv.quota !== undefined) {
       const n = lv.scenes.reduce((k, s) => k + s.events.filter((e) => e.type === 'spawn' && actors.get(e.actor)?.v.kind === 'target').length, 0);
       if (lv.quota > n) err(file, '/quota', 'level/quota-too-high', `the quota is ${lv.quota}, but only ${n} targets spawn in this level`);

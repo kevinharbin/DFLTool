@@ -270,7 +270,7 @@ function startLevel() {
     world = null;
   } else if (world?.key !== WorldView.keyOf(game.level)) {
     world?.dispose();
-    world = new WorldView(game.level);
+    world = new WorldView(game.level, images);
     // On the page under the sprite canvas, which leaves the picture clear over it: no copy each frame.
     const c = world.canvas;
     c.style.cssText = 'position:fixed;inset:auto;pointer-events:none;visibility:hidden';

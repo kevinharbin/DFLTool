@@ -1,4 +1,4 @@
-// Low-poly 3D worlds for world levels: a canyon, a hangar or a city street, built around the level's route
+// Low-poly 3D worlds for world levels: a canyon, a hangar, a city street or a tech base, built around the level's route
 // (its stations in order), plus the props the level places. Flat-shaded, a few colors per surface, fog for
 // depth. Nothing strongly red or green: the laser detector looks for those.
 //
@@ -471,6 +471,39 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
   return { sky, fog: [40, 160] as P2 };
 }
 
+/** A hall wall: its middle, length, and heading out of the hall. */
+type HallWall = { at: P2; len: number; heading: number };
+/**
+ * The hall's walls, for the plan and to build: a rectangle around x0..x1, z0..z1, or the level's own walls,
+ * each split into straight pieces. Each heading points out of the hall.
+ */
+function hallWalls(own: WallLine[] | undefined, [x0, x1, z0, z1]: [number, number, number, number]): HallWall[] {
+  const W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const walls: HallWall[] = [];
+  const T = 1.5;
+  if (!own) {
+    walls.push({ at: [cx, z1], len: W, heading: 0 }, { at: [cx, z0], len: W, heading: 180 }, { at: [x1, cz], len: D, heading: 90 }, { at: [x0, cz], len: D, heading: 270 });
+    plan.edges.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+    plan.walls.push([[x0 - T, z0 - T], [x1 + T, z0 - T], [x1 + T, z0], [x0 - T, z0]], [[x0 - T, z1], [x1 + T, z1], [x1 + T, z1 + T], [x0 - T, z1 + T]], [[x0 - T, z0], [x0, z0], [x0, z1], [x0 - T, z1]], [[x1, z0], [x1 + T, z0], [x1 + T, z1], [x1, z1]]);
+    // Counterclockwise, so the outside is on the right.
+    const q = (v: number) => Math.round(v * 2) / 2;
+    plan.lines.push({ pts: [[q(x0), q(z0)], [q(x1), q(z0)], [q(x1), q(z1)], [q(x0), q(z1)]], closed: true });
+  }
+  for (const l of own ?? []) {
+    const pts = wallPts(l);
+    plan.edges.push(pts);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 0.1) continue;
+      // Its heading points out of the hall: to the right of a to b.
+      const n: P2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+      walls.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len, heading: (Math.atan2(n[0], n[1]) * 180) / Math.PI });
+      plan.walls.push([a, b, [b[0] + n[0] * T, b[1] + n[1] * T], [a[0] + n[0] * T, a[1] + n[1] * T]]);
+    }
+  }
+  return walls;
+}
+
 /**
  * A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and
  * containers along the walls. The level's own walls, if it has them, stand where they say, facing left.
@@ -517,29 +550,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
     x.fillStyle = '#23272c';
     x.fillRect(0, h - 26, w, 2);
   });
-  // The hall's walls: a rectangle around the ways, or the level's own. Each heading points out of the hall.
-  const walls: { at: P2; len: number; heading: number }[] = [];
-  const T = 1.5;
-  if (!own) {
-    walls.push({ at: [cx, z1], len: W, heading: 0 }, { at: [cx, z0], len: W, heading: 180 }, { at: [x1, cz], len: D, heading: 90 }, { at: [x0, cz], len: D, heading: 270 });
-    plan.edges.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
-    plan.walls.push([[x0 - T, z0 - T], [x1 + T, z0 - T], [x1 + T, z0], [x0 - T, z0]], [[x0 - T, z1], [x1 + T, z1], [x1 + T, z1 + T], [x0 - T, z1 + T]], [[x0 - T, z0], [x0, z0], [x0, z1], [x0 - T, z1]], [[x1, z0], [x1 + T, z0], [x1 + T, z1], [x1, z1]]);
-    // Counterclockwise, so the outside is on the right.
-    const q = (v: number) => Math.round(v * 2) / 2;
-    plan.lines.push({ pts: [[q(x0), q(z0)], [q(x1), q(z0)], [q(x1), q(z1)], [q(x0), q(z1)]], closed: true });
-  }
-  for (const l of own ?? []) {
-    const pts = wallPts(l);
-    plan.edges.push(pts);
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1]!, b = pts[i]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 0.1) continue;
-      // Its heading points out of the hall: to the right of a to b.
-      const n: P2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
-      walls.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len, heading: (Math.atan2(n[0], n[1]) * 180) / Math.PI });
-      plan.walls.push([a, b, [b[0] + n[0] * T, b[1] + n[1] * T], [a[0] + n[0] * T, a[1] + n[1] * T]]);
-    }
-  }
+  const walls = hallWalls(own, [x0, x1, z0, z1]);
   for (const w of walls) {
     const t = wallTex.clone();
     t.needsUpdate = true;
@@ -713,8 +724,243 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
   return { sky, fog: [50, 220] as P2 };
 }
 
+// ---------- The base kit ----------
+
+/** An image a pack gives for a surface (an ImageBitmap in the browser). */
+export type TexImage = CanvasImageSource & { width: number; height: number };
+/** Pixels a meter of the images a pack gives the base kit: a 128-pixel wall is 4 m high. */
+const TEX_PX_M = 32;
+/** A repeating texture and the size of one tile in meters. */
+type Tile = { tex: THREE.Texture; w: number; h: number };
+
+/** A pack image as a tile: copied onto a canvas, drawn with sharp pixels. */
+function imageTile(img: TexImage): Tile {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  x.drawImage(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.NearestFilter;
+  return { tex: t, w: img.width / TEX_PX_M, h: img.height / TEX_PX_M };
+}
+
+/** The base kit's own painted surfaces, each a tile of w x h meters. Teal sludge and amber trim: no strong red or green. */
+const BASE_PAINT: Record<'wall' | 'floor' | 'carpet' | 'sludge' | 'catwalk' | 'ceiling', () => Tile> = {
+  wall: () => ({
+    w: 4,
+    h: 4,
+    tex: paint(128, 128, (x, w, h) => {
+      x.fillStyle = '#5a6068';
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = '#4b5158';
+      for (let i = 0; i < w; i += 32) x.fillRect(i, 14, 2, h - 30);
+      x.fillStyle = '#3a3f45';
+      x.fillRect(0, 0, w, 12);
+      x.fillRect(0, h - 16, w, 16);
+      x.fillStyle = '#6e757e';
+      x.fillRect(0, 12, w, 2);
+      const rr = rng(5);
+      for (let i = 0; i < 300; i++) {
+        x.fillStyle = `rgba(${rr() < 0.5 ? '30,30,30' : '220,220,220'},0.06)`;
+        x.fillRect(rr() * w, rr() * h, 2, 2);
+      }
+    }),
+  }),
+  floor: () => ({
+    w: 2,
+    h: 2,
+    tex: paint(64, 64, (x, w, h) => {
+      x.fillStyle = '#585d63';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#3b3f44';
+      x.lineWidth = 2;
+      x.strokeRect(1, 1, w - 2, h - 2);
+      x.strokeRect(w / 2, 1, 0, h - 2);
+      x.fillStyle = '#7a8089';
+      for (const [a, b] of [[5, 5], [w - 6, 5], [5, h - 6], [w - 6, h - 6]]) x.fillRect(a!, b!, 2, 2);
+    }),
+  }),
+  carpet: () => ({
+    w: 2,
+    h: 2,
+    tex: paint(64, 64, (x, w, h) => {
+      x.fillStyle = '#2b3566';
+      x.fillRect(0, 0, w, h);
+      const rr = rng(9);
+      for (let i = 0; i < 500; i++) {
+        x.fillStyle = `rgba(${rr() < 0.5 ? '10,14,40' : '90,110,190'},0.25)`;
+        x.fillRect(rr() * w, rr() * h, 1, 1);
+      }
+    }),
+  }),
+  sludge: () => ({
+    w: 2,
+    h: 2,
+    tex: paint(64, 64, (x, w, h) => {
+      x.fillStyle = '#1c6f6a';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(120,230,220,0.45)';
+      x.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        x.beginPath();
+        for (let k = 0; k <= w; k += 4) x.lineTo(k, i * 16 + 8 + Math.sin(k / 6 + i) * 3);
+        x.stroke();
+      }
+    }),
+  }),
+  catwalk: () => ({
+    w: 2,
+    h: 2,
+    tex: paint(64, 64, (x, w, h) => {
+      x.fillStyle = '#6a7079';
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = '#25282c';
+      for (let i = 4; i < w; i += 8) for (let k = 4; k < h; k += 8) x.fillRect(i - 2, k - 2, 4, 4);
+    }),
+  }),
+  ceiling: () => ({
+    w: 4,
+    h: 4,
+    tex: paint(64, 64, (x, w, h) => {
+      x.fillStyle = '#2f3338';
+      x.fillRect(0, 0, w, h);
+      x.strokeStyle = '#24272b';
+      x.lineWidth = 2;
+      x.strokeRect(0, 0, w, h);
+    }),
+  }),
+};
+
+/** A flat polygon of world [x, z] points at height y, with holes, as a mesh; its texture repeats every tile. */
+function area(pts: P2[], y: number, tile: Tile, o: { holes?: P2[][]; emissive?: number; down?: boolean } = {}) {
+  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)));
+  for (const h of o.holes ?? []) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, z))));
+  const t = tile.tex.clone();
+  t.needsUpdate = true;
+  t.repeat.set(1 / tile.w, 1 / tile.h);
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(0xffffff, { map: t, emissive: o.emissive, side: THREE.DoubleSide }));
+  // The shape's (x, y) is world (x, z): turned flat, its y runs north (three's -z).
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  return m;
+}
+
+/** Whether segment a-b crosses segment c-d. */
+function crosses(a: P2, b: P2, c: P2, d: P2): boolean {
+  const s = (p: P2, q: P2, r: P2) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0;
+}
+
+/** Sludge pits sink this far below the floor. */
+const PIT = 0.5;
+/** The base's height to its ceiling. */
+const BASE_H = 4;
+
+/**
+ * A tech base: the level's own walls (or a rectangle around the ways) at 4 m, panelled, with a baseboard,
+ * a lit strip every few meters, and a ceiling with light panels; a plated floor; and the level's floor
+ * areas over it: carpet, sunken sludge pits that glow teal, and grated catwalks with rails where no way
+ * runs off them. A pack can give its own images for the surfaces (world.textures). No clutter.
+ */
+function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w: World, images?: ReadonlyMap<string, TexImage>) {
+  const ways = reach(paths, 0);
+  const sky = 0x15181c;
+  const tile = (k: keyof typeof BASE_PAINT): Tile => {
+    const f = w.textures?.[k], img = f ? images?.get(f) : undefined;
+    return img ? imageTile(img) : BASE_PAINT[k]();
+  };
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of own ? own.flatMap((l) => l.pts) : ways.flatMap((l) => l.pts)) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+  const pad = own ? 1 : 6;
+  [x0, x1, z0, z1] = [x0 - pad, x1 + pad, z0 - pad, z1 + pad];
+  const H = BASE_H;
+  const floors = w.floors ?? [];
+  const pits = floors.filter((f) => f.type === 'sludge').map((f) => f.pts as P2[]);
+  // The floor, with a hole for each pit.
+  g.add(area([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0, tile('floor'), { holes: pits }));
+  const tiles: Partial<Record<string, Tile>> = {};
+  const tileOf = (k: 'carpet' | 'sludge' | 'catwalk'): Tile => (tiles[k] ??= tile(k));
+  const sideMat = mat(0x2c3035, { side: THREE.DoubleSide });
+  const railMat = mat(0xc9a940);
+  floors.forEach((f, i) => {
+    const pts = f.pts as P2[];
+    if (f.type === 'sludge') {
+      g.add(area(pts, -PIT + 0.08, tileOf('sludge'), { emissive: 0x0f3a37 }));
+      // The pit's sides.
+      for (let j = 0; j < pts.length; j++) {
+        const a = pts[j]!, b = pts[(j + 1) % pts.length]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.01) continue;
+        const side = new THREE.Mesh(new THREE.PlaneGeometry(len, PIT), sideMat);
+        side.position.copy(V((a[0] + b[0]) / 2, -PIT / 2, (a[1] + b[1]) / 2));
+        side.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        g.add(side);
+      }
+      return;
+    }
+    // Later areas sit a little higher, so overlaps draw in order.
+    const y = f.type === 'catwalk' ? 0.04 : 0.006 + i * 0.002;
+    g.add(area(pts, y, f.type === 'tech' ? tile('floor') : tileOf(f.type)));
+    if (f.type !== 'catwalk') return;
+    // Rails along its edges, except where a way runs across one (the camera walks on and off there).
+    for (let j = 0; j < pts.length; j++) {
+      const a = pts[j]!, b = pts[(j + 1) % pts.length]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1 || ways.some((wy) => wy.pts.some((p, k) => k > 0 && crosses(wy.pts[k - 1]!, p, a, b)))) continue;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      for (const hh of [0.5, 1.0]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), railMat);
+        rail.position.copy(V((a[0] + b[0]) / 2, hh, (a[1] + b[1]) / 2));
+        rail.rotation.y = ang;
+        g.add(rail);
+      }
+      for (let s = 0; s <= len + 1e-6; s += Math.max(1, len / Math.ceil(len / 1.5))) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.06), railMat);
+        post.position.copy(V(a[0] + ((b[0] - a[0]) * s) / len, 0.5, a[1] + ((b[1] - a[1]) * s) / len));
+        g.add(post);
+      }
+    }
+  });
+  // Walls: panels, a baseboard and a lit strip every 6 m.
+  const wallTile = tile('wall');
+  const base = mat(0x24282d), lite = mat(0xbfefff, { emissive: 0x3c8ea0 });
+  for (const hw of hallWalls(own, [x0, x1, z0, z1])) {
+    const t = wallTile.tex.clone();
+    t.needsUpdate = true;
+    t.repeat.set(hw.len / wallTile.w, H / wallTile.h);
+    const o = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(hw.len, H), mat(0xffffff, { map: t }));
+    m.position.y = H / 2;
+    o.add(m);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(hw.len, 0.22, 0.08), base);
+    board.position.set(0, 0.11, 0.04);
+    o.add(board);
+    for (let s = -hw.len / 2 + 3; s <= hw.len / 2 - 3 + 1e-6; s += 6) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.05), lite);
+      strip.position.set(s, 2.3, 0.03);
+      o.add(strip);
+    }
+    put(o, hw.at[0], hw.at[1], hw.heading);
+    g.add(o);
+  }
+  // The ceiling, with a light panel every 6 m.
+  const ceil = area([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], H, tile('ceiling'));
+  g.add(ceil);
+  const panel = mat(0xf2f4f0, { emissive: 0xa8b0b0 });
+  for (let x = x0 + 3; x < x1; x += 6)
+    for (let z = z0 + 3; z < z1; z += 6) {
+      if (own && wallSide(own, [x, z]) > -1) continue;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.5), panel);
+      p.position.copy(V(x, H - 0.03, z));
+      g.add(p);
+    }
+  return { sky, fog: [18, 70] as P2 };
+}
+
 /** The whole world of a level: its kit around the route, its props, lights, sky and fog. */
-export function buildWorld(level: Level): THREE.Scene {
+export function buildWorld(level: Level, images?: ReadonlyMap<string, TexImage>): THREE.Scene {
   const w = level.world!;
   const scene = new THREE.Scene();
   plan = { walls: [], edges: [], blocks: [], rocks: [], lines: [] };
@@ -725,13 +971,13 @@ export function buildWorld(level: Level): THREE.Scene {
   const ways = levelPaths(level.scenes as Parameters<typeof levelPaths>[0]);
   // The level's own walls, when it lists them (even none), instead of the kit's.
   const own = w.walls ? (w.walls as WallLine[]) : undefined;
-  const look = w.kit === 'canyon' ? canyon(g, ways, r, own, w.clutter) : w.kit === 'hangar' ? hangar(g, ways, r, own, w.clutter) : street(g, ways, r, own, w.clutter);
+  const look = w.kit === 'canyon' ? canyon(g, ways, r, own, w.clutter) : w.kit === 'hangar' ? hangar(g, ways, r, own, w.clutter) : w.kit === 'base' ? base(g, ways, own, w, images) : street(g, ways, r, own, w.clutter);
   if (own) plan.lines = own.map((l) => ({ pts: l.pts.map((p) => [...p] as P2), closed: l.closed }));
   w.props.forEach((p, i) => g.add(prop(p, rng(w.seed * 31 + i))));
   scene.add(g);
   scene.background = new THREE.Color(look.sky);
   scene.fog = new THREE.Fog(look.sky, look.fog[0], look.fog[1]);
-  const indoor = w.kit === 'hangar';
+  const indoor = w.kit === 'hangar' || w.kit === 'base';
   scene.add(new THREE.HemisphereLight(indoor ? 0xc8d0da : 0xe2e8ee, indoor ? 0x4a4a46 : 0x5f5c56, indoor ? 1.7 : 1.0));
   const sun = new THREE.DirectionalLight(indoor ? 0xe8e6dc : 0xfffaf0, indoor ? 0.9 : 1.2);
   sun.position.set(0.5, 1, 0.3);

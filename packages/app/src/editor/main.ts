@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -765,7 +765,7 @@ function worldView(): WorldView | null {
   const key = WorldView.keyOf(parsed.data);
   if (world3?.key !== key) {
     world3?.dispose();
-    world3 = new WorldView(parsed.data);
+    world3 = new WorldView(parsed.data, images);
   }
   return world3;
 }
@@ -1764,6 +1764,19 @@ function worldForm(l: LevelJ): Node[] {
   const clutter = el('input', { type: 'checkbox', checked: w.clutter !== false, title: "The set's own boulders, crates and containers, or parked cars; off when the level places all its props itself" });
   clutter.onchange = () => edit(() => put(w, 'clutter', clutter.checked ? undefined : false));
   out.push(field('clutter', clutter));
+  if (w.kit === 'base') {
+    const imgs = [...files.keys()].filter(isImage).sort();
+    const tx = (w.textures ?? {}) as Record<string, string | undefined>;
+    out.push(el('h3', {}, 'Textures'), el('p', { className: 'hint' }, "Pack images for the base's surfaces, at 32 pixels a meter (a 128-pixel wall is 4 m high); none: its own painted ones."));
+    for (const k of WORLD_TEXTURES) out.push(field(k, pick(imgs, () => tx[k], (v) => {
+      const t = (w.textures ??= {}) as Record<string, string>;
+      if (v) t[k] = v;
+      else delete t[k];
+      if (!Object.keys(t).length) delete w.textures;
+    }, { optional: true })));
+    const fl = w.floors ?? [];
+    out.push(el('h3', {}, 'Floors'), el('p', { className: 'hint' }, fl.length ? fl.map((f) => `${f.type} (${f.pts.length} corners)`).join(', ') : 'None yet.'), el('p', { className: 'hint' }, 'Draw them on the map (M) with + floor: carpet, sunken sludge pits and catwalks with rails over the plated floor.'));
+  }
   const props = w.props ?? [];
   out.push(el('h3', {}, 'Props'));
   if (props.length) {
@@ -2263,7 +2276,9 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelection();
   if (e.key.toLowerCase() === 'm' && !mod && level?.world) return setMap(!mapMode);
   if (e.key === 'Enter' && mapMode && mapView.drawingWall !== null) return mapView.stopWall();
+  if (e.key === 'Enter' && mapMode && mapView.drawingFloor !== null) return mapView.stopFloor();
   if (e.key === 'Escape') {
+    if (mapMode && mapView.drawingFloor !== null) return mapView.stopFloor();
     if (mapMode && mapView.drawingWall !== null) return mapView.stopWall();
     if (mapMode && mapView.placingVia) return void ((mapView.placingVia = null), refresh());
     if (mapMode && mapView.placing) return void ((mapView.placing = null), buildMapBar());
@@ -2373,6 +2388,7 @@ function buildMapBar() {
       return b;
     }),
     ...wallButtons(),
+    ...floorButtons(),
     el('span', { className: 'hint' }, 'Drag to move · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
   );
   for (const b of bar.querySelectorAll('button')) b.classList.add('small');
@@ -2395,6 +2411,21 @@ function wallButtons(): HTMLElement[] {
     );
   }
   out.push(btn('Auto walls', () => mapView.autoWalls(), "Drop the level's own walls: the set builds its walls along the ways again"));
+  return out;
+}
+/** The map's floor tools, for the base kit: the type for a new area (and of the selected one), draw one, delete it. */
+function floorButtons(): HTMLElement[] {
+  const w = level?.world as WorldJ | undefined;
+  if (w?.kit !== 'base') return [];
+  const drawing = mapView.drawingFloor !== null;
+  const type = el('select', { title: 'Type of the selected floor area, and of the next one drawn' });
+  for (const t of FLOOR_TYPES) type.append(el('option', { value: t }, t));
+  type.value = mapView.floorType;
+  type.onchange = () => mapView.setFloorType(type.value);
+  const draw = btn(drawing ? 'Stop floor' : '+ floor', () => (drawing ? mapView.stopFloor() : mapView.drawFloor()), 'Click on the map to add the corners of a floor area, in order');
+  if (drawing) draw.classList.add('on');
+  const out: HTMLElement[] = [type, draw];
+  if (mapView.selectedFloor !== null && w.floors?.[mapView.selectedFloor]) out.push(btn('Delete floor', () => mapView.deleteSelected(), 'Remove the selected floor area (Del)'));
   return out;
 }
 $('mapBtn').onclick = () => setMap(!mapMode);

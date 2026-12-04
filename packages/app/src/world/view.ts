@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { ASPECT, type Cam3, type PropDef } from '@dfl/engine';
 import { sceneLinks, type Level } from '@dfl/schema';
-import { buildWorld, type WorldPlan } from './build.ts';
+import { buildWorld, type TexImage, type WorldPlan } from './build.ts';
 
 /** Most pixels the set is drawn at; a bigger picture shows it scaled up (sprites stay sharp on their own canvas). */
 const MAX_PIXELS = 1920 * 1080;
@@ -27,11 +27,11 @@ export class WorldView {
   private smallCv: HTMLCanvasElement | null = null;
   private smallOk = false;
 
-  constructor(level: Level) {
+  constructor(level: Level, images?: ReadonlyMap<string, TexImage>) {
     this.canvas = document.createElement('canvas');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
-    this.scene = buildWorld(level);
+    this.scene = buildWorld(level, images);
     this.plan = this.scene.userData.plan as WorldPlan;
     this.props = level.world?.props ?? [];
     this.scene.updateMatrixWorld(true);

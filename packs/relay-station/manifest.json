@@ -100,6 +100,54 @@
       "origin": "human"
     },
     {
+      "file": "assets/images/tex-wall.png",
+      "attribution": "Freedoom patch BASE2",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-floor.png",
+      "attribution": "Freedoom flat FLOOR4_8",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-carpet.png",
+      "attribution": "Freedoom flat FLAT14",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-sludge.png",
+      "attribution": "Freedoom flat NUKAGE1, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-catwalk.png",
+      "attribution": "Freedoom flat FCGRATE1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-ceiling.png",
+      "attribution": "Freedoom flat CEIL5_1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
       "file": "assets/audio/trooper-sight.ogg",
       "attribution": "Freedoom sound DSPOSIT1",
       "license": "BSD-3-Clause",

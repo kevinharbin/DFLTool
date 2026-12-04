@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Converts Freedoom's sprites, status bar faces, a switch and sound effects for packs/relay-station.
+Converts Freedoom's sprites, status bar faces, a switch, wall and floor textures and sound effects for
+packs/relay-station.
 
 Usage:
   git clone --depth 1 https://github.com/freedoom/freedoom.git /some/where/freedoom
@@ -20,7 +21,7 @@ from PIL import Image
 
 FD = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
 PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/relay-station')
-SPR, GFX, PAT, SND = (os.path.join(FD, d) for d in ('sprites', 'graphics', 'patches', 'sounds'))
+SPR, GFX, PAT, SND, FLA = (os.path.join(FD, d) for d in ('sprites', 'graphics', 'patches', 'sounds', 'flats'))
 SCALE = 4
 FREEDOOM = dict(license='BSD-3-Clause', author='Contributors to the Freedoom project', source='https://github.com/freedoom/freedoom', origin='human')
 assets = []
@@ -263,6 +264,17 @@ def main():
     sheet('face', {'healthy': look(0), 'hurt': look(2), 'low': look(4), 'pain': [face('stfouch2')], 'grin': [face('stfevl0')], 'dead': [face('stfdead0')]},
           {'healthy': 1.5, 'hurt': 1.5, 'low': 1.5}, loops=('healthy', 'hurt', 'low'), scale=1)
     assets.append({'file': 'assets/sheets/face.png', 'attribution': 'Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured', **FREEDOOM})
+
+    # Textures for the base kit (world.textures), at their own size: 32 pixels a meter. The sludge turns teal.
+    textures = {
+        'wall': ('patches', 'base2', None), 'floor': ('flats', 'floor4_8', None), 'carpet': ('flats', 'flat14', None),
+        'sludge': ('flats', 'nukage1', lambda h, s, v: (184, max(s, 0.55), v)), 'catwalk': ('flats', 'fcgrate1', None), 'ceiling': ('flats', 'ceil5_1', None),
+    }
+    os.makedirs(os.path.join(PACK, 'assets/images'), exist_ok=True)
+    for k, (d, n, extra) in textures.items():
+        im = recolour(Image.open(os.path.join(FD, d, f'{n}.png')).convert('RGBA'), extra)
+        im.save(os.path.join(PACK, f'assets/images/tex-{k}.png'), optimize=True)
+        assets.append({'file': f'assets/images/tex-{k}.png', 'attribution': f"Freedoom {'patch' if d == 'patches' else 'flat'} {n.upper()}" + (', recoloured' if extra else ''), **FREEDOOM})
 
     # Sounds, as ogg.
     sounds = {
