@@ -181,7 +181,7 @@ An original arcade bird shoot in flat painted scenes. Birds burst up from behind
 - An actor's `die_fall`: a hit bird hangs a moment where it was hit, then drops out of the picture. It has a `flee` animation for flying off and an `escape` sound.
 - A level where nothing shoots back and no friendly can be hit shows no health bar.
 
-The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, faster), a clay disc, and three places with near layers (marsh at dawn, a cornfield, a lakeside at dusk). Five rounds of ten waves, one bird a wave and then two, with faster birds, shorter escapes and higher quotas each round, and a clay-pair bonus round after round 3. Its art is rendered from `packages/art/src/birds.js` and `marsh.js`; the levels come from `packages/art/marsh-levels.py`.
+The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, faster), a clay disc, and three places with near layers (marsh at dawn, a cornfield, a lakeside at dusk). Five rounds of ten waves, one bird a wave and then two, with faster birds, shorter escapes and higher quotas each round, and a clay-pair bonus round after round 3. A second campaign, **Marsh Flight: Cartoon**, plays the same rounds in a cartoon style: big-headed, big-eyed toon-shaded birds with a dark outline (sky blue, violet and sunny yellow for the same three roles) over flat, outlined picture-book versions of the three places. Pick it with Campaign on the play page's start card, which appears for any pack with more than one campaign. Its art is rendered from `packages/art/src/birds.js` (the `cartoon` style), `marsh.js` and `toon-marsh.js`; the levels and both campaigns come from `packages/art/marsh-levels.py`.
 
 ### Weapons, grenades and enemy fire
 

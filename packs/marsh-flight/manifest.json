@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "marsh-flight",
   "name": "Marsh Flight",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "DFLTool",
-  "description": "Birds burst up out of the reeds and zig-zag across the sky: three shots a wave before they get away. Hit enough each round to go on. Five rounds over a marsh at dawn, a cornfield and a lake at dusk, with a clay-disc bonus round.",
+  "description": "Birds burst up out of the reeds and zig-zag across the sky: three shots a wave before they get away. Hit enough each round to go on. Five rounds over a marsh at dawn, a cornfield and a lake at dusk, with a clay-disc bonus round. Pick Cartoon for the same rounds with bright, big-eyed birds in a sunny picture-book marsh.",
   "tags": [
     "birds",
     "arcade",
@@ -17,7 +17,8 @@
     "split"
   ],
   "strings": [
-    "marsh-campaign"
+    "marsh-campaign",
+    "marsh-cartoon"
   ],
   "preview": "assets/images/preview.png",
   "assets": [
@@ -71,6 +72,48 @@
       "attribution": "Rendered from code in packages/art"
     },
     {
+      "file": "assets/images/toon-marsh.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-marsh-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-corn.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-corn-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-lake.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-lake-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
       "file": "assets/sheets/bird-slate.png",
       "license": "CC0-1.0",
       "author": "DFLTool",
@@ -86,6 +129,27 @@
     },
     {
       "file": "assets/sheets/bird-gold.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-sky.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-violet.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-sunny.png",
       "license": "CC0-1.0",
       "author": "DFLTool",
       "origin": "ai",
