@@ -147,6 +147,7 @@ describe('other checks', () => {
     files.set('rules.json', new TextEncoder().encode('{ "schema": 1, '));
     files.set('notes/todo.json', new TextEncoder().encode('{}'));
     files.set('README.md', new TextEncoder().encode('hi'));
+    files.set('LICENSE-freedoom.txt', new TextEncoder().encode('BSD'));
     const r = validatePack(files);
     expect(codes(r.messages).sort()).toEqual(['file/ignored', 'file/unknown-json', 'json/parse']);
   });

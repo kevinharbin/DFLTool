@@ -3,23 +3,37 @@
   "id": "barrel-sheet",
   "image": "assets/sheets/barrel.png",
   "grid": {
-    "cols": 4,
-    "rows": 2,
-    "frame_w": 320,
-    "frame_h": 384
+    "cols": 6,
+    "rows": 1,
+    "frame_w": 244,
+    "frame_h": 220
   },
   "animations": {
     "idle": {
-      "frames": [0],
-      "fps": 1
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 3,
+      "loop": true
     },
     "hit": {
-      "frames": [1, 0],
-      "fps": 12
+      "frames": [
+        0
+      ],
+      "fps": 8,
+      "loop": false
     },
     "die": {
-      "frames": [2, 3, 4, 5, 6, 7],
-      "fps": 12
+      "frames": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 10,
+      "loop": false
     }
   }
 }

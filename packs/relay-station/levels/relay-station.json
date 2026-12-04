@@ -5,7 +5,7 @@
   "about": {
     "author": "DFLTool",
     "description": "Relay Station Kestrel went quiet three days ago. Fight from the atrium, down the coolant hall and through the maze to the exit switch.",
-    "credits": "Stand-in art and sounds from the Hangar Demo pack until this pack has its own sprites."
+    "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
   },
   "modes": [
     "one",
@@ -108,6 +108,60 @@
         "at": [
           -0.6,
           57
+        ]
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -5,
+          15.3
+        ],
+        "heading": 180
+      },
+      {
+        "type": "console",
+        "at": [
+          -21,
+          13.4
+        ],
+        "heading": 180
+      },
+      {
+        "type": "console",
+        "at": [
+          -24,
+          13.4
+        ],
+        "heading": 180
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -39.3,
+          22
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -39.3,
+          27
+        ],
+        "heading": 90
+      },
+      {
+        "type": "pillar",
+        "at": [
+          -9.4,
+          50.5
+        ]
+      },
+      {
+        "type": "pillar",
+        "at": [
+          -0.6,
+          50.5
         ]
       }
     ],
@@ -402,7 +456,7 @@
           "actor": "wisp",
           "at": [
             0.5,
-            0.32
+            0.644
           ],
           "depth": 0.6
         },
@@ -533,7 +587,7 @@
           "actor": "wisp",
           "at": [
             0.4,
-            0.3
+            0.624
           ],
           "depth": 0.7
         },
@@ -788,7 +842,7 @@
           "actor": "wisp",
           "at": [
             0.5,
-            0.3
+            0.634
           ],
           "depth": 0.65
         },
@@ -943,7 +997,8 @@
           "height": 0.12,
           "goto": "exit-out",
           "now": true,
-          "points": 500
+          "points": 500,
+          "sfx": "switch"
         },
         {
           "t": 30,

@@ -41,3 +41,20 @@ runs in headless Chromium through SwiftShader.
 
 The frame layouts must match the sheet JSON files next to the PNGs, and the hit zones in the actor
 files (head at the top 15% of the grunt's cell, the drone's eye in the middle).
+
+## Freedoom sprites and sounds (`freedoom.py`)
+
+Converts [Freedoom](https://github.com/freedoom/freedoom)'s own sprites and sounds (BSD-3-Clause)
+into Relay Station's sheets, actors and audio:
+
+```bash
+git clone --depth 1 https://github.com/freedoom/freedoom /tmp/freedoom
+python3 packages/art/freedoom.py /tmp/freedoom
+```
+
+It needs Pillow and ffmpeg (with libvorbis).
+
+- Each frame's feet go where its offsets (the PNG `grAb` chunk) say, and the cells are scaled up 4x with no smoothing.
+- Walk angles map to `move_toward` (1), `move_right` (7), `move_away` (5) and `move_left` (3); idle, attack, hit and die use the front.
+- Recolouring: strong reds turn steel blue, greens teal and leftover orange amber, and the script stops if any pixel still passes the laser detector's red or green test. Fireballs are cyan and the barrel's burst amber.
+- It writes the actors (with our names and stats), `items`, `switch` and `face` sheets, the sounds as Ogg, `assets/audio.json`, the manifest's asset entries with credit, and copies Freedoom's licence to `LICENSE-freedoom.txt`.

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "items-sheet",
+  "image": "assets/sheets/items.png",
+  "grid": {
+    "cols": 5,
+    "rows": 1,
+    "frame_w": 160,
+    "frame_h": 120
+  },
+  "animations": {
+    "medkit": {
+      "frames": [
+        0
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "armor": {
+      "frames": [
+        1,
+        2
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "shotgun": {
+      "frames": [
+        3
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "grenade": {
+      "frames": [
+        4
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

@@ -304,9 +304,65 @@ function tree(r: () => number) {
   return g;
 }
 
+/** A square station column, with a wider foot and cap and a lit band. */
+function pillar() {
+  const g = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5, 0.8), mat(0x6b7078));
+  shaft.position.y = 2.5;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(1, 0.4, 1), mat(0x4a4e55));
+  foot.position.y = 0.2;
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(1, 0.3, 1), mat(0x4a4e55));
+  cap.position.y = 4.85;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.84), mat(0x6fe6ff, { emissive: 0x2a8aa0 }));
+  band.position.y = 2.2;
+  g.add(shaft, foot, cap, band);
+  return g;
+}
+
+/** A desk console: a base, a sloped keyboard and a lit screen facing its front (-z). */
+function consoleDesk() {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.9), mat(0x50555c));
+  base.position.set(0, 0.45, 0.05);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.8), mat(0x34373c));
+  top.rotation.x = -0.3;
+  top.position.set(0, 0.98, -0.02);
+  const keys = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.35), mat(0xd9a640, { emissive: 0x3a2a08 }));
+  keys.rotation.x = -0.3;
+  keys.position.set(0, 1.04, -0.12);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.3), mat(0x50555c));
+  hood.position.set(0, 1.25, 0.3);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.34, 0.02), mat(0x6fe6ff, { emissive: 0x2a8aa0 }));
+  screen.position.set(0, 1.27, 0.14);
+  g.add(base, top, keys, hood, screen);
+  return g;
+}
+
+/** A tall computer cabinet with rows of lights on its front (-z). */
+function mainframe(r: () => number) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 1.1), mat(0x5d636b));
+  body.position.y = 1.2;
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.12, 1.14), mat(0x3a3e44));
+  trim.position.y = 2.36;
+  g.add(body, trim);
+  const lit = [mat(0x6fe6ff, { emissive: 0x2a8aa0 }), mat(0xffd060, { emissive: 0x6a5010 }), mat(0x2a2d32)];
+  for (let col = 0; col < 3; col++) {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.9, 0.04), mat(0x40444a));
+    panel.position.set((col - 1) * 0.82, 1.2, -0.57);
+    g.add(panel);
+    for (let row = 0; row < 6; row++) {
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.03), lit[Math.floor(r() * 3)]!);
+      led.position.set((col - 1) * 0.82 + (r() - 0.5) * 0.4, 0.55 + row * 0.24, -0.6);
+      g.add(led);
+    }
+  }
+  return g;
+}
+
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
-    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : tree(r);
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : tree(r);
   o.scale.setScalar(p.scale);
   o.userData.prop = true;
   return put(o, p.at[0], p.at[1], p.heading);

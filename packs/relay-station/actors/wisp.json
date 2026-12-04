@@ -2,51 +2,58 @@
   "schema": 1,
   "id": "wisp",
   "kind": "enemy",
+  "name": "Wisp",
   "sprite": {
-    "sheet": "drone-sheet",
-    "height": 0.18
+    "sheet": "wisp-sheet",
+    "height": 0.2007,
+    "anchor": [
+      0.4932,
+      0.9848
+    ]
   },
   "animations": {
     "idle": "idle",
-    "spawn": "spawn",
     "attack": "attack",
     "hit": "hit",
     "die": "die",
-    "move_left": "fly-left",
-    "move_right": "fly-right",
-    "move_toward": "fly-toward",
-    "move_away": "fly-away"
+    "move_toward": "move_toward",
+    "move_away": "move_away",
+    "move_left": "move_left",
+    "move_right": "move_right"
   },
-  "health": 3,
-  "points": 150,
   "zones": [
     {
-      "name": "core",
+      "name": "head",
       "shape": "ellipse",
       "box": [
-        0.5,
-        0.5,
-        0.35,
-        0.35
+        0.493,
+        0.167,
+        0.263,
+        0.182
       ],
       "damage_mult": 2,
       "score_mult": 2,
       "weak": true
     },
     {
-      "name": "hull",
-      "shape": "ellipse",
+      "name": "body",
+      "shape": "rect",
       "box": [
-        0.5,
-        0.5,
-        0.9,
-        0.6
+        0.493,
+        0.621,
+        0.395,
+        0.727
       ]
     }
   ],
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  },
+  "health": 3,
+  "points": 150,
   "movement": {
-    "type": "fly",
-    "speed": 0.15
+    "type": "walk"
   },
   "attack": {
     "type": "projectile",
@@ -58,16 +65,12 @@
       "speed": 0.45
     },
     "accuracy": 0.7,
-    "moving_accuracy": 0.5
+    "moving_accuracy": 0.5,
+    "telegraph_sfx": "wisp-throw"
   },
   "sounds": {
-    "spawn": "drone-hum",
-    "hit": "hit",
-    "die": "explosion"
-  },
-  "effects": {
-    "hit": "spark",
-    "die": "burst"
-  },
-  "name": "Wisp"
+    "spawn": "wisp-sight",
+    "hit": "trooper-pain",
+    "die": "wisp-die"
+  }
 }

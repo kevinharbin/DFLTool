@@ -2,40 +2,34 @@
   "schema": 1,
   "id": "trooper",
   "kind": "enemy",
+  "name": "Husk trooper",
   "sprite": {
-    "sheet": "grunt-sheet",
-    "height": 0.3
+    "sheet": "trooper-sheet",
+    "height": 0.1789,
+    "anchor": [
+      0.5085,
+      0.9153
+    ]
   },
   "animations": {
-    "spawn": "spawn",
     "idle": "idle",
     "attack": "attack",
     "hit": "hit",
-    "die": [
-      "die",
-      "die-back",
-      "die-forward",
-      "die-crumple"
-    ],
-    "move_left": "walk-left",
-    "move_right": "walk-right",
-    "move_toward": "walk-toward",
-    "move_away": "walk-away",
-    "crouch": "crouch",
-    "rise": "rise",
-    "sink": "sink"
+    "die": "die",
+    "move_toward": "move_toward",
+    "move_away": "move_away",
+    "move_left": "move_left",
+    "move_right": "move_right"
   },
-  "health": 2,
-  "points": 100,
   "zones": [
     {
       "name": "head",
       "shape": "ellipse",
       "box": [
-        0.5,
-        0.15,
-        0.3,
-        0.25
+        0.483,
+        0.114,
+        0.278,
+        0.193
       ],
       "damage_mult": 2,
       "score_mult": 2,
@@ -45,49 +39,30 @@
       "name": "body",
       "shape": "rect",
       "box": [
-        0.5,
-        0.6,
-        0.6,
-        0.7
+        0.483,
+        0.597,
+        0.417,
+        0.773
       ]
     }
   ],
-  "crouch_zones": [
-    {
-      "name": "head",
-      "shape": "ellipse",
-      "box": [
-        0.43,
-        0.45,
-        0.26,
-        0.17
-      ],
-      "damage_mult": 2,
-      "score_mult": 2,
-      "weak": true
-    },
-    {
-      "name": "body",
-      "shape": "rect",
-      "box": [
-        0.45,
-        0.76,
-        0.42,
-        0.48
-      ]
-    }
-  ],
-  "attack": {
-    "type": "telegraph",
-    "delay": 1.6,
-    "damage": 8,
-    "telegraph_sfx": "grunt-aim",
-    "accuracy": 0.8,
-    "moving_accuracy": 0.5
-  },
   "effects": {
     "hit": "spark",
     "die": "burst"
   },
-  "name": "Husk trooper"
+  "health": 2,
+  "points": 100,
+  "attack": {
+    "type": "telegraph",
+    "delay": 1.6,
+    "damage": 8,
+    "telegraph_sfx": "trooper-aim",
+    "accuracy": 0.8,
+    "moving_accuracy": 0.5
+  },
+  "sounds": {
+    "spawn": "trooper-sight",
+    "hit": "trooper-pain",
+    "die": "trooper-die"
+  }
 }

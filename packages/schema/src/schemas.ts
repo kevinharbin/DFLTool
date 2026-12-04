@@ -13,7 +13,7 @@ export const WORLD_KITS = ['canyon', 'hangar', 'street'] as const;
 /** What a status bar panel can show. */
 export const BAR_PANELS = ['ammo', 'grenade', 'health', 'armor', 'arms', 'face', 'score', 'timer'] as const;
 /** Props a world can have placed in it. */
-export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barrel', 'lamp', 'tree'] as const;
+export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barrel', 'lamp', 'tree', 'pillar', 'console', 'mainframe'] as const;
 /** Typefaces a message banner can use (each a system font stack). */
 export const MESSAGE_FONTS = ['sans', 'serif', 'mono', 'condensed', 'rounded'] as const;
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;

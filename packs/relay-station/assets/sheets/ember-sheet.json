@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "id": "bolt-sheet",
-  "image": "assets/sheets/bolt.png",
+  "id": "ember-sheet",
+  "image": "assets/sheets/ember.png",
   "grid": {
-    "cols": 4,
+    "cols": 5,
     "rows": 1,
-    "frame_w": 128,
-    "frame_h": 128
+    "frame_w": 192,
+    "frame_h": 164
   },
   "animations": {
     "idle": {
@@ -14,15 +14,17 @@
         0,
         1
       ],
-      "fps": 12,
+      "fps": 8,
       "loop": true
     },
     "die": {
       "frames": [
         2,
-        3
+        3,
+        4
       ],
-      "fps": 12
+      "fps": 12,
+      "loop": false
     }
   }
 }

@@ -4,7 +4,7 @@
   "name": "Relay Station",
   "version": "0.1.0",
   "author": "DFLTool",
-  "description": "One world level in a quiet relay station, with a status-bar HUD. Stand-in art from the Hangar Demo until its own sprites are made.",
+  "description": "One world level in a quiet relay station, with a status-bar HUD. Sprites and sounds from Freedoom (BSD-3-Clause), recoloured.",
   "tags": [
     "sci-fi",
     "world",
@@ -22,88 +22,223 @@
   "hud": "status_bar",
   "assets": [
     {
-      "file": "assets/audio/drone-hum.ogg",
-      "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
-    },
-    {
-      "file": "assets/audio/explosion.ogg",
-      "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
-    },
-    {
-      "file": "assets/audio/grunt-aim.ogg",
-      "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
-    },
-    {
-      "file": "assets/audio/hit.ogg",
-      "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
-    },
-    {
-      "file": "assets/audio/pickup.ogg",
-      "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
-    },
-    {
       "file": "assets/images/spark.png",
       "license": "CC0-1.0",
       "author": "Example",
       "origin": "human"
     },
     {
-      "file": "assets/sheets/barrel.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Rendered from code in packages/art"
-    },
-    {
-      "file": "assets/sheets/bolt.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Rendered from code in packages/art"
-    },
-    {
-      "file": "assets/sheets/drone.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Rendered from code in packages/art"
-    },
-    {
-      "file": "assets/sheets/grunt.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Rendered from code in packages/art"
-    },
-    {
-      "file": "assets/sheets/health-pack.png",
-      "license": "CC0-1.0",
-      "author": "Example",
+      "file": "assets/sheets/trooper.png",
+      "attribution": "Freedoom sprites POSS A-H, I-L, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
       "origin": "human"
     },
     {
-      "file": "assets/sheets/powerups.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Rendered from code in packages/art"
+      "file": "assets/sheets/gunner.png",
+      "attribution": "Freedoom sprites SPOS A-L, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/wisp.png",
+      "attribution": "Freedoom sprites TROO A-M, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/brute.png",
+      "attribution": "Freedoom sprites SARG A-N, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/ember.png",
+      "attribution": "Freedoom sprites BAL1 A-E, recoloured cyan",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/barrel.png",
+      "attribution": "Freedoom sprites BAR1 A-B, BEXP A-E, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/items.png",
+      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
     },
     {
       "file": "assets/sheets/switch.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "source": "Drawn by script; a stand-in for the exit switch"
+      "attribution": "Freedoom patches SW1S0, SW1S1, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/face.png",
+      "attribution": "Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-sight.ogg",
+      "attribution": "Freedoom sound DSPOSIT1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-aim.ogg",
+      "attribution": "Freedoom sound DSPOSACT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-pain.ogg",
+      "attribution": "Freedoom sound DSPOPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-die.ogg",
+      "attribution": "Freedoom sound DSPODTH1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/gunner-aim.ogg",
+      "attribution": "Freedoom sound DSSGCOCK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-sight.ogg",
+      "attribution": "Freedoom sound DSBGSIT1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-throw.ogg",
+      "attribution": "Freedoom sound DSFIRSHT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-die.ogg",
+      "attribution": "Freedoom sound DSBGDTH1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/ember-burst.ogg",
+      "attribution": "Freedoom sound DSFIRXPL",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-sight.ogg",
+      "attribution": "Freedoom sound DSSGTSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-bite.ogg",
+      "attribution": "Freedoom sound DSSGTATK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-pain.ogg",
+      "attribution": "Freedoom sound DSDMPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-die.ogg",
+      "attribution": "Freedoom sound DSSGTDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/explosion.ogg",
+      "attribution": "Freedoom sound DSBAREXP",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/pickup.ogg",
+      "attribution": "Freedoom sound DSITEMUP",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/weapon-up.ogg",
+      "attribution": "Freedoom sound DSWPNUP",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/switch.ogg",
+      "attribution": "Freedoom sound DSSWTCHN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
     }
-  ]
+  ],
+  "status_bar": {
+    "face": {
+      "sheet": "face-sheet"
+    }
+  }
 }
