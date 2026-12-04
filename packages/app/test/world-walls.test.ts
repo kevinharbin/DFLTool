@@ -71,6 +71,12 @@ describe('world walls', () => {
     expect(Math.max(...xs)).toBeGreaterThan(-13);
   });
 
+  it("clutter off leaves out the set's own crates and containers", () => {
+    const level = demo('hangar-turns');
+    expect(planOf(level).blocks.length).toBeGreaterThan(0);
+    expect(planOf({ ...level, world: { ...level.world!, clutter: false } }).blocks).toEqual([]);
+  });
+
   it('hangar walls face into the hall, so they show from inside', () => {
     const level = demo('hangar-turns');
     const g = buildWorld(level);

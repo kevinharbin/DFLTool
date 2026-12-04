@@ -4,7 +4,7 @@
   "player": {
     "health": 100,
     "armor_max": 100,
-    "magazine": 12,
+    "magazine": 8,
     "reload_time": 0.7
   }
 }

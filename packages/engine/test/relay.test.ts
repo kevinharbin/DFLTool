@@ -47,6 +47,6 @@ describe('relay station', () => {
     }
     expect(g.phase).toBe('complete');
     expect(switched).toBe(true);
-    expect([...seen]).toEqual(['atrium', 'west-door', 'coolant-hall', 'catwalk', 'maze', 'maze-corner', 'exit-hall', 'exit-out']);
+    expect([...seen]).toEqual(['atrium', 'west-door', 'coolant-hall', 'catwalk', 'maze', 'maze-mid', 'maze-corner', 'exit-hall', 'exit-out']);
   });
 });

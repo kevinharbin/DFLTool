@@ -371,7 +371,7 @@ function prop(p: Prop, r: () => number): THREE.Object3D {
 // ---------- Kits ----------
 
 /** Canyon walls along the route: jagged, banded rock rising on both sides, a sandy floor between. Or the level's own walls. */
-function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
+function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[], clutter = true) {
   const ways = reach(paths, 90);
   const sky = 0xcfc8b8;
   const floorTex = paint(128, 128, (x, w, h) => {
@@ -454,7 +454,7 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
       rockWall(path, side, smooth(path.map(() => 9 + r() * 3.5)), (q) => waysDist(others, q) > 9);
     }
   // Boulders on the canyon floor, off every way.
-  for (const { p, d } of ways.flatMap((w) => resample(w.pts, 6))) {
+  if (clutter) for (const { p, d } of ways.flatMap((w) => resample(w.pts, 6))) {
     for (const side of [-1, 1]) {
       if (r() < 0.55) continue;
       const off = 6.5 + r() * 3;
@@ -475,7 +475,7 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
  * A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and
  * containers along the walls. The level's own walls, if it has them, stand where they say, facing left.
  */
-function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
+function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[], clutter = true) {
   const ways = reach(paths, 0);
   const sky = 0x1d232b;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -588,7 +588,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
     }
   }
   // Stacks of crates and containers along the walls, clear of the way.
-  for (let i = 0; i < Math.round((W + D) / 5); i++) {
+  for (let i = 0; clutter && i < Math.round((W + D) / 5); i++) {
     const wall = walls[Math.floor(r() * walls.length)];
     if (!wall) break;
     const s = (r() - 0.5) * (wall.len - 6);
@@ -606,7 +606,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
 }
 
 /** A city street down the route: asphalt with lane lines, curbs and sidewalks, rows of buildings, lamps and parked cars. */
-function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
+function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[], clutter = true) {
   const ways = reach(paths, 80);
   const sky = 0xa9bccd;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), mat(0x8c8f8a));
@@ -704,7 +704,7 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
       const heading = (Math.atan2(d[0], d[1]) * 180) / Math.PI;
       const lq: P2 = [p[0] + d[1] * side * (ROAD + 0.6), p[1] - d[0] * side * (ROAD + 0.6)];
       if ((i + (side > 0 ? 0 : 1)) % 2 === 0 && waysDist(ways, lq) > ROAD + 0.3) g.add(put(lamp(), lq[0], lq[1], heading + (side > 0 ? -90 : 90), 0.15));
-      if (r() < 0.45) {
+      if (r() < 0.45 && clutter) {
         const cq: P2 = [p[0] + d[1] * side * (ROAD - 1.3) + d[0] * 7, p[1] - d[0] * side * (ROAD - 1.3) + d[1] * 7];
         if (routeDist(way.pts, cq) > 2.6 && waysDist(ways.filter((o) => o !== way), cq) > ROAD + 1) g.add(put(car(r), cq[0], cq[1], heading + (r() < 0.5 ? 180 : 0)));
       }
@@ -725,7 +725,7 @@ export function buildWorld(level: Level): THREE.Scene {
   const ways = levelPaths(level.scenes as Parameters<typeof levelPaths>[0]);
   // The level's own walls, when it lists them (even none), instead of the kit's.
   const own = w.walls ? (w.walls as WallLine[]) : undefined;
-  const look = w.kit === 'canyon' ? canyon(g, ways, r, own) : w.kit === 'hangar' ? hangar(g, ways, r, own) : street(g, ways, r, own);
+  const look = w.kit === 'canyon' ? canyon(g, ways, r, own, w.clutter) : w.kit === 'hangar' ? hangar(g, ways, r, own, w.clutter) : street(g, ways, r, own, w.clutter);
   if (own) plan.lines = own.map((l) => ({ pts: l.pts.map((p) => [...p] as P2), closed: l.closed }));
   w.props.forEach((p, i) => g.add(prop(p, rng(w.seed * 31 + i))));
   scene.add(g);

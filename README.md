@@ -124,6 +124,7 @@ A level may have a `world`. Then it is a 3D place the camera travels through, ra
 
 **The world block.** `world` names a low-poly set, `kit`: `canyon`, `hangar` or `street`. The set is built along every way the camera can travel between stations (see **Branches** below); a level that only runs scene after scene has one way, through every station in order. It also takes:
 - `seed`: changes the shapes of the rocks, buildings and so on.
+- `clutter` (default on): the set's own scattered dressing, boulders in the canyon, crates and containers in the hangar, parked cars in the street. It is placed at random, clear of the route, and can stand in front of enemies on screen without stopping shots, so turn it off (the **clutter** box in the editor's world settings) for a level that places all its props itself.
 - `speed`: travel speed in m/s (default 6).
 - `turn_rate`: degrees per second (default 90).
 - `eye`: camera height in meters (default 1.7).
@@ -210,7 +211,13 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
   - `face.sheet`: a sprite sheet for the face panel, drawn with sharp pixels. It shows `healthy`, `hurt` or `low` by health, `pain` just after a hit, `grin` just after a pickup and `dead` when down. Only `healthy` is required; a missing one falls back to the nearest it has. Without a sheet, a drawn helmet whose visor dims and cracks as health drops.
   - The pack check warns about a bar with no ammo panel (reload only with R) or no grenade panel in a pack with grenades, a button panel under 10% of the bar, a panel used twice (an error), strong red or green colours, and a `status_bar` while `hud` is `overlay`.
 - A level's `about` (author, description, credits) shows under the level picker. Licences stay per asset in `manifest.json`.
-- The level: seven stations in the hangar kit with its own walls (an atrium with a mainframe, a west door, the coolant hall with a row of barrels and two consoles, a catwalk room with mainframes where a brute charges, a maze with two fins, its corner, and the exit hall between two pillars). Shooting the exit switch sends the camera out through a door in the end wall at 22 m/s to an empty last scene just past it, and the level ends there. Its actors have their own names (husk trooper, husk gunner with a quick hard hit, wisp throwing embers, brute).
+- The level: eight stations in the hangar kit with its own walls and its own props (`clutter` off), at 12 m/s with 300°/s turns:
+  - **Atrium:** two troopers step out from behind two pillars, a barrel beside the right one; a gunner pops up behind a console, and the armour appears on that console once the room is clear.
+  - **West door**, then the **coolant hall:** two troopers cross the hall through a diagonal row of barrels, one walking out from behind the consoles, while two wisps throw embers from the far end.
+  - **Catwalk room:** the shotgun turns up and one brute charges.
+  - **Maze**, **maze bend** and **maze corner:** short stations between mainframe banks and two wall fins; gunners step out close from behind the banks or round the corners, and a trooper pops up behind a bank.
+  - **Exit hall:** two brutes charge down two lanes between the pillars, each past a barrel that stops the charge when shot, with a wisp in an alcove on each side. Clearing the hall shows the exit switch; shooting it sends the camera out through a door in the end wall at 22 m/s to an empty last scene, and the level ends there.
+  - The magazine holds 8, so reloads come often, and the gunner (husk gunner) fires 0.9 s after its warning. Its actors have their own names (husk trooper, husk gunner, wisp throwing embers, brute).
 - Its sprites, status-bar face, exit switch and sounds are [Freedoom](https://freedoom.github.io)'s (BSD-3-Clause, by contributors to the Freedoom project), converted by `packages/art/freedoom.py` and recoloured so no strong red or green is left: blood and red glows turn steel blue, fireballs cyan, the barrel's burst amber. The licence text travels with the pack as `LICENSE-freedoom.txt` (the pack check accepts `LICENSE*`, `COPYING*` and `NOTICE*` text files), and each asset in `manifest.json` names its source sprites. Freedoom has no grenade sprite, so its rocket stands in for the grenade pickup.
 - World props `pillar`, `console` and `mainframe` join the others (in the map editor's prop buttons too), with cover boxes like the rest.
 

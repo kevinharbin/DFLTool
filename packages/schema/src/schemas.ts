@@ -470,6 +470,7 @@ function build(strict: boolean) {
     world: obj({
       kit: z.enum(WORLD_KITS).describe('The low-poly set the world is built from, around the route'),
       seed: count.default(1).describe('Changes the shapes of rocks, buildings and the like'),
+      clutter: z.boolean().default(true).describe("The set's own scattered dressing: boulders in the canyon, crates and containers in the hangar, parked cars in the street. Off for a level that places all its props itself"),
       speed: positive.default(6).describe('Travel speed between stations, in m/s'),
       turn_rate: positive.default(90).describe('How fast the camera turns, in degrees per second'),
       eye: z.number().min(0.2).max(50).default(1.7).describe('Camera height in meters'),

@@ -390,6 +390,11 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "clutter": {
+          "default": true,
+          "description": "The set's own scattered dressing: boulders in the canyon, crates and containers in the hangar, parked cars in the street. Off for a level that places all its props itself",
+          "type": "boolean"
+        },
         "speed": {
           "default": 6,
           "description": "Travel speed between stations, in m/s",
