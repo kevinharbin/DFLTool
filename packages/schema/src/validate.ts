@@ -539,6 +539,10 @@ export function validatePack(input: PackFiles): PackResult {
             target(e.goto, `${ep}/goto`);
             break;
           case 'message':
+            for (const k of ['color', 'outline'] as const) {
+              const tint = laserTint(e[k]);
+              if (tint) warn(file, `${ep}/${k}`, 'message/laser-color', `${e[k]} is a strong ${tint}: the laser detector looks for ${tint} light and may take the text for a shot`);
+            }
             break;
           case 'trigger':
             needSheet(file, `${ep}/sprite/sheet`, e.sprite.sheet);
@@ -658,4 +662,13 @@ export function formatMessages(messages: PackMessage[]): string {
     for (const m of ms) out.push(`  ${m.severity === 'error' ? 'error  ' : 'warning'} ${m.path || '/'}  ${m.text}  [${m.code}]`);
   }
   return out.join('\n');
+}
+
+/** Whether a colour is a strong red or green, the colours of laser dots the detector looks for. */
+export function laserTint(hex: string): 'red' | 'green' | null {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  if (r > 150 && r > 1.6 * Math.max(g, b)) return 'red';
+  if (g > 150 && g > 1.6 * Math.max(r, b)) return 'green';
+  return null;
 }

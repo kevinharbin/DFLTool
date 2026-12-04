@@ -2,9 +2,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validatePack } from '@dfl/schema';
+import { laserTint, validatePack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, messageOn, messageY } from '../src/index.ts';
+import { bannerFont, Game, messageOn, messageY } from '../src/index.ts';
 
 function load(events: unknown[]) {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -44,5 +44,23 @@ describe('messages', () => {
 
   it('a blink shows for the first half of each cycle', () => {
     expect([0, 0.2, 0.3, 0.45, 0.5, 0.7].map((t) => messageOn(2, t))).toEqual([true, true, false, false, true, true]);
+  });
+});
+
+describe('message style', () => {
+  it('carries font, size and colours into the game, and builds the font from them', () => {
+    const g = new Game(load([{ t: 0, type: 'message', text: 'Gold', font: 'serif', bold: false, size: 10, color: '#ffd166', outline: '#202020' }]), 'arena');
+    g.update(1 / 60);
+    const m = g.messages.find((x) => x.text === 'Gold')!;
+    expect([m.color, m.outline]).toEqual(['#ffd166', '#202020']);
+    expect(bannerFont(m, 500)).toBe('500 50px Georgia, "Times New Roman", serif');
+    expect(bannerFont({}, 1000)).toBe('800 55px system-ui, sans-serif');
+  });
+
+  it('warns about text colours the laser detector could take for a dot', () => {
+    expect(laserTint('#ff2020')).toBe('red');
+    expect(laserTint('#30ff40')).toBe('green');
+    expect(laserTint('#ffd166')).toBeNull();
+    expect(laserTint('#ffffff')).toBeNull();
   });
 });

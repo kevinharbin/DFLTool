@@ -11,6 +11,31 @@ import { along, ASPECT, ease, inBox, moveAnimation, moveDirection, project, spri
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 /** The on-screen reload spot, bottom right, at the size from spec 6.4 (17% of width, 18% of height). */
+/** A message showing on screen. Style fields left out draw the default banner: bold white sans with a black outline. */
+export interface Banner {
+  text: string;
+  position: string;
+  until: number;
+  at?: [number, number];
+  blink?: number;
+  from?: number;
+  font?: string;
+  bold?: boolean;
+  size?: number;
+  color?: string;
+  outline?: string;
+}
+const FONT_STACKS: Record<string, string> = {
+  sans: 'system-ui, sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: 'ui-monospace, Menlo, Consolas, monospace',
+  condensed: 'Impact, "Arial Narrow", "Roboto Condensed", sans-serif',
+  rounded: 'ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif',
+};
+/** CSS font for a banner on a screen this many pixels high. */
+export function bannerFont(m: Pick<Banner, 'font' | 'bold' | 'size'>, screenH: number): string {
+  return `${m.bold === false ? 500 : 800} ${Math.round(((m.size ?? 5.5) / 100) * screenH)}px ${FONT_STACKS[m.font ?? 'sans'] ?? FONT_STACKS.sans}`;
+}
 /** Screen height (0 top, 1 bottom) of a message banner's middle for each preset position. */
 export function messageY(position: string | undefined): number {
   return position === 'top' ? 0.14 : position === 'bottom' ? 0.75 : 0.45;
@@ -233,7 +258,7 @@ export class Game {
   flags = new Set<string>();
   /** Choice id to the target shot, for string conditions. */
   choices = new Map<string, string>();
-  messages: { text: string; position: string; until: number; at?: [number, number]; blink?: number; from?: number }[] = [];
+  messages: Banner[] = [];
   summary: Summary | null = null;
   emptyUntil = 0;
   grenades = 0;
@@ -520,7 +545,7 @@ export class Game {
         this.outbox.push({ type: 'sound', sfx: e.sfx, ...(e.volume !== undefined ? { volume: e.volume } : {}) });
         break;
       case 'message':
-        this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration, at: e.at, blink: e.blink, from: this.time });
+        this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration, at: e.at, blink: e.blink, from: this.time, font: e.font, bold: e.bold, size: e.size, color: e.color, outline: e.outline });
         break;
       case 'effect': {
         const p = project(this.view(), e.at[0], e.at[1], e.depth);

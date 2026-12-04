@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validatePack } from '@dfl/schema';
 
-import { levelText, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { levelText, moveStart, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -37,6 +37,17 @@ describe('editor model', () => {
     shiftEvent(e, 0.1, -0.1);
     expect(e.at).toEqual([0.2, 0.1]);
     expect((e.path as { x: number }[])[0]!.x).toBe(0.2);
+  });
+
+  it('dragging a spawn moves its start and leaves the rest of its path fixed', () => {
+    const e: Ev = { t: 0, type: 'spawn', at: [0.1, 0.2], path: [{ t: 0, x: 0.1, y: 0.2 }, { t: 2, x: 0.6, y: 0.2 }, { t: 4, x: 0.6, y: 0.5 }] };
+    moveStart(e, 0.1, -0.1);
+    expect(e.at).toEqual([0.2, 0.1]);
+    expect(e.path).toEqual([{ t: 0, x: 0.2, y: 0.1 }, { t: 2, x: 0.6, y: 0.2 }, { t: 4, x: 0.6, y: 0.5 }]);
+    // A path that starts later does not begin at the spawn point: none of it moves.
+    const f: Ev = { t: 0, type: 'spawn', at: [0.1, 0.2], path: [{ t: 1, x: 0.1, y: 0.2 }, { t: 3, x: 0.5, y: 0.2 }] };
+    moveStart(f, 0.1, 0);
+    expect((f.path as { x: number }[]).map((k) => k.x)).toEqual([0.1, 0.5]);
   });
 
   it('reads validator pointers', () => {

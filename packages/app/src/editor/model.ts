@@ -149,6 +149,19 @@ export function shiftEvent(e: Ev, dx: number, dy: number) {
   }
 }
 
+/** Moves where an event appears, leaving its path where it is: every point stays fixed until moved on its own.
+ * A first point at 0 s is the spawn point itself, so it goes with it. */
+export function moveStart(e: Ev, dx: number, dy: number) {
+  if (!Array.isArray(e.at)) return;
+  const [x, y] = e.at as [number, number];
+  e.at = [r3(x + dx), r3(y + dy)];
+  const k = (e.path as PathPt[] | undefined)?.[0];
+  if (k && k.t === 0) {
+    k.x = r3(k.x + dx);
+    k.y = r3(k.y + dy);
+  }
+}
+
 /** Which event a validator JSON pointer points into: /scenes/2/events/5/... gives scene 2, event 5. */
 export function pointerTarget(path: string): { scene: number; event?: number; camera?: number; barrier?: number } | null {
   const m = /^\/scenes\/(\d+)(?:\/(events|camera|barriers)\/(\d+))?/.exec(path);
