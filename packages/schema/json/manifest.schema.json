@@ -80,6 +80,105 @@
         "status_bar"
       ]
     },
+    "status_bar": {
+      "description": "How the status bar looks, when hud is status_bar",
+      "type": "object",
+      "properties": {
+        "panels": {
+          "description": "The panels, left to right; when not given: grenade, health, arms, face, armor, ammo",
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "ammo",
+                  "grenade",
+                  "health",
+                  "armor",
+                  "arms",
+                  "face",
+                  "score",
+                  "timer"
+                ],
+                "description": "What the panel shows: ammo (the reload button), grenade (the grenade button), health, armor, arms (the weapon), face, score or timer"
+              },
+              "width": {
+                "default": 1,
+                "description": "Its width against the others: the panels are scaled to fill the bar",
+                "type": "number",
+                "minimum": 0.2,
+                "maximum": 10
+              },
+              "label": {
+                "description": "The word under it; the default for its type when not given, nothing when empty",
+                "type": "string",
+                "maxLength": 12
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "colors": {
+          "type": "object",
+          "properties": {
+            "digits": {
+              "description": "The top of the big digits",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "digits_low": {
+              "description": "The bottom of the big digits",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "label": {
+              "description": "The words under the panels",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "plate": {
+              "description": "The bar around the panels",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "well": {
+              "description": "Inside the panels",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "accent": {
+              "description": "A weapon pickup: its name and what is left of it",
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "face": {
+          "description": "The face panel draws this sheet: healthy, hurt or low by health, pain when hit, grin after a pickup, dead when down. Without it, a drawn helmet",
+          "type": "object",
+          "properties": {
+            "sheet": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]{1,48}$",
+              "description": "A sprite sheet with animations healthy, and any of hurt, low, pain, grin and dead"
+            }
+          },
+          "required": [
+            "sheet"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "assets": {
       "type": "array",
       "items": {

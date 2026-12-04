@@ -3,11 +3,12 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
+import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -104,6 +105,8 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   history.clear();
   dirty.clear();
   sel = null;
+  hudMode = false;
+  manifestHist.undo.length = manifestHist.redo.length = 0;
   images = (await decodeImages(files)).images;
   const r = validatePack(files);
   pack = r.pack;
@@ -262,6 +265,7 @@ function restoreSel(i: ReturnType<typeof selIndex>) {
 }
 
 function edit(fn: () => void) {
+  if (hudMode) return editManifest(fn);
   if (!level) return;
   const before = JSON.stringify(level);
   fn();
@@ -287,6 +291,7 @@ function changed() {
   refresh();
 }
 function undoRedo(back: boolean) {
+  if (hudMode) return manifestUndo(back);
   const h = hist();
   const from = back ? h.undo : h.redo, to = back ? h.redo : h.undo;
   const snap = from.pop();
@@ -303,6 +308,7 @@ $('redo').onclick = () => undoRedo(false);
 
 function select(s: Sel) {
   sel = s;
+  if (s) hudMode = false;
   refresh();
 }
 
@@ -775,8 +781,11 @@ function drawView() {
   vx.fillStyle = '#05070a';
   vx.fillRect(0, 0, W, H);
   const pad = 12;
-  const w = Math.min(W - 2 * pad, (H - 2 * pad) * ASPECT);
-  P = { x: (W - w) / 2, y: (H - w / ASPECT) / 2, w, h: w / ASPECT };
+  // A pack with a status bar: the bar goes under the picture, as in the game.
+  const bar = pack?.manifest.hud === 'status_bar' ? BAR : 0;
+  const w = Math.min(W - 2 * pad, ((H - 2 * pad) / (1 + bar)) * ASPECT);
+  P = { x: (W - w) / 2, y: (H - (w / ASPECT) * (1 + bar)) / 2, w, h: w / ASPECT };
+  if (bar) drawBarPreview(vx, P, dpr);
   if (!level) {
     vx.fillStyle = '#9aa4b1';
     vx.font = '14px system-ui';
@@ -1916,8 +1925,167 @@ function camForm(k: CamKey): Node[] {
   ];
 }
 
+// ---------- The pack's HUD (manifest hud and status_bar) ----------
+
+/** The inspector shows the pack's HUD settings instead of the scene. */
+let hudMode = false;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the manifest as JSON, edited in place
+let manifestJ: any = null;
+/** Undo for the manifest, apart from each level's. */
+const manifestHist = { undo: [] as string[], redo: [] as string[] };
+
+function readManifest() {
+  try {
+    manifestJ = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+  } catch {
+    manifestJ = null;
+  }
+}
+function writeManifest() {
+  files.set('manifest.json', enc.encode(JSON.stringify(manifestJ, null, 2) + '\n'));
+  dirty.add('manifest.json');
+  validateSoon();
+  refresh();
+}
+function editManifest(fn: () => void) {
+  if (!manifestJ) return;
+  const before = JSON.stringify(manifestJ);
+  fn();
+  // Drop an empty status_bar and its empty parts, so the file stays tidy.
+  const sb = manifestJ.status_bar;
+  if (sb) {
+    if (sb.colors && !Object.keys(sb.colors).length) delete sb.colors;
+    if (!Object.keys(sb).length) delete manifestJ.status_bar;
+  }
+  if (JSON.stringify(manifestJ) === before) return refresh();
+  manifestHist.undo.push(before);
+  manifestHist.redo.length = 0;
+  writeManifest();
+}
+function manifestUndo(back: boolean) {
+  const from = back ? manifestHist.undo : manifestHist.redo, to = back ? manifestHist.redo : manifestHist.undo;
+  const snap = from.pop();
+  if (snap === undefined || !manifestJ) return;
+  to.push(JSON.stringify(manifestJ));
+  manifestJ = JSON.parse(snap);
+  writeManifest();
+}
+$('hudBtn').onclick = () => {
+  hudMode = !hudMode;
+  if (hudMode) {
+    readManifest();
+    sel = null;
+  }
+  refresh();
+};
+
+/** The status bar under the picture, with made-up numbers, as the pack sets it up. */
+function drawBarPreview(c: CanvasRenderingContext2D, P: { x: number; y: number; w: number; h: number }, dpr: number) {
+  const sb = pack?.manifest.status_bar;
+  const g = pack?.weapons?.grenade;
+  const mag = pack?.rules?.player?.magazine ?? 10;
+  const hud = {
+    health: 75, healthMax: 100, armor: 40, ammo: Math.ceil(mag * 0.7), magazine: mag, reloading: false, reloadProgress: 0, low: false, empty: false,
+    score: 12450, combo: 0, comboMult: 1, holding: false, choosing: false, scene: '', timeLeft: 42, grenades: g ? Math.min(2, g.max_carried) : 0,
+    grenadeMax: g?.max_carried ?? 0, grenadeArmed: false, weapon: null, standby: false, stageTime: null, tally: null, showHealth: true, shotsOnly: false, holdFire: false,
+  };
+  drawStatusBar(c, hud, P, {
+    armorMax: pack?.rules?.player?.armor_max ?? 100,
+    clock: performance.now() / 1000,
+    dpr,
+    hurt: 0,
+    grin: false,
+    down: false,
+    layout: barLayout(sb),
+    colors: sb?.colors,
+    face: sb?.face ? (want, r) => drawFaceIn(c, sb.face!.sheet, want, r) : undefined,
+  });
+}
+function drawFaceIn(c: CanvasRenderingContext2D, sheetId: string, want: string[], r: { x: number; y: number; w: number; h: number }) {
+  const sheet = pack?.sheets.get(sheetId);
+  const img = sheet && images.get(sheet.image);
+  const anim = sheet && want.find((a) => a in sheet.animations);
+  if (!sheet || !img || !anim) return false;
+  const fr = frameOf(sheet, anim, performance.now() / 1000);
+  const k = Math.min(r.w / fr.w, r.h / fr.h), s = k >= 1 ? Math.floor(k) : k;
+  c.save();
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img, fr.x, fr.y, fr.w, fr.h, Math.round(r.x + (r.w - fr.w * s) / 2), Math.round(r.y + (r.h - fr.h * s) / 2), fr.w * s, fr.h * s);
+  c.restore();
+  return true;
+}
+
+const FACE_ANIMS = ['healthy', 'hurt', 'low', 'pain', 'grin', 'dead'];
+
+function hudForm(): Node[] {
+  if (!manifestJ) return [el('p', { className: 'warn' }, 'manifest.json could not be read.')];
+  const m = manifestJ;
+  const sb = (): BarConfig => (m.status_bar ??= {});
+  const out: Node[] = [
+    el('h3', {}, 'Pack HUD'),
+    el('p', { className: 'hint' }, 'For every level in the pack. Undo works on these settings while this panel is open.'),
+    field('HUD', pick(['overlay', 'status_bar'], () => m.hud ?? 'overlay', (v) => put(m, 'hud', v === 'overlay' ? undefined : v))),
+  ];
+  if ((m.hud ?? 'overlay') !== 'status_bar') {
+    out.push(el('p', { className: 'hint' }, 'overlay draws health, rounds and the reload and grenade spots over the picture. Pick status_bar for a panelled bar under it.'));
+    return out;
+  }
+  // Panels, left to right.
+  const panels = (): NonNullable<BarConfig['panels']> => (sb().panels ??= DEFAULT_PANELS.map((p) => ({ ...p })));
+  const list = (m.status_bar?.panels ?? DEFAULT_PANELS) as { type: (typeof BAR_PANELS)[number]; width?: number; label?: string }[];
+  const total = list.reduce((n, p) => n + (p.width ?? 1), 0) || 1;
+  out.push(el('h3', {}, 'Panels, left to right'));
+  out.push(el('p', { className: 'hint' }, 'Widths are against each other: the bar is shared out between them. The ammo panel is the reload button and the grenade panel the grenade button.'));
+  list.forEach((p, i) => {
+    const share = Math.round((100 * (p.width ?? 1)) / total);
+    const small = (p.type === 'ammo' || p.type === 'grenade') && (p.width ?? 1) / total < BUTTON_SHARE;
+    out.push(
+      el(
+        'div',
+        { className: 'row', style: 'margin:4px 0;align-items:center;gap:4px' },
+        pick([...BAR_PANELS], () => p.type, (v) => (panels()[i]!.type = v as (typeof BAR_PANELS)[number])),
+        num(() => p.width ?? 1, (v) => (panels()[i]!.width = v ?? 1), { step: 0.1, min: 0.2, max: 10 }),
+        el('span', { className: 'hint', style: 'min-width:34px' }, `${share}%`),
+        txt(() => p.label, (v) => put(panels()[i]!, 'label', v), { optional: true, placeholder: LABELS[p.type] || '(none)', maxLength: 12 }),
+        btn('↑', () => edit(() => i > 0 && panels().splice(i - 1, 0, panels().splice(i, 1)[0]!)), 'Move left'),
+        btn('↓', () => edit(() => i < list.length - 1 && panels().splice(i + 1, 0, panels().splice(i, 1)[0]!)), 'Move right'),
+        btn('×', () => edit(() => list.length > 1 && panels().splice(i, 1)), 'Remove'),
+      ),
+    );
+    if (small) out.push(el('span', { className: 'warnline' }, `This button is ${share}% of the bar: make it at least ${100 * BUTTON_SHARE}% so it is easy to hit.`));
+  });
+  const unused = BAR_PANELS.filter((t) => !list.some((p) => p.type === t));
+  const row = el('div', { className: 'row', style: 'margin-top:6px' });
+  if (unused.length && list.length < 8) {
+    const s = el('select');
+    for (const t of unused) s.append(el('option', { value: t }, t));
+    row.append(s, btn('Add panel', () => edit(() => panels().push({ type: s.value as (typeof BAR_PANELS)[number], width: 1 }))));
+  }
+  if (m.status_bar?.panels) row.append(btn('Default panels', () => edit(() => delete sb().panels)));
+  out.push(row);
+
+  // Colours.
+  out.push(el('h3', {}, 'Colours'));
+  const names: Record<keyof typeof BAR_COLORS, string> = { digits: 'digits, top', digits_low: 'digits, bottom', label: 'labels', plate: 'bar', well: 'panels', accent: 'weapon pickup' };
+  for (const k of Object.keys(BAR_COLORS) as (keyof typeof BAR_COLORS)[]) {
+    out.push(field(names[k], colorIn(() => m.status_bar?.colors?.[k], (v) => put((sb().colors ??= {}), k, v), BAR_COLORS[k])));
+  }
+
+  // Face.
+  out.push(el('h3', {}, 'Face'));
+  out.push(field('sheet', pick(ids().sheets.map((x) => x.id), () => m.status_bar?.face?.sheet, (v) => put(sb(), 'face', v ? { sheet: v } : undefined), { optional: true })));
+  const fs = m.status_bar?.face?.sheet && pack?.sheets.get(m.status_bar.face.sheet);
+  if (fs) {
+    const has = FACE_ANIMS.filter((a) => a in fs.animations), missing = FACE_ANIMS.filter((a) => !(a in fs.animations));
+    out.push(el('p', { className: 'hint' }, `Has ${has.join(', ') || 'none of them'}.${missing.length ? ` Without ${missing.join(', ')}, it shows the nearest it has: low falls back to hurt, then healthy; pain, grin and dead to the face for the health.` : ''}`));
+  } else out.push(el('p', { className: 'hint' }, 'Without a sheet, a drawn helmet. A face sheet needs a healthy animation, and may have hurt and low (by health), pain (just hit), grin (just picked something up) and dead.'));
+  out.push(el('div', { className: 'row', style: 'margin-top:10px' }, btn('Done', () => ((hudMode = false), refresh()), 'Back to the scene')));
+  return out;
+}
+
 function renderInspector() {
   insp.innerHTML = '';
+  if (hudMode) return void insp.append(...hudForm());
   if (!level) return;
   if (sel?.kind === 'event') {
     const e = sel.ev;
@@ -2039,8 +2207,11 @@ $('playtest').onclick = async () => {
 
 function updateButtons() {
   const h = level ? hist() : null;
-  $<HTMLButtonElement>('undo').disabled = !h?.undo.length;
-  $<HTMLButtonElement>('redo').disabled = !h?.redo.length;
+  const uh = hudMode ? manifestHist : h;
+  $<HTMLButtonElement>('undo').disabled = !uh?.undo.length;
+  $<HTMLButtonElement>('redo').disabled = !uh?.redo.length;
+  $('hudBtn').classList.toggle('on', hudMode);
+  $<HTMLButtonElement>('hudBtn').disabled = !files.size;
   $<HTMLButtonElement>('save').disabled = !dir || !dirty.size;
   $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : 'Open a pack folder in Chrome or Edge to save to it directly';
   for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;

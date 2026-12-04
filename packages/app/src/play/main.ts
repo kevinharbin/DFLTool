@@ -8,7 +8,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
-import { BAR, barButton, barPicture, drawStatusBar, PANELS } from './statusbar.ts';
+import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 import { pinBack, pinPull, reloadDone, reloadStart, toss } from './foley.ts';
 
@@ -280,6 +280,7 @@ function startLevel() {
   floaters = [];
   markers = [];
   hurtFlash = 0;
+  grinUntil = 0;
   for (const id of ['start', 'down', 'done', 'paused']) $(id).hidden = true;
   paused = false;
   laser.resetBackground();
@@ -335,7 +336,7 @@ addEventListener('keydown', (e) => {
   if (!game) return;
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
   else if ((e.key === 'h' || e.key === 'H') && dev) showZones = !showZones;
-  else if ((e.key === 'r' || e.key === 'R') && !paused) shoot(...reloadPoint());
+  else if ((e.key === 'r' || e.key === 'R') && !paused) reloadKey();
 });
 
 // ---------- Input: a click or tap is a strike ----------
@@ -371,17 +372,17 @@ function shoot(x: number, y: number) {
   const g = game;
   if (!g) return;
   if (statusBar() && y > 1) {
-    const b = barButton(x, y, g.hud());
+    const b = barButton(x, y, g.hud(), barLayout(pack!.manifest.status_bar));
     if (b === 'reload' || b === 'grenade') g.press(b, x, y);
     return;
   }
   g.strike(x, y);
 }
 
-/** Where the reload button is, in picture shares: the spot in the picture, or the status bar's ammo panel. */
-function reloadPoint(): [number, number] {
-  if (statusBar()) return [(PANELS.ammo[0] + PANELS.ammo[1]) / 2, 1 + BAR / 2];
-  return [RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2];
+/** The R key: the reload spot in the picture, or the status bar's reload (on its ammo panel when it has one). */
+function reloadKey() {
+  if (!statusBar()) return shoot(RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2);
+  game?.press('reload', ...(panelPoint(barLayout(pack!.manifest.status_bar), 'ammo') ?? [0.5, 1 + BAR / 2]));
 }
 
 // ---------- Sound ----------
@@ -449,6 +450,8 @@ let floaters: { x: number; y: number; text: string; born: number; good: boolean 
 let markers: { x: number; y: number; born: number; hit: boolean }[] = [];
 let blasts: { x: number; y: number; r: number; born: number }[] = [];
 let hurtFlash = 0;
+/** The status bar's face grins until then, after a pickup. */
+let grinUntil = 0;
 let clock = 0;
 
 function handle(o: Outgoing) {
@@ -463,6 +466,7 @@ function handle(o: Outgoing) {
     }
     case 'tone':
       tone(o.name);
+      if (o.name === 'collect') grinUntil = clock + 1.2;
       break;
     case 'effect': {
       const p = pack!.particles?.presets[o.particle];
@@ -791,13 +795,44 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   }
 }
 
+/** The status bar's face: the first animation of want the sheet has, as large as fits r, pixels kept sharp. */
+function drawFace(sheetId: string, want: string[], r: { x: number; y: number; w: number; h: number }) {
+  const sheet = pack!.sheets.get(sheetId);
+  const img = sheet && images.get(sheet.image);
+  const anim = sheet && want.find((a) => a in sheet.animations);
+  if (!sheet || !img || !anim) return false;
+  const fr = frameOf(sheet, anim, clock);
+  const k = Math.min(r.w / fr.w, r.h / fr.h);
+  // Whole multiples when it is pixel art smaller than the panel, so every pixel is the same size.
+  const s = k >= 1 ? Math.floor(k) : k;
+  const w = fr.w * s, hh = fr.h * s;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, Math.round(r.x + (r.w - w) / 2), Math.round(r.y + (r.h - hh) / 2), w, hh);
+  ctx.restore();
+  return true;
+}
+
 function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
   const h = g.hud();
   const u = P.h / 100; // 1% of picture height
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   const bar = statusBar();
-  if (bar) drawStatusBar(ctx, h, g.rules.player.armor_max, P, clock, devicePixelRatio || 1, hurtFlash);
+  if (bar) {
+    const sb = pack!.manifest.status_bar;
+    drawStatusBar(ctx, h, P, {
+      armorMax: g.rules.player.armor_max,
+      clock,
+      dpr: devicePixelRatio || 1,
+      hurt: hurtFlash,
+      grin: clock < grinUntil,
+      down: g.phase === 'down',
+      layout: barLayout(sb),
+      colors: sb?.colors,
+      face: sb?.face ? (want, r) => drawFace(sb.face!.sheet, want, r) : undefined,
+    });
+  }
 
   // Health and armor, top left; a level with a quota has the tally instead (nothing there shoots back).
   const hw = 26 * u;

@@ -327,6 +327,35 @@ export function validatePack(input: PackFiles): PackResult {
     needFile(manifestFile, '/preview', manifest.preview, 'image');
     if (!versionAtLeast(ENGINE_VERSION, manifest.engine_min)) warn(manifestFile, '/engine_min', 'pack/engine', `the pack needs engine ${manifest.engine_min}; this engine is ${ENGINE_VERSION}`);
     for (const [, { file, v }] of strings) if (!manifest.strings.includes(v.id)) warn(file, '/id', 'string/not-listed', `string "${v.id}" is not in the manifest strings list, so players cannot start it`);
+    checkStatusBar(manifest);
+  }
+
+  /** The status bar's panels, colours and face (manifest status_bar). */
+  function checkStatusBar(m: Manifest) {
+    const sb = m.status_bar;
+    if (!sb) return;
+    if (m.hud !== 'status_bar') warn(manifestFile, '/status_bar', 'hud/unused', 'status_bar is set, but hud is not status_bar, so the bar is not shown');
+    if (sb.panels) {
+      const seen = new Set<string>();
+      const total = sb.panels.reduce((n, p) => n + p.width, 0);
+      sb.panels.forEach((p, i) => {
+        if (seen.has(p.type)) err(manifestFile, `/status_bar/panels/${i}/type`, 'hud/panel-twice', `the bar has two ${p.type} panels`);
+        seen.add(p.type);
+        if ((p.type === 'ammo' || p.type === 'grenade') && p.width / total < BUTTON_SHARE)
+          warn(manifestFile, `/status_bar/panels/${i}/width`, 'hud/small-button', `the ${p.type} panel is a button and is ${Math.round((100 * p.width) / total)}% of the bar; make it at least ${100 * BUTTON_SHARE}% so it is easy to hit`);
+      });
+      if (m.hud === 'status_bar' && !seen.has('ammo')) warn(manifestFile, '/status_bar/panels', 'hud/no-reload', 'the bar has no ammo panel, which is the reload button: players can only reload with the R key');
+      if (m.hud === 'status_bar' && weaponsFile?.grenade && !seen.has('grenade')) warn(manifestFile, '/status_bar/panels', 'hud/no-grenade', 'the pack has grenades, but the bar has no grenade panel to arm them with');
+    }
+    for (const [k, c] of Object.entries(sb.colors ?? {})) {
+      const tint = c && laserTint(c);
+      if (tint) warn(manifestFile, `/status_bar/colors/${k}`, 'hud/laser-color', `${c} is a strong ${tint}: the laser detector looks for ${tint} light and may take the bar for a shot`);
+    }
+    if (sb.face) {
+      needSheet(manifestFile, '/status_bar/face/sheet', sb.face.sheet);
+      const sh = sheets.get(sb.face.sheet)?.v;
+      if (sh && !('healthy' in sh.animations)) err(manifestFile, '/status_bar/face/sheet', 'hud/face-healthy', `sprite sheet "${sh.id}" needs a healthy animation to be a face (and may have hurt, low, pain, grin and dead)`);
+    }
   }
 
   // Sprite sheets: frame numbers and image size.
@@ -741,6 +770,9 @@ export function formatMessages(messages: PackMessage[]): string {
   }
   return out.join('\n');
 }
+
+/** A status bar button's least share of the bar's width. */
+export const BUTTON_SHARE = 0.1;
 
 /** Whether a colour is a strong red or green, the colours of laser dots the detector looks for. */
 export function laserTint(hex: string): 'red' | 'green' | null {
