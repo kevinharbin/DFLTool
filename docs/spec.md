@@ -601,7 +601,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | rules | partial rules | optional overrides |
 | loadout | {weapon (ref), grenades (int), weapon\_rounds (int), weapon\_time (time)} | what the player starts the level with; the weapon's limits replace its own (0: no limit of that kind) |
 | scenes | list of Scene | req, at least one, played in order unless a choice or end\_scene event jumps |
-| world | object | optional; makes a 3D world level: kit (canyon, hangar or street), seed, speed (m/s, default 6), turn\_rate (deg/s, default 90), eye (m, default 1.7), fov (deg, default 55), props (type, at [x, z] m, heading, scale; props are cover: they stop shots at what is behind them and hide the part of a sprite behind them). Each scene then needs a station: at [x, z] m, heading (deg clockwise from north), pitch, eye, via (points on the way there), speed. Its background may be empty. See the README. |
+| world | object | optional; makes a 3D world level: kit (canyon, hangar or street), seed, speed (m/s, default 6), turn\_rate (deg/s, default 90), eye (m, default 1.7), fov (deg, default 55), props (type, at [x, z] m, heading, scale; props are cover: they stop shots at what is behind them and hide the part of a sprite behind them; an enemy standing still behind one stays down out of sight and rises to shoot). Each scene then needs a station: at [x, z] m, heading (deg clockwise from north), pitch, eye, via (points on the way there), speed. Its background may be empty. See the README. |
 
 **Scene**
 
@@ -1268,7 +1268,7 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 - Bottom corners: Grenade on the left and the RELOAD spot on the right, each 64 by 108 px, with tall hit areas. The middle stays clear for targets.
 - Elements stay 24 px (about 4%) from every edge for TV overscan. No shot markers are shown during play.
 - States designed: empty magazine (EMPTY banner and a pulsing reload spot), reloading (progress inside the reload spot), grenade armed (ARMED button and a blast-area preview), and low health (screen-edge frame and a large shootable health pickup).
-- An attack telegraph is a dashed ring with an exclamation mark around the attacking enemy.
+- An attack is telegraphed by the enemy's telegraph sound and attack animation (and, behind a world prop, by it rising into view). No ring is drawn around it.
 
 **Two-player HUD** ([wireframe 4](https://claude.ai/artifact/TCJkwgvTkoJSz5KK3qa3sT))
 

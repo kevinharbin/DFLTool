@@ -174,6 +174,39 @@ describe('world levels', () => {
     expect(['hit', 'kill']).toContain(g.strike(cx, s.box.top + s.box.h * 0.25));
   });
 
+  it('an enemy behind a prop stays down out of sight and pops up to shoot', () => {
+    const f = station(0, 0);
+    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8'));
+    const sniper = { ...grunt, id: 'sniper', attack: { ...grunt.attack, delay: 2, repeat: 3, accuracy: 0 } };
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [{ type: 'crate', at: [0, 7.5], heading: 0, scale: 1.3 }] },
+      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'sniper', at: [0.5, groundY(f, 0.5)], depth: 0.5 }, { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv, 'actors/sniper.json': sniper });
+    const g = new Game(pack!, 'w');
+    const run = (s: number) => { for (let k = 0; k < s * 60; k++) g.update(1 / 60); };
+    const head = () => {
+      const s = g.sprites().find((x) => x.id === 'sniper')!;
+      return { s, y: (s.clipBottom ?? s.box.top + s.box.h) - s.box.h * 0.85 };
+    };
+    const at = () => g.sprites().find((x) => x.id === 'sniper')!;
+    run(1);
+    // Waiting: down behind the crate, drawn lower and cut off where its feet were; a shot at its head height hits the crate.
+    const down = at();
+    expect(down.clipBottom).toBeDefined();
+    expect(down.box.top + down.box.h).toBeGreaterThan(down.clipBottom! + 0.01);
+    // Where its head was is empty sky now; where its head is, the crate is in the way.
+    const h = head();
+    expect(g.strike(h.s.box.left + h.s.box.w / 2, h.y)).toBe('miss');
+    expect(g.strike(down.box.left + down.box.w / 2, down.box.top + down.box.h * 0.15)).toBe('cover');
+    // Just before it shoots it is up, and a head shot finds it.
+    run(1.5);
+    const up = at();
+    expect(up.clipBottom).toBeUndefined();
+    const h2 = head();
+    expect(['hit', 'kill']).toContain(g.strike(h2.s.box.left + h2.s.box.w / 2, h2.y));
+  });
+
   it('flat levels have no 3D camera', () => {
     const { pack } = loadDemo();
     const g = new Game(pack!, 'level-1');
