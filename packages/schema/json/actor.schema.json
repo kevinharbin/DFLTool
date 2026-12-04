@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "kind": {
       "type": "string",
@@ -35,7 +35,7 @@
       "properties": {
         "sheet": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "anchor": {
           "default": [
@@ -527,7 +527,7 @@
         },
         "telegraph_sfx": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "repeat": {
           "type": "number",
@@ -538,7 +538,7 @@
           "properties": {
             "actor": {
               "type": "string",
-              "pattern": "^[a-z0-9-]{1,48}$"
+              "pattern": "^[a-z0-9_-]{1,48}$"
             },
             "speed": {
               "type": "number",
@@ -605,19 +605,19 @@
       "properties": {
         "spawn": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "hit": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "die": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "escape": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         }
       },
       "additionalProperties": false
@@ -646,11 +646,11 @@
       "properties": {
         "hit": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "die": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         }
       },
       "additionalProperties": false

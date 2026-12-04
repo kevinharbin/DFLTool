@@ -20,7 +20,14 @@ export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav'] as c
 export const IMAGE_EXTENSIONS = ['png', 'webp', 'jpg'] as const;
 export const AUDIO_EXTENSIONS = ['ogg', 'mp3', 'wav'] as const;
 
-const ID_RE = /^[a-z0-9-]{1,48}$/;
+const ID_RE = /^[a-z0-9_-]{1,48}$/;
+/**
+ * Text made into a valid id: letters lowercased, and every other character an id cannot have (a space, a
+ * dot, an accent) an underscore; at most 48 long.
+ */
+export function toId(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
+}
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const FILE_RE = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[^\\:*?"<>|]+\.(png|webp|jpg|ogg|mp3|wav|json)$/;
 
@@ -28,7 +35,7 @@ function build(strict: boolean) {
   const obj = <T extends z.ZodRawShape>(shape: T) => (strict ? z.strictObject(shape) : z.object(shape));
 
   // 6.11.1 Common types
-  const id = z.string().regex(ID_RE, { message: 'must be 1 to 48 lowercase letters, digits or hyphens' });
+  const id = z.string().regex(ID_RE, { message: 'must be 1 to 48 lowercase letters, digits, hyphens or underscores' });
   const ref = id;
   const coord = z.number().min(-0.5).max(1.5);
   const vec2 = z.tuple([coord, coord]);

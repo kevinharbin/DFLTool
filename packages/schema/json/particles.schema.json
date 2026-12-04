@@ -14,13 +14,13 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "presets": {
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z0-9-]{1,48}$"
+        "pattern": "^[a-z0-9_-]{1,48}$"
       },
       "additionalProperties": {
         "type": "object",
@@ -31,7 +31,7 @@
           },
           "sheet": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "count": {
             "type": "integer",

@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "name": {
       "type": "string",
@@ -60,7 +60,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z0-9-]{1,48}$"
+        "pattern": "^[a-z0-9_-]{1,48}$"
       }
     },
     "preview": {

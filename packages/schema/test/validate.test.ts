@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { formatMessages, jsonSchemas, resolveRules, validatePack, type PackMessage } from '../src/index.ts';
+import { formatMessages, jsonSchemas, resolveRules, toId, validatePack, type PackMessage } from '../src/index.ts';
 import { edited, readDir, SAMPLE } from './helpers.ts';
 
 const errors = (ms: PackMessage[]) => ms.filter((m) => m.severity === 'error');
@@ -102,6 +102,16 @@ describe('other checks', () => {
       'error /zones zones is required',
       'warning /colour unknown field "colour" is ignored',
     ]);
+  });
+
+  it('ids may have underscores; toId makes any text a valid id', () => {
+    expect(toId('Boss Room 2.b')).toBe('boss_room_2_b');
+    expect(toId('rejoin-left_a')).toBe('rejoin-left_a');
+    expect(toId('x'.repeat(60))).toHaveLength(48);
+    const ok = validatePack(edited('levels/level-1.json', (j) => (j.scenes.at(-1).id = 'last_room')));
+    expect(ok.messages.filter((m) => m.severity === 'error')).toEqual([]);
+    const bad = validatePack(edited('levels/level-1.json', (j) => (j.scenes.at(-1).id = 'last room')));
+    expect(bad.messages.map((m) => m.text)).toContain('id must be 1 to 48 lowercase letters, digits, hyphens or underscores');
   });
 
   it('only warns about unknown fields, so newer packs still load', () => {

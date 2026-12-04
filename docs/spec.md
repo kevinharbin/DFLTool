@@ -416,7 +416,7 @@ my-pack/
 
 **Conventions (all files)**
 
-- Every file has a schema version (integer) and an id (lowercase letters, digits and hyphens, unique in the pack). Other files refer to things by id.
+- Every file has a schema version (integer) and an id (lowercase letters, digits, hyphens and underscores, unique in the pack). Other files refer to things by id.
 - Positions: x from 0 (left) to 1 (right) across the scene, y from 0 (top) to 1 (bottom). Depth from 0 (near) to 1 (far). Sizes are a fraction of scene height. Times are seconds from the start of the scene. Angles are degrees. Colors are hex.
 - Player-facing text lives in text fields keyed by id so translation can be added later.
 - Unknown fields are ignored with a warning, so newer packs still load on older engines where possible.
@@ -493,7 +493,7 @@ Changes from the outline in 6.10: friendly targets and bosses are not separate e
 
 | Type | Definition |
 | --- | --- |
-| id | String, 1 to 48 characters: lowercase letters, digits, hyphen. Unique within its kind in the pack. |
+| id | String, 1 to 48 characters: lowercase letters, digits, hyphen, underscore. Unique within its kind in the pack. The editor turns capitals lowercase and any other character (a space, say) into an underscore as it is typed. |
 | ref | An id that must resolve to an object defined in the pack. |
 | vec2 | \[x, y\]. Scene positions use 0 to 1; values from -0.5 to 1.5 are allowed for off-screen spawns. |
 | depth | Number 0 (near) to 1 (far). Default 0.5. |
