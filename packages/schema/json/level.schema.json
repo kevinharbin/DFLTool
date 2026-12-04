@@ -433,7 +433,10 @@
                   "car",
                   "barrel",
                   "lamp",
-                  "tree"
+                  "tree",
+                  "pillar",
+                  "console",
+                  "mainframe"
                 ]
               },
               "at": {

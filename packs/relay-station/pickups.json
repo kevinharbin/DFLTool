@@ -7,49 +7,51 @@
       "type": "health",
       "value": 25,
       "sprite": {
-        "sheet": "pack-sheet",
-        "animation": "idle"
+        "sheet": "items-sheet",
+        "animation": "medkit"
       },
       "lifetime": 10,
-      "collect_sfx": "pickup"
+      "collect_sfx": "pickup",
+      "height": 0.1
     },
     {
       "id": "armor",
       "type": "armor",
       "value": 50,
       "sprite": {
-        "sheet": "pack-sheet",
-        "animation": "idle"
+        "sheet": "items-sheet",
+        "animation": "armor"
       },
       "lifetime": 10,
       "points": 50,
-      "collect_sfx": "pickup"
+      "collect_sfx": "pickup",
+      "height": 0.12
     },
     {
       "id": "shotgun",
       "type": "weapon",
       "weapon": "shotgun",
       "sprite": {
-        "sheet": "powerups-sheet",
+        "sheet": "items-sheet",
         "animation": "shotgun"
       },
       "lifetime": 10,
       "points": 100,
-      "collect_sfx": "pickup",
-      "height": 0.17
+      "collect_sfx": "weapon-up",
+      "height": 0.1
     },
     {
       "id": "grenade",
       "type": "grenade",
       "value": 1,
       "sprite": {
-        "sheet": "powerups-sheet",
+        "sheet": "items-sheet",
         "animation": "grenade"
       },
       "lifetime": 10,
       "points": 100,
       "collect_sfx": "pickup",
-      "height": 0.17
+      "height": 0.12
     }
   ]
 }

@@ -400,6 +400,9 @@ export const PROP_COVER: Record<string, [number, number, number, number, number,
   barrel: [[0, 0.6, 0, 0.84, 1.2, 0.84]],
   lamp: [[0, 3, 0, 0.2, 6, 0.2]],
   tree: [[0, 0.8, 0, 0.4, 1.6, 0.4], [0, 3.4, 0, 2.2, 4, 2.2]],
+  pillar: [[0, 2.5, 0, 1, 5, 1]],
+  console: [[0, 0.55, 0.05, 1.8, 1.1, 0.9], [0, 1.25, 0.3, 1.8, 0.5, 0.3]],
+  mainframe: [[0, 1.2, 0, 2.6, 2.4, 1.1]],
 };
 
 export interface PropDef {

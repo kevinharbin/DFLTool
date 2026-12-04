@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "id": "face-sheet",
+  "image": "assets/sheets/face.png",
+  "grid": {
+    "cols": 8,
+    "rows": 2,
+    "frame_w": 26,
+    "frame_h": 33
+  },
+  "animations": {
+    "healthy": {
+      "frames": [
+        0,
+        1,
+        0,
+        2
+      ],
+      "fps": 1.5,
+      "loop": true
+    },
+    "hurt": {
+      "frames": [
+        3,
+        4,
+        3,
+        5
+      ],
+      "fps": 1.5,
+      "loop": true
+    },
+    "low": {
+      "frames": [
+        6,
+        7,
+        6,
+        8
+      ],
+      "fps": 1.5,
+      "loop": true
+    },
+    "pain": {
+      "frames": [
+        9
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "grin": {
+      "frames": [
+        10
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "dead": {
+      "frames": [
+        11
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

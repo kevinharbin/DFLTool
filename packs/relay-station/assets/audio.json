@@ -2,21 +2,56 @@
   "schema": 1,
   "id": "audio",
   "sfx": {
-    "grunt-aim": {
-      "file": "assets/audio/grunt-aim.ogg"
+    "trooper-sight": {
+      "file": "assets/audio/trooper-sight.ogg"
     },
-    "hit": {
-      "file": "assets/audio/hit.ogg",
-      "volume": 0.8
+    "trooper-aim": {
+      "file": "assets/audio/trooper-aim.ogg"
     },
-    "drone-hum": {
-      "file": "assets/audio/drone-hum.ogg"
+    "trooper-pain": {
+      "file": "assets/audio/trooper-pain.ogg"
+    },
+    "trooper-die": {
+      "file": "assets/audio/trooper-die.ogg"
+    },
+    "gunner-aim": {
+      "file": "assets/audio/gunner-aim.ogg"
+    },
+    "wisp-sight": {
+      "file": "assets/audio/wisp-sight.ogg"
+    },
+    "wisp-throw": {
+      "file": "assets/audio/wisp-throw.ogg"
+    },
+    "wisp-die": {
+      "file": "assets/audio/wisp-die.ogg"
+    },
+    "ember-burst": {
+      "file": "assets/audio/ember-burst.ogg"
+    },
+    "brute-sight": {
+      "file": "assets/audio/brute-sight.ogg"
+    },
+    "brute-bite": {
+      "file": "assets/audio/brute-bite.ogg"
+    },
+    "brute-pain": {
+      "file": "assets/audio/brute-pain.ogg"
+    },
+    "brute-die": {
+      "file": "assets/audio/brute-die.ogg"
     },
     "explosion": {
       "file": "assets/audio/explosion.ogg"
     },
     "pickup": {
       "file": "assets/audio/pickup.ogg"
+    },
+    "weapon-up": {
+      "file": "assets/audio/weapon-up.ogg"
+    },
+    "switch": {
+      "file": "assets/audio/switch.ogg"
     }
   }
 }

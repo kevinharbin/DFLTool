@@ -187,6 +187,8 @@ export function validatePack(input: PackFiles): PackResult {
     const x = ext(f);
     const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : null;
     if (!lim) {
+      // Licence texts that third-party assets require to travel with them.
+      if (/^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i.test(f)) continue;
       warn(f, '', 'file/ignored', `files ending in .${x} are not used by packs and are ignored`);
       continue;
     }

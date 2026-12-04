@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "id": "wisp-sheet",
+  "image": "assets/sheets/wisp.png",
+  "grid": {
+    "cols": 8,
+    "rows": 4,
+    "frame_w": 292,
+    "frame_h": 264
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0
+      ],
+      "fps": 1,
+      "loop": false
+    },
+    "attack": {
+      "frames": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "hit": {
+      "frames": [
+        4
+      ],
+      "fps": 6,
+      "loop": false
+    },
+    "die": {
+      "frames": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "move_toward": {
+      "frames": [
+        0,
+        10,
+        11,
+        12
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "move_away": {
+      "frames": [
+        13,
+        14,
+        15,
+        16
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "move_left": {
+      "frames": [
+        17,
+        18,
+        19,
+        20
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "move_right": {
+      "frames": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "fps": 6,
+      "loop": true
+    }
+  }
+}

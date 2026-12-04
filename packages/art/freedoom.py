@@ -1,0 +1,291 @@
+#!/usr/bin/env python3
+"""
+Converts Freedoom's sprites, status bar faces, a switch and sound effects for packs/relay-station.
+
+Usage:
+  git clone --depth 1 https://github.com/freedoom/freedoom.git /some/where/freedoom
+  python3 packages/art/freedoom.py /some/where/freedoom
+
+Freedoom is under a BSD-style licence (its COPYING.adoc, copied into the pack as LICENSE-freedoom.txt).
+Only Freedoom's own files are used. Each sheet's frames are placed by the sprite's own offsets (the grAb
+chunk: where its feet are), scaled up with no smoothing so the pixels stay square. The laser detector looks
+for strong red and green, so red (blood, crests, the brute's skin) turns to a dark slate "coolant", green
+lights and armour turn cyan, the thrower's fireballs are cyan and the barrel's blast amber. Gib frames are
+left out.
+"""
+import colorsys, json, os, shutil, struct, subprocess, sys
+
+import numpy as np
+from PIL import Image
+
+FD = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
+PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/relay-station')
+SPR, GFX, PAT, SND = (os.path.join(FD, d) for d in ('sprites', 'graphics', 'patches', 'sounds'))
+SCALE = 4
+FREEDOOM = dict(license='BSD-3-Clause', author='Contributors to the Freedoom project', source='https://github.com/freedoom/freedoom', origin='human')
+assets = []
+
+
+def write_json(rel, obj):
+    p = os.path.join(PACK, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w') as f:
+        json.dump(obj, f, indent=2)
+        f.write('\n')
+
+
+# ---------- Reading ----------
+
+def grab(path):
+    """An image and its offsets: the point (x, y) in it that stands on the ground."""
+    raw = open(path, 'rb').read()
+    ox = oy = None
+    i = 8
+    while i < len(raw):
+        n, t = struct.unpack('>I4s', raw[i:i + 8])
+        if t == b'grAb':
+            ox, oy = struct.unpack('>ii', raw[i + 8:i + 16])
+        i += 12 + n
+    im = Image.open(path).convert('RGBA')
+    if ox is None:
+        ox, oy = im.width // 2, im.height
+    return im, ox, oy
+
+
+def frame(prefix, letter, angle=1):
+    """A sprite frame seen from an angle (1 front, 3 its left side, 5 back, 7 its right side), mirrored when Freedoom draws it from the other side."""
+    names = os.listdir(SPR)
+    letter = letter.lower()
+    for a in (str(angle), '0'):
+        if f'{prefix}{letter}{a}.png' in names:
+            return grab(os.path.join(SPR, f'{prefix}{letter}{a}.png'))
+    for n in names:
+        if n.startswith(prefix) and len(n) == 12:
+            pairs = (n[4:6], n[6:8])
+            if pairs[0] == f'{letter}{angle}':
+                return grab(os.path.join(SPR, n))
+            if pairs[1] == f'{letter}{angle}':
+                im, ox, oy = grab(os.path.join(SPR, n))
+                return im.transpose(Image.FLIP_LEFT_RIGHT), im.width - ox, oy
+    raise FileNotFoundError(f'{prefix}{letter}{angle}')
+
+
+# ---------- Colour ----------
+
+def recolour(im, extra=None):
+    """Strong red to dark slate, strong green to cyan; extra(h, s, v) may change any other pixel."""
+    a = np.asarray(im).astype(np.float32) / 255
+    out = a.copy()
+    rgb = a[..., :3]
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    s = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    # Hue in degrees.
+    d = np.maximum(mx - mn, 1e-6)
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    red = ((h < 20) | (h > 330)) & (s > 0.35) & (mx > 0.2)
+    green = (h > 75) & (h < 160) & (s > 0.35) & (mx > 0.35)
+    def hsv(mask, hue, sat, val):
+        idx = np.argwhere(mask)
+        for y, x in idx:
+            rr, gg, bb = colorsys.hsv_to_rgb(hue(h[y, x]) / 360, sat(s[y, x]), val(mx[y, x]))
+            out[y, x, :3] = (rr, gg, bb)
+    hsv(red, lambda _: 205, lambda sv: sv * 0.45, lambda v: v * 0.55)
+    hsv(green, lambda _: 188, lambda sv: sv, lambda v: v)
+    # Orange that still reads as red to the detector (fire, muzzle flashes): to amber.
+    orange = ~red & (r * 255 > 150) & (r > 1.6 * np.maximum(g, b))
+    hsv(orange, lambda _: 42, lambda sv: sv, lambda v: v)
+    if extra:
+        rest = ~red & ~green & (a[..., 3] > 0)
+        for y, x in np.argwhere(rest):
+            c = extra(h[y, x], s[y, x], mx[y, x])
+            if c:
+                out[y, x, :3] = colorsys.hsv_to_rgb(c[0] / 360, c[1], c[2])
+    img = Image.fromarray((out * 255).round().astype(np.uint8), 'RGBA')
+    check(img)
+    return img
+
+
+def check(img):
+    """No pixel the detector could take for a laser dot (the pack check's laserTint rule)."""
+    a = np.asarray(img).astype(int)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    bad = (al > 0) & (((r > 150) & (r > 1.6 * np.maximum(g, b))) | ((g > 150) & (g > 1.6 * np.maximum(r, b))))
+    assert not bad.any(), f'{bad.sum()} strong red or green pixels left'
+
+
+cyan_fire = lambda h, s, v: (190, min(1, s * 1.1), v) if s > 0.2 else None
+amber_fire = lambda h, s, v: (38, s, v) if s > 0.2 else None
+
+
+# ---------- Sheets ----------
+
+def sheet(name, anims, fps, loops=(), scale=SCALE, extra=None, size=None):
+    """Writes assets/sheets/<name>.png and <name>-sheet.json. anims: name -> list of (image, ox, oy). Returns the anchor and cell size."""
+    seen, cells = {}, []
+    order = {}
+    for an, frames in anims.items():
+        order[an] = []
+        for im, ox, oy in frames:
+            key = (im.tobytes(), ox, oy)
+            if key not in seen:
+                seen[key] = len(cells)
+                cells.append((recolour(im, extra), ox, oy))
+            order[an].append(seen[key])
+    left = max(ox for _, ox, _ in cells)
+    right = max(im.width - ox for im, ox, _ in cells)
+    up = max(oy for _, _, oy in cells)
+    down = max(max(0, im.height - oy) for im, _, oy in cells)
+    cw, ch = (left + right + 2, up + down + 2) if size is None else size
+    cols = min(8, len(cells))
+    rows = (len(cells) + cols - 1) // cols
+    out = Image.new('RGBA', (cw * cols * scale, ch * rows * scale))
+    ax, ay = (left + 1) if size is None else cw // 2, (up + 1) if size is None else ch - 1
+    for k, (im, ox, oy) in enumerate(cells):
+        cell = Image.new('RGBA', (cw, ch))
+        cell.alpha_composite(im, (ax - ox, ay - oy))
+        out.alpha_composite(cell.resize((cw * scale, ch * scale), Image.NEAREST), ((k % cols) * cw * scale, (k // cols) * ch * scale))
+    out.save(os.path.join(PACK, f'assets/sheets/{name}.png'), optimize=True)
+    write_json(f'assets/sheets/{name}-sheet.json', {
+        'schema': 1, 'id': f'{name}-sheet', 'image': f'assets/sheets/{name}.png',
+        'grid': {'cols': cols, 'rows': rows, 'frame_w': cw * scale, 'frame_h': ch * scale},
+        'animations': {an: {'frames': fr, 'fps': fps.get(an, 8), 'loop': an in loops} for an, fr in order.items()},
+    })
+    return {'anchor': [round(ax / cw, 4), round(ay / ch, 4)], 'cw': cw, 'ch': ch, 'ax': ax, 'ay': ay}
+
+
+def bbox(im, ox, oy, info):
+    """A frame's opaque box in shares of its cell: [left, top, right, bottom]."""
+    x0, y0, x1, y1 = im.getbbox()
+    dx, dy = info['ax'] - ox, info['ay'] - oy
+    return [(x0 + dx) / info['cw'], (y0 + dy) / info['ch'], (x1 + dx) / info['cw'], (y1 + dy) / info['ch']]
+
+
+def walker(prefix, walk='ABCD', attack='EF', pain='G', die='HIJKL'):
+    """A walking enemy's animations from its frame letters."""
+    f = lambda letters, a=1: [frame(prefix, c, a) for c in letters]
+    return {
+        'idle': f(walk[0]),
+        'attack': f(attack) + f(attack[0]),
+        'hit': f(pain),
+        'die': f(die, 0),
+        'move_toward': f(walk, 1),
+        'move_away': f(walk, 5),
+        'move_left': f(walk, 3),
+        'move_right': f(walk, 7),
+    }
+
+
+WALK_FPS = {'idle': 1, 'attack': 6, 'hit': 6, 'die': 8, 'move_toward': 6, 'move_away': 6, 'move_left': 6, 'move_right': 6}
+MOVES = ('move_toward', 'move_away', 'move_left', 'move_right')
+PICTURE_M = 2 * 10 * 0.5206  # meters the picture is tall at depth 0.5 (10 m, 55 degree field of view)
+
+
+def enemy(id, name, prefix, sheet_name, meters, letters, files, **more):
+    anims = walker(prefix, **letters)
+    info = sheet(sheet_name, anims, WALK_FPS, loops=MOVES)
+    im, ox, oy = anims['idle'][0]
+    l, t, r, b = bbox(im, ox, oy, info)
+    fh, fw, cx = b - t, r - l, (l + r) / 2
+    height = round(meters / PICTURE_M / fh, 4)
+    assets.extend({'file': f'assets/sheets/{sheet_name}.png', 'attribution': f'Freedoom sprites {files}, recoloured', **FREEDOOM} for _ in [0])
+    return {
+        'schema': 1, 'id': id, 'kind': 'enemy', 'name': name,
+        'sprite': {'sheet': f'{sheet_name}-sheet', 'height': height, 'anchor': info['anchor']},
+        'animations': {k: k for k in anims},
+        'zones': [
+            {'name': 'head', 'shape': 'ellipse', 'box': [round(cx, 3), round(t + fh * 0.1, 3), round(fw * 0.4, 3), round(fh * 0.2, 3)], 'damage_mult': 2, 'score_mult': 2, 'weak': True},
+            {'name': 'body', 'shape': 'rect', 'box': [round(cx, 3), round(t + fh * 0.6, 3), round(fw * 0.6, 3), round(fh * 0.8, 3)]},
+        ],
+        'effects': {'hit': 'spark', 'die': 'burst'},
+        **more,
+    }
+
+
+def main():
+    os.makedirs(os.path.join(PACK, 'assets/sheets'), exist_ok=True)
+    actors = {}
+    actors['trooper'] = enemy('trooper', 'Husk trooper', 'poss', 'trooper', 1.8, {}, 'POSS A-H, I-L',
+        health=2, points=100,
+        attack={'type': 'telegraph', 'delay': 1.6, 'damage': 8, 'telegraph_sfx': 'trooper-aim', 'accuracy': 0.8, 'moving_accuracy': 0.5},
+        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
+    actors['gunner'] = enemy('gunner', 'Husk gunner', 'spos', 'gunner', 1.8, {}, 'SPOS A-L',
+        health=3, points=150,
+        attack={'type': 'telegraph', 'delay': 1.1, 'damage': 18, 'telegraph_sfx': 'gunner-aim', 'accuracy': 0.85, 'moving_accuracy': 0.5, 'repeat': 2.6},
+        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
+    actors['wisp'] = enemy('wisp', 'Wisp', 'troo', 'wisp', 1.9, {'attack': 'EFG', 'pain': 'H', 'die': 'IJKLM'}, 'TROO A-M',
+        health=3, points=150, movement={'type': 'walk'},
+        attack={'type': 'projectile', 'delay': 2.0, 'damage': 10, 'repeat': 3, 'projectile': {'actor': 'ember', 'speed': 0.45}, 'accuracy': 0.7, 'moving_accuracy': 0.5, 'telegraph_sfx': 'wisp-throw'},
+        sounds={'spawn': 'wisp-sight', 'hit': 'trooper-pain', 'die': 'wisp-die'})
+    actors['brute'] = enemy('brute', 'Brute', 'sarg', 'brute', 1.7, {'attack': 'EFG', 'pain': 'H', 'die': 'IJKLMN'}, 'SARG A-N',
+        health=8, points=300,
+        attack={'type': 'telegraph', 'delay': 1.4, 'damage': 25, 'telegraph_sfx': 'brute-bite', 'accuracy': 0.9, 'moving_accuracy': 0.5, 'repeat': 3},
+        sounds={'spawn': 'brute-sight', 'hit': 'brute-pain', 'die': 'brute-die'})
+    # The brute's weak spot is its mouth, at the top.
+
+    # Ember: the wisp's fireball, cyan.
+    ball = {'idle': [frame('bal1', c, 0) for c in 'AB'], 'die': [frame('bal1', c, 0) for c in 'CDE']}
+    info = sheet('ember', ball, {'idle': 8, 'die': 12}, loops=('idle',), extra=cyan_fire)
+    assets.append({'file': 'assets/sheets/ember.png', 'attribution': 'Freedoom sprites BAL1 A-E, recoloured cyan', **FREEDOOM})
+    l, t, r, b = bbox(*ball['idle'][0], info)
+    actors['ember'] = {'schema': 1, 'id': 'ember', 'kind': 'projectile', 'name': 'Ember', 'sprite': {'sheet': 'ember-sheet', 'height': 0.12, 'anchor': [0.5, 0.5]},
+        'animations': {'idle': 'idle', 'die': 'die'}, 'health': 1, 'points': 50,
+        'zones': [{'name': 'core', 'shape': 'ellipse', 'box': [round((l + r) / 2, 3), round((t + b) / 2, 3), round((r - l) * 1.2, 3), round((b - t) * 1.2, 3)]}],
+        'sounds': {'die': 'ember-burst'}, 'effects': {'die': 'spark'}}
+
+    # Barrel: standing, then its blast in amber.
+    bar = {'idle': [frame('bar1', c, 0) for c in 'AB'], 'hit': [frame('bar1', 'A', 0)], 'die': [frame('bexp', c, 0) for c in 'ABCDE']}
+    info = sheet('barrel', bar, {'idle': 3, 'hit': 8, 'die': 10}, loops=('idle',), extra=amber_fire)
+    assets.append({'file': 'assets/sheets/barrel.png', 'attribution': 'Freedoom sprites BAR1 A-B, BEXP A-E, recoloured', **FREEDOOM})
+    l, t, r, b = bbox(*bar['idle'][0], info)
+    actors['barrel'] = {'schema': 1, 'id': 'barrel', 'kind': 'object', 'name': 'Explosive barrel',
+        'sprite': {'sheet': 'barrel-sheet', 'height': round(1.05 / PICTURE_M / (b - t), 4), 'anchor': info['anchor']},
+        'animations': {'idle': 'idle', 'hit': 'hit', 'die': 'die'}, 'health': 1, 'points': 25,
+        'zones': [{'name': 'barrel', 'shape': 'rect', 'box': [round((l + r) / 2, 3), round((t + b) / 2, 3), round(r - l, 3), round(b - t, 3)]}],
+        'sounds': {'die': 'explosion'}, 'effects': {'die': 'burst'}, 'explode': {'radius': 0.9, 'damage': 4}}
+    for a in actors.values():
+        write_json(f'actors/{a["id"]}.json', a)
+
+    # Pickups, one sheet: medkit, armor, shotgun, grenade (a rocket shell).
+    items = {'medkit': [frame('medi', 'A', 0)], 'armor': [frame('arm1', c, 0) for c in 'AB'], 'shotgun': [frame('shot', 'A', 0)], 'grenade': [frame('rock', 'A', 0)]}
+    sheet('items', items, {'armor': 3}, loops=('armor',))
+    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, recoloured', **FREEDOOM})
+
+    # The exit switch: a wall panel, its lamp blinking.
+    sw = [grab(os.path.join(PAT, f'sw1s{i}.png')) for i in (0, 1)]
+    sw = [(im, im.width // 2, im.height) for im, _, _ in sw]
+    sheet('switch', {'idle': sw}, {'idle': 2}, loops=('idle',))
+    assets.append({'file': 'assets/sheets/switch.png', 'attribution': 'Freedoom patches SW1S0, SW1S1, recoloured', **FREEDOOM})
+
+    # The status bar face.
+    face = lambda n: (lambda im: (im, im.width // 2, im.height))(Image.open(os.path.join(GFX, f'{n}.png')).convert('RGBA'))
+    look = lambda lvl: [face(f'stfst{lvl}0'), face(f'stfst{lvl}1'), face(f'stfst{lvl}0'), face(f'stfst{lvl}2')]
+    sheet('face', {'healthy': look(0), 'hurt': look(2), 'low': look(4), 'pain': [face('stfouch2')], 'grin': [face('stfevl0')], 'dead': [face('stfdead0')]},
+          {'healthy': 1.5, 'hurt': 1.5, 'low': 1.5}, loops=('healthy', 'hurt', 'low'), scale=1)
+    assets.append({'file': 'assets/sheets/face.png', 'attribution': 'Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured', **FREEDOOM})
+
+    # Sounds, as ogg.
+    sounds = {
+        'trooper-sight': 'dsposit1', 'trooper-aim': 'dsposact', 'trooper-pain': 'dspopain', 'trooper-die': 'dspodth1',
+        'gunner-aim': 'dssgcock', 'wisp-sight': 'dsbgsit1', 'wisp-throw': 'dsfirsht', 'wisp-die': 'dsbgdth1', 'ember-burst': 'dsfirxpl',
+        'brute-sight': 'dssgtsit', 'brute-bite': 'dssgtatk', 'brute-pain': 'dsdmpain', 'brute-die': 'dssgtdth',
+        'explosion': 'dsbarexp', 'pickup': 'dsitemup', 'weapon-up': 'dswpnup', 'switch': 'dsswtchn',
+    }
+    os.makedirs(os.path.join(PACK, 'assets/audio'), exist_ok=True)
+    for sid, src in sounds.items():
+        out = os.path.join(PACK, f'assets/audio/{sid}.ogg')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(SND, f'{src}.wav'), '-ar', '22050', '-c:a', 'libvorbis', '-q:a', '4', out], check=True)
+        assets.append({'file': f'assets/audio/{sid}.ogg', 'attribution': f'Freedoom sound {src.upper()}', **FREEDOOM})
+    write_json('assets/audio.json', {'schema': 1, 'id': 'audio', 'sfx': {sid: {'file': f'assets/audio/{sid}.ogg'} for sid in sounds}})
+
+    shutil.copy(os.path.join(FD, 'COPYING.adoc'), os.path.join(PACK, 'LICENSE-freedoom.txt'))
+    # The manifest: these entries in place of any for the same files, and none for files no longer in the pack.
+    mp = os.path.join(PACK, 'manifest.json')
+    m = json.load(open(mp))
+    mine = {a['file'] for a in assets}
+    m['assets'] = [a for a in m['assets'] if a['file'] not in mine and os.path.exists(os.path.join(PACK, a['file']))] + assets
+    write_json('manifest.json', m)
+    print(f'wrote {len(assets)} assets to {os.path.normpath(PACK)}')
+
+
+main()
