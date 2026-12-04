@@ -8,6 +8,8 @@ import { z } from 'zod';
 
 export const SCHEMA_VERSION = 1;
 export const MODES = ['one', 'color', 'split'] as const;
+/** Typefaces a message banner can use (each a system font stack). */
+export const MESSAGE_FONTS = ['sans', 'serif', 'mono', 'condensed', 'rounded'] as const;
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
 export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav'] as const;
@@ -302,6 +304,11 @@ function build(strict: boolean) {
     obj({ ...t, type: z.literal('message'), text: text.min(1), duration: positive.default(2), position: z.enum(['top', 'center', 'bottom']).default('center'),
       at: z.tuple([unit, unit]).optional().describe('Screen point for the middle of the text, 0 to 1 across and down; overrides position'),
       blink: z.number().min(0).max(20).default(0).describe('Blinks per second; 0 stays on'),
+      font: z.enum(MESSAGE_FONTS).default('sans').describe('Typeface: sans, serif, mono, condensed or rounded'),
+      bold: z.boolean().default(true),
+      size: z.number().min(1).max(20).default(5.5).describe('Text height in percent of the screen height'),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #ffffff' }).default('#ffffff'),
+      outline: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #000000' }).default('#000000'),
     }),
     obj({ ...t, type: z.literal('effect'), particle: ref, at: vec2, depth: depth.default(0.5) }),
     obj({ ...t, type: z.literal('end_scene'), goto: id.default('next').describe('A scene id in this level, next or end') }),

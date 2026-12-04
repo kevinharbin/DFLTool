@@ -3,8 +3,8 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
+import { MESSAGE_FONTS, packRoot, validatePack, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { ASPECT, bannerFont, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, RELOAD_SPOT, spriteBox, type Box, type View } from '@dfl/engine';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -21,6 +21,7 @@ import {
   pointerTarget,
   r3,
   sceneSpan,
+  moveStart,
   shiftEvent,
   sortCamera,
   sortEvents,
@@ -505,7 +506,7 @@ function msgAt(e: Ev): [number, number] {
   return (e.at as [number, number] | undefined) ?? [0.5, messageY(e.position as string | undefined)];
 }
 /** The game's banner font at the editor picture's size. */
-const msgFont = () => `800 ${Math.round(P.h * 0.055)}px system-ui, sans-serif`;
+const msgFont = (e: Ev) => bannerFont(e as { font?: string; bold?: boolean; size?: number }, P.h);
 
 function pickupDef(id: string) {
   return pack?.pickups?.pickups.find((p) => p.id === id);
@@ -615,8 +616,8 @@ function items(view: View): Item[] {
       const [mx, my] = msgAt(e);
       const text = typeof e.text === 'string' ? e.text : JSON.stringify(e.text);
       const dur = (e.duration as number | undefined) ?? 2, age = playhead - e.t;
-      vx.font = msgFont();
-      const tw = Math.max(vx.measureText(text).width, 20) / P.w, th = 0.075;
+      vx.font = msgFont(e);
+      const tw = Math.max(vx.measureText(text).width, 20) / P.w, th = Math.max(0.03, (((e.size as number | undefined) ?? 5.5) / 100) * 1.35);
       const box: Box = { left: mx - tw / 2, top: my - th / 2, w: tw, h: th };
       push({
         depth: -1,
@@ -625,12 +626,12 @@ function items(view: View): Item[] {
         ghost: age < 0 || age > dur,
         draw: () => {
           if (age >= 0 && age <= dur && !messageOn(e.blink as number | undefined, age)) return;
-          vx.font = msgFont();
+          vx.font = msgFont(e);
           vx.textAlign = 'center';
           vx.textBaseline = 'middle';
-          vx.lineWidth = 5;
-          vx.strokeStyle = '#000';
-          vx.fillStyle = '#fff';
+          vx.lineWidth = 5 * (((e.size as number | undefined) ?? 5.5) / 5.5);
+          vx.strokeStyle = (e.outline as string | undefined) ?? '#000000';
+          vx.fillStyle = (e.color as string | undefined) ?? '#ffffff';
           vx.strokeText(text, X(mx), Y(my));
           vx.fillText(text, X(mx), Y(my));
           vx.textBaseline = 'alphabetic';
@@ -902,7 +903,7 @@ vc.addEventListener('pointermove', (e) => {
     t.at = [r3(clamp(o.at[0] + dx, -0.5, 1.5)), r3(clamp(o.at[1] + dy, -0.5, 1.5))];
   } else {
     const o = structuredClone(drag.orig);
-    shiftEvent(o, dx, dy);
+    moveStart(o, dx, dy);
     if (Array.isArray(o.at)) drag.ev.at = drag.ev.type === 'message' ? [r3(clamp(o.at[0] as number, 0, 1)), r3(clamp(o.at[1] as number, 0, 1))] : o.at;
     if (o.path) drag.ev.path = o.path;
   }
@@ -1216,6 +1217,13 @@ function num(get: () => number | undefined, set: (v: number | undefined) => void
   };
   return i;
 }
+/** A colour well with a reset button: blank uses the default. */
+function colorIn(get: () => string | undefined, set: (v: string | undefined) => void, def: string) {
+  const i = el('input', { type: 'color', value: get() ?? def, className: 'swatch' });
+  i.onchange = () => edit(() => set(i.value.toLowerCase() === def ? undefined : i.value.toLowerCase()));
+  const code = el('span', { className: 'hint' }, get() ?? `${def} (default)`);
+  return el('span', { className: 'row', style: 'margin:0' }, i, code, get() ? btn('×', () => edit(() => set(undefined)), 'Back to the default') : '');
+}
 /** A depth: a slider from 0 (near) to 1 (far) beside a number box. The picture follows the slider as it moves. */
 function depthIn(get: () => number | undefined, set: (v: number | undefined) => void, placeholder: string, step = 0.02) {
   const n = num(get, set, { step, min: 0, max: 1, optional: true, placeholder });
@@ -1415,7 +1423,7 @@ function eventForm(e: Ev): Node[] {
       out.push(field('sound', pick(I.sfx, () => e.sfx as string, (v) => (e.sfx = v))));
       out.push(field('volume', num(() => e.volume as number | undefined, (v) => put(e, 'volume', v), { step: 0.05, min: 0, max: 1, optional: true })));
       break;
-    case 'message':
+    case 'message': {
       if (typeof e.text === 'string' || e.text === undefined) out.push(field('text', txt(() => e.text as string, (v) => (e.text = v ?? ''), { maxLength: 120 })));
       out.push(field('duration (s)', num(() => e.duration as number | undefined, (v) => put(e, 'duration', v), { min: 0.1, optional: true, placeholder: '2' })));
       out.push(
@@ -1439,8 +1447,17 @@ function eventForm(e: Ev): Node[] {
           el('p', { className: 'hint' }, 'Middle of the text: 0 to 1 across and down the screen. Or drag it in the picture.'),
         );
       }
+      out.push(el('h3', {}, 'Look'));
+      out.push(field('font', pick([...MESSAGE_FONTS], () => (e.font as string | undefined) ?? 'sans', (v) => put(e, 'font', v === 'sans' ? undefined : v))));
+      const bold = el('input', { type: 'checkbox', checked: e.bold !== false });
+      bold.onchange = () => edit(() => put(e, 'bold', bold.checked ? undefined : false));
+      out.push(field('bold', bold));
+      out.push(field('size', num(() => e.size as number | undefined, (v) => put(e, 'size', v), { step: 0.5, min: 1, max: 20, optional: true, placeholder: '5.5' }), el('span', { className: 'hint' }, '% of screen height')));
+      out.push(field('colour', colorIn(() => e.color as string | undefined, (v) => put(e, 'color', v), '#ffffff')));
+      out.push(field('outline', colorIn(() => e.outline as string | undefined, (v) => put(e, 'outline', v), '#000000')));
       out.push(field('blink (per s)', num(() => e.blink as number | undefined, (v) => put(e, 'blink', v || undefined), { step: 0.5, min: 0, max: 20, optional: true, placeholder: 'off' }), el('span', { className: 'hint' }, 'on half of each blink')));
       break;
+    }
     case 'effect':
       out.push(field('particles', pick(I.particles, () => e.particle as string, (v) => (e.particle = v))));
       out.push(field('at (x, y)', ...vec(e)));

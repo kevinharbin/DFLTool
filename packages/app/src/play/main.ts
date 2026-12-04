@@ -3,7 +3,7 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
 
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
@@ -678,11 +678,11 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   for (const m of g.messages) {
     if (!messageOn(m.blink, g.time - (m.from ?? 0))) continue;
     const [x, y] = m.at ?? [0.5, messageY(m.position)];
-    ctx.font = `800 ${5.5 * u}px system-ui, sans-serif`;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = '#000';
+    ctx.font = bannerFont(m, 100 * u);
+    ctx.lineWidth = 5 * ((m.size ?? 5.5) / 5.5);
+    ctx.strokeStyle = m.outline ?? '#000';
     ctx.strokeText(m.text, X(x), Y(y));
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = m.color ?? '#fff';
     ctx.fillText(m.text, X(x), Y(y));
   }
   ctx.textBaseline = 'alphabetic';
