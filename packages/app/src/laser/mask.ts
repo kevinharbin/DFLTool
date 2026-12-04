@@ -1,7 +1,7 @@
 /**
  * Game-aware masking (spec section 8, step 6). The detector fires where red rises over green against
  * the recent past, and the game can do that itself: an orange stripe scrolling onto a dark wall, an
- * enemy's face moving over gray. Each frame a small copy of the game canvas records red minus green;
+ * enemy's face moving over gray. About 30 times a second a small copy of the game canvas records red minus green;
  * where that changed within the last 0.8 seconds, a strike has to rise much further to count.
  */
 const W = 160, H = 90;
@@ -9,6 +9,9 @@ const W = 160, H = 90;
 export const CHANGE = 24;
 /** How long drawn content can take to reach the detector (display, camera and detection latency). */
 const KEEP_MS = 800;
+
+/** Recorded at most this often: the mask only needs to know what changed within KEEP_MS. */
+const EVERY_MS = 33;
 
 export class ContentMask {
   private small: CanvasRenderingContext2D;
@@ -18,13 +21,23 @@ export class ContentMask {
     const c = document.createElement('canvas');
     c.width = W;
     c.height = H;
-    this.small = c.getContext('2d', { willReadFrequently: true })!;
+    // Left on the GPU: the big canvas is shrunk there, and only these few pixels are read back.
+    this.small = c.getContext('2d', { willReadFrequently: false })!;
   }
 
-  /** Record what the canvas, covering the whole display, shows now. */
-  record(canvas: HTMLCanvasElement, now = performance.now()) {
-    this.small.drawImage(canvas, 0, 0, W, H);
-    const d = this.small.getImageData(0, 0, W, H).data;
+  /**
+   * Record what the canvas, covering the whole display, shows now; under: a picture shown beneath it (the
+   * 3D set), at x, y, w, h in shares of the display.
+   */
+  record(canvas: HTMLCanvasElement, under: { img: CanvasImageSource; x: number; y: number; w: number; h: number } | null = null, now = performance.now()) {
+    const last = this.frames[this.frames.length - 1];
+    if (last && now - last.at < EVERY_MS) return;
+    const s = this.small;
+    s.fillStyle = '#000';
+    s.fillRect(0, 0, W, H);
+    if (under) s.drawImage(under.img, under.x * W, under.y * H, under.w * W, under.h * H);
+    s.drawImage(canvas, 0, 0, W, H);
+    const d = s.getImageData(0, 0, W, H).data;
     const old = this.frames.length && now - this.frames[0]!.at > KEEP_MS ? this.frames.shift()!.rg : null;
     const rg = old ?? new Int16Array(W * H);
     for (let i = 0, j = 0; i < rg.length; i++, j += 4) rg[i] = d[j]! - d[j + 1]!;

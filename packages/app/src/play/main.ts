@@ -3,8 +3,9 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
+import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
@@ -250,6 +251,10 @@ function startLevel() {
   } else if (world?.key !== WorldView.keyOf(game.level)) {
     world?.dispose();
     world = new WorldView(game.level);
+    // On the page under the sprite canvas, which leaves the picture clear over it: no copy each frame.
+    const c = world.canvas;
+    c.style.cssText = 'position:fixed;inset:auto;pointer-events:none;visibility:hidden';
+    cv.before(c);
   }
   particles = [];
   floaters = [];
@@ -474,7 +479,10 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
-  if (drawScreen(ctx, picture())) return;
+  worldShown = false;
+  const shown = drawScreen(ctx, picture());
+  if (world) world.canvas.style.visibility = 'hidden';
+  if (shown) return;
   const g = game;
   if (!g || !pack) return;
   const P = picture();
@@ -484,15 +492,15 @@ function draw() {
   ctx.rect(P.x, P.y, P.w, P.h);
   ctx.clip();
 
-  // A world level: its 3D set first, through the game's camera.
+  // A world level: its 3D set first, through the game's camera, on its own canvas under this one.
   const cam = g.cam3();
-  if (world && cam) ctx.drawImage(world.render(cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
+  showWorld(cam, P, dpr);
   const tr = g.transition();
   if (world && cam && tr) {
     // Travelling between stations, or fading through black to the next one: the set, and what the last
     // scene left in it (bodies, pickups), until the camera leaves them behind.
     const left = g.sprites().filter((s) => s.dist !== undefined);
-    for (const s of left) drawSprite(s, X, Y, P.w, P.h, world.cover(cam, P.w * dpr, P.h * dpr, s.dist!, s.box), true);
+    for (const s of left) drawSprite(s, X, Y, P.w, P.h, coverOver(cam, world.props, s.dist, s.box), true);
     if (tr.kind === 'fade') {
       const f = ease('ease-in-out', tr.progress);
       ctx.fillStyle = `rgba(0,0,0,${f < 0.5 ? f * 2 : (1 - f) * 2})`;
@@ -524,7 +532,7 @@ function draw() {
   }));
   // A layer is drawn before (behind) a sprite at the same depth; projectiles flying out are always in front.
   // In a world level, the props nearer than a sprite hide the part of it behind them.
-  const cover = (s: Sprite) => (world && cam && s.dist !== undefined ? world.cover(cam, P.w * dpr, P.h * dpr, s.dist, s.box) : null);
+  const cover = (s: Sprite) => (world ? coverOver(cam, world.props, s.dist, s.box) : null);
   const hold = g.hud().holdFire;
   for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h, cover(s), hold) });
   items.sort((a, b) => b.depth - a.depth);
@@ -658,12 +666,32 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
   }
 }
 
+/** Whether the 3D set shows this frame, under the picture (the laser's content mask takes it in then). */
+let worldShown = false;
+let worldAt = '';
+
+/** Shows the world level's set under the picture through cam: clears the picture there, draws it if it moved. */
+function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number) {
+  if (!world || !cam) return;
+  const c = world.canvas;
+  const at = `${P.x},${P.y},${P.w},${P.h}`;
+  if (at !== worldAt) {
+    worldAt = at;
+    Object.assign(c.style, { left: `${P.x}px`, top: `${P.y}px`, width: `${P.w}px`, height: `${P.h}px` });
+  }
+  world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale);
+  if (laser.running) world.small();
+  c.style.visibility = 'visible';
+  ctx.clearRect(P.x, P.y, P.w, P.h);
+  worldShown = true;
+}
+
 /** Where a sprite is drawn first when something covers part of it. */
 const coverCv = document.createElement('canvas');
 const coverCtx = coverCv.getContext('2d')!;
 
-/** cover: a picture-sized mask, white where props hide the sprite (a world level), or null. */
-function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: HTMLCanvasElement | null = null, holdFire = false) {
+/** cover: where props hide the sprite (a world level), or null. */
+function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: CoverPoly[] | null = null, holdFire = false) {
   const sheet = pack!.sheets.get(s.sheet)!;
   const img = images.get(sheet.image);
   const fr = frameOf(sheet, s.animation, s.time);
@@ -687,9 +715,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     coverCtx.filter = look;
     coverCtx.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, cw, ch);
     coverCtx.filter = 'none';
-    coverCtx.globalCompositeOperation = 'destination-out';
-    coverCtx.drawImage(cover, s.box.left * cover.width, s.box.top * cover.height, s.box.w * cover.width, s.box.h * cover.height, 0, 0, cw, ch);
-    coverCtx.globalCompositeOperation = 'source-over';
+    cutCover(coverCtx, cover, s.box, cw, ch);
     ctx.drawImage(coverCv, 0, 0, cw, ch, bx, by, bw, bh);
   } else {
     ctx.filter = look;
@@ -903,7 +929,10 @@ function frame(now: number) {
     if (g.phase === 'complete' && $('done').hidden) showSummary(g);
   }
   draw();
-  if (laser.running && game && !paused) mask.record(cv);
+  if (laser.running && game && !paused) {
+    const P = picture();
+    mask.record(cv, worldShown && world ? { img: world.small(), x: P.x / innerWidth, y: P.y / innerHeight, w: P.w / innerWidth, h: P.h / innerHeight } : null);
+  }
   requestAnimationFrame(frame);
 }
 
