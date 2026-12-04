@@ -158,6 +158,7 @@ Design principle: reload is a pluggable input source. The game consumes a single
 - Strikes in the reload spot never count as misses and never consume ammo.
 - The spot pulses when the magazine is empty or low.
 - The spot's rectangle is excluded from game hit-testing.
+- **Status bar (proposal):** a pack with `hud: status_bar` in its manifest draws the HUD as a panelled bar under the picture instead (ammo, health, arms, a face, armor, grenades), and the picture shrinks to leave room for it. Its ammo panel is the reload spot and its grenade panel the grenade button, so the picture has no spots in it; the rest of the bar does nothing when shot. Score, timers, messages and EMPTY stay over the picture.
 
 **Phase 2 - Physical reload card (after MVP)**
 
@@ -519,6 +520,7 @@ Every file starts with schema (integer, req, value 1). Every object file also ha
 | modes | list of one, color, split | req, at least one |
 | strings | list of ref | req, at least one entry campaign |
 | preview | file | image shown in the pack browser. Also optional: changes (string, up to 500 characters, shown on the update screen) (proposal) |
+| hud | overlay or status\_bar, default overlay | how the HUD is drawn: over the picture, or as a status bar under it whose ammo and grenade panels are the buttons (see 6.4) |
 | assets | list of AssetEntry | req |
 
 AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0, or custom), author (req), source (URL), attribution (text to show in credits), origin (human, ai or unknown; default unknown). Every image and audio file in assets/ must have an entry. AI-generated assets are marked origin ai and the credits screen shows it.
@@ -594,6 +596,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | Field | Type | Notes |
 | --- | --- | --- |
 | name | string | req |
+| about | {author, description (up to 500 characters), credits (up to 1000)} | optional: who made the level and what it is; the start card shows the description and author under the level picker. Licences for art and sound stay in the manifest's assets |
 | modes | list of one, color, split | default: the manifest modes |
 | par\_time | time | for hold-until-clear scenes |
 | par\_score | int | if missing, the analyzer estimates it |

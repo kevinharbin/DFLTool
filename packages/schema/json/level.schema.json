@@ -20,6 +20,28 @@
       "type": "string",
       "minLength": 1
     },
+    "about": {
+      "description": "Who made the level and what it is; licences for its art and sound are in manifest.json assets",
+      "type": "object",
+      "properties": {
+        "author": {
+          "description": "Who made the level",
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "description": "A line or two for the level picker",
+          "type": "string",
+          "maxLength": 500
+        },
+        "credits": {
+          "description": "Thanks and sources beyond the asset licences, which live in manifest.json",
+          "type": "string",
+          "maxLength": 1000
+        }
+      },
+      "additionalProperties": false
+    },
     "modes": {
       "minItems": 1,
       "type": "array",

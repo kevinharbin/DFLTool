@@ -274,12 +274,20 @@ export interface GameOptions {
   gunMagazine?: number;
   /** Scene to begin at (index), for play-testing from the editor; a restart before any checkpoint returns here. */
   startScene?: number;
+  /**
+   * Where the reload and grenade buttons are: 'picture' (the default) puts them in the bottom corners of the
+   * picture (RELOAD_SPOT, GRENADE_SPOT); 'bar' leaves the picture clear, for a HUD that draws them outside it
+   * (a status bar) and calls press().
+   */
+  spots?: 'picture' | 'bar';
 }
 
 export class Game {
   readonly level: Level;
   readonly rules: ResolvedRules;
   readonly difficulty: Difficulty;
+  /** Where the reload and grenade buttons are (GameOptions.spots). */
+  readonly spots: 'picture' | 'bar';
   phase: 'playing' | 'down' | 'complete' = 'playing';
   /** Why the player is down when it is not health: a missed quota. Null otherwise. */
   failed: string | null = null;
@@ -351,6 +359,7 @@ export class Game {
     this.level = level;
     this.difficulty = opts.difficulty ?? 'normal';
     this.random = opts.random ?? Math.random;
+    this.spots = opts.spots ?? 'picture';
     this.rules = resolveRules(pack.rules, level, opts.gunMagazine);
     this.health = this.rules.player.health;
     this.ammo = this.rules.player.magazine;
@@ -1060,21 +1069,39 @@ export class Game {
     return r;
   }
 
+  /**
+   * A strike on a button the HUD draws outside the picture (a status bar's ammo or grenade panel): it reloads,
+   * or arms and disarms a grenade, as the matching spot in the picture would. x and y are where it landed, for
+   * the marker (picture shares; below 1 down is under the picture).
+   */
+  press(button: 'reload' | 'grenade', x: number, y: number): StrikeResult {
+    const r = this.phase !== 'playing' ? 'ignored' : button === 'reload' ? this.reload() : this.armGrenade();
+    this.outbox.push({ type: 'marker', x, y, result: r });
+    return r;
+  }
+
+  private reload(): StrikeResult {
+    if (this.reloading || this.ammo >= this.magazine || this.scene.shots !== undefined) return 'ignored';
+    this.reloadingUntil = this.time + this.rules.player.reload_time;
+    this.outbox.push({ type: 'tone', name: 'reload' });
+    return 'reload';
+  }
+
+  private armGrenade(): StrikeResult {
+    const gren = this.pack.weapons?.grenade;
+    if (!gren || (!this.grenades && !this.grenadeArmed)) return 'ignored';
+    this.grenadeArmed = !this.grenadeArmed;
+    this.outbox.push({ type: 'tone', name: this.grenadeArmed ? 'arm' : 'disarm' });
+    if (this.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
+    return 'arm';
+  }
+
   private resolveStrike(x: number, y: number): StrikeResult {
     if (this.phase !== 'playing') return 'ignored';
-    if (inBox(RELOAD_SPOT, x, y)) {
-      if (this.reloading || this.ammo >= this.magazine || this.scene.shots !== undefined) return 'ignored';
-      this.reloadingUntil = this.time + this.rules.player.reload_time;
-      this.outbox.push({ type: 'tone', name: 'reload' });
-      return 'reload';
-    }
     const gren = this.pack.weapons?.grenade;
-    if (gren && inBox(GRENADE_SPOT, x, y)) {
-      if (!this.grenades && !this.grenadeArmed) return 'ignored';
-      this.grenadeArmed = !this.grenadeArmed;
-      this.outbox.push({ type: 'tone', name: this.grenadeArmed ? 'arm' : 'disarm' });
-      if (this.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
-      return 'arm';
+    if (this.spots === 'picture') {
+      if (inBox(RELOAD_SPOT, x, y)) return this.reload();
+      if (gren && inBox(GRENADE_SPOT, x, y)) return this.armGrenade();
     }
     if (this.reloading || this.trans || this.standby) return 'ignored';
     if (this.grenadeArmed && gren) {

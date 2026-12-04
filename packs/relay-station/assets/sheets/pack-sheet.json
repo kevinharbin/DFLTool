@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "pack-sheet",
+  "image": "assets/sheets/health-pack.png",
+  "grid": {
+    "cols": 4,
+    "rows": 1,
+    "frame_w": 64,
+    "frame_h": 64
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

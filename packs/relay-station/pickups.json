@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "pickups",
+  "pickups": [
+    {
+      "id": "medkit",
+      "type": "health",
+      "value": 25,
+      "sprite": {
+        "sheet": "pack-sheet",
+        "animation": "idle"
+      },
+      "lifetime": 10,
+      "collect_sfx": "pickup"
+    },
+    {
+      "id": "armor",
+      "type": "armor",
+      "value": 50,
+      "sprite": {
+        "sheet": "pack-sheet",
+        "animation": "idle"
+      },
+      "lifetime": 10,
+      "points": 50,
+      "collect_sfx": "pickup"
+    },
+    {
+      "id": "shotgun",
+      "type": "weapon",
+      "weapon": "shotgun",
+      "sprite": {
+        "sheet": "powerups-sheet",
+        "animation": "shotgun"
+      },
+      "lifetime": 10,
+      "points": 100,
+      "collect_sfx": "pickup",
+      "height": 0.17
+    },
+    {
+      "id": "grenade",
+      "type": "grenade",
+      "value": 1,
+      "sprite": {
+        "sheet": "powerups-sheet",
+        "animation": "grenade"
+      },
+      "lifetime": 10,
+      "points": 100,
+      "collect_sfx": "pickup",
+      "height": 0.17
+    }
+  ]
+}

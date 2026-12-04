@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "relay-campaign",
+  "name": "Relay Station",
+  "start": "n1",
+  "nodes": [
+    {
+      "id": "n1",
+      "level": "relay-station",
+      "end": true
+    }
+  ]
+}

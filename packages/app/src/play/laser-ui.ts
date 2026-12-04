@@ -29,6 +29,8 @@ let zeroResult: ReturnType<typeof computeZero> | null = null;
 
 let hooks: {
   picture: () => Picture;
+  /** How far down strikes count, in picture shares: 1, or more with a status bar under the picture. */
+  bottom: () => number;
   onShot: (x: number, y: number) => void;
   playing: () => boolean;
   menu: () => void;
@@ -72,7 +74,7 @@ export function initLaser(h: typeof hooks) {
       return;
     }
     const [zx, zy] = applyZero(gun().zero, x, y);
-    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= 1) hooks.onShot(zx, zy);
+    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) hooks.onShot(zx, zy);
   };
   laser.onFrame = (spot) => (lastSpot = spot ? { ...spot, at: performance.now() } : lastSpot);
 

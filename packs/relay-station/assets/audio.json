@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "audio",
+  "sfx": {
+    "grunt-aim": {
+      "file": "assets/audio/grunt-aim.ogg"
+    },
+    "hit": {
+      "file": "assets/audio/hit.ogg",
+      "volume": 0.8
+    },
+    "drone-hum": {
+      "file": "assets/audio/drone-hum.ogg"
+    },
+    "explosion": {
+      "file": "assets/audio/explosion.ogg"
+    },
+    "pickup": {
+      "file": "assets/audio/pickup.ogg"
+    }
+  }
+}

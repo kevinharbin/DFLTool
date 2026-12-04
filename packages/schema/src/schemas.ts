@@ -74,6 +74,10 @@ function build(strict: boolean) {
     strings: z.array(ref).min(1),
     preview: file.optional(),
     changes: z.string().max(500).optional(),
+    hud: z
+      .enum(['overlay', 'status_bar'])
+      .default('overlay')
+      .describe('overlay: health, rounds and buttons drawn over the picture; status_bar: a panelled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons'),
     assets: z.array(assetEntry),
   });
 
@@ -410,6 +414,13 @@ function build(strict: boolean) {
   const level = obj({
     ...head,
     name: z.string().min(1),
+    about: obj({
+      author: z.string().min(1).optional().describe('Who made the level'),
+      description: z.string().max(500).optional().describe('A line or two for the level picker'),
+      credits: z.string().max(1000).optional().describe('Thanks and sources beyond the asset licences, which live in manifest.json'),
+    })
+      .optional()
+      .describe('Who made the level and what it is; licences for its art and sound are in manifest.json assets'),
     modes: z.array(mode).min(1).optional(),
     par_time: positive.optional(),
     par_score: count.optional(),

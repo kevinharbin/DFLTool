@@ -5,7 +5,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, GRENADE_FUSE, GRENADE_SPOT, type Outgoing, type Sprite } from '../src/index.ts';
+import { Game, GRENADE_FUSE, GRENADE_SPOT, RELOAD_SPOT, type Outgoing, type Sprite } from '../src/index.ts';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -182,6 +182,36 @@ describe('grenades', () => {
     const g = new Game(p, 'arena');
     expect(g.hud().grenadeMax).toBe(0);
     expect(g.strike(...spot())).toBe('miss');
+  });
+});
+
+describe('buttons on a status bar (spots: bar)', () => {
+  const two = loadSample(arena([grunt([0.45, 0.65]), grunt([0.55, 0.65])], { loadout: { grenades: 1 } }));
+  const corner = (b: typeof GRENADE_SPOT): [number, number] => [b.left + b.w / 2, b.top + b.h / 2];
+
+  it('the picture corners are plain shots; press() reloads and arms', () => {
+    const g = new Game(two, 'arena', { random: () => 0.99, spots: 'bar' });
+    run(g, 1);
+    const ammo = g.ammo;
+    expect(g.strike(...corner(GRENADE_SPOT))).toBe('miss');
+    expect(g.strike(...corner(RELOAD_SPOT))).toBe('miss');
+    expect([g.ammo, g.grenadeArmed, g.reloading]).toEqual([ammo - 2, false, false]);
+    expect(g.press('grenade', 0.9, 1.08)).toBe('arm');
+    expect(g.grenadeArmed).toBe(true);
+    expect(g.press('grenade', 0.9, 1.08)).toBe('arm');
+    expect(g.grenadeArmed).toBe(false);
+    g.drain();
+    expect(g.press('reload', 0.07, 1.08)).toBe('reload');
+    expect(g.reloading).toBe(true);
+    expect(g.drain().some((x) => x.type === 'marker' && x.y > 1)).toBe(true);
+  });
+
+  it('press() does nothing when there is nothing to do', () => {
+    const g = new Game(two, 'arena', { spots: 'bar' });
+    run(g, 1);
+    expect(g.press('reload', 0.07, 1.08)).toBe('ignored'); // full
+    g.grenades = 0;
+    expect(g.press('grenade', 0.9, 1.08)).toBe('ignored');
   });
 });
 

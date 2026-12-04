@@ -8,6 +8,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
+import { BAR, barButton, barPicture, drawStatusBar, PANELS } from './statusbar.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 import { pinBack, pinPull, reloadDone, reloadStart, toss } from './foley.ts';
 
@@ -197,8 +198,27 @@ function levelButtons() {
   if (!pack || playtest) return void ($('lvlGroup').hidden = true);
   const c = chosenCampaign();
   if (!c.nodes.some((n) => n.id === opts.node)) opts.node = c.start;
-  choiceRow($('lvlTiles'), c.nodes.map((n, i) => [n.id, `${i + 1}. ${pack!.levels.get(n.level)?.name ?? n.level}`]), () => opts.node, (v) => (opts.node = v));
+  choiceRow($('lvlTiles'), c.nodes.map((n, i) => [n.id, `${i + 1}. ${pack!.levels.get(n.level)?.name ?? n.level}`]), () => opts.node, (v) => {
+    opts.node = v;
+    levelAbout();
+  });
   $('lvlGroup').hidden = c.nodes.length < 2;
+  levelAbout();
+  // Where the buttons are, in the help.
+  const bar = statusBar();
+  $('helpReload').innerHTML = bar ? 'Shoot the <b>AMMO</b> panel on the bar under the picture to reload.' : 'Shoot <b>RELOAD</b> in the bottom right corner to reload.';
+  $('helpGrenade').textContent = bar
+    ? 'Grenades: shoot the GRENADE panel on the bar to arm one, then shoot where it should land. It goes over cover.'
+    : 'Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.';
+}
+
+/** The lit level's about line: what it is and who made it (level about). */
+function levelAbout() {
+  const c = chosenCampaign();
+  const a = pack!.levels.get(c.nodes.find((n) => n.id === opts.node)?.level ?? '')?.about;
+  const line = [a?.description, a?.author && `By ${a.author}.`].filter(Boolean).join(' ');
+  $('lvlAbout').textContent = line;
+  $('lvlAbout').hidden = !line;
 }
 
 /** The campaign picked on the start card, or the pack's first. */
@@ -244,7 +264,7 @@ function startCampaign() {
 
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
-  game = new Game(pack!, level, { difficulty: opts.difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene });
+  game = new Game(pack!, level, { difficulty: opts.difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene, spots: statusBar() ? 'bar' : 'picture' });
   if (!game.level.world) {
     world?.dispose();
     world = null;
@@ -315,14 +335,20 @@ addEventListener('keydown', (e) => {
   if (!game) return;
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
   else if ((e.key === 'h' || e.key === 'H') && dev) showZones = !showZones;
-  else if ((e.key === 'r' || e.key === 'R') && !paused) shoot(RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2);
+  else if ((e.key === 'r' || e.key === 'R') && !paused) shoot(...reloadPoint());
 });
 
 // ---------- Input: a click or tap is a strike ----------
 
-/** The 16:9 picture inside the canvas, in CSS pixels. */
+/** Whether the pack draws its HUD as a status bar under the picture (manifest hud). */
+function statusBar() {
+  return pack?.manifest.hud === 'status_bar';
+}
+
+/** The 16:9 picture inside the canvas, in CSS pixels; with a status bar, the bar is under it. */
 function picture() {
   const W = innerWidth, H = innerHeight;
+  if (statusBar()) return barPicture(W, H);
   const w = Math.min(W, H * ASPECT), h = w / ASPECT;
   return { x: (W - w) / 2, y: (H - h) / 2, w, h };
 }
@@ -336,12 +362,26 @@ cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const p = picture();
   const x = (e.clientX - p.x) / p.w, y = (e.clientY - p.y) / p.h;
-  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  if (x < 0 || x > 1 || y < 0 || y > (statusBar() ? 1 + BAR : 1)) return;
   shoot(x, y);
 });
 
+/** A strike at picture shares: on the status bar (below 1 down) it presses a panel, if that panel is a button. */
 function shoot(x: number, y: number) {
-  game?.strike(x, y);
+  const g = game;
+  if (!g) return;
+  if (statusBar() && y > 1) {
+    const b = barButton(x, y, g.hud());
+    if (b === 'reload' || b === 'grenade') g.press(b, x, y);
+    return;
+  }
+  g.strike(x, y);
+}
+
+/** Where the reload button is, in picture shares: the spot in the picture, or the status bar's ammo panel. */
+function reloadPoint(): [number, number] {
+  if (statusBar()) return [(PANELS.ammo[0] + PANELS.ammo[1]) / 2, 1 + BAR / 2];
+  return [RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2];
 }
 
 // ---------- Sound ----------
@@ -489,7 +529,8 @@ function draw() {
   const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(P.x, P.y, P.w, P.h);
+  // With a status bar, it is under the picture: markers on its buttons show too.
+  ctx.rect(P.x, P.y, P.w, P.h * (statusBar() ? 1 + BAR : 1));
   ctx.clip();
 
   // A world level: its 3D set first, through the game's camera, on its own canvas under this one.
@@ -755,11 +796,13 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   const u = P.h / 100; // 1% of picture height
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+  const bar = statusBar();
+  if (bar) drawStatusBar(ctx, h, g.rules.player.armor_max, P, clock, devicePixelRatio || 1, hurtFlash);
 
   // Health and armor, top left; a level with a quota has the tally instead (nothing there shoots back).
   const hw = 26 * u;
   if (h.tally) drawTally(h.tally, X, Y, u);
-  if (h.showHealth) {
+  if (h.showHealth && !bar) {
   ctx.fillStyle = '#000a';
   ctx.fillRect(X(0.015), Y(0.025), hw + 0.8 * u, 3.6 * u);
   ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#3fd16b' : '#ff4d4d';
@@ -812,6 +855,18 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.fillText(`combo ${h.combo}${h.comboMult > 1 ? `  x${h.comboMult}` : ''}`, X(0.985), Y(0.02) + 6 * u);
   }
 
+  // The status bar has the rounds, the weapon and both buttons; over the picture, only what goes with them.
+  if (bar) {
+    if (h.grenadeArmed) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 ${2.8 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('Shoot where it should land', X(0.5), Y(0.86));
+    }
+    drawEmptyAndMessages(g, h, X, Y, u);
+    return;
+  }
   // Rounds, bottom left; right of the grenade button when there is one.
   const rw = 1.4 * u, rh = 4.2 * u, gap = 0.6 * u;
   const rx = h.grenadeMax ? GRENADE_SPOT.left + GRENADE_SPOT.w + 0.012 : 0.015;
@@ -868,7 +923,7 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   }
 
   // A scene with its own shots has no reloading: no reload spot, and no EMPTY (what is left flies off).
-  if (h.shotsOnly) return;
+  if (h.shotsOnly) return drawEmptyAndMessages(g, h, X, Y, u);
   // Reload spot, bottom right (spec 6.4).
   const R = RELOAD_SPOT;
   const pulse = h.low || h.ammo === 0 ? 0.5 + 0.5 * Math.sin(clock * 10) : 0;
@@ -887,7 +942,14 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.fillStyle = '#fff';
   ctx.fillText(h.reloading ? 'RELOADING' : 'RELOAD', X(R.left + R.w / 2), Y(R.top + R.h / 2));
 
-  if (h.empty || (h.ammo === 0 && !h.reloading)) {
+  drawEmptyAndMessages(g, h, X, Y, u);
+}
+
+/** EMPTY when the gun is, and the level's messages, over the picture. */
+function drawEmptyAndMessages(g: Game, h: ReturnType<Game['hud']>, X: (x: number) => number, Y: (y: number) => number, u: number) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (!h.shotsOnly && (h.empty || (h.ammo === 0 && !h.reloading))) {
     ctx.font = `900 ${7 * u}px system-ui, sans-serif`;
     ctx.fillStyle = h.empty ? '#ff4d4d' : '#ff4d4d99';
     ctx.fillText('EMPTY', X(0.5), Y(0.82));
@@ -1058,6 +1120,7 @@ function startAt(levelId: string) {
 
 initLaser({
   picture,
+  bottom: () => (statusBar() ? 1 + BAR : 1),
   onShot: shoot,
   playing: () => !!game && !paused && game.phase === 'playing',
   menu: () => ($('start').hidden = false),
