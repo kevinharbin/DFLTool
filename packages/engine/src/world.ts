@@ -445,3 +445,86 @@ export function propCoverAt(cam: Cam3, props: readonly PropDef[], sx: number, sy
   }
   return best;
 }
+
+/** A screen polygon (display shares) where props hide what is behind them. */
+export type CoverPoly = [number, number][];
+
+const NEAR = 0.05;
+
+/**
+ * Where props nearer than dist (along the view, as projectWorld's dist) hide things on screen: one convex
+ * polygon per cover box, the part of it between the camera and dist, projected. A screen point is inside
+ * one exactly when propCoverAt there is less than dist, so what a shot passes through is what shows.
+ */
+export function coverPolys(cam: Cam3, props: readonly PropDef[], dist: number): CoverPoly[] {
+  const { f, r, u } = axes(cam);
+  const tv = tanV(cam), th = tv * ASPECT;
+  const out: CoverPoly[] = [];
+  if (dist <= NEAR) return out;
+  const cz = new Float64Array(8), cr = new Float64Array(8), cu = new Float64Array(8);
+  for (const p of props) {
+    const boxes = PROP_COVER[p.type];
+    if (!boxes) continue;
+    const h = rad(p.heading), c = Math.cos(h), s = Math.sin(h), k = p.scale;
+    for (const [bx, by, bz, w, hh, l] of boxes) {
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        // A corner in the prop's frame, back into the world (local's matrix is its own inverse), then the view.
+        const lx = bx + (i & 1 ? w : -w) / 2, ly = by + (i & 2 ? hh : -hh) / 2, lz = bz + (i & 4 ? l : -l) / 2;
+        const dx = p.at[0] + (lx * c - lz * s) * k - cam.x, dy = ly * k - cam.y, dz = p.at[1] + (-lx * s - lz * c) * k - cam.z;
+        cz[i] = dx * f[0] + dy * f[1] + dz * f[2];
+        cr[i] = dx * r[0] + dy * r[1] + dz * r[2];
+        cu[i] = dx * u[0] + dy * u[1] + dz * u[2];
+        lo = Math.min(lo, cz[i]!);
+        hi = Math.max(hi, cz[i]!);
+      }
+      if (lo >= dist || hi <= NEAR) continue;
+      // The box cut to the slab between the near plane and dist: its corners inside, and where its edges cross.
+      const pts: [number, number][] = [];
+      const put = (z: number, x: number, y: number) => pts.push([0.5 + x / (2 * z * th), 0.5 - y / (2 * z * tv)]);
+      for (let i = 0; i < 8; i++) if (cz[i]! >= NEAR && cz[i]! <= dist) put(cz[i]!, cr[i]!, cu[i]!);
+      for (let i = 0; i < 8; i++)
+        for (const bit of [1, 2, 4]) {
+          if (i & bit) continue;
+          const j = i | bit, za = cz[i]!, zb = cz[j]!;
+          for (const zp of [NEAR, dist]) {
+            if ((za - zp) * (zb - zp) >= 0) continue;
+            const t = (zp - za) / (zb - za);
+            put(zp, cr[i]! + (cr[j]! - cr[i]!) * t, cu[i]! + (cu[j]! - cu[i]!) * t);
+          }
+        }
+      if (pts.length >= 3) out.push(hull(pts));
+    }
+  }
+  return out;
+}
+
+/** Convex hull of points, counterclockwise on screen (monotone chain). */
+function hull(pts: [number, number][]): [number, number][] {
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: [number, number][] = [], upper: [number, number][] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]!;
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/** Whether a screen point is inside a convex polygon from coverPolys. */
+export function inPoly(poly: CoverPoly, x: number, y: number): boolean {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i]!, b = poly[(i + 1) % poly.length]!;
+    const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+    if (c === 0) continue;
+    if (sign === 0) sign = Math.sign(c);
+    else if (Math.sign(c) !== sign) return false;
+  }
+  return true;
+}

@@ -5,6 +5,7 @@
  */
 import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
 
@@ -569,8 +570,7 @@ function items(view: EView): Item[] {
   const showGhosts = $<HTMLInputElement>('ghosts').checked;
   const sprite = (box: Box & { dist?: number }, sheet: string | undefined, anim: string, time: number, color: string, label: string) => () => {
     // In a world, the part behind a nearer prop shows faint: hidden in the game, still there to pick here.
-    const wv = view.cam && box.dist !== undefined ? worldView() : null;
-    const cover = wv && view.cam ? wv.cover(view.cam, P.w * devicePixelRatio, P.h * devicePixelRatio, box.dist!, box) : null;
+    const cover = view.cam && box.dist !== undefined ? coverOver(view.cam, worldView()?.props, box.dist, box) : null;
     if (sheet && cover) {
       const cw = Math.max(1, Math.ceil(box.w * P.w)), ch = Math.max(1, Math.ceil(box.h * P.h));
       if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
@@ -580,9 +580,7 @@ function items(view: EView): Item[] {
         vx.globalAlpha = a * 0.3;
         vx.drawImage(coverCv, 0, 0, cw, ch, X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
         vx.globalAlpha = a;
-        coverCtx.globalCompositeOperation = 'destination-out';
-        coverCtx.drawImage(cover, box.left * cover.width, box.top * cover.height, box.w * cover.width, box.h * cover.height, 0, 0, cw, ch);
-        coverCtx.globalCompositeOperation = 'source-over';
+        cutCover(coverCtx, cover, box, cw, ch);
         vx.drawImage(coverCv, 0, 0, cw, ch, X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
         return;
       }

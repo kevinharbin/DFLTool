@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, groundY, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { coverPolys, Game, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -175,6 +175,40 @@ describe('world levels', () => {
     const cx = s.box.left + s.box.w / 2;
     expect(g.strike(cx, s.box.top + s.box.h * 0.85)).toBe('cover');
     expect(['hit', 'kill']).toContain(g.strike(cx, s.box.top + s.box.h * 0.25));
+  });
+
+  it('cover polygons show exactly where shots meet a prop', () => {
+    // Several props, turned and scaled, some reaching behind the camera; seen from a few cameras.
+    const props = [
+      { type: 'crate', at: [0, 6] as [number, number], heading: 0, scale: 1 },
+      { type: 'container', at: [3, 12] as [number, number], heading: 70, scale: 1.5 },
+      { type: 'wreck', at: [-6, 20] as [number, number], heading: 200, scale: 1 },
+      { type: 'tree', at: [1.5, 2] as [number, number], heading: 0, scale: 1 },
+      { type: 'car', at: [0.5, -1] as [number, number], heading: 30, scale: 1 },
+    ];
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let inside = 0, n = 0;
+    for (const cam of [station(0, 0), { ...station(1, 0, 20), pitch: -0.15, zoom: 1.6 }, { ...station(-2, 3, -30), y: 3 }]) {
+      for (const dist of [4, 9, 15, 40]) {
+        const polys = coverPolys(cam, props, dist);
+        for (let i = 0; i < 1500; i++) {
+          const x = rnd(), y = rnd(), d = propCoverAt(cam, props, x, y);
+          // Skip points right on an edge, where rounding may go either way.
+          if (Math.abs(d - dist) < 0.02) continue;
+          const shown = polys.some((p) => inPoly(p, x, y));
+          if (shown !== d < dist) {
+            const near = [-1e-3, 1e-3].some((e) => polys.some((p) => inPoly(p, x + e, y)) !== shown || polys.some((p) => inPoly(p, x, y + e)) !== shown);
+            if (!near) expect({ x, y, d, dist, shown }).toBe('consistent');
+          }
+          inside += shown ? 1 : 0;
+          n++;
+        }
+      }
+    }
+    // Some of the screen is covered and some is not.
+    expect(inside).toBeGreaterThan(n * 0.05);
+    expect(inside).toBeLessThan(n * 0.95);
   });
 
   it('an enemy behind a prop stays down out of sight and pops up to shoot', () => {

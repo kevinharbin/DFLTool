@@ -264,18 +264,11 @@ function tree(r: () => number) {
   return g;
 }
 
-/** The layer of the props' meshes that hide what is behind them. */
-export const COVER_LAYER = 1;
-
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
     p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : tree(r);
   o.scale.setScalar(p.scale);
-  // Props are cover: on layer 1 too, which the cover pass draws (not the flat bits on the ground).
   o.userData.prop = true;
-  o.traverse((m) => {
-    if (m instanceof THREE.Mesh && !m.userData.flat) m.layers.enable(COVER_LAYER);
-  });
   return put(o, p.at[0], p.at[1], p.heading);
 }
 
