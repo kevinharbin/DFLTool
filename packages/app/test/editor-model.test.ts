@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validatePack } from '@dfl/schema';
+import { laserTint, validatePack } from '@dfl/schema';
 
-import { levelText, moveStart, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -95,5 +95,11 @@ describe('editor model', () => {
     const r = validatePack(files);
     const errors = r.messages.filter((m) => m.severity === 'error');
     expect(errors).toEqual([]);
+  });
+});
+
+describe('message swatches', () => {
+  it('leave out the strong reds and greens the laser detector looks for', () => {
+    for (const c of MESSAGE_SWATCHES) expect([c, laserTint(c)]).toEqual([c, null]);
   });
 });

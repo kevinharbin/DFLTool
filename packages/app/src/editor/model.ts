@@ -241,3 +241,15 @@ export function newLevel(id: string, name: string, background: Layer[]): LevelJ 
 
 /** How a level file is written: two-space JSON with a final newline, as the sample pack is. */
 export const levelText = (l: LevelJ) => JSON.stringify(l, null, 2) + '\n';
+
+/**
+ * Preset colours for message text and outlines. None is a strong red or green (laserTint), the colours
+ * of laser dots, so text in them is never taken for a shot; any other colour can still be picked as a
+ * custom one, with a warning.
+ */
+export const MESSAGE_SWATCHES = [
+  '#ffffff', '#d8dde4', '#9aa4b1', '#4a5463', '#20242c', '#000000',
+  '#fff3c4', '#ffe7a0', '#ffd166', '#ffb85a', '#e8b04a', '#b8862c',
+  '#ffb0d0', '#e0a0ff', '#b48cff', '#7f6cff',
+  '#7fe0ff', '#7fc4e8', '#4fa6ee', '#2f6fc8', '#40c0c0',
+] as const;
