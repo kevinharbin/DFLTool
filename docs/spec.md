@@ -546,14 +546,15 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | kind | enemy, friendly, boss, target, projectile | req; a target is shot for score and never attacks (paper and steel in practical shooting): every hit scores points × the zone's score\_mult, and it counts toward clearing the scene |
 | name | string |  |
 | sprite | {sheet (ref, req), anchor (vec2, default \[0.5, 1\]), height (number, req, fraction of scene height at depth 0.5), depth\_scale (default 1; 0 means no size change with depth)} | req |
-| animations | map of idle (req), spawn, attack, hit, die, crouch, move, move_left, move_right, move_toward, move_away to animation names in the sheet. While an actor moves along a path it shows the animation for its direction, else move, else idle | req |
+| animations | map of idle (req), spawn, attack, hit, die, crouch, move, move_left, move_right, move_toward, move_away, flee to animation names in the sheet. While an actor moves along a path it shows the animation for its direction, else move, else idle | req |
 | health | int, 1 or more | req; for a projectile, the hits needed to shoot it down |
 | points | int, default 0 | base score |
 | shared | bool, default false | bosses and large actors hit by either player in split-screen |
 | zones | list of Zone | req, at least one |
 | attack | Attack | req for enemy and boss; not used by friendly or target |
 | movement | {type (none, walk, run, fly, custom; default none), speed (number)} | default behavior; event paths override it |
-| sounds | {spawn, hit, die} sfx refs |  |
+| sounds | {spawn, hit, die, escape} sfx refs |  |
+| die\_fall | {pause (s, default 0.35), speed (picture heights per second, default 1.6)} | optional: when killed it stops, hangs for pause, then drops off the picture (birds, clays). A scene waits for it to fall away |
 | effects | {hit, die} particle refs |  |
 | difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult} | optional per-actor overrides |
 
@@ -595,6 +596,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | modes | list of one, color, split | default: the manifest modes |
 | par\_time | time | for hold-until-clear scenes |
 | par\_score | int | if missing, the analyzer estimates it |
+| quota | int | optional: targets that must be killed to pass the level. The HUD shows a tally of hits and escapes along the bottom; short of it at the end, the player is down (back to the last checkpoint, or the start). It may not be more than the targets that spawn |
 | mirror\_spawns | bool, default false | in split-screen, mirror each spawn into the other half (x becomes 1 minus x) |
 | rules | partial rules | optional overrides |
 | loadout | {weapon (ref), grenades (int), weapon\_rounds (int), weapon\_time (time)} | what the player starts the level with; the weapon's limits replace its own (0: no limit of that kind) |
@@ -607,13 +609,14 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 - background: list of Layer, req. Layer: image (file, req), depth (default 1), scroll (parallax factor 0 to 1, default derived from depth).
 - camera: list of CameraKey, req. CameraKey: t (time, req), x, y (position), zoom (default 1), easing.
 - duration (time). Omit it when the scene ends by an end\_scene event or a hold.
+- shots (int): rounds for this scene only, with no reloading. The magazine is set to this when the scene starts (and back to full after it); once they are spent, everything with an escape time flies off.
 - events: list of Event, req.
 
 **Event types** (every event has t and type):
 
 | Type | Fields |
 | --- | --- |
-| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting) |
+| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), escape (seconds after it appears: if not killed by then it flies up and away, is no longer shootable and counts as escaped) |
 | move | target (a tag, req), path (list of PathPoint, req) |
 | pickup | pickup (ref, req), at, depth, lifetime |
 | checkpoint | id (req); the players restart at the latest checkpoint when all of them are down |

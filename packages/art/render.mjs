@@ -1,6 +1,6 @@
 // Renders the demo pack's enemy sheets: serves this folder, opens page.html in headless Chromium
 // (WebGL through SwiftShader works) and writes each sheet's PNG into the pack.
-// Usage: pnpm --filter @dfl/art render [grunt drone bolt barriers powerups targets walls props range-bay range-bay-near]   (Playwright with Chromium must be installed)
+// Usage: pnpm --filter @dfl/art render [grunt drone bolt barriers powerups targets walls props range-bay range-bay-near bird-slate ... lake-dusk-near]   (Playwright with Chromium must be installed)
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -21,6 +21,16 @@ const OUT = {
   props: 'range-day/assets/sheets',
   'range-bay': 'range-day/assets/images',
   'range-bay-near': 'range-day/assets/images',
+  'bird-slate': 'marsh-flight/assets/sheets',
+  'bird-brown': 'marsh-flight/assets/sheets',
+  'bird-gold': 'marsh-flight/assets/sheets',
+  clay: 'marsh-flight/assets/sheets',
+  'marsh-dawn': 'marsh-flight/assets/images',
+  'marsh-dawn-near': 'marsh-flight/assets/images',
+  cornfield: 'marsh-flight/assets/images',
+  'cornfield-near': 'marsh-flight/assets/images',
+  'lake-dusk': 'marsh-flight/assets/images',
+  'lake-dusk-near': 'marsh-flight/assets/images',
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(OUT);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };

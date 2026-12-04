@@ -571,6 +571,10 @@ export function validatePack(input: PackFiles): PackResult {
       }
       if (!ends && si + 1 < lv.scenes.length) edges[si]!.push(si + 1);
     });
+    if (lv.quota !== undefined) {
+      const n = lv.scenes.reduce((k, s) => k + s.events.filter((e) => e.type === 'spawn' && actors.get(e.actor)?.v.kind === 'target').length, 0);
+      if (lv.quota > n) err(file, '/quota', 'level/quota-too-high', `the quota is ${lv.quota}, but only ${n} targets spawn in this level`);
+    }
     // Every scene reachable from the first.
     const seen = new Set([0]);
     const stack = [0];

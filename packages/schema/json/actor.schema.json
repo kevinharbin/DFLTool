@@ -260,6 +260,23 @@
               }
             }
           ]
+        },
+        "flee": {
+          "description": "While flying off after its escape time (or when the scene's shots run out); a move animation when not given",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
         }
       },
       "required": [
@@ -563,6 +580,29 @@
         "die": {
           "type": "string",
           "pattern": "^[a-z0-9-]{1,48}$"
+        },
+        "escape": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,48}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "die_fall": {
+      "description": "When killed it stops, hangs a moment, then drops down off the picture (birds, clays)",
+      "type": "object",
+      "properties": {
+        "pause": {
+          "default": 0.35,
+          "description": "Seconds it hangs where it was hit",
+          "type": "number",
+          "minimum": 0
+        },
+        "speed": {
+          "default": 1.6,
+          "description": "How fast it drops, in picture heights per second",
+          "type": "number",
+          "exclusiveMinimum": 0
         }
       },
       "additionalProperties": false

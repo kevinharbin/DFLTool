@@ -1,0 +1,838 @@
+{
+  "schema": 1,
+  "id": "clay-bonus",
+  "name": "Clay bonus",
+  "scenes": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "enter": {
+        "type": "fade",
+        "time": 0.8
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "CLAY BONUS",
+          "position": "center",
+          "duration": 2.4,
+          "size": 11,
+          "color": "#ffe7a0",
+          "outline": "#20242c"
+        },
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Pairs of clays, two shots a pair",
+          "at": [
+            0.5,
+            0.62
+          ],
+          "duration": 2.1,
+          "size": 5,
+          "color": "#ffffff",
+          "outline": "#20242c"
+        },
+        {
+          "t": 2.6,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-1",
+      "name": "Pair 1",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.74
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.74
+            },
+            {
+              "t": 0.92,
+              "x": 0.328,
+              "y": 0.229,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.04,
+              "x": -0.06,
+              "y": 0.89,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.14,
+          "tag": "c1"
+        },
+        {
+          "t": 0.87,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.732
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.732
+            },
+            {
+              "t": 0.93,
+              "x": 0.472,
+              "y": 0.193,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.07,
+              "x": 1.06,
+              "y": 0.882,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.17,
+          "tag": "c2"
+        },
+        {
+          "t": 0.92,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.27,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-2",
+      "name": "Pair 2",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.562
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.562
+            },
+            {
+              "t": 1.19,
+              "x": 0.475,
+              "y": 0.263,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.65,
+              "x": -0.06,
+              "y": 0.712,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.75,
+          "tag": "c1"
+        },
+        {
+          "t": 0.72,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.665
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.665
+            },
+            {
+              "t": 1.2,
+              "x": 0.658,
+              "y": 0.229,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.67,
+              "x": 1.06,
+              "y": 0.815,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.77,
+          "tag": "c2"
+        },
+        {
+          "t": 0.77,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.12,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-3",
+      "name": "Pair 3",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.634
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.634
+            },
+            {
+              "t": 1.02,
+              "x": 0.505,
+              "y": 0.258,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.26,
+              "x": -0.06,
+              "y": 0.784,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.36,
+          "tag": "c1"
+        },
+        {
+          "t": 0.92,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.666
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.666
+            },
+            {
+              "t": 0.95,
+              "x": 0.419,
+              "y": 0.278,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.11,
+              "x": 1.06,
+              "y": 0.816,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.21,
+          "tag": "c2"
+        },
+        {
+          "t": 0.97,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.32,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-4",
+      "name": "Pair 4",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.674
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.674
+            },
+            {
+              "t": 0.96,
+              "x": 0.54,
+              "y": 0.249,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.13,
+              "x": 1.06,
+              "y": 0.824,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.23,
+          "tag": "c1"
+        },
+        {
+          "t": 1.01,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.622
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.622
+            },
+            {
+              "t": 0.85,
+              "x": 0.325,
+              "y": 0.2,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.89,
+              "x": -0.06,
+              "y": 0.772,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.99,
+          "tag": "c2"
+        },
+        {
+          "t": 1.06,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.41,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-5",
+      "name": "Pair 5",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.655
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.655
+            },
+            {
+              "t": 0.98,
+              "x": 0.594,
+              "y": 0.325,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.17,
+              "x": -0.06,
+              "y": 0.805,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.27,
+          "tag": "c1"
+        },
+        {
+          "t": 1.07,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.652
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.652
+            },
+            {
+              "t": 0.86,
+              "x": 0.527,
+              "y": 0.183,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.91,
+              "x": 1.06,
+              "y": 0.802,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.01,
+          "tag": "c2"
+        },
+        {
+          "t": 1.12,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.47,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-6",
+      "name": "Pair 6",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.703
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.703
+            },
+            {
+              "t": 0.97,
+              "x": 0.609,
+              "y": 0.265,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.16,
+              "x": 1.06,
+              "y": 0.853,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.26,
+          "tag": "c1"
+        },
+        {
+          "t": 1.08,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.666
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.666
+            },
+            {
+              "t": 0.96,
+              "x": 0.442,
+              "y": 0.241,
+              "easing": "ease-out"
+            },
+            {
+              "t": 2.14,
+              "x": -0.06,
+              "y": 0.816,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.24,
+          "tag": "c2"
+        },
+        {
+          "t": 1.13,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.48,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-7",
+      "name": "Pair 7",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.562
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.562
+            },
+            {
+              "t": 0.86,
+              "x": 0.647,
+              "y": 0.29,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.91,
+              "x": 1.06,
+              "y": 0.712,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.01,
+          "tag": "c1"
+        },
+        {
+          "t": 1.08,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.693
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.693
+            },
+            {
+              "t": 0.78,
+              "x": 0.407,
+              "y": 0.327,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.73,
+              "x": -0.06,
+              "y": 0.843,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.83,
+          "tag": "c2"
+        },
+        {
+          "t": 1.13,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.48,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pair-8",
+      "name": "Pair 8",
+      "background": [
+        {
+          "image": "assets/images/cornfield.png",
+          "depth": 1
+        },
+        {
+          "image": "assets/images/cornfield-near.png",
+          "depth": 0.4
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "shots": 2,
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            -0.06,
+            0.649
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": -0.06,
+              "y": 0.649
+            },
+            {
+              "t": 0.72,
+              "x": 0.519,
+              "y": 0.194,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.61,
+              "x": 1.06,
+              "y": 0.799,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.71,
+          "tag": "c1"
+        },
+        {
+          "t": 1.05,
+          "type": "spawn",
+          "actor": "clay",
+          "at": [
+            1.06,
+            0.566
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.06,
+              "y": 0.566
+            },
+            {
+              "t": 0.79,
+              "x": 0.546,
+              "y": 0.24,
+              "easing": "ease-out"
+            },
+            {
+              "t": 1.76,
+              "x": -0.06,
+              "y": 0.716,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.86,
+          "tag": "c2"
+        },
+        {
+          "t": 1.1,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 10
+        },
+        {
+          "t": 1.45,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}

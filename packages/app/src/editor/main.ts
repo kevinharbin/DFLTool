@@ -1434,6 +1434,8 @@ function eventForm(e: Ev): Node[] {
         );
       }
       out.push(field('tag', txt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
+      out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
+      out.push(el('p', { className: 'hint' }, "If not killed by then it flies up and away, and counts as escaped. It also goes when the scene's shots run out."));
       if (e.path) {
         out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, btn('Remove path', () => edit(() => delete e.path))));
       } else {
@@ -1716,6 +1718,8 @@ function sceneForm(): Node[] {
   );
   out.push(field('name', txt(() => s.name, (v) => put(s, 'name', v), { optional: true })));
   out.push(field('duration (s)', num(() => s.duration, (v) => put(s, 'duration', v), { min: 0.1, optional: true, placeholder: 'until clear' })));
+  out.push(field('shots', num(() => s.shots as number | undefined, (v) => put(s, 'shots', v === undefined ? undefined : Math.max(1, Math.round(v))), { min: 1, step: 1, optional: true, placeholder: 'the magazine' })));
+  out.push(el('p', { className: 'hint' }, 'Rounds for this scene only, with no reloading; anything with an escape time flies off once they are spent.'));
   const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
   const setEnter = (k: 'type' | 'time', v: unknown) => {
     const n = { ...enter(), [k]: v };
@@ -1771,6 +1775,8 @@ function sceneForm(): Node[] {
   out.push(field('id', el('span', {}, l.id)));
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
+  out.push(field('quota', num(() => l.quota as number | undefined, (v) => put(l, 'quota', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: 'none' })));
+  out.push(el('p', { className: 'hint' }, 'Targets to kill to pass the level; a tally of hits and escapes shows along the bottom.'));
   out.push(field('par score', num(() => l.par_score as number | undefined, (v) => put(l, 'par_score', v === undefined ? undefined : Math.round(v)), { min: 0, step: 100, optional: true })));
   out.push(...worldForm(l));
   // What the player starts with.

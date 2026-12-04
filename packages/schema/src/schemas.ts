@@ -165,6 +165,7 @@ function build(strict: boolean) {
       move_toward: animName.optional().describe('While coming toward the camera'),
       move_away: animName.optional().describe('While going away from the camera'),
       crouch: animName.optional().describe('While stopped at a path point with crouch set'),
+      flee: animName.optional().describe('While flying off after its escape time (or when the scene\'s shots run out); a move animation when not given'),
     }),
     health: z.number().int().min(1),
     points: count.default(0),
@@ -173,7 +174,13 @@ function build(strict: boolean) {
     crouch_zones: z.array(zone).min(1).optional().describe('Hit zones while crouched; zones when not given'),
     attack: attack.optional(),
     movement: obj({ type: z.enum(['none', 'walk', 'run', 'fly', 'custom']).default('none'), speed: z.number().min(0).optional() }).optional(),
-    sounds: obj({ spawn: ref.optional(), hit: ref.optional(), die: ref.optional() }).optional(),
+    sounds: obj({ spawn: ref.optional(), hit: ref.optional(), die: ref.optional(), escape: ref.optional() }).optional(),
+    die_fall: obj({
+      pause: z.number().min(0).default(0.35).describe('Seconds it hangs where it was hit'),
+      speed: positive.default(1.6).describe('How fast it drops, in picture heights per second'),
+    })
+      .optional()
+      .describe('When killed it stops, hangs a moment, then drops down off the picture (birds, clays)'),
     effects: obj({ hit: ref.optional(), die: ref.optional() }).optional(),
     difficulty: obj({ easy: mults.optional(), normal: mults.optional(), hard: mults.optional() }).optional(),
   }).superRefine((a, ctx) => {
@@ -282,7 +289,7 @@ function build(strict: boolean) {
   const fireMoving = z.boolean().optional().describe('Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped');
   const t = { t: time };
   const event = z.discriminatedUnion('type', [
-    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional() }),
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), escape: positive.optional().describe('Seconds after it appears that it flies up and away if not killed; it also goes when the scene\'s shots run out. Counted as escaped') }),
     obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
     obj({
       ...t,
@@ -366,6 +373,7 @@ function build(strict: boolean) {
     })
       .optional()
       .describe('Moves on after this many seconds even if enemies are left; holds do not stop it'),
+    shots: z.number().int().min(1).optional().describe('Rounds for this scene only, with no reloading: the magazine is set to this when the scene starts, and anything with an escape time flies off once they are spent'),
     events: z.array(event),
   });
   const level = obj({
@@ -374,6 +382,7 @@ function build(strict: boolean) {
     modes: z.array(mode).min(1).optional(),
     par_time: positive.optional(),
     par_score: count.optional(),
+    quota: count.optional().describe('Targets that must be killed to pass the level; a tally of hits and escapes shows along the bottom'),
     mirror_spawns: z.boolean().default(false),
     rules: rulesOverride.optional(),
     loadout: obj({

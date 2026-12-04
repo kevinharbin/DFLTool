@@ -16,6 +16,7 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 - `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
 - `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds.
 - `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
+- `packs/marsh-flight`: an arcade bird shoot over painted marshes (see below).
 - `packages/engine` (`@dfl/engine`): the game core. It plays a level from a loaded pack for one player: timed events, camera, actors on paths with hit zones, telegraphed and projectile attacks, health, the magazine and reload spot, pickups, holds, checkpoints, scoring with combos and end-of-level bonuses, and campaign links. It does no drawing, so it is tested in Node.
 - `packages/app` (`@dfl/app`): the pages deployed to GitHub Pages.
   - `index.html` is the M0 detection test page: camera and exposure controls, screen mapping, the detector in a Web Worker, test runs for the M0 experiments with target, mid-gray and game-like screens, live stats, strike log, JSON export and clip recording.
@@ -168,6 +169,18 @@ Match scoring (`match` in rules.json or a level's `rules`; addition to spec 6.11
 - `style: time_plus` (IDPA): time + (points down + misses × `miss_penalty`) × `down_seconds` + no-shoots × `no_shoot_penalty` seconds. A zone's `points_down` sets its points down.
 - A no-shoot on a match stage is a penalty on the score sheet, not a wound.
 - The end screen is a score sheet: time, hits by zone, points, misses, no-shoots, penalties or points down, hit factor or final time, the first shot from the beep and the split times.
+
+### Bird shooting (`packs/marsh-flight`)
+
+An original arcade bird shoot in flat painted scenes. Birds burst up from behind the reeds, corn or grass of a near layer and zig-zag across the sky; each wave gets three shots. The pieces it adds to the format:
+
+- A spawn's `escape`: seconds after it appears that it flies up and away if not killed. It is not shootable then, the scene does not wait for it once it is off the picture, and it counts as escaped ("Got away").
+- A scene's `shots`: rounds for that scene only, with no reloading and no reload spot. Once they are spent, everything with an escape time flies off at once.
+- A level's `quota`: targets to kill to pass. A tally along the bottom shows a mark for each target (hit, escaped or still to come) and a bar at the quota; short of it at the end, the round is failed and the player tries again.
+- An actor's `die_fall`: a hit bird hangs a moment where it was hit, then drops out of the picture. It has a `flee` animation for flying off and an `escape` sound.
+- A level where nothing shoots back and no friendly can be hit shows no health bar.
+
+The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, faster), a clay disc, and three places with near layers (marsh at dawn, a cornfield, a lakeside at dusk). Five rounds of ten waves, one bird a wave and then two, with faster birds, shorter escapes and higher quotas each round, and a clay-pair bonus round after round 3. Its art is rendered from `packages/art/src/birds.js` and `marsh.js`; the levels come from `packages/art/marsh-levels.py`.
 
 ### Weapons, grenades and enemy fire
 
