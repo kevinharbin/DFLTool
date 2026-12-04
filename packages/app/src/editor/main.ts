@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -2164,7 +2164,10 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
       const g = groundOf(s, e.at as [number, number], (e.depth as number | undefined) ?? 0.5);
       if (!g) continue;
       const ev = e;
-      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }) });
+      // An actor that explodes: where its blast reaches, from where it stands.
+      const def = e.type === 'spawn' ? pack?.actors.get(String(e.actor)) : undefined, frame = frameOf3(s);
+      const zone = def?.explode && frame ? blastZone(frame, (e.at as number[])[0]!, (e.at as number[])[1]!, (e.depth as number | undefined) ?? 0.5, def.sprite.height, def.explode.radius) : undefined;
+      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), ...(zone ? { zone } : {}) });
     }
     return out;
   },

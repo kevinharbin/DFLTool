@@ -7,7 +7,7 @@
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
-import { legOf, makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
+import { BLAST_DEPTH, legOf, makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -49,8 +49,6 @@ export function messageOn(blink: number | undefined, age: number): boolean {
 export const RELOAD_SPOT: Box = { left: 0.905, top: 0.9, w: 0.085, h: 0.09 };
 /** The grenade button, bottom left (spec 6.4): shoot it to arm a grenade, then shoot where it should land. Only there when the pack has grenades. */
 export const GRENADE_SPOT: Box = { left: 0.01, top: 0.9, w: 0.085, h: 0.09 };
-/** How much nearer or farther (in scene depth) an actor can be and still be caught in an actor's blast. */
-const BLAST_DEPTH = 0.2;
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
 /** Match mode: seconds of "Shooter ready" before "Standby". */

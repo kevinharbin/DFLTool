@@ -528,3 +528,29 @@ export function inPoly(poly: CoverPoly, x: number, y: number): boolean {
   }
   return true;
 }
+
+/** How much nearer or farther (in scene depth) an actor can be and still be caught in an actor's blast. */
+export const BLAST_DEPTH = 0.2;
+
+/**
+ * Where an exploding actor's blast reaches, seen from above (world [x, z] points, a closed outline): the
+ * actor at (x, y, depth) in the scene laid out in front of frame, its sprite height in scene heights, and
+ * its explode radius in those heights. The blast reaches across the screen by its radius, and only actors
+ * within BLAST_DEPTH of its depth, so on the ground it is a slice of the view: wider farther out.
+ */
+export function blastZone(frame: Cam3, x: number, y: number, depth: number, height: number, radius: number): [number, number][] {
+  // Its sprite's height on screen at the station, and the blast's half-width across the screen (shares of the width).
+  const h = height * depthSize(depth) * frame.zoom, half = (radius * h) / ASPECT;
+  const lo = Math.max(0, depth - BLAST_DEPTH), hi = Math.min(1, depth + BLAST_DEPTH), n = 8;
+  const at = (sx: number, d: number): [number, number] => {
+    const p = scenePoint(frame, sx, y, d);
+    return [p[0], p[2]];
+  };
+  const left: [number, number][] = [], right: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const d = lo + ((hi - lo) * i) / n;
+    left.push(at(x - half, d));
+    right.push(at(x + half, d));
+  }
+  return [...left, ...right.reverse()];
+}
