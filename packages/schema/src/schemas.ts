@@ -423,6 +423,15 @@ function build(strict: boolean) {
         .array(obj({ type: z.enum(WORLD_PROPS), at: z.tuple([z.number(), z.number()]), heading: z.number().default(0), scale: positive.default(1) }))
         .default([])
         .describe('Set pieces placed in the world: a wrecked ship, rocks, crates, cars...'),
+      walls: z
+        .array(
+          obj({
+            pts: z.array(z.tuple([z.number(), z.number()])).min(2).describe('Points along the foot of the wall, [x, z] m; the solid side is on the right going from point to point'),
+            closed: z.boolean().default(false).describe('Joins the last point back to the first'),
+          }),
+        )
+        .optional()
+        .describe("Hand-placed walls, instead of the ones the kit builds along the ways: canyon rock, the hangar's hall walls, or the street's rows of buildings, on the right of each line"),
     })
       .optional()
       .describe('Makes this a 3D world level: each scene is a station in it, and the camera travels between them'),

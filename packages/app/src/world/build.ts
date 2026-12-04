@@ -100,8 +100,48 @@ export interface WorldPlan {
   blocks: P2[][];
   /** Boulders: where and how big. */
   rocks: { at: P2; r: number }[];
+  /** The walls as lines, the solid side on the right: what the level's own walls start from when edited. */
+  lines: WallLine[];
 }
-let plan: WorldPlan = { walls: [], edges: [], blocks: [], rocks: [] };
+/** A wall as the level stores it (world.walls): points along its foot, the solid side on the right. */
+export interface WallLine {
+  pts: P2[];
+  closed?: boolean;
+}
+let plan: WorldPlan = { walls: [], edges: [], blocks: [], rocks: [], lines: [] };
+
+/** A wall line's points, closed back to the first when it is closed. */
+const wallPts = (w: WallLine): P2[] => (w.closed && w.pts.length > 2 ? [...w.pts, w.pts[0]!] : w.pts);
+
+/** Fewer points along a line, none more than tol meters off it (Douglas-Peucker). */
+export function simplify(pts: P2[], tol: number): P2[] {
+  if (pts.length < 3) return pts.slice();
+  const a = pts[0]!, b = pts[pts.length - 1]!;
+  let far = 0, at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = routeDist([a, b], pts[i]!);
+    if (d > far) [far, at] = [d, i];
+  }
+  if (far <= tol) return [a, b];
+  return [...simplify(pts.slice(0, at + 1), tol).slice(0, -1), ...simplify(pts.slice(at), tol)];
+}
+
+/** Distance from a point to the nearest wall line, negative on its open side (left), positive on its solid side. */
+function wallSide(walls: WallLine[], p: P2): number {
+  let best = Infinity, sign = -1;
+  for (const w of walls) {
+    const pts = wallPts(w);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!, d = routeDist([a, b], p);
+      if (d < best) {
+        best = d;
+        // Right of a to b: the cross product of (b - a) and (p - a) is negative.
+        sign = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < 0 ? 1 : -1;
+      }
+    }
+  }
+  return best * sign;
+}
 const flat = (v: THREE.Vector3): P2 => [v.x, -v.z];
 /** Where an object stands, seen from above: its bounding box. */
 function footprint(o: THREE.Object3D): { box: P2[]; at: P2; r: number } {
@@ -274,8 +314,8 @@ function prop(p: Prop, r: () => number): THREE.Object3D {
 
 // ---------- Kits ----------
 
-/** Canyon walls along the route: jagged, banded rock rising on both sides, a sandy floor between. */
-function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
+/** Canyon walls along the route: jagged, banded rock rising on both sides, a sandy floor between. Or the level's own walls. */
+function canyon(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
   const ways = reach(paths, 90);
   const sky = 0xcfc8b8;
   const floorTex = paint(128, 128, (x, w, h) => {
@@ -293,14 +333,10 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
   const rows = [0, 1, 2.5, 5, 9]; // offsets out from the wall foot
   const heights = [0, 5, 12, 20, 26];
   const bands = [0x8e8070, 0x9c8b74, 0x857565, 0xa59680, 0x7f7263].map((c) => new THREE.Color(c));
-  for (const way of ways) for (const side of [-1, 1]) {
-    // Where another way opens off this one, the wall is left out: its foot would stand in the other corridor.
-    const others = ways.filter((o) => o !== way);
-    const path = resample(wayExtended(way, 90), 4);
+  // A wall: the rock along a line through path, its foot foot[i] meters to the side (right for side 1), left
+  // out where clearAt its foot is false.
+  const rockWall = (path: { p: P2; d: P2 }[], side: number, foot: number[], clearAt: (q: P2) => boolean) => {
     const pos: number[] = [], col: number[] = [];
-    const base = path.map(() => 9 + r() * 3.5);
-    // Smooth the wall foot so it wanders rather than zigzags.
-    const foot = base.map((_, i) => (base[Math.max(0, i - 1)]! + base[i]! + base[Math.min(base.length - 1, i + 1)]!) / 3);
     const ring = path.map(({ p, d }, i) =>
       rows.map((o, k) => {
         const n: P2 = [d[1] * side, -d[0] * side]; // right of the way for side 1
@@ -308,11 +344,15 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
         return V(p[0] + n[0] * off, heights[k]! + (k ? (r() - 0.5) * 2.5 : 0), p[1] + n[1] * off);
       }),
     );
-    const clear = ring.map((rw) => waysDist(others, [rw[0]!.x, -rw[0]!.z]) > 9);
+    const clear = ring.map((rw) => clearAt([rw[0]!.x, -rw[0]!.z]));
     // For the map: the rock from the wall foot back to its top, and the foot as a line, in unbroken runs.
     let run: P2[] = [];
     const endRun = () => {
-      if (run.length > 1) plan.edges.push(run);
+      if (run.length > 1) {
+        plan.edges.push(run);
+        // As a line with the rock on its right.
+        plan.lines.push({ pts: simplify(side > 0 ? run : [...run].reverse(), 1).map(([a, b]) => [Math.round(a * 2) / 2, Math.round(b * 2) / 2]) });
+      }
       run = [];
     };
     for (let i = 1; i < ring.length; i++) {
@@ -340,7 +380,23 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     g.add(new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
-  }
+  };
+  // Smoothed, so the wall foot wanders rather than zigzags.
+  const smooth = (base: number[]) => base.map((_, i) => (base[Math.max(0, i - 1)]! + base[i]! + base[Math.min(base.length - 1, i + 1)]!) / 3);
+  if (own) {
+    // The level's walls: the foot on the line, give or take a little, the rock rising to its right.
+    for (const w of own) {
+      const path = resample(wallPts(w), 4);
+      if (path.length < 2) continue;
+      rockWall(path, 1, smooth(path.map(() => r() * 1.2)), () => true);
+    }
+  } else
+    for (const way of ways) for (const side of [-1, 1]) {
+      // Where another way opens off this one, the wall is left out: its foot would stand in the other corridor.
+      const others = ways.filter((o) => o !== way);
+      const path = resample(wayExtended(way, 90), 4);
+      rockWall(path, side, smooth(path.map(() => 9 + r() * 3.5)), (q) => waysDist(others, q) > 9);
+    }
   // Boulders on the canyon floor, off every way.
   for (const { p, d } of ways.flatMap((w) => resample(w.pts, 6))) {
     for (const side of [-1, 1]) {
@@ -348,6 +404,8 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
       const off = 6.5 + r() * 3;
       const q: P2 = [p[0] + d[1] * side * off, p[1] - d[0] * side * off];
       if (waysDist(ways, q) < 4) continue;
+      // Not in the rock of the level's own walls.
+      if (own && wallSide(own, q) > -1.5) continue;
       const b = put(rock(r, 0.5 + r() * 1.3), q[0], q[1], r() * 360);
       g.add(b);
       const f = footprint(b);
@@ -357,13 +415,16 @@ function canyon(g: THREE.Group, paths: WorldPath[], r: () => number) {
   return { sky, fog: [40, 160] as P2 };
 }
 
-/** A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and containers along the walls. */
-function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
+/**
+ * A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and
+ * containers along the walls. The level's own walls, if it has them, stand where they say, facing left.
+ */
+function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
   const ways = reach(paths, 0);
   const sky = 0x1d232b;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const [x, z] of ways.flatMap((w) => w.pts)) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
-  const pad = 26;
+  for (const [x, z] of own ? own.flatMap((w) => w.pts) : ways.flatMap((w) => w.pts)) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+  const pad = own ? 2 : 26;
   [x0, x1, z0, z1] = [x0 - pad, x1 + pad, z0 - pad, z1 + pad];
   const W = x1 - x0, D = z1 - z0, H = 15, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const floorTex = paint(256, 256, (x, w, h) => {
@@ -400,15 +461,29 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
     x.fillStyle = '#23272c';
     x.fillRect(0, h - 26, w, 2);
   });
-  const walls: { at: P2; len: number; heading: number }[] = [
-    { at: [cx, z1], len: W, heading: 0 },
-    { at: [cx, z0], len: W, heading: 180 },
-    { at: [x1, cz], len: D, heading: 90 },
-    { at: [x0, cz], len: D, heading: 270 },
-  ];
-  plan.edges.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+  // The hall's walls: a rectangle around the ways, or the level's own. Each heading points out of the hall.
+  const walls: { at: P2; len: number; heading: number }[] = [];
   const T = 1.5;
-  plan.walls.push([[x0 - T, z0 - T], [x1 + T, z0 - T], [x1 + T, z0], [x0 - T, z0]], [[x0 - T, z1], [x1 + T, z1], [x1 + T, z1 + T], [x0 - T, z1 + T]], [[x0 - T, z0], [x0, z0], [x0, z1], [x0 - T, z1]], [[x1, z0], [x1 + T, z0], [x1 + T, z1], [x1, z1]]);
+  if (!own) {
+    walls.push({ at: [cx, z1], len: W, heading: 0 }, { at: [cx, z0], len: W, heading: 180 }, { at: [x1, cz], len: D, heading: 90 }, { at: [x0, cz], len: D, heading: 270 });
+    plan.edges.push([[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]);
+    plan.walls.push([[x0 - T, z0 - T], [x1 + T, z0 - T], [x1 + T, z0], [x0 - T, z0]], [[x0 - T, z1], [x1 + T, z1], [x1 + T, z1 + T], [x0 - T, z1 + T]], [[x0 - T, z0], [x0, z0], [x0, z1], [x0 - T, z1]], [[x1, z0], [x1 + T, z0], [x1 + T, z1], [x1, z1]]);
+    // Counterclockwise, so the outside is on the right.
+    const q = (v: number) => Math.round(v * 2) / 2;
+    plan.lines.push({ pts: [[q(x0), q(z0)], [q(x1), q(z0)], [q(x1), q(z1)], [q(x0), q(z1)]], closed: true });
+  }
+  for (const l of own ?? []) {
+    const pts = wallPts(l);
+    plan.edges.push(pts);
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!, b = pts[i]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 0.1) continue;
+      // Its heading points out of the hall: to the right of a to b.
+      const n: P2 = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len];
+      walls.push({ at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len, heading: (Math.atan2(n[0], n[1]) * 180) / Math.PI });
+      plan.walls.push([a, b, [b[0] + n[0] * T, b[1] + n[1] * T], [a[0] + n[0] * T, a[1] + n[1] * T]]);
+    }
+  }
   for (const w of walls) {
     const t = wallTex.clone();
     t.needsUpdate = true;
@@ -458,13 +533,14 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
   }
   // Stacks of crates and containers along the walls, clear of the way.
   for (let i = 0; i < Math.round((W + D) / 5); i++) {
-    const wall = walls[Math.floor(r() * 4)]!;
+    const wall = walls[Math.floor(r() * walls.length)];
+    if (!wall) break;
     const s = (r() - 0.5) * (wall.len - 6);
     const inward = 2 + r() * 3;
     const h = rad(wall.heading);
     // Along the wall is its right; into the hall is behind its facing.
     const q: P2 = [wall.at[0] + Math.cos(h) * s - Math.sin(h) * inward, wall.at[1] - Math.sin(h) * s - Math.cos(h) * inward];
-    if (waysDist(ways, q) < 5) continue;
+    if (waysDist(ways, q) < 5 || (own && wallSide(own, q) > -1.5)) continue;
     const o = r() < 0.35 ? container(r) : crate(r);
     g.add(put(o, q[0], q[1], wall.heading + (r() - 0.5) * 20));
     plan.blocks.push(footprint(o).box);
@@ -474,7 +550,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number) {
 }
 
 /** A city street down the route: asphalt with lane lines, curbs and sidewalks, rows of buildings, lamps and parked cars. */
-function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
+function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallLine[]) {
   const ways = reach(paths, 80);
   const sky = 0xa9bccd;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), mat(0x8c8f8a));
@@ -521,18 +597,20 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
         }
     });
   const FACADES = ['#8b8578', '#a08f78', '#6f7882', '#9a9a92', '#7d6f62', '#b1a58e'];
-  for (const way of ways) for (const side of [-1, 1]) {
+  // A row of buildings along a line through path, their fronts front meters to the side (right for side 1),
+  // each kept clear meters from every way.
+  const row = (path: { p: P2; d: P2 }[], side: number, front: number, clear: number) => {
     let skip = 0;
-    for (const { p, d } of resample(wayExtended(way, 80), 1)) {
+    for (const { p, d } of path) {
       if (skip-- > 0) continue;
       const wdt = 9 + r() * 8, dep = 10 + r() * 8, hgt = 7 + r() * (r() < 0.25 ? 30 : 14);
-      const off = ROAD + WALK + 0.5 + dep / 2;
+      const off = front + dep / 2;
       const q: P2 = [p[0] + d[1] * side * off, p[1] - d[0] * side * off];
       // Keep every corner clear of the street (corners and bends).
       const heading = (Math.atan2(d[0], d[1]) * 180) / Math.PI;
       const hr = rad(heading);
       const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [q[0] + Math.cos(hr) * (a! * dep) / 2 + Math.sin(hr) * (b! * wdt) / 2, q[1] - Math.sin(hr) * (a! * dep) / 2 + Math.cos(hr) * (b! * wdt) / 2] as P2);
-      if ([q, ...corners].some((c) => waysDist(ways, c) < ROAD + WALK + 0.3)) continue;
+      if ([q, ...corners].some((c) => waysDist(ways, c) < clear)) continue;
       const tex = winTex(FACADES[Math.floor(r() * FACADES.length)]!, 0.25);
       tex.repeat.set(Math.max(1, Math.round(wdt / 4)), Math.max(1, Math.round(hgt / 4)));
       const m = new THREE.Mesh(new THREE.BoxGeometry(dep, hgt, wdt), mat(0xffffff, { map: tex }));
@@ -545,7 +623,25 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
       plan.blocks.push(corners);
       skip = Math.ceil(wdt) + (r() < 0.15 ? 6 : 0);
     }
-  }
+  };
+  if (own) for (const w of own) row(resample(wallPts(w), 1), 1, 0, ROAD + 0.3);
+  else
+    for (const way of ways) for (const side of [-1, 1]) {
+      const path = resample(wayExtended(way, 80), 1);
+      row(path, side, ROAD + WALK + 0.5, ROAD + WALK + 0.3);
+      // For the editor: the line of the fronts where they can stand, the buildings on its right.
+      let run: P2[] = [];
+      const endRun = () => {
+        if (run.length > 1) plan.lines.push({ pts: simplify(side > 0 ? run : [...run].reverse(), 1).map(([a, b]) => [Math.round(a * 2) / 2, Math.round(b * 2) / 2]) });
+        run = [];
+      };
+      for (const { p, d } of path) {
+        const f = ROAD + WALK + 0.5, q: P2 = [p[0] + d[1] * side * f, p[1] - d[0] * side * f];
+        if (waysDist(ways, q) < f - 0.2) endRun();
+        else run.push(q);
+      }
+      endRun();
+    }
   // Lamps along both curbs and a few parked cars.
   for (const way of ways) resample(way.pts, 18).forEach(({ p, d }, i) => {
     for (const side of [-1, 1]) {
@@ -565,13 +661,16 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number) {
 export function buildWorld(level: Level): THREE.Scene {
   const w = level.world!;
   const scene = new THREE.Scene();
-  plan = { walls: [], edges: [], blocks: [], rocks: [] };
+  plan = { walls: [], edges: [], blocks: [], rocks: [], lines: [] };
   scene.userData.plan = plan;
   const g = new THREE.Group();
   const r = rng(w.seed);
   // Built along every way the camera can travel: forks and rejoins get corridors of their own that open into each other.
   const ways = levelPaths(level.scenes as Parameters<typeof levelPaths>[0]);
-  const look = w.kit === 'canyon' ? canyon(g, ways, r) : w.kit === 'hangar' ? hangar(g, ways, r) : street(g, ways, r);
+  // The level's own walls, when it lists them (even none), instead of the kit's.
+  const own = w.walls ? (w.walls as WallLine[]) : undefined;
+  const look = w.kit === 'canyon' ? canyon(g, ways, r, own) : w.kit === 'hangar' ? hangar(g, ways, r, own) : street(g, ways, r, own);
+  if (own) plan.lines = own.map((l) => ({ pts: l.pts.map((p) => [...p] as P2), closed: l.closed }));
   w.props.forEach((p, i) => g.add(prop(p, rng(w.seed * 31 + i))));
   scene.add(g);
   scene.background = new THREE.Color(look.sky);

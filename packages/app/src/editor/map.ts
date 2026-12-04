@@ -6,8 +6,10 @@
  * Double-clicking a way adds a via point to it, and double-clicking a via point removes it. A way into a
  * station from the scene before it in the list keeps its points in the station's via; a way from any other
  * scene keeps them in the station's arrive_from, under that scene's id. Red marks a way through a prop.
+ * The level's own walls (world.walls) are lines with ticks on their solid side: drag a point or a whole
+ * wall, double-click a wall to add a point and a point to remove it. Red dots mark a way crossing one.
  */
-import type { WorldPlan } from '../world/build.ts';
+import type { WallLine, WorldPlan } from '../world/build.ts';
 import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
 
 export type StationJ = {
@@ -20,7 +22,7 @@ export type StationJ = {
   arrive_from?: Record<string, { via?: [number, number][]; speed?: number }>;
 };
 export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number };
-export type WorldJ = { kit: string; fov?: number; props?: PropJ[] } & Record<string, unknown>;
+export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[] } & Record<string, unknown>;
 type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown; events?: unknown[]; timer?: unknown }[] };
 
 /** A marker for something placed in the current scene (an actor's spawn point), seen from above. */
@@ -61,6 +63,8 @@ const PROP_COLORS: Record<string, string> = {
   tree: '#7f9a6a',
 };
 const ACCENT = '#e8b04a';
+/** The level's own walls on the map. */
+const WALL = '#d6c7a1';
 
 type Pt = [number, number];
 type Drag =
@@ -69,7 +73,9 @@ type Drag =
   | { kind: 'heading'; i: number; before: string }
   | { kind: 'via'; i: number; src: number; j: number; from: Pt; o: Pt; before: string }
   | { kind: 'prop'; i: number; from: Pt; o: Pt; before: string }
-  | { kind: 'turn'; i: number; before: string };
+  | { kind: 'turn'; i: number; before: string }
+  | { kind: 'wallPt'; w: number; j: number; from: Pt; o: Pt; before: string }
+  | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -111,6 +117,15 @@ function segDist(p: Pt, a: Pt, b: Pt): { d: number; f: number } {
   return { d: Math.hypot(p[0] - a[0] - f * vx, p[1] - a[1] - f * vz), f };
 }
 
+/** Where segments a-b and c-d cross, or null. */
+function cross(a: Pt, b: Pt, c: Pt, d: Pt): Pt | null {
+  const rx = b[0] - a[0], rz = b[1] - a[1], sx = d[0] - c[0], sz = d[1] - c[1];
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((c[0] - a[0]) * sz - (c[1] - a[1]) * sx) / den, u = ((c[0] - a[0]) * rz - (c[1] - a[1]) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [a[0] + rx * t, a[1] + rz * t] : null;
+}
+
 export class MapView {
   /** Prop type being placed by clicking, or null. */
   placing: string | null = null;
@@ -118,6 +133,10 @@ export class MapView {
   placingVia: { src: number; to: number } | null = null;
   /** Index of the selected prop in the world's props, or null. */
   selectedProp: number | null = null;
+  /** Index of the selected wall in the world's walls, or null. */
+  selectedWall: number | null = null;
+  /** Drawing a wall: each click adds its next point, until stopped. The wall's index, or null. */
+  drawingWall: number | null = null;
   private cx = 0;
   private cz = 0;
   /** Pixels per meter. */
@@ -176,6 +195,81 @@ export class MapView {
       if (!Object.keys(st.arrive_from!).length) delete st.arrive_from;
     }
     if (st.via && !st.via.length) delete st.via;
+  }
+
+  // ---------- Walls ----------
+
+  /**
+   * Starts the level's own walls from the ones the set builds now, so they can be edited: copied into the
+   * world's walls. False when it has its own already or there is no set.
+   */
+  ownWalls(): boolean {
+    const w = this.world(), plan = this.host.plan(true);
+    if (!w || w.walls || !plan) return false;
+    const before = this.host.snapshot();
+    w.walls = plan.lines.map((l) => ({ pts: l.pts.map((p) => [...p] as Pt), ...(l.closed ? { closed: true } : {}) }));
+    this.host.commit(before);
+    return true;
+  }
+  /** Back to the walls the kit builds along the ways. */
+  autoWalls() {
+    const w = this.world();
+    if (!w?.walls) return;
+    const before = this.host.snapshot();
+    delete w.walls;
+    this.selectedWall = this.drawingWall = null;
+    this.host.commit(before);
+  }
+  /** Starts drawing a new wall: clicks add its points. */
+  drawWall() {
+    const w = this.world();
+    if (!w) return;
+    // Drawn among the walls the set has now, so starting one keeps them.
+    if (!w.walls) this.ownWalls();
+    this.drawingWall = w.walls?.length ?? 0;
+    this.selectedWall = null;
+    this.selectedProp = null;
+    this.placing = null;
+    this.placingVia = null;
+    this.host.refresh();
+  }
+  /** Stops drawing a wall; one with fewer than two points is dropped. */
+  stopWall() {
+    const w = this.world(), i = this.drawingWall;
+    this.drawingWall = null;
+    const wall = i !== null ? w?.walls?.[i] : undefined;
+    if (wall && wall.pts.length < 2) {
+      const before = this.host.snapshot();
+      w!.walls!.splice(i!, 1);
+      this.host.commit(before);
+    } else if (wall) this.selectedWall = i;
+    this.host.refresh();
+  }
+  /** Changes the selected wall: which side is solid (the points reversed), or whether it closes into a loop. */
+  editWall(how: 'flip' | 'loop') {
+    const wall = this.selectedWall !== null ? this.world()?.walls?.[this.selectedWall] : undefined;
+    if (!wall) return;
+    const before = this.host.snapshot();
+    if (how === 'flip') wall.pts.reverse();
+    else if (wall.closed) delete wall.closed;
+    else if (wall.pts.length > 2) wall.closed = true;
+    this.host.commit(before);
+  }
+  /** The selected wall's points, closed back to the first when it is a loop. */
+  private wallPts(l: WallLine): Pt[] {
+    return l.closed && l.pts.length > 2 ? [...l.pts, l.pts[0]!] : l.pts;
+  }
+  /** The nearest wall segment to a point: the wall, the segment's first point, and the distance. */
+  private nearestWall(p: Pt): { w: number; j: number; d: number } | null {
+    let best: { w: number; j: number; d: number } | null = null;
+    (this.world()?.walls ?? []).forEach((l, w) => {
+      const pts = this.wallPts(l);
+      for (let j = 0; j + 1 < pts.length; j++) {
+        const d = segDist(p, pts[j]!, pts[j + 1]!).d;
+        if (!best || d < best.d) best = { w, j, d };
+      }
+    });
+    return best;
   }
 
   // ---------- Coordinates ----------
@@ -303,6 +397,49 @@ export class MapView {
       }
       flush();
     }
+    // The level's own walls: a line along each foot, ticks on its solid side, its points as handles.
+    (w.walls ?? []).forEach((l, i) => {
+      const sel = i === this.selectedWall || i === this.drawingWall, pts = this.wallPts(l);
+      x.strokeStyle = sel ? ACCENT : WALL;
+      x.lineWidth = sel ? 3 : 2;
+      this.polyline(pts);
+      x.lineWidth = 1.5;
+      x.beginPath();
+      for (let j = 1; j < pts.length; j++) {
+        const a = pts[j - 1]!, b = pts[j]!, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L < 1e-6) continue;
+        const n: Pt = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], step = Math.max(2, 14 / this.k), t = Math.min(1.5, 7 / this.k);
+        for (let s = step / 2; s < L; s += step) {
+          const q: Pt = [a[0] + ((b[0] - a[0]) * s) / L, a[1] + ((b[1] - a[1]) * s) / L];
+          x.moveTo(this.sx(q[0]), this.sy(q[1]));
+          x.lineTo(this.sx(q[0] + n[0] * t), this.sy(q[1] + n[1] * t));
+        }
+      }
+      x.stroke();
+      for (const q of l.pts) {
+        x.fillStyle = sel ? ACCENT : WALL;
+        x.fillRect(this.sx(q[0]) - 3.5, this.sy(q[1]) - 3.5, 7, 7);
+        x.strokeStyle = '#0d1116';
+        x.lineWidth = 1;
+        x.strokeRect(this.sx(q[0]) - 3.5, this.sy(q[1]) - 3.5, 7, 7);
+      }
+    });
+    // Where a way crosses one of them, in red: the camera would travel through the wall.
+    x.fillStyle = '#ff5a4a';
+    for (const l of legs) {
+      const sp = smoothPath(l.pts);
+      for (const wl of w.walls ?? []) {
+        const wp = this.wallPts(wl);
+        for (let a = 1; a < sp.length; a++)
+          for (let b = 1; b < wp.length; b++) {
+            const q = cross(sp[a - 1]!, sp[a]!, wp[b - 1]!, wp[b]!);
+            if (!q) continue;
+            x.beginPath();
+            x.arc(this.sx(q[0]), this.sy(q[1]), 6, 0, Math.PI * 2);
+            x.fill();
+          }
+      }
+    }
     // Actors placed in the current scene.
     for (const m of this.host.marks()) {
       x.beginPath();
@@ -361,6 +498,7 @@ export class MapView {
     x.stroke();
     this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
     if (this.placing) this.banner(`Click to place a ${this.placing}. Esc stops.`);
+    if (this.drawingWall !== null) this.banner('Click to add the points of the wall, in order: the solid side is on the right. Esc or Enter stops.');
     const pv = this.placingVia;
     if (pv) {
       const ids = lv.scenes;
@@ -541,11 +679,18 @@ export class MapView {
       for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i: l.to, src: l.from, j, from: p, o: [...vs[j]!], before };
     }
     for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7)) return { kind: 'mark', m };
+    const walls = w.walls ?? [];
+    for (let i = walls.length - 1; i >= 0; i--) {
+      const pts = walls[i]!.pts;
+      for (let j = 0; j < pts.length; j++) if (d(pts[j]!) < this.near(7)) return { kind: 'wallPt', w: i, j, from: p, o: [...pts[j]!], before };
+    }
     const props = w.props ?? [];
     for (let i = props.length - 1; i >= 0; i--) {
       const pr = props[i]!;
       if (propFootprint(pr).some((poly) => inPoly(poly, p[0], p[1])) || d(pr.at) < this.near(8)) return { kind: 'prop', i, from: p, o: [...pr.at], before };
     }
+    const nw = this.nearestWall(p);
+    if (nw && nw.d < this.near(5)) return { kind: 'wall', w: nw.w, from: p, o: walls[nw.w]!.pts.map((q) => [...q] as Pt), before };
     return null;
   }
 
@@ -564,6 +709,15 @@ export class MapView {
       this.host.commit(before);
       return;
     }
+    if (this.drawingWall !== null && e.button === 0) {
+      const before = this.host.snapshot();
+      const walls = (w.walls ??= []);
+      const q: Pt = [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)];
+      if (walls[this.drawingWall]) walls[this.drawingWall]!.pts.push(q);
+      else this.drawingWall = walls.push({ pts: [q] }) - 1;
+      this.host.commit(before);
+      return;
+    }
     if (this.placing) {
       const before = this.host.snapshot();
       (w.props ??= []).push({ type: this.placing, at: [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)] });
@@ -574,8 +728,8 @@ export class MapView {
     }
     const h = e.button === 0 ? this.hit(p) : null;
     if (!h) {
-      if (this.selectedProp !== null && e.button === 0) {
-        this.selectedProp = null;
+      if ((this.selectedProp !== null || this.selectedWall !== null) && e.button === 0) {
+        this.selectedProp = this.selectedWall = null;
         this.host.refresh();
       }
       this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
@@ -589,8 +743,16 @@ export class MapView {
         if (h.i !== this.host.sceneIndex()) this.host.setScene(h.i);
       }
       if (h.kind === 'prop' || h.kind === 'turn') {
-        if (this.selectedProp !== h.i) {
+        if (this.selectedProp !== h.i || this.selectedWall !== null) {
           this.selectedProp = h.i;
+          this.selectedWall = null;
+          this.host.refresh();
+        }
+      }
+      if (h.kind === 'wall' || h.kind === 'wallPt') {
+        if (this.selectedWall !== h.w || this.selectedProp !== null) {
+          this.selectedWall = h.w;
+          this.selectedProp = null;
           this.host.refresh();
         }
       }
@@ -601,7 +763,7 @@ export class MapView {
   private move(e: PointerEvent) {
     const g = this.drag, w = this.world();
     if (!g || !w) {
-      if (w) this.c.style.cursor = this.placing || this.placingVia ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
+      if (w) this.c.style.cursor = this.placing || this.placingVia || this.drawingWall !== null ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
       return;
     }
     const p = this.toWorld(e), fine = e.shiftKey;
@@ -631,6 +793,14 @@ export class MapView {
         pr.at = moved(g);
         break;
       }
+      case 'wallPt':
+        w.walls![g.w]!.pts[g.j] = moved(g);
+        break;
+      case 'wall': {
+        const [dx, dz] = moved({ from: g.from, o: [0, 0] });
+        w.walls![g.w]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
+        break;
+      }
       case 'turn': {
         const pr = w.props![g.i]!, step = fine ? 1 : 5;
         const h = norm360(Math.round(deg(Math.atan2(p[0] - pr.at[0], p[1] - pr.at[1])) / step) * step);
@@ -644,7 +814,10 @@ export class MapView {
   private up() {
     const g = this.drag;
     this.drag = null;
-    if (g && g.kind !== 'pan') this.host.commit(g.before);
+    if (!g || g.kind === 'pan') return;
+    // A click on a wall selects it; only a drag that moved it is a change.
+    if (g.kind === 'wall' && JSON.stringify(this.host.level()) === g.before) return;
+    this.host.commit(g.before);
   }
 
   /** Double-click: a via point goes; on a way between two stations, a via point is added to that way. */
@@ -661,6 +834,20 @@ export class MapView {
         return this.host.commit(before);
       }
     }
+    // A wall's point goes; the wall goes with its last two.
+    const walls = w.walls ?? [];
+    for (let i = 0; i < walls.length; i++) {
+      const j = walls[i]!.pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < this.near(7));
+      if (j < 0) continue;
+      if (walls[i]!.pts.length > 2) {
+        walls[i]!.pts.splice(j, 1);
+        if (walls[i]!.pts.length < 3) delete walls[i]!.closed;
+      } else {
+        walls.splice(i, 1);
+        this.selectedWall = null;
+      }
+      return this.host.commit(before);
+    }
     // The nearest way: from one station, through its via points, to the next. The way into the current scene wins a tie.
     const cur = this.host.sceneIndex();
     let best: { l: Leg; j: number; d: number } | null = null;
@@ -669,6 +856,13 @@ export class MapView {
         const d = segDist(p, l.pts[j]!, l.pts[j + 1]!).d - (l.to === cur ? 0.01 : 0);
         if (!best || d < best.d) best = { l, j, d };
       }
+    }
+    // On a wall nearer than any way: a point added to the wall there.
+    const nw = this.nearestWall(p);
+    if (nw && nw.d < this.near(8) && (!best || nw.d < best.d)) {
+      walls[nw.w]!.pts.splice(nw.j + 1, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
+      this.selectedWall = nw.w;
+      return this.host.commit(before);
     }
     if (!best || best.d > this.near(12)) return;
     this.viaOf(best.l.from, best.l.to, true)!.splice(best.j, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
@@ -686,9 +880,16 @@ export class MapView {
     this.cz += before[1] - after[1];
   }
 
-  /** Remove the selected prop; false when none is selected. */
+  /** Remove the selected prop or wall; false when none is selected. */
   deleteSelected(): boolean {
     const w = this.world();
+    if (this.selectedWall !== null && w?.walls?.[this.selectedWall]) {
+      const before = this.host.snapshot();
+      w.walls.splice(this.selectedWall, 1);
+      this.selectedWall = null;
+      this.host.commit(before);
+      return true;
+    }
     if (this.selectedProp === null || !w?.props?.[this.selectedProp]) return false;
     const before = this.host.snapshot();
     w.props.splice(this.selectedProp, 1);
@@ -707,6 +908,8 @@ export class MapView {
   reset() {
     this.fitted = '';
     this.selectedProp = null;
+    this.selectedWall = null;
+    this.drawingWall = null;
     this.placing = null;
     this.placingVia = null;
   }

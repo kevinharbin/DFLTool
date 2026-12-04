@@ -444,6 +444,43 @@
             ],
             "additionalProperties": false
           }
+        },
+        "walls": {
+          "description": "Hand-placed walls, instead of the ones the kit builds along the ways: canyon rock, the hangar's hall walls, or the street's rows of buildings, on the right of each line",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pts": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "Points along the foot of the wall, [x, z] m; the solid side is on the right going from point to point"
+              },
+              "closed": {
+                "default": false,
+                "description": "Joins the last point back to the first",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "pts"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

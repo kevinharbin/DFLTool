@@ -1,0 +1,72 @@
+// A world level's own walls: the set's walls as lines the editor copies, and the set built along them instead.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { schemas, type Level } from '@dfl/schema';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { buildWorld, simplify, type WorldPlan } from '../src/world/build.ts';
+
+// The set paints its textures on canvases: a canvas that draws nothing is enough here.
+beforeAll(() => {
+  const ctx: unknown = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+  (globalThis as { document?: unknown }).document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) };
+});
+
+const demo = (id: string): Level => schemas.level.parse(JSON.parse(readFileSync(fileURLToPath(new URL(`../../../packs/hangar-demo/levels/${id}.json`, import.meta.url)), 'utf8')));
+const planOf = (l: Level) => buildWorld(l).userData.plan as WorldPlan;
+/** Whether p is on the right of the line a to b. */
+const right = (a: [number, number], b: [number, number], p: [number, number]) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < 0;
+
+describe('world walls', () => {
+  it('simplifies a line to the points that matter', () => {
+    const pts: [number, number][] = [];
+    for (let z = 0; z <= 40; z += 4) pts.push([z <= 20 ? 0.2 * Math.sin(z) : z - 20, z]);
+    const s = simplify(pts, 1);
+    expect(s[0]).toEqual(pts[0]);
+    expect(s[s.length - 1]).toEqual(pts[pts.length - 1]);
+    expect(s.length).toBeLessThan(5);
+  });
+
+  for (const id of ['canyon-run', 'hangar-turns', 'city-blocks']) {
+    it(`${id}: the set's walls as lines with the solid side on the right, and rebuilt from them`, () => {
+      const level = demo(id);
+      const plan = planOf(level);
+      expect(plan.lines.length).toBeGreaterThan(0);
+      // The first station stands on the open side of the nearest wall line.
+      const st = level.scenes[0]!.station!.at;
+      let best = { d: Infinity, open: false };
+      for (const l of plan.lines) {
+        const pts = l.closed ? [...l.pts, l.pts[0]!] : l.pts;
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1]!, b = pts[i]!, L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2;
+          const t = Math.max(0, Math.min(1, ((st[0] - a[0]) * (b[0] - a[0]) + (st[1] - a[1]) * (b[1] - a[1])) / L2));
+          const d = Math.hypot(st[0] - a[0] - t * (b[0] - a[0]), st[1] - a[1] - t * (b[1] - a[1]));
+          if (d < best.d) best = { d, open: !right(a, b, st) };
+        }
+      }
+      expect(best.open).toBe(true);
+      // Built from those lines as the level's own walls: about as much wall as before.
+      const own = planOf({ ...level, world: { ...level.world!, walls: plan.lines.map((l) => ({ pts: l.pts, closed: !!l.closed })) } });
+      expect(own.lines.map((l) => l.pts)).toEqual(plan.lines.map((l) => l.pts));
+      const size = (p: WorldPlan) => p.walls.length + p.blocks.length;
+      expect(size(own)).toBeGreaterThan(size(plan) * 0.5);
+    });
+  }
+
+  it('a level with walls listed but none has no walls', () => {
+    const level = demo('canyon-run');
+    const plan = planOf({ ...level, world: { ...level.world!, walls: [] } });
+    expect(plan.walls).toEqual([]);
+    expect(plan.edges).toEqual([]);
+  });
+
+  it('a wall moved moves the rock', () => {
+    const level = demo('canyon-run');
+    const walls = [{ pts: [[-20, 0], [-20, 100]] as [number, number][], closed: false }];
+    const plan = planOf({ ...level, world: { ...level.world!, walls } });
+    // Going north, the rock is to the east (right): from the foot at x = -20 out to about -11.
+    const xs = plan.walls.flat().map((p) => p[0]);
+    expect(Math.min(...xs)).toBeGreaterThan(-20.5);
+    expect(Math.max(...xs)).toBeLessThan(-8);
+    expect(Math.max(...xs)).toBeGreaterThan(-13);
+  });
+});
