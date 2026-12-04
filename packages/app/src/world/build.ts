@@ -1,0 +1,501 @@
+// Low-poly 3D worlds for world levels: a canyon, a hangar or a city street, built around the level's route
+// (its stations in order), plus the props the level places. Flat-shaded, a few colors per surface, fog for
+// depth. Nothing strongly red or green: the laser detector looks for those.
+//
+// World axes are x east, y up, z north (meters). three.js looks down -z, so a world point (x, y, z) sits at
+// three.js (x, y, -z), and a heading h (clockwise from north) is a rotation of -h about y.
+import * as THREE from 'three';
+import { levelRoute, type Station } from '@dfl/engine';
+import type { Level } from '@dfl/schema';
+
+type World = NonNullable<Level['world']>;
+type Prop = World['props'][number];
+type P2 = [number, number];
+
+export function rng(seed: number) {
+  let s = (seed * 2654435761) >>> 0 || 1;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+}
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, -z);
+const rad = (d: number) => (d * Math.PI) / 180;
+
+function mat(color: number | string, o: { emissive?: number; vertexColors?: boolean; side?: THREE.Side; map?: THREE.Texture } = {}) {
+  return new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: o.emissive ?? 0, vertexColors: o.vertexColors ?? false, side: o.side ?? THREE.FrontSide, map: o.map ?? null });
+}
+
+/** A texture painted on a canvas. */
+function paint(w: number, h: number, draw: (x: CanvasRenderingContext2D, w: number, h: number) => void, repeat: P2 = [1, 1]) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat[0], repeat[1]);
+  return t;
+}
+
+/** Place an object at a world point, turned to a heading. */
+function put(o: THREE.Object3D, x: number, z: number, heading = 0, y = 0) {
+  o.position.copy(V(x, y, z));
+  o.rotation.y = -rad(heading);
+  return o;
+}
+
+/** Points every step meters along a polyline, with the unit direction there. */
+function resample(pts: P2[], step: number): { p: P2; d: P2 }[] {
+  const out: { p: P2; d: P2 }[] = [];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L < 1e-6) continue;
+    const d: P2 = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    for (let s = carry; s <= L; s += step) out.push({ p: [a[0] + d[0] * s, a[1] + d[1] * s], d });
+    carry = (((carry - L) % step) + step) % step;
+  }
+  return out;
+}
+
+/** The route, run on straight past both ends so the set does not stop at the first or last station. */
+function extended(route: P2[], by: number): P2[] {
+  if (route.length < 2 || Math.hypot(route[1]![0] - route[0]![0], route[1]![1] - route[0]![1]) < 1e-6) {
+    const p = route[0] ?? [0, 0];
+    return [[p[0], p[1] - by], p, [p[0], p[1] + by]];
+  }
+  const dir = (a: P2, b: P2): P2 => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  };
+  const a = route[0]!, a2 = route[Math.min(route.length - 1, 3)]!, z = route[route.length - 1]!, z2 = route[Math.max(0, route.length - 4)]!;
+  const da = dir(a2, a), dz = dir(z2, z);
+  return [[a[0] + da[0] * by, a[1] + da[1] * by], ...route, [z[0] + dz[0] * by, z[1] + dz[1] * by]];
+}
+
+/** Distance from a point to the route. */
+function routeDist(route: P2[], p: P2): number {
+  let best = Infinity;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1]!, b = route[i]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2));
+    best = Math.min(best, Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t));
+  }
+  return route.length === 1 ? Math.hypot(p[0] - route[0]![0], p[1] - route[0]![1]) : best;
+}
+
+// ---------- Props ----------
+
+function rock(r: () => number, size: number, color = 0x8f8272) {
+  const g = new THREE.IcosahedronGeometry(size, 0);
+  const pos = g.attributes.position!;
+  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * (0.8 + r() * 0.5), pos.getY(i) * (0.55 + r() * 0.35), pos.getZ(i) * (0.8 + r() * 0.5));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat(color));
+  m.position.y = size * 0.25;
+  const o = new THREE.Group();
+  o.add(m);
+  return o;
+}
+
+function wreck(r: () => number) {
+  const g = new THREE.Group();
+  const hull = mat(0x7d8894), dark = mat(0x3f454c), burnt = mat(0x2a2a2a);
+  // Fuselage nose-down in the ground, tipped onto one side.
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.9, 13, 8), hull);
+  body.rotation.set(rad(90), 0, rad(8));
+  body.position.set(0, 1.6, 0);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.5, 8), hull);
+  nose.rotation.x = rad(-90);
+  nose.position.set(0, 1.2, -8.2);
+  nose.rotation.z = rad(14);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x4d6b80));
+  canopy.position.set(0, 3, -4.5);
+  canopy.rotation.z = rad(8);
+  // One wing whole, one torn off and stuck in the ground behind.
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 3.6), hull);
+  wing.position.set(5, 1.2, 0.5);
+  wing.rotation.z = rad(-6);
+  const torn = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.35, 3.2), dark);
+  torn.position.set(-6.5, 1.4, 7);
+  torn.rotation.set(rad(20), rad(35), rad(55));
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 2.6), hull);
+  fin.position.set(0.5, 4.2, 5.4);
+  fin.rotation.z = rad(8);
+  const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 3, 8), dark);
+  engine.rotation.x = rad(90);
+  engine.position.set(2.6, 1.3, 4.5);
+  // Scorched ground and scattered plates.
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(8, 10), burnt);
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.06;
+  g.add(body, nose, canopy, wing, torn, fin, engine, scorch);
+  for (let i = 0; i < 7; i++) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.6 + r() * 1.4, 0.12, 0.5 + r() * 1.2), r() < 0.5 ? hull : dark);
+    plate.position.set((r() - 0.5) * 14, 0.1, (r() - 0.5) * 18);
+    plate.rotation.set((r() - 0.5) * 0.6, r() * 6, (r() - 0.5) * 0.6);
+    g.add(plate);
+  }
+  return g;
+}
+
+function crate(r: () => number) {
+  const s = 1.1 + r() * 0.4;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(0x8a6a42));
+  m.position.y = s / 2;
+  const band = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.12, s * 1.02), mat(0x5c4428));
+  band.position.y = s / 2;
+  const g = new THREE.Group();
+  g.add(m, band);
+  return g;
+}
+
+const CONTAINER_COLORS = [0x3f6f8f, 0x8a7a3a, 0x6b6f76, 0x40556e];
+function container(r: () => number) {
+  const c = CONTAINER_COLORS[Math.floor(r() * CONTAINER_COLORS.length)]!;
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 6), mat(c));
+  m.position.y = 1.3;
+  g.add(m);
+  for (let i = -2; i <= 2; i++) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(2.46, 2.5, 0.12), mat(new THREE.Color(c).multiplyScalar(0.8).getHex()));
+    rib.position.set(0, 1.3, i * 1.2);
+    g.add(rib);
+  }
+  return g;
+}
+
+const CAR_COLORS = [0x3d5a80, 0xb8bcc2, 0xe8e4d8, 0xd9b84a, 0x4a4f57, 0x6f5d8a];
+function car(r: () => number) {
+  const g = new THREE.Group();
+  const paint = mat(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]!);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.3), paint);
+  body.position.y = 0.65;
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.2), paint);
+  cab.position.set(0, 1.25, 0.2);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.42, 2.0), mat(0x2b3a48));
+  glass.position.set(0, 1.27, 0.2);
+  g.add(body, cab, glass);
+  for (const [x, z] of [[-0.85, -1.35], [0.85, -1.35], [-0.85, 1.35], [0.85, 1.35]] as const) {
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.3, 8), mat(0x1c1c1c));
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, 0.36, z);
+    g.add(w);
+  }
+  return g;
+}
+
+function barrel() {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 10), mat(0x3b5a7a));
+  m.position.y = 0.6;
+  const g = new THREE.Group();
+  g.add(m);
+  return g;
+}
+
+function lamp() {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 6, 6), mat(0x3a3f45));
+  pole.position.y = 3;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), mat(0x3a3f45));
+  arm.position.set(0, 5.95, -0.75);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.7), mat(0xfff2c8, { emissive: 0x8a7a50 }));
+  head.position.set(0, 5.85, -1.4);
+  g.add(pole, arm, head);
+  return g;
+}
+
+function tree(r: () => number) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.22, 1.6, 6), mat(0x5a4632));
+  trunk.position.y = 0.8;
+  const h = 3 + r() * 2;
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.4 + r() * 0.5, h, 7), mat(0x55704a));
+  top.position.y = 1.4 + h / 2;
+  g.add(trunk, top);
+  return g;
+}
+
+function prop(p: Prop, r: () => number): THREE.Object3D {
+  const o =
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : tree(r);
+  o.scale.setScalar(p.scale);
+  return put(o, p.at[0], p.at[1], p.heading);
+}
+
+// ---------- Kits ----------
+
+/** Canyon walls along the route: jagged, banded rock rising on both sides, a sandy floor between. */
+function canyon(g: THREE.Group, route: P2[], r: () => number) {
+  const sky = 0xcfc8b8;
+  const floorTex = paint(128, 128, (x, w, h) => {
+    x.fillStyle = '#b4a68c';
+    x.fillRect(0, 0, w, h);
+    const rr = rng(7);
+    for (let i = 0; i < 900; i++) {
+      x.fillStyle = rr() < 0.5 ? 'rgba(110,100,85,0.2)' : 'rgba(235,228,212,0.2)';
+      x.fillRect(rr() * w, rr() * h, 2, 2);
+    }
+  }, [200, 200]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), mat(0xffffff, { map: floorTex }));
+  floor.rotation.x = -Math.PI / 2;
+  g.add(floor);
+  const path = resample(extended(route, 90), 4);
+  const rows = [0, 1, 2.5, 5, 9]; // offsets out from the wall foot
+  const heights = [0, 5, 12, 20, 26];
+  const bands = [0x8e8070, 0x9c8b74, 0x857565, 0xa59680, 0x7f7263].map((c) => new THREE.Color(c));
+  for (const side of [-1, 1]) {
+    const pos: number[] = [], col: number[] = [];
+    const base = path.map(() => 9 + r() * 3.5);
+    // Smooth the wall foot so it wanders rather than zigzags.
+    const foot = base.map((_, i) => (base[Math.max(0, i - 1)]! + base[i]! + base[Math.min(base.length - 1, i + 1)]!) / 3);
+    const ring = path.map(({ p, d }, i) =>
+      rows.map((o, k) => {
+        const n: P2 = [d[1] * side, -d[0] * side]; // right of the way for side 1
+        const off = foot[i]! + o + (k ? (r() - 0.5) * 1.6 : 0);
+        return V(p[0] + n[0] * off, heights[k]! + (k ? (r() - 0.5) * 2.5 : 0), p[1] + n[1] * off);
+      }),
+    );
+    for (let i = 1; i < ring.length; i++) {
+      for (let k = 1; k < rows.length; k++) {
+        const a = ring[i - 1]![k - 1]!, b = ring[i]![k - 1]!, c = ring[i]![k]!, d = ring[i - 1]![k]!;
+        const tri = side > 0 ? [a, c, b, a, d, c] : [a, b, c, a, c, d];
+        const cc = bands[(k + Math.floor(i / 7)) % bands.length]!.clone().multiplyScalar(0.9 + r() * 0.2);
+        for (const v of tri) {
+          pos.push(v.x, v.y, v.z);
+          col.push(cc.r, cc.g, cc.b);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat(0xffffff, { vertexColors: true, side: THREE.DoubleSide })));
+  }
+  // Boulders on the canyon floor, off the way.
+  for (const { p, d } of resample(route, 6)) {
+    for (const side of [-1, 1]) {
+      if (r() < 0.55) continue;
+      const off = 6.5 + r() * 3;
+      const q: P2 = [p[0] + d[1] * side * off, p[1] - d[0] * side * off];
+      if (routeDist(route, q) < 4) continue;
+      g.add(put(rock(r, 0.5 + r() * 1.3), q[0], q[1], r() * 360));
+    }
+  }
+  return { sky, fog: [40, 160] as P2 };
+}
+
+/** A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and containers along the walls. */
+function hangar(g: THREE.Group, route: P2[], r: () => number) {
+  const sky = 0x1d232b;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const [x, z] of route) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+  const pad = 26;
+  [x0, x1, z0, z1] = [x0 - pad, x1 + pad, z0 - pad, z1 + pad];
+  const W = x1 - x0, D = z1 - z0, H = 15, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const floorTex = paint(256, 256, (x, w, h) => {
+    x.fillStyle = '#6d7277';
+    x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(30,34,38,0.5)';
+    x.lineWidth = 2;
+    x.strokeRect(0, 0, w, h);
+    x.fillStyle = '#c9a940';
+    x.fillRect(0, h / 2 - 3, w, 6);
+    const rr = rng(3);
+    for (let i = 0; i < 400; i++) {
+      x.fillStyle = `rgba(${rr() < 0.5 ? '40,40,40' : '200,200,200'},0.08)`;
+      x.fillRect(rr() * w, rr() * h, 3, 3);
+    }
+  }, [W / 8, D / 8]);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mat(0xffffff, { map: floorTex }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.copy(V(cx, 0, cz));
+  g.add(floor);
+  const wallTex = paint(128, 256, (x, w, h) => {
+    x.fillStyle = '#4d5660';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#434b54';
+    for (let i = 0; i < w; i += 16) x.fillRect(i, 0, 8, h);
+    x.fillStyle = '#c9a940';
+    for (let i = 0; i < w; i += 32) {
+      x.save();
+      x.translate(i, h - 24);
+      x.transform(1, 0, 0.6, 1, 0, 0);
+      x.fillRect(0, 0, 14, 24);
+      x.restore();
+    }
+    x.fillStyle = '#23272c';
+    x.fillRect(0, h - 26, w, 2);
+  });
+  const walls: { at: P2; len: number; heading: number }[] = [
+    { at: [cx, z1], len: W, heading: 0 },
+    { at: [cx, z0], len: W, heading: 180 },
+    { at: [x1, cz], len: D, heading: 90 },
+    { at: [x0, cz], len: D, heading: 270 },
+  ];
+  for (const w of walls) {
+    const t = wallTex.clone();
+    t.needsUpdate = true;
+    t.repeat.set(w.len / 8, 1);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w.len, H), mat(0xffffff, { map: t }));
+    // A plane faces +z in three.js (south); turn it to face into the hall.
+    const o = new THREE.Group();
+    m.position.y = H / 2;
+    m.rotation.y = Math.PI;
+    o.add(m);
+    put(o, w.at[0], w.at[1], w.heading);
+    g.add(o);
+    // Columns along the wall.
+    for (let s = -w.len / 2 + 4; s <= w.len / 2 - 4; s += 8) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, H, 0.8), mat(0x5f6872));
+      col.position.set(s, H / 2, -0.4);
+      o.add(col);
+    }
+    // A big door in the middle of the long walls.
+    if (w.len >= 30) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(18, w.len * 0.4), H * 0.62, 0.2), mat(0x39414a));
+      door.position.set(0, H * 0.31, -0.15);
+      o.add(door);
+      for (let i = -3; i <= 3; i++) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.08, H * 0.62, 0.25), mat(0x2b3138));
+        seam.position.set((i * Math.min(18, w.len * 0.4)) / 7, H * 0.31, -0.2);
+        o.add(seam);
+      }
+    }
+  }
+  const roof = new THREE.Mesh(new THREE.PlaneGeometry(W, D), mat(0x262c33, { side: THREE.DoubleSide }));
+  roof.rotation.x = Math.PI / 2;
+  roof.position.copy(V(cx, H, cz));
+  g.add(roof);
+  // Trusses across the short way, with a light panel under each.
+  const along = W >= D;
+  const span = along ? D : W, len = along ? W : D;
+  for (let s = -len / 2 + 6; s < len / 2; s += 10) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.6 : span, 1.2, along ? span : 0.6), mat(0x4a525b));
+    beam.position.copy(V(along ? cx + s : cx, H - 1, along ? cz : cz + s));
+    g.add(beam);
+    for (let k = -1; k <= 1; k += 2) {
+      const light = new THREE.Mesh(new THREE.BoxGeometry(along ? 1.2 : 3, 0.2, along ? 3 : 1.2), mat(0xf2efe0, { emissive: 0xb0ad9e }));
+      light.position.copy(V(along ? cx + s : cx + (k * span) / 4, H - 1.8, along ? cz + (k * span) / 4 : cz + s));
+      g.add(light);
+    }
+  }
+  // Stacks of crates and containers along the walls, clear of the way.
+  for (let i = 0; i < Math.round((W + D) / 5); i++) {
+    const wall = walls[Math.floor(r() * 4)]!;
+    const s = (r() - 0.5) * (wall.len - 6);
+    const inward = 2 + r() * 3;
+    const h = rad(wall.heading);
+    // Along the wall is its right; into the hall is behind its facing.
+    const q: P2 = [wall.at[0] + Math.cos(h) * s - Math.sin(h) * inward, wall.at[1] - Math.sin(h) * s - Math.cos(h) * inward];
+    if (routeDist(route, q) < 5) continue;
+    const o = r() < 0.35 ? container(r) : crate(r);
+    g.add(put(o, q[0], q[1], wall.heading + (r() - 0.5) * 20));
+    if (r() < 0.4 && o.children.length === 2) g.add(put(crate(r), q[0], q[1], wall.heading + r() * 40, 1.2));
+  }
+  return { sky, fog: [30, 120] as P2 };
+}
+
+/** A city street down the route: asphalt with lane lines, curbs and sidewalks, rows of buildings, lamps and parked cars. */
+function street(g: THREE.Group, route: P2[], r: () => number) {
+  const sky = 0xa9bccd;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), mat(0x8c8f8a));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = -0.15;
+  g.add(ground);
+  const path = resample(extended(route, 80), 2);
+  const ROAD = 5, WALK = 4;
+  // Road and sidewalks as strips along the way.
+  const strip = (from: number, to: number, y: number, color: number) => {
+    const pos: number[] = [];
+    for (let i = 1; i < path.length; i++) {
+      const pts = [path[i - 1]!, path[i]!].map(({ p, d }) => [from, to].map((o) => V(p[0] + d[1] * o, y, p[1] - d[0] * o)));
+      const [[a, b], [c, e]] = pts as [[THREE.Vector3, THREE.Vector3], [THREE.Vector3, THREE.Vector3]];
+      for (const v of [a, c, b, b, c, e]) pos.push(v.x, v.y, v.z);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat(color, { side: THREE.DoubleSide })));
+  };
+  strip(-ROAD, ROAD, 0, 0x3c3f43);
+  strip(ROAD, ROAD + WALK, 0.18, 0xa3a29b);
+  strip(-ROAD - WALK, -ROAD, 0.18, 0xa3a29b);
+  // Dashed centre line.
+  path.forEach(({ p, d }, i) => {
+    if (i % 3) return;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 2), mat(0xe8e2c8));
+    g.add(put(m, p[0], p[1], (Math.atan2(d[0], d[1]) * 180) / Math.PI, 0.04));
+  });
+  const winTex = (base: string, lit: number) =>
+    paint(64, 64, (x, w, h) => {
+      x.fillStyle = base;
+      x.fillRect(0, 0, w, h);
+      for (let yy = 6; yy < h; yy += 16)
+        for (let xx = 5; xx < w; xx += 16) {
+          x.fillStyle = r() < lit ? '#e8dfb8' : '#2e3a46';
+          x.fillRect(xx, yy, 8, 9);
+        }
+    });
+  const FACADES = ['#8b8578', '#a08f78', '#6f7882', '#9a9a92', '#7d6f62', '#b1a58e'];
+  for (const side of [-1, 1]) {
+    let skip = 0;
+    for (const { p, d } of resample(extended(route, 80), 1)) {
+      if (skip-- > 0) continue;
+      const wdt = 9 + r() * 8, dep = 10 + r() * 8, hgt = 7 + r() * (r() < 0.25 ? 30 : 14);
+      const off = ROAD + WALK + 0.5 + dep / 2;
+      const q: P2 = [p[0] + d[1] * side * off, p[1] - d[0] * side * off];
+      // Keep every corner clear of the street (corners and bends).
+      const heading = (Math.atan2(d[0], d[1]) * 180) / Math.PI;
+      const hr = rad(heading);
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [q[0] + Math.cos(hr) * (a! * dep) / 2 + Math.sin(hr) * (b! * wdt) / 2, q[1] - Math.sin(hr) * (a! * dep) / 2 + Math.cos(hr) * (b! * wdt) / 2] as P2);
+      if ([q, ...corners].some((c) => routeDist(route, c) < ROAD + WALK + 0.3)) continue;
+      const tex = winTex(FACADES[Math.floor(r() * FACADES.length)]!, 0.25);
+      tex.repeat.set(Math.max(1, Math.round(wdt / 4)), Math.max(1, Math.round(hgt / 4)));
+      const m = new THREE.Mesh(new THREE.BoxGeometry(dep, hgt, wdt), mat(0xffffff, { map: tex }));
+      m.position.y = hgt / 2;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(dep + 0.4, 0.5, wdt + 0.4), mat(0x55585c));
+      top.position.y = hgt + 0.25;
+      const o = new THREE.Group();
+      o.add(m, top);
+      g.add(put(o, q[0], q[1], heading));
+      skip = Math.ceil(wdt) + (r() < 0.15 ? 6 : 0);
+    }
+  }
+  // Lamps along both curbs and a few parked cars.
+  resample(route, 18).forEach(({ p, d }, i) => {
+    for (const side of [-1, 1]) {
+      const heading = (Math.atan2(d[0], d[1]) * 180) / Math.PI;
+      const lq: P2 = [p[0] + d[1] * side * (ROAD + 0.6), p[1] - d[0] * side * (ROAD + 0.6)];
+      if ((i + (side > 0 ? 0 : 1)) % 2 === 0) g.add(put(lamp(), lq[0], lq[1], heading + (side > 0 ? -90 : 90), 0.15));
+      if (r() < 0.45) {
+        const cq: P2 = [p[0] + d[1] * side * (ROAD - 1.3) + d[0] * 7, p[1] - d[0] * side * (ROAD - 1.3) + d[1] * 7];
+        if (routeDist(route, cq) > 2.6) g.add(put(car(r), cq[0], cq[1], heading + (r() < 0.5 ? 180 : 0)));
+      }
+    }
+  });
+  return { sky, fog: [50, 220] as P2 };
+}
+
+/** The whole world of a level: its kit around the route, its props, lights, sky and fog. */
+export function buildWorld(level: Level): THREE.Scene {
+  const w = level.world!;
+  const scene = new THREE.Scene();
+  const g = new THREE.Group();
+  const r = rng(w.seed);
+  const route = levelRoute(level.scenes as { station?: Station }[]);
+  const look = w.kit === 'canyon' ? canyon(g, route, r) : w.kit === 'hangar' ? hangar(g, route, r) : street(g, route, r);
+  w.props.forEach((p, i) => g.add(prop(p, rng(w.seed * 31 + i))));
+  scene.add(g);
+  scene.background = new THREE.Color(look.sky);
+  scene.fog = new THREE.Fog(look.sky, look.fog[0], look.fog[1]);
+  const indoor = w.kit === 'hangar';
+  scene.add(new THREE.HemisphereLight(indoor ? 0xc8d0da : 0xe2e8ee, indoor ? 0x4a4a46 : 0x5f5c56, indoor ? 1.7 : 1.0));
+  const sun = new THREE.DirectionalLight(indoor ? 0xe8e6dc : 0xfffaf0, indoor ? 0.9 : 1.2);
+  sun.position.set(0.5, 1, 0.3);
+  scene.add(sun);
+  return scene;
+}

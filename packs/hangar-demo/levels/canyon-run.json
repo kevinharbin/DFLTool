@@ -1,0 +1,388 @@
+{
+  "schema": 1,
+  "id": "canyon-run",
+  "name": "Canyon Run",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 70,
+  "world": {
+    "kit": "canyon",
+    "seed": 4,
+    "speed": 7,
+    "props": [
+      {
+        "type": "wreck",
+        "at": [
+          5,
+          27
+        ],
+        "heading": 130,
+        "scale": 0.7
+      },
+      {
+        "type": "rock",
+        "at": [
+          -5,
+          14
+        ],
+        "scale": 1.2
+      },
+      {
+        "type": "wreck",
+        "at": [
+          -6,
+          84
+        ],
+        "heading": 250,
+        "scale": 0.7
+      },
+      {
+        "type": "rock",
+        "at": [
+          4,
+          70
+        ],
+        "scale": 0.9
+      },
+      {
+        "type": "wreck",
+        "at": [
+          7,
+          140
+        ],
+        "heading": 40,
+        "scale": 0.8
+      },
+      {
+        "type": "barrel",
+        "at": [
+          2,
+          124
+        ]
+      },
+      {
+        "type": "barrel",
+        "at": [
+          2.8,
+          125
+        ]
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "crash-1",
+      "name": "First crash",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 4
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Find the survivors",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.62,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.85,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.85,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.7,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.35,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.15,
+            0.32
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.15,
+              "y": 0.32
+            },
+            {
+              "t": 5,
+              "x": 0.85,
+              "y": 0.36
+            }
+          ]
+        },
+        {
+          "t": 6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "crash-2",
+      "name": "Second crash",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -1,
+          52
+        ],
+        "heading": 350,
+        "via": [
+          [
+            -5,
+            20
+          ],
+          [
+            -3,
+            38
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.4,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.6,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.25,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.1,
+            0.683
+          ],
+          "depth": 0.4,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.683
+            },
+            {
+              "t": 3,
+              "x": 0.32,
+              "y": 0.683,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.8,
+            0.3
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "crash-3",
+      "name": "Third crash",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          1,
+          108
+        ],
+        "heading": 12,
+        "via": [
+          [
+            3,
+            72
+          ],
+          [
+            3,
+            92
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last wreck",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.68,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.55,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.95,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.8,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.3,
+            0.3
+          ],
+          "depth": 0.45
+        },
+        {
+          "t": 5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.7,
+            0.28
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}

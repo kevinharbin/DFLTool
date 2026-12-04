@@ -1,0 +1,441 @@
+{
+  "schema": 1,
+  "id": "city-blocks",
+  "name": "City Blocks",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 80,
+  "world": {
+    "kit": "street",
+    "seed": 9,
+    "speed": 8,
+    "props": [
+      {
+        "type": "car",
+        "at": [
+          2.5,
+          30
+        ],
+        "heading": 15
+      },
+      {
+        "type": "barrel",
+        "at": [
+          -2,
+          24
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -1.5,
+          26
+        ]
+      },
+      {
+        "type": "car",
+        "at": [
+          -2.6,
+          72
+        ],
+        "heading": 170
+      },
+      {
+        "type": "container",
+        "at": [
+          3,
+          66
+        ],
+        "heading": 10
+      },
+      {
+        "type": "car",
+        "at": [
+          40,
+          101
+        ],
+        "heading": 95
+      },
+      {
+        "type": "barrel",
+        "at": [
+          52,
+          97
+        ]
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "block-1",
+      "name": "First block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Down the road",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.45,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.8,
+            0.663
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.8,
+              "y": 0.663
+            },
+            {
+              "t": 3,
+              "x": 0.62,
+              "y": 0.663,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.3,
+            0.25
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "block-2",
+      "name": "Second block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          48
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.6,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.35,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 2.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.95,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.7,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.7,
+            0.28
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "corner",
+      "name": "Round the corner",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          24,
+          98
+        ],
+        "heading": 90,
+        "via": [
+          [
+            0,
+            70
+          ],
+          [
+            3,
+            86
+          ],
+          [
+            11,
+            95.5
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.55,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.1,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.35,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.75,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.4,
+            0.28
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 4.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "block-3",
+      "name": "Third block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          62,
+          98
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last block",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.4,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.7,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.92,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.92,
+              "y": 0.673
+            },
+            {
+              "t": 3,
+              "x": 0.75,
+              "y": 0.673,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.2,
+            0.3
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.8,
+            0.26
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}

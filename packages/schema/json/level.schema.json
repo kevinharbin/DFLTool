@@ -342,6 +342,109 @@
       },
       "additionalProperties": false
     },
+    "world": {
+      "description": "Makes this a 3D world level: each scene is a station in it, and the camera travels between them",
+      "type": "object",
+      "properties": {
+        "kit": {
+          "type": "string",
+          "enum": [
+            "canyon",
+            "hangar",
+            "street"
+          ],
+          "description": "The low-poly set the world is built from, around the route"
+        },
+        "seed": {
+          "default": 1,
+          "description": "Changes the shapes of rocks, buildings and the like",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "speed": {
+          "default": 6,
+          "description": "Travel speed between stations, in m/s",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "turn_rate": {
+          "default": 90,
+          "description": "How fast the camera turns, in degrees per second",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "eye": {
+          "default": 1.7,
+          "description": "Camera height in meters",
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 50
+        },
+        "fov": {
+          "default": 55,
+          "description": "Vertical field of view in degrees",
+          "type": "number",
+          "minimum": 20,
+          "maximum": 110
+        },
+        "props": {
+          "default": [],
+          "description": "Set pieces placed in the world: a wrecked ship, rocks, crates, cars...",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "wreck",
+                  "rock",
+                  "crate",
+                  "container",
+                  "car",
+                  "barrel",
+                  "lamp",
+                  "tree"
+                ]
+              },
+              "at": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "heading": {
+                "default": 0,
+                "type": "number"
+              },
+              "scale": {
+                "default": 1,
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "type",
+              "at"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "kit"
+      ],
+      "additionalProperties": false
+    },
     "scenes": {
       "minItems": 1,
       "type": "array",
@@ -356,7 +459,8 @@
             "type": "string"
           },
           "background": {
-            "minItems": 1,
+            "default": [],
+            "description": "Painted layers; a scene in a world level may have none",
             "type": "array",
             "items": {
               "type": "object",
@@ -382,6 +486,73 @@
               ],
               "additionalProperties": false
             }
+          },
+          "station": {
+            "description": "In a world level: where the camera stands for this scene. The scene's positions are laid out in front of it",
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "Where the camera stands, in meters: x east, z north"
+              },
+              "heading": {
+                "default": 0,
+                "description": "Which way it looks, in degrees clockwise from north",
+                "type": "number"
+              },
+              "pitch": {
+                "default": 0,
+                "description": "Degrees up (positive) or down",
+                "type": "number",
+                "minimum": -60,
+                "maximum": 60
+              },
+              "eye": {
+                "description": "Camera height in meters; the world's eye height when not given",
+                "type": "number",
+                "minimum": 0.2,
+                "maximum": 50
+              },
+              "via": {
+                "default": [],
+                "description": "Points the camera passes through on its way here from the last scene",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              },
+              "speed": {
+                "description": "Travel speed in m/s on the way here; the world's speed when not given",
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "at"
+            ],
+            "additionalProperties": false
           },
           "camera": {
             "minItems": 1,
@@ -1315,7 +1486,6 @@
         },
         "required": [
           "id",
-          "background",
           "camera",
           "events"
         ],

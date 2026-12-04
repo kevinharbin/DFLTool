@@ -5,6 +5,7 @@
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View } from '@dfl/engine';
 
+import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 
@@ -22,6 +23,8 @@ const sounds = new Map<string, AudioBuffer>();
 let audio: AudioContext | null = null;
 
 let game: Game | null = null;
+/** The 3D set of the level being played, when it is a world level. */
+let world: WorldView | null = null;
 let campaign: Campaign | null = null;
 let nodeId = '';
 let paused = false;
@@ -114,6 +117,13 @@ function startCampaign() {
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
   game = new Game(pack!, level, { difficulty: $<HTMLSelectElement>('diff').value as Difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene });
+  if (!game.level.world) {
+    world?.dispose();
+    world = null;
+  } else if (world?.key !== WorldView.keyOf(game.level)) {
+    world?.dispose();
+    world = new WorldView(game.level);
+  }
   particles = [];
   floaters = [];
   markers = [];
@@ -333,8 +343,22 @@ function draw() {
   ctx.rect(P.x, P.y, P.w, P.h);
   ctx.clip();
 
-  // On the rails between scenes: the backgrounds of both, moving (the new scene has nothing in it yet).
+  // A world level: its 3D set first, through the game's camera.
+  const cam = g.cam3();
+  if (world && cam) ctx.drawImage(world.render(cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
   const tr = g.transition();
+  if (world && cam && tr) {
+    // Travelling between stations, or fading through black to the next one: the set alone.
+    if (tr.kind === 'fade') {
+      const f = ease('ease-in-out', tr.progress);
+      ctx.fillStyle = `rgba(0,0,0,${f < 0.5 ? f * 2 : (1 - f) * 2})`;
+      ctx.fillRect(P.x, P.y, P.w, P.h);
+    }
+    drawHud(g, X, Y, P);
+    ctx.restore();
+    return;
+  }
+  // On the rails between scenes: the backgrounds of both, moving (the new scene has nothing in it yet).
   if (tr && tr.kind !== 'move') {
     drawTransition(g, tr, X, Y, P);
     drawHud(g, X, Y, P);
@@ -748,7 +772,15 @@ function showSummary(g: Game) {
 }
 
 // For automated checks.
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked };
+/** For tests and debugging: start the campaign at the node that plays this level. */
+function startAt(levelId: string) {
+  if (!pack) return;
+  campaign = pack.strings.get(pack.manifest.strings[0]!)!;
+  nodeId = campaign.nodes.find((n) => n.level === levelId)?.id ?? campaign.start;
+  $('start').hidden = true;
+  startLevel();
+}
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt };
 
 initLaser({
   picture,

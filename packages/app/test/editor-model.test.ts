@@ -85,7 +85,7 @@ describe('editor model', () => {
       particles: Object.keys(pack.particles?.presets ?? {}),
       sheets: [...pack.sheets.values()].map((s) => ({ id: s.id, anims: Object.keys(s.animations) })),
     };
-    const first = [...pack.levels.values()][0]!;
+    const first = pack.levels.get('level-1')!;
     const lv = newLevel('test-level', 'Test', first.scenes[0]!.background);
     const sc = lv.scenes[0]!;
     sc.events.push({ ...newEvent('spawn', 1, sc, ids), tag: 'a1' });

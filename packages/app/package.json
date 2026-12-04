@@ -11,6 +11,10 @@
   "dependencies": {
     "@dfl/detector": "workspace:*",
     "@dfl/engine": "workspace:*",
-    "@dfl/schema": "workspace:*"
+    "@dfl/schema": "workspace:*",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0"
   }
 }

@@ -113,6 +113,38 @@ Scene flow (additions to spec 6.11.7):
 
 One addition to spec 6.11: a choice event may have an `id`, which a string condition `{"choice": {"id": ..., "target": ...}}` names. The spec's condition refers to a choice id that no event defined.
 
+### 3D world levels
+A level may have a `world`. Then it is a 3D place the camera travels through, rather than a set of painted pictures. The hangar demo has three of these after its first level:
+- **Canyon Run** goes down a canyon from one crashed ship to the next.
+- **Hangar Turns** turns from bay to bay inside a hangar.
+- **City Blocks** goes down a street and round a corner.
+
+**The world block.** `world` names a low-poly set, `kit`: `canyon`, `hangar` or `street`. The set is built around the level's route, which runs through every station in scene order. It also takes:
+- `seed`: changes the shapes of the rocks, buildings and so on.
+- `speed`: travel speed in m/s (default 6).
+- `turn_rate`: degrees per second (default 90).
+- `eye`: camera height in meters (default 1.7).
+- `fov`: vertical field of view in degrees (default 55).
+- `props`: set pieces placed in meters. Each is a `wreck`, `rock`, `crate`, `container`, `car`, `barrel`, `lamp` or `tree`, with `at` [x, z], `heading` and `scale`.
+
+World axes are x east and z north, in meters. A heading is degrees clockwise from north. Colours stay clear of strong red and green, because the laser detector looks for those.
+
+**Stations.** Every scene has a `station`: where the camera stands (`at` [x, z]), which way it looks (`heading`, `pitch`), and optionally its own `eye` height. The scene's positions keep their usual meaning: x and y across and down the picture, and depth 0 near to 1 far. They are laid out in front of the station, so from the station a scene looks just as it would flat, with depth 0.5 at 10 m. The scene's camera keys move the camera from there, and nearer things shift more as it moves.
+
+**Travel.** Between scenes, the camera travels from one station to the next, unless the scene's `enter` is `cut` or `fade`.
+1. It turns toward the way.
+2. It travels the smoothed route through the station's `via` points, at `speed` (the station's own or the world's). It speeds up and slows down at the ends, facing along the way through the bends.
+3. It turns to the new heading.
+
+Shots are ignored on the way, as in any scene change.
+
+**In the editor.** The picture shows the 3D set from the station:
+- **World section** (under Level): pick the set and edit the props. Picking a set gives every scene a station.
+- **Station section**: set the scene's place, heading and route.
+- **On the ground**: stands a spawn's feet on the floor at its depth.
+
+Flat levels are unchanged.
+
 ### Practical-shooting stages (`packs/range-day`)
 
 Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic (no league's marks):

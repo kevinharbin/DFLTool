@@ -179,7 +179,9 @@ describe('other checks', () => {
         { id: 'n3', level: 'level-1', end: true },
       ]),
     );
-    expect(ok.messages).toEqual([]);
+    // Only level-1 is in these strings; the demo's world levels are left out of them.
+    const notUnused = (m: { code: string }) => m.code !== 'level/unused';
+    expect(ok.messages.filter(notUnused)).toEqual([]);
 
     const bad = validatePack(
       campaign([
@@ -189,7 +191,7 @@ describe('other checks', () => {
         { id: 'n4', level: 'level-1', end: true },
       ]),
     );
-    expect(bad.messages.map((m) => `${m.severity} ${m.path} ${m.code}`).sort()).toEqual([
+    expect(bad.messages.filter(notUnused).map((m) => `${m.severity} ${m.path} ${m.code}`).sort()).toEqual([
       'error /nodes/0 string/no-exit',
       'error /nodes/0/next/1/when/choice/target ref/choice-target',
       'error /nodes/1 string/no-exit',

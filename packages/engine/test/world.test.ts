@@ -1,0 +1,155 @@
+// 3D world levels: scenes laid out in front of stations, the camera travelling the route between them.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validatePack, type Pack, type Sheet } from '@dfl/schema';
+import { describe, expect, it } from 'vitest';
+import { Game, groundY, makeRoute, project, projectScene, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+
+function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
+  const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
+  const files = new Map<string, Uint8Array>();
+  const walk = (d: string) => {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
+    }
+  };
+  walk(dir);
+  for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
+  const r = validatePack(files);
+  return { pack: r.pack, messages: r.messages };
+}
+
+const W = { speed: 6, turn_rate: 90, eye: 1.7, fov: 55 };
+const station = (x: number, z: number, heading = 0) => stationCam({ at: [x, z], heading, pitch: 0, via: [] }, W);
+const sheet = { grid: { frame_w: 100, frame_h: 200 } } as unknown as Sheet;
+
+describe('world projection', () => {
+  it('from its station, a scene looks exactly as it would flat', () => {
+    const f = station(12, -40, 135);
+    for (const [x, y, d] of [[0.5, 0.5, 0.5], [0.2, 0.7, 0.1], [0.9, 0.3, 0.9], [0.4, 0.66, 0.45]] as const) {
+      const a = projectScene(f, f, x, y, d), b = project({ x: 0.5, y: 0.5, zoom: 1 }, x, y, d);
+      expect(a.x).toBeCloseTo(b.x, 9);
+      expect(a.y).toBeCloseTo(b.y, 9);
+      const ba = spriteBox3(f, f, sheet, x, y, d, 0.3), bb = spriteBox({ x: 0.5, y: 0.5, zoom: 1 }, sheet, x, y, d, 0.3);
+      expect([ba.left, ba.top, ba.w, ba.h].map((v) => v.toFixed(9))).toEqual([bb.left, bb.top, bb.w, bb.h].map((v) => v.toFixed(9)));
+    }
+  });
+
+  it('a camera key moves the camera, and nearer things shift more', () => {
+    const f = station(0, 0);
+    const cam = sceneCam(f, { x: 0.6, y: 0.5, zoom: 1 });
+    expect(cam.x).toBeGreaterThan(f.x);
+    const near = projectScene(cam, f, 0.5, 0.5, 0.1).x, far = projectScene(cam, f, 0.5, 0.5, 0.9).x;
+    expect(near).toBeLessThan(far);
+    expect(far).toBeLessThan(0.5);
+  });
+
+  it('a screen point unprojects back to the scene position', () => {
+    const f = station(5, 5, 30);
+    const cam: Cam3 = { ...f, x: f.x + 1.3, z: f.z - 2, yaw: f.yaw + 0.2, zoom: 1.2 };
+    const p = projectScene(cam, f, 0.3, 0.62, 0.4);
+    const q = unprojectScene(cam, f, p.x, p.y, 0.4);
+    expect(q.x).toBeCloseTo(0.3, 9);
+    expect(q.y).toBeCloseTo(0.62, 9);
+  });
+
+  it('things behind the camera are off screen', () => {
+    const f = station(0, 0);
+    const behind: Cam3 = { ...f, z: 40 };
+    expect(projectScene(behind, f, 0.5, 0.5, 0.5).k).toBe(0);
+  });
+
+  it('ground y puts feet on the floor at eye height below', () => {
+    const f = station(0, 0);
+    // Level gaze: 1.7 m below the eye at 10 m (depth 0.5), with a 55 degree view.
+    expect(groundY(f, 0.5)).toBeCloseTo(0.5 + 1.7 / (2 * 10 * Math.tan((27.5 * Math.PI) / 180)), 9);
+    expect(groundY(f, 0.1)).toBeGreaterThan(groundY(f, 0.9));
+  });
+});
+
+describe('routes', () => {
+  it('a straight run takes its length at speed, plus the ramps, and ends at the station', () => {
+    const r = makeRoute(station(0, 0), station(0, 30), [], 6, 90);
+    expect(r.turnIn).toBe(0);
+    expect(r.time).toBeCloseTo(0.8 + 30 / 6, 6);
+    const mid = routeCam(r, r.time / 2);
+    expect(mid.z).toBeCloseTo(15, 0);
+    const end = routeCam(r, r.time);
+    expect([end.x, end.z, end.yaw]).toEqual([0, 30, 0]);
+  });
+
+  it('turning on the spot takes the angle over the turn rate', () => {
+    const r = makeRoute(station(0, 0, 0), station(0, 0, 90), [], 6, 90);
+    expect(r.travel).toBe(0);
+    expect(r.time).toBeCloseTo(1, 6);
+    expect(routeCam(r, 0.5).yaw).toBeCloseTo(Math.PI / 4, 6);
+    expect(routeCam(r, 1).yaw).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it('turns toward the way first, faces along it, then turns to the new heading', () => {
+    const r = makeRoute(station(0, 0, 0), station(20, 0, 180), [], 5, 90);
+    expect(r.turnIn).toBeCloseTo(1, 6); // north to east
+    expect(r.turnOut).toBeCloseTo(1, 6); // east to south
+    const mid = routeCam(r, r.turnIn + r.travel / 2);
+    expect(mid.yaw).toBeCloseTo(Math.PI / 2, 2);
+    expect(mid.x).toBeCloseTo(10, 0);
+  });
+
+  it('passes through its via points', () => {
+    const r = makeRoute(station(0, 0), station(0, 40), [[10, 20]], 6, 90);
+    const near = Array.from({ length: 200 }, (_, i) => routeCam(r, (r.time * i) / 199)).some((c) => Math.hypot(c.x - 10, c.z - 20) < 0.6);
+    expect(near).toBe(true);
+  });
+});
+
+describe('world levels', () => {
+  it('the demo world levels load with no problems', () => {
+    const { pack, messages } = loadDemo();
+    expect(messages).toEqual([]);
+    for (const id of ['canyon-run', 'hangar-turns', 'city-blocks']) expect(pack!.levels.get(id)?.world).toBeTruthy();
+  });
+
+  it('every scene needs a station; a flat scene needs a background', () => {
+    const base = { schema: 1, name: 'T', scenes: [{ id: 'a', camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [] }] };
+    const { messages } = loadDemo({ 'levels/w.json': { ...base, id: 'w', world: { kit: 'canyon' } }, 'levels/f.json': { ...base, id: 'f' } });
+    expect(messages.map((m) => m.code)).toEqual(expect.arrayContaining(['world/no-station', 'scene/no-background']));
+  });
+
+  it('clearing a scene travels to the next station, ignoring shots on the way, and arrives at its camera', () => {
+    const { pack } = loadDemo();
+    const g = new Game(pack!, 'canyon-run', { random: () => 0.99 });
+    const DT = 1 / 60;
+    let travelled = false;
+    for (let f = 0; f < 60 * 90 && g.sceneIndex === 0; f++) {
+      g.update(DT);
+      if (f % 6) continue;
+      if (g.ammo === 0) g.strike(RELOAD_SPOT.left + 0.05, RELOAD_SPOT.top + 0.05);
+      const t = g.sprites().find((s) => s.kind === 'enemy' && s.alpha === 1);
+      if (t) g.strike(t.box.left + t.box.w / 2, t.box.top + t.box.h * 0.4);
+    }
+    expect(g.sceneIndex).toBe(1);
+    const tr = g.transition();
+    expect(tr?.kind).toBe('travel');
+    expect(g.strike(0.5, 0.5)).toBe('ignored');
+    const start = g.cam3()!;
+    while (g.transition()) {
+      g.update(DT);
+      travelled ||= Math.hypot(g.cam3()!.x - start.x, g.cam3()!.z - start.z) > 10;
+    }
+    expect(travelled).toBe(true);
+    const at = g.cam3()!, want = g.frame()!;
+    expect(at.x).toBeCloseTo(want.x, 6);
+    expect(at.z).toBeCloseTo(want.z, 6);
+    expect(at.yaw).toBeCloseTo(want.yaw, 6);
+  });
+
+  it('flat levels have no 3D camera', () => {
+    const { pack } = loadDemo();
+    const g = new Game(pack!, 'level-1');
+    expect(g.cam3()).toBeNull();
+    expect(g.isWorld).toBe(false);
+  });
+});
