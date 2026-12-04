@@ -56,6 +56,12 @@ ul { margin:6px 0; padding-left:20px; }
 .tile:hover, .big:hover, .tile:focus-visible, .big:focus-visible { border-color:var(--accent); outline:none; }
 .choices { display:flex; flex-wrap:wrap; gap:clamp(8px, 1.6vh, 16px); }
 .choices .big { flex:1 1 0; }
+/* Difficulty and options side by side on a wide screen, so the menu fits without scrolling (a laser cannot scroll). */
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:clamp(10px, 2vw, 24px); }
+.pair .big { min-width:0; }
+@media (max-width: 760px) { .pair { grid-template-columns:1fr; } }
+/* A campaign's levels: a button each, wrapping onto more rows, a little smaller so the menu still fits. */
+.choices.levels .big { flex:1 1 clamp(150px, 22vw, 300px); min-height:clamp(48px, 8vh, 90px); font-size:clamp(16px, 2.8vh, 26px); }
 .bar { display:flex; gap:clamp(8px, 2vw, 20px); align-items:center; flex-wrap:wrap; margin-top:auto; }
 .bar .start { flex:1 1 auto; font-size:clamp(26px, 5.5vh, 52px); min-height:clamp(64px, 13vh, 140px); }
 .lasernote { flex:1 1 200px; font-size:clamp(14px, 2.2vh, 20px); }
@@ -93,8 +99,11 @@ ul { margin:6px 0; padding-left:20px; }
       <div><h1 id="pname">Loading…</h1><p class="muted" id="pdesc"></p></div>
     </div>
     <div class="group" id="campGroup" hidden><h3>Campaign</h3><div class="choices" id="campTiles"></div></div>
-    <div class="group"><h3>Difficulty</h3><div class="choices" id="diffTiles"></div></div>
-    <div class="group"><h3>Options</h3><div class="choices"><button class="big" id="fsBtn"></button><button class="big dev" id="zonesBtn" hidden></button><button class="big" id="helpBtn">How to play</button></div></div>
+    <div class="group" id="lvlGroup" hidden><h3>Level</h3><div class="choices levels" id="lvlTiles"></div></div>
+    <div class="pair">
+      <div class="group"><h3>Difficulty</h3><div class="choices" id="diffTiles"></div></div>
+      <div class="group"><h3>Options</h3><div class="choices"><button class="big" id="fsBtn"></button><button class="big dev" id="zonesBtn" hidden></button><button class="big" id="helpBtn">How to play</button></div></div>
+    </div>
     <ul class="help muted" id="help" hidden>
       <li>Shoot with the laser (a click or tap works too).</li>
       <li>Shoot <b>RELOAD</b> in the bottom right corner to reload.</li>
@@ -156,7 +165,7 @@ ul { margin:6px 0; padding-left:20px; }
   <div class="card"><div class="rank" id="rank"></div><h2 id="dtitle">Level complete</h2>
   <table id="sum"></table>
   <p class="muted" id="par"></p>
-  <div class="row"><button class="primary" id="next">Play again</button><button id="quit3">Back to menu</button></div></div>
+  <div class="row"><button class="primary" id="next">Play again</button><button id="pickLevel">Choose level</button><button id="quit3">Menu</button></div></div>
 </div>
 
 <div id="menuHit" aria-hidden="true"></div>

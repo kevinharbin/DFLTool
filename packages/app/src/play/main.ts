@@ -33,7 +33,7 @@ let showZones = false;
 /** The test version of the page (play.html?dev, or a play-test from the editor): hit zones, keys, pack messages. */
 const dev = new URLSearchParams(location.search).has('dev') || new URLSearchParams(location.search).has('playtest');
 /** Choices on the start menu. */
-const opts = { difficulty: 'normal' as Difficulty, campaign: '', fullScreen: true, zones: false };
+const opts = { difficulty: 'normal' as Difficulty, campaign: '', node: '', fullScreen: true, zones: false };
 
 // ---------- Loading ----------
 
@@ -175,9 +175,29 @@ async function loadFiles(files: PackFiles, id: string) {
   } else img.hidden = true;
   // A pack with more than one campaign (such as a second art style) lets the player pick.
   opts.campaign = m.strings[0]!;
-  choiceRow($('campTiles'), m.strings.map((sid) => [sid, pack!.strings.get(sid)?.name ?? sid]), () => opts.campaign, (v) => (opts.campaign = v));
+  campButtons();
   $('campGroup').hidden = playtest !== null || m.strings.length < 2;
+  opts.node = '';
+  levelButtons();
   $<HTMLButtonElement>('go').disabled = false;
+}
+
+/** A button per campaign of the pack; picking one starts it from its first level again. */
+function campButtons() {
+  choiceRow($('campTiles'), pack!.manifest.strings.map((sid) => [sid, pack!.strings.get(sid)?.name ?? sid]), () => opts.campaign, (v) => {
+    opts.campaign = v;
+    opts.node = '';
+    levelButtons();
+  });
+}
+
+/** A button per level of the chosen campaign, in its order: the campaign starts at the one lit (its start unless picked). */
+function levelButtons() {
+  if (!pack || playtest) return void ($('lvlGroup').hidden = true);
+  const c = chosenCampaign();
+  if (!c.nodes.some((n) => n.id === opts.node)) opts.node = c.start;
+  choiceRow($('lvlTiles'), c.nodes.map((n, i) => [n.id, `${i + 1}. ${pack!.levels.get(n.level)?.name ?? n.level}`]), () => opts.node, (v) => (opts.node = v));
+  $('lvlGroup').hidden = c.nodes.length < 2;
 }
 
 /** The campaign picked on the start card, or the pack's first. */
@@ -216,7 +236,8 @@ function startCampaign() {
   if (!pack) return;
   if (playtest) return startLevel();
   campaign = chosenCampaign();
-  nodeId = campaign.start;
+  // From the level picked on the start card; the campaign carries on from there.
+  nodeId = campaign.nodes.some((n) => n.id === opts.node) ? opts.node : campaign.start;
   startLevel();
 }
 
@@ -259,6 +280,17 @@ $('cont').onclick = () => {
   $('down').hidden = true;
 };
 for (const id of ['quit', 'quit2', 'quit3']) $(id).onclick = toMenu;
+// After a level: back to the start card with this campaign and level lit, to pick another.
+$('pickLevel').onclick = () => {
+  if (campaign) {
+    opts.campaign = [...pack!.strings].find(([, c]) => c === campaign)?.[0] ?? opts.campaign;
+    campButtons();
+    opts.node = nodeId;
+  }
+  levelButtons();
+  toMenu();
+  showMenu('pack');
+};
 $('next').onclick = () => {
   if (playtest) return startLevel();
   const g = game!;
