@@ -1423,6 +1423,8 @@ Non-functional (proposed targets, to be validated):
 | M6 - Beta | Pack loading from a hosted index and user files, test matrix, bug fixes, documentation, feedback loop. |
 | Later | Two-distance zero, lens correction, trigger/audio gate, extra modes, visual level editor with the two-player balance score, music and voice, other animation formats, larger hosted pack library. |
 
+Ideas not yet scheduled, such as a level built on Freedoom's open graphics and sounds, are kept in [todo.md](todo.md).
+
 ### 13.1 M0 prototype plan
 
 **Question M0 answers:** can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam? Everything else in the spec depends on this.
