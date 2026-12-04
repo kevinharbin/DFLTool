@@ -158,7 +158,7 @@ Design principle: reload is a pluggable input source. The game consumes a single
 - Strikes in the reload spot never count as misses and never consume ammo.
 - The spot pulses when the magazine is empty or low.
 - The spot's rectangle is excluded from game hit-testing.
-- **Status bar (proposal):** a pack with `hud: status_bar` in its manifest draws the HUD as a panelled bar under the picture instead (ammo, health, arms, a face, armor, grenades), and the picture shrinks to leave room for it. Its ammo panel is the reload spot and its grenade panel the grenade button, so the picture has no spots in it; the rest of the bar does nothing when shot. Score, timers, messages and EMPTY stay over the picture.
+- **Status bar (proposal):** a pack with `hud: status_bar` in its manifest draws the HUD as a panelled bar under the picture instead (grenades, health, arms, a face, armor, ammo: grenades bottom left and ammo bottom right, as with the spots), and the picture shrinks to leave room for it. Its ammo panel is the reload spot and its grenade panel the grenade button, so the picture has no spots in it; the rest of the bar does nothing when shot. Score, timers, messages and EMPTY stay over the picture.
 
 **Phase 2 - Physical reload card (after MVP)**
 

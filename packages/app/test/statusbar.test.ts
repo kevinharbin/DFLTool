@@ -20,13 +20,13 @@ describe('status bar', () => {
 
   it('the ammo panel reloads, the grenade panel arms; the rest and the picture are not buttons', () => {
     const y = 1 + BAR / 2;
-    expect(barButton(0.05, y, hud())).toBe('reload');
-    expect(barButton(0.95, y, hud())).toBe('grenade');
+    expect(barButton(0.95, y, hud())).toBe('reload');
+    expect(barButton(0.05, y, hud())).toBe('grenade');
     expect(barButton((PANELS.health[0] + PANELS.health[1]) / 2, y, hud())).toBe('bar');
     expect(barButton(0.05, 0.95, hud())).toBe(null);
     expect(barButton(0.05, 1 + BAR + 0.01, hud())).toBe(null);
-    expect(barButton(0.95, y, hud({ grenadeMax: 0 }))).toBe('bar');
-    expect(barButton(0.05, y, hud({ shotsOnly: true }))).toBe('bar');
+    expect(barButton(0.05, y, hud({ grenadeMax: 0 }))).toBe('bar');
+    expect(barButton(0.95, y, hud({ shotsOnly: true }))).toBe('bar');
   });
 
   it('the panels run edge to edge without gaps', () => {

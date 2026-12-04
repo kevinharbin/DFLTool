@@ -12,14 +12,17 @@ interface Rect { x: number; y: number; w: number; h: number }
 /** The bar's height as a share of the picture height. */
 export const BAR = 0.16;
 
-/** The panels, left to right, in shares of the picture width. */
+/**
+ * The panels, left to right, in shares of the picture width. Grenades on the left and ammo on the right,
+ * where the overlay HUD has its grenade button and reload spot.
+ */
 export const PANELS = {
-  ammo: [0, 0.15],
-  health: [0.15, 0.32],
-  arms: [0.32, 0.52],
-  face: [0.52, 0.64],
-  armor: [0.64, 0.81],
-  grenade: [0.81, 1],
+  grenade: [0, 0.19],
+  health: [0.19, 0.36],
+  arms: [0.36, 0.56],
+  face: [0.56, 0.68],
+  armor: [0.68, 0.85],
+  ammo: [0.85, 1],
 } as const;
 
 /** The play area: the picture with the bar under it, fitted to the window. */
@@ -31,8 +34,9 @@ export function barPicture(W: number, H: number): Rect {
 /** What a strike at picture shares x, y does on the bar: a button, 'bar' (a panel that is not one), or null (not on the bar). */
 export function barButton(x: number, y: number, hud: Hud): 'reload' | 'grenade' | 'bar' | null {
   if (x < 0 || x > 1 || y <= 1 || y > 1 + BAR) return null;
-  if (x < PANELS.ammo[1]) return hud.shotsOnly ? 'bar' : 'reload';
-  if (x >= PANELS.grenade[0]) return hud.grenadeMax ? 'grenade' : 'bar';
+  const on = (p: readonly [number, number]) => x >= p[0] && x <= p[1];
+  if (on(PANELS.ammo)) return hud.shotsOnly ? 'bar' : 'reload';
+  if (on(PANELS.grenade)) return hud.grenadeMax ? 'grenade' : 'bar';
   return 'bar';
 }
 
