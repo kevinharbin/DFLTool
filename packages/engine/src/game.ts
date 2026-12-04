@@ -68,7 +68,7 @@ const FRIENDLY_HIT_DAMAGE = 10;
 
 export type Outgoing =
   | { type: 'sound'; sfx: string; volume?: number }
-  | { type: 'tone'; name: 'shot' | 'empty' | 'reload' | 'reloaded' | 'hurt' | 'collect' | 'arm' | 'explode' | 'whiz' | 'beep' }
+  | { type: 'tone'; name: 'shot' | 'empty' | 'reload' | 'reloaded' | 'hurt' | 'collect' | 'arm' | 'disarm' | 'toss' | 'explode' | 'whiz' | 'beep' }
   | { type: 'effect'; particle: string; x: number; y: number }
   | { type: 'points'; x: number; y: number; points: number; label?: string }
   | { type: 'marker'; x: number; y: number; result: StrikeResult }
@@ -974,7 +974,7 @@ export class Game {
     if (gren && inBox(GRENADE_SPOT, x, y)) {
       if (!this.grenades && !this.grenadeArmed) return 'ignored';
       this.grenadeArmed = !this.grenadeArmed;
-      this.outbox.push({ type: 'tone', name: 'arm' });
+      this.outbox.push({ type: 'tone', name: this.grenadeArmed ? 'arm' : 'disarm' });
       if (this.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
       return 'arm';
     }
@@ -984,6 +984,7 @@ export class Game {
       this.grenadeArmed = false;
       this.grenades--;
       this.blasts.push({ x, y, at: this.time + GRENADE_FUSE });
+      this.outbox.push({ type: 'tone', name: 'toss' });
       return 'grenade';
     }
     const w = this.weapon;
