@@ -523,6 +523,13 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   const img = images.get(sheet.image);
   const fr = frameOf(sheet, s.animation, s.time);
   const bx = X(s.box.left), by = Y(s.box.top), bw = s.box.w * W, bh = s.box.h * H;
+  ctx.save();
+  if (s.clipBottom !== undefined) {
+    // Down behind cover: nothing below where its feet were.
+    ctx.beginPath();
+    ctx.rect(bx - bw, by - bh, bw * 3, Y(s.clipBottom) - (by - bh));
+    ctx.clip();
+  }
   ctx.globalAlpha = s.alpha;
   if (img && cover) {
     // Drawn on its own, the covered part cut out, then onto the picture.
@@ -542,20 +549,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.filter = 'none';
   }
   ctx.globalAlpha = 1;
-
-  if (s.threat !== null) {
-    // A ring closing in on the actor as its attack comes; red and blinking at the end.
-    const cx = bx + bw / 2, cy = by + bh * 0.35;
-    const r = Math.max(bw, bh * 0.5) * (0.4 + 0.45 * (1 - s.threat));
-    const late = s.threat > 0.7;
-    if (!late || Math.floor(clock * 10) % 2 === 0) {
-      ctx.strokeStyle = late ? '#ff3030' : `rgba(255,${Math.round(220 - 180 * s.threat)},60,0.9)`;
-      ctx.lineWidth = Math.max(2, H * 0.005);
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, 7);
-      ctx.stroke();
-    }
-  }
+  ctx.restore();
   if (s.kind === 'projectile') {
     ctx.strokeStyle = '#ff9a3c';
     ctx.lineWidth = 2;

@@ -61,6 +61,9 @@ const POP_UP = 0.9;
 /** Telegraph sound this long before the attack lands. */
 const TELEGRAPH_LEAD = 0.8;
 const HIT_SHOW = 0.15;
+/** Behind a world prop: seconds to rise from cover or sink back, and to stay up after shooting. */
+const RISE = 0.2;
+const STAY_UP = 0.35;
 const FRIENDLY_HIT_DAMAGE = 10;
 
 export type Outgoing =
@@ -112,6 +115,8 @@ interface ActorInst {
   accuracyMult: number;
   /** The animation chosen for each state (a state may list several to pick from). */
   anims: Anims;
+  /** Game time of its last attack. */
+  lastAttackAt: number;
   /** Game time it flies off if still alive (spawn escape); Infinity when it stays. */
   escapeAt: number;
   /** Flying up and away: when it went and where from. Not shootable; gone when off the top. */
@@ -195,6 +200,8 @@ export interface Sprite {
   id: string;
   /** In a world level: how far in front of the camera it is (m, along the view), for cover by props. */
   dist?: number;
+  /** Down behind a prop: nothing of it below this screen y is drawn (its feet stay where they were). */
+  clipBottom?: number;
 }
 
 export interface Summary {
@@ -601,6 +608,7 @@ export class Game {
           accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
           delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
           anims,
+          lastAttackAt: -Infinity,
           escapeAt: e.escape !== undefined ? this.time + spawnAnim + e.escape * this.diff.timer_mult : Infinity,
           fled: null,
         };
@@ -743,6 +751,7 @@ export class Game {
       }
       if (this.time >= a.nextAttack) {
         a.attacked = true;
+        a.lastAttackAt = this.time;
         // Not every shot hits: accuracy, less while the shooter is on the move.
         // Steadier from a crouched stop, worse on the move, scaled by difficulty; never above certain.
         const stance = this.moving(a) ? atk.moving_accuracy : this.actorPos(a).crouch ? atk.crouch_accuracy : 1;
@@ -764,6 +773,41 @@ export class Game {
       const len = Math.max(die ? this.animLength(a.def.sprite.sheet, die) : 0.3, fall ? fall.pause + 1.2 / fall.speed : 0);
       return this.time - a.dying < len;
     });
+  }
+
+  /**
+   * How far down (screen) an enemy behind a world prop is drawn: out of sight while it waits, rising just
+   * before it shoots and sinking back after. It hides only when standing still with a prop in front of its
+   * feet across its width, and only while it has another attack to come.
+   */
+  private duck(a: ActorInst, box: Box, dist: number): number {
+    if (!this.level.world?.props.length || !a.def.attack || (a.def.kind !== 'enemy' && a.def.kind !== 'boss')) return 0;
+    if (gone(a) || a.impact || !Number.isFinite(a.nextAttack) || this.moving(a)) return 0;
+    const top = this.coverTop(box, dist);
+    if (top === null) return 0;
+    const clamp = (v: number) => Math.max(0, Math.min(1, v));
+    const up = Math.max(clamp((this.time - (a.nextAttack - POP_UP)) / RISE), 1 - clamp((this.time - a.lastAttackAt - STAY_UP) / RISE), this.time - a.hitAt < STAY_UP ? 1 : 0);
+    return (1 - up) * Math.max(0, top - box.top);
+  }
+
+  /** Screen y of the top of the props in front of a sprite, across its width; null when they do not cover its feet. */
+  private coverTop(box: Box, dist: number): number | null {
+    const feet = box.top + box.h * 0.97;
+    let worst = box.top;
+    for (const u of [0.3, 0.5, 0.7]) {
+      const x = box.left + box.w * u;
+      if (this.propCover(x, feet) >= dist) return null;
+      if (this.propCover(x, box.top) < dist) continue;
+      // The cover runs up from the feet: find where it stops.
+      let lo = box.top, hi = feet;
+      for (let k = 0; k < 10; k++) {
+        const mid = (lo + hi) / 2;
+        if (this.propCover(x, mid) < dist) hi = mid;
+        else lo = mid;
+      }
+      worst = Math.max(worst, hi);
+    }
+    return worst;
   }
 
   /** Walking, running or flying along its path right now (not stopped, not at the end of it). */
@@ -807,6 +851,7 @@ export class Game {
       delayMult: 1,
       accuracyMult: 1,
       anims: this.pickAnims(def),
+      lastAttackAt: -Infinity,
       escapeAt: Infinity,
       fled: null,
     });
@@ -856,7 +901,12 @@ export class Game {
       const threat = !gone(a) && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
       const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : 1;
       const box = this.boxOf(a, p);
+      // Behind a prop in a world level: down out of sight, up to shoot.
+      const duck = box.dist !== undefined ? this.duck(a, box, box.dist) : 0;
+      const clipBottom = box.top + box.h;
+      if (duck > 0) box.top += duck;
       out.push({
+        ...(duck > 0 ? { clipBottom } : {}),
         uid: a.uid,
         sheet: a.def.sprite.sheet,
         animation,

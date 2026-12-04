@@ -110,7 +110,7 @@
         {
           "t": 1,
           "type": "spawn",
-          "actor": "grunt",
+          "actor": "rifleman",
           "at": [
             0.62,
             0.653
