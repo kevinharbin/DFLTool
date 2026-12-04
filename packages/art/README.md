@@ -17,7 +17,7 @@ runs in headless Chromium through SwiftShader.
 
 - `src/grunt.js` builds the soldier and poses it: angles in degrees, arms reach the rifle with a
   two-bone solver, standing poses keep the feet on the ground.
-- `src/grunt-anims.js` lists its frames in the sheet's order; falls go toward or away from the camera
+- `src/grunt-anims.js` lists its frames in the sheet's order. Standing, walking and crouched, the grunt holds the rifle right-handed at low ready: right hand on the pistol grip at the belly, stock up by the right shoulder, muzzle down across the body toward the left hip, left hand on the foregrip; falls go toward or away from the camera
   so the body stays in its cell.
   Walk cycles (8 frames, rifle carried across the chest so it fits the cell side on) face left,
   right, the camera and away from it.
