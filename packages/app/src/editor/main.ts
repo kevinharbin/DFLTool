@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
 
@@ -873,16 +873,19 @@ function drawView() {
     }
   }
 
-  // Reload spot and messages showing at the playhead.
-  vx.setLineDash([5, 4]);
-  vx.strokeStyle = '#ffffff55';
-  vx.lineWidth = 1;
-  vx.strokeRect(X(RELOAD_SPOT.left), Y(RELOAD_SPOT.top), RELOAD_SPOT.w * P.w, RELOAD_SPOT.h * P.h);
-  vx.setLineDash([]);
-  vx.fillStyle = '#ffffff77';
-  vx.font = '11px system-ui';
-  vx.textAlign = 'center';
-  vx.fillText('reload spot', X(RELOAD_SPOT.left + RELOAD_SPOT.w / 2), Y(RELOAD_SPOT.top + RELOAD_SPOT.h / 2));
+  // The reload spot, and the grenade spot when the pack has grenades: shots there never reach the scene.
+  const spots: [typeof RELOAD_SPOT, string][] = [[RELOAD_SPOT, 'reload'], ...(pack?.weapons?.grenade ? [[GRENADE_SPOT, 'grenade'] as [typeof RELOAD_SPOT, string]] : [])];
+  for (const [b, name] of spots) {
+    vx.setLineDash([5, 4]);
+    vx.strokeStyle = '#ffffff55';
+    vx.lineWidth = 1;
+    vx.strokeRect(X(b.left), Y(b.top), b.w * P.w, b.h * P.h);
+    vx.setLineDash([]);
+    vx.fillStyle = '#ffffff77';
+    vx.font = '11px system-ui';
+    vx.textAlign = 'center';
+    vx.fillText(name, X(b.left + b.w / 2), Y(b.top + b.h / 2) + 4);
+  }
   vx.restore();
 
   vx.strokeStyle = place ? '#e8b04a' : '#2c333d';

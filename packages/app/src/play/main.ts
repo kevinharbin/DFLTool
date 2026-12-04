@@ -760,11 +760,11 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   // Greyed while shots are ignored (between scenes, before the beep), so the player can see the gun is not live.
   for (let i = 0; i < h.magazine; i++) {
     ctx.fillStyle = i < h.ammo ? (h.holdFire ? '#8a8f96' : '#e8b04a') : h.holdFire ? '#ffffff14' : '#ffffff22';
-    ctx.fillRect(X(rx) + i * (rw + gap), Y(0.95) - rh, rw, rh);
+    ctx.fillRect(X(rx) + i * (rw + gap), Y(0.99) - rh, rw, rh);
   }
   // The weapon in hand: its name over a bar of what is left (time or rounds), above the rounds.
   if (h.weapon) {
-    const wx = X(rx), wy = Y(0.95) - rh - 4.6 * u, bw = 18 * u;
+    const wx = X(rx), wy = Y(0.99) - rh - 4.6 * u, bw = 18 * u;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.font = `800 ${2.6 * u}px system-ui, sans-serif`;
@@ -787,19 +787,19 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.lineWidth = Math.max(2, 0.5 * u);
     ctx.strokeRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
     // A little grenade, then the count.
-    const cx = X(G.left + G.w * 0.3), cy = Y(G.top + G.h * 0.55), r = 2.6 * u;
+    const cx = X(G.left + G.w * 0.3), cy = Y(G.top + G.h * 0.55), r = 1.5 * u;
     ctx.globalAlpha = h.grenades || on ? 1 : 0.35;
     ctx.fillStyle = '#56643a';
     ctx.beginPath();
     ctx.ellipse(cx, cy, r * 0.85, r, 0, 0, 7);
     ctx.fill();
     ctx.fillStyle = '#9aa0a6';
-    ctx.fillRect(cx - 0.5 * u, cy - r - 1.2 * u, 1 * u, 1.4 * u);
-    ctx.fillRect(cx + 0.3 * u, cy - r - 0.8 * u, 1.6 * u, 0.6 * u);
+    ctx.fillRect(cx - 0.3 * u, cy - r - 0.7 * u, 0.6 * u, 0.8 * u);
+    ctx.fillRect(cx + 0.2 * u, cy - r - 0.5 * u, 0.9 * u, 0.35 * u);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#fff';
-    ctx.font = `800 ${(on ? 3 : 3.6) * u}px system-ui, sans-serif`;
+    ctx.font = `800 ${(on ? 1.6 : 2.4) * u}px system-ui, sans-serif`;
     ctx.fillText(on ? 'ARMED' : `x${h.grenades}`, X(G.left + G.w * 0.68), Y(G.top + G.h * 0.55));
     ctx.globalAlpha = 1;
     if (on) {
@@ -825,7 +825,7 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.strokeRect(X(R.left), Y(R.top), R.w * P.w, R.h * P.h);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${3.6 * u}px system-ui, sans-serif`;
+  ctx.font = `800 ${(h.reloading ? 1.7 : 2.2) * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#fff';
   ctx.fillText(h.reloading ? 'RELOADING' : 'RELOAD', X(R.left + R.w / 2), Y(R.top + R.h / 2));
 
