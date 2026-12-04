@@ -62,7 +62,7 @@ const POP_UP = 0.9;
 const TELEGRAPH_LEAD = 0.8;
 const HIT_SHOW = 0.15;
 /** Behind a world prop: seconds to rise from cover or sink back, and to stay up after shooting. */
-const RISE = 0.2;
+const RISE = 0.3;
 const STAY_UP = 0.35;
 const FRIENDLY_HIT_DAMAGE = 10;
 
@@ -135,6 +135,8 @@ interface Anims {
   move_toward?: string;
   move_away?: string;
   crouch?: string;
+  rise?: string;
+  sink?: string;
   flee?: string;
 }
 
@@ -780,14 +782,19 @@ export class Game {
    * before it shoots and sinking back after. It hides only when standing still with a prop in front of its
    * feet across its width, and only while it has another attack to come.
    */
-  private duck(a: ActorInst, box: Box, dist: number): number {
-    if (!this.level.world?.props.length || !a.def.attack || (a.def.kind !== 'enemy' && a.def.kind !== 'boss')) return 0;
-    if (gone(a) || a.impact || !Number.isFinite(a.nextAttack) || this.moving(a)) return 0;
+  private duck(a: ActorInst, box: Box, dist: number): Duck | null {
+    if (!this.level.world?.props.length || !a.def.attack || (a.def.kind !== 'enemy' && a.def.kind !== 'boss')) return null;
+    if (gone(a) || a.impact || !Number.isFinite(a.nextAttack) || this.moving(a)) return null;
     const top = this.coverTop(box, dist);
-    if (top === null) return 0;
+    if (top === null) return null;
     const clamp = (v: number) => Math.max(0, Math.min(1, v));
-    const up = Math.max(clamp((this.time - (a.nextAttack - POP_UP)) / RISE), 1 - clamp((this.time - a.lastAttackAt - STAY_UP) / RISE), this.time - a.hitAt < STAY_UP ? 1 : 0);
-    return (1 - up) * Math.max(0, top - box.top);
+    const riseAt = a.nextAttack - POP_UP, sinkAt = a.lastAttackAt + STAY_UP;
+    const rising = clamp((this.time - riseAt) / RISE), sinking = 1 - clamp((this.time - sinkAt) / RISE);
+    const up = Math.max(rising, sinking, this.time - a.hitAt < STAY_UP ? 1 : 0);
+    const by = (1 - up) * Math.max(0, top - box.top);
+    // Which way it is moving now, for its animation: rising to shoot, or sinking after.
+    const phase: Duck['phase'] = up >= 1 ? 'up' : rising > 0 && rising >= sinking ? 'rising' : sinking > 0 ? 'sinking' : 'down';
+    return { by, phase, at: phase === 'rising' ? riseAt : phase === 'sinking' ? sinkAt : a.born };
   }
 
   /** Screen y of the top of the props in front of a sprite, across its width; null when they do not cover its feet. */
@@ -879,6 +886,9 @@ export class Game {
     for (const a of this.actors) {
       const p = this.actorPos(a);
       const anims = a.anims;
+      const box = this.boxOf(a, p);
+      // Behind a prop in a world level: down out of sight, up to shoot.
+      const duck = box.dist !== undefined ? this.duck(a, box, box.dist) : null;
       let animation = anims.idle, start = a.shootable, crouched = false;
       if (a.dying !== null) [animation, start] = [anims.die ?? anims.idle, a.dying];
       else if (a.fled) {
@@ -888,9 +898,16 @@ export class Game {
       else if (this.time < a.shootable && anims.spawn) [animation, start] = [anims.spawn, a.born];
       else if (this.time - a.hitAt < HIT_SHOW && anims.hit) [animation, start] = [anims.hit, a.hitAt];
       else if (anims.attack && a.nextAttack - this.time < ATTACK_SHOW) [animation, start] = [anims.attack, a.nextAttack - ATTACK_SHOW];
-      else if (p.crouch && anims.crouch) {
+      else if (duck && duck.phase !== 'up') {
+        // Behind a prop: crouched while down, standing up to shoot, crouching again after.
+        if (duck.phase === 'rising' && anims.rise) [animation, start] = [anims.rise, duck.at];
+        else if (duck.phase === 'sinking' && anims.sink) [animation, start] = [anims.sink, duck.at];
+        else if (anims.crouch) [animation, start] = [anims.crouch, a.born];
+      } else if (p.crouch && anims.crouch) {
         // Down behind cover, up to shoot.
-        if (a.nextAttack - this.time >= POP_UP) [animation, start, crouched] = [anims.crouch, a.born, true];
+        const riseAt = a.nextAttack - POP_UP;
+        if (this.time < riseAt) [animation, start, crouched] = [anims.crouch, a.born, true];
+        else if (anims.rise && this.time - riseAt < this.animLength(a.def.sprite.sheet, anims.rise)) [animation, start] = [anims.rise, riseAt];
       } else if (a.route) {
         // Walking, running or flying along a path: the animation for the way it is going.
         const q = this.actorPos(a, this.time - MOVE_SAMPLE);
@@ -900,13 +917,11 @@ export class Game {
       const delay = a.def.attack ? a.def.attack.delay * a.delayMult : 0;
       const threat = !gone(a) && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
       const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : 1;
-      const box = this.boxOf(a, p);
-      // Behind a prop in a world level: down out of sight, up to shoot.
-      const duck = box.dist !== undefined ? this.duck(a, box, box.dist) : 0;
       const clipBottom = box.top + box.h;
-      if (duck > 0) box.top += duck;
+      const by = duck?.by ?? 0;
+      if (by > 0) box.top += by;
       out.push({
-        ...(duck > 0 ? { clipBottom } : {}),
+        ...(by > 0 ? { clipBottom } : {}),
         uid: a.uid,
         sheet: a.def.sprite.sheet,
         animation,
@@ -1412,6 +1427,13 @@ function gone(a: ActorInst): boolean {
  * enemy killed with a weak-point shot halfway through its attack delay at a x2 combo, every pickup
  * taken, 90% accuracy, no damage.
  */
+/** An actor behind a world prop: how far down it is drawn, and whether it is down, rising, up or sinking (since at). */
+interface Duck {
+  by: number;
+  phase: 'down' | 'rising' | 'up' | 'sinking';
+  at: number;
+}
+
 /** Out of play and not still on its way off the picture (flying away or falling), which a scene waits for. */
 function settled(a: ActorInst): boolean {
   return gone(a) && !a.fled && !(a.dying !== null && a.def.die_fall);
