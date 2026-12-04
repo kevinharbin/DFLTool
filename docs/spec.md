@@ -543,7 +543,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| kind | enemy, friendly, boss, target, projectile | req; a target is shot for score and never attacks (paper and steel in practical shooting): every hit scores points × the zone's score\_mult, and it counts toward clearing the scene |
+| kind | enemy, friendly, boss, target, projectile, object | req; a target is shot for score and never attacks (paper and steel in practical shooting): every hit scores points × the zone's score\_mult, and it counts toward clearing the scene. An object is a thing in the scene that can be shot (an explosive barrel): it never attacks or escapes, does not count toward clearing the scene, and scores its points when destroyed, not as a kill |
 | name | string |  |
 | sprite | {sheet (ref, req), anchor (vec2, default \[0.5, 1\]), height (number, req, fraction of scene height at depth 0.5), depth\_scale (default 1; 0 means no size change with depth)} | req |
 | animations | map of idle (req), spawn, attack, hit, die, crouch, rise, sink, move, move_left, move_right, move_toward, move_away, flee to animation names in the sheet. While an actor moves along a path it shows the animation for its direction, else move, else idle. Behind cover, rise plays as it stands up to shoot and sink as it crouches back down | req |
@@ -556,6 +556,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | sounds | {spawn, hit, die, escape} sfx refs |  |
 | die\_fall | {pause (s, default 0.35), speed (picture heights per second, default 1.6)} | optional: when killed it stops, hangs for pause, then drops off the picture (birds, clays). A scene waits for it to fall away |
 | effects | {hit, die} particle refs |  |
+| explode | {radius (req, in the actor's own sprite heights on screen), damage (req), delay (s, default 0.15), score\_mult (default 1), effect (particle ref), sfx (sfx ref)} | optional: it explodes when it dies, shot or caught in another blast. The blast comes from the middle of its first zone and hurts every actor whose box is within radius and within 0.2 of its depth, cover or not, as a grenade does (shooting a friendly that way is the usual penalty). Another actor that explodes goes off in turn. What it kills scores points × score\_mult, labelled blast. The player is not hurt |
 | difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult} | optional per-actor overrides |
 
 Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false), points\_down (int; points down for a hit here, for time-plus match scoring). Zones are tested in order; the first hit counts.

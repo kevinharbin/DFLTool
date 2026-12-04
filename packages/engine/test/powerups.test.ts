@@ -242,3 +242,57 @@ describe('settings on each power-up', () => {
     expect(g.weapon).toBeNull();
   });
 });
+
+describe('explosive barrels', () => {
+  const barrel = (at: [number, number], extra: Record<string, unknown> = {}) => ({ t: 0, type: 'spawn', actor: 'barrel', at, ...extra });
+  const barrels = (g: Game) => g.sprites().filter((s) => s.kind === 'object');
+  /** The middle of the drum. */
+  const drum = (s: Sprite): [number, number] => [s.box.left + 0.5 * s.box.w, s.box.top + 0.755 * s.box.h];
+
+  it('a shot barrel blows up a moment later, killing the enemies next to it and setting off the barrel beside it', () => {
+    // Two barrels side by side, a grunt by each; one grunt far off.
+    const p = loadSample(arena([barrel([0.4, 0.65]), barrel([0.5, 0.65]), grunt([0.35, 0.65]), grunt([0.57, 0.65]), grunt([0.92, 0.65])]));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 0.6);
+    const [b0] = barrels(g);
+    const score = g.score;
+    expect(g.strike(...drum(b0!))).toBe('kill');
+    expect(g.kills).toBe(0); // a barrel is not a kill
+    expect(g.score).toBeGreaterThan(score);
+    const o = run(g, 1);
+    // Two blasts: the one shot, then the one beside it, set off.
+    expect(o.filter((x) => x.type === 'blast').length).toBe(2);
+    expect(g.kills).toBe(2);
+    expect(enemies(g).length).toBe(1);
+    expect(o.some((x) => x.type === 'points' && x.label === 'blast')).toBe(true);
+    expect(g.health).toBe(g.rules.player.health); // the player is not hurt
+  });
+
+  it('a barrel far from the blast, or much nearer the camera, is left standing', () => {
+    // A grunt far off keeps the scene going.
+    const p = loadSample(arena([barrel([0.3, 0.65]), barrel([0.8, 0.65]), barrel([0.33, 0.9], { depth: 0.15 }), grunt([0.95, 0.65])]));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 0.6);
+    const [b0] = barrels(g).sort((a, b) => a.box.left - b.box.left);
+    expect(g.strike(...drum(b0!))).toBe('kill');
+    const o = run(g, 1);
+    expect(o.filter((x) => x.type === 'blast').length).toBe(1);
+    expect(barrels(g).filter((s) => !s.animation.startsWith('die')).length).toBe(2);
+  });
+
+  it('a grenade sets one off; barrels never attack, escape or hold up a scene', () => {
+    const p = loadSample(arena([barrel([0.5, 0.65], { escape: 1 })], { loadout: { grenades: 1 } }));
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    const o = run(g, 4);
+    // The hold until clear does not wait for it, nor does the scene's end: the level is over with it standing.
+    expect(g.phase).toBe('complete');
+    expect(damage(o) + nearMisses(o)).toBe(0);
+    const g2 = new Game(loadSample(arena([barrel([0.5, 0.65]), grunt([0.05, 0.65])], { loadout: { grenades: 1 } })), 'arena', { random: () => 0.99 });
+    run(g2, 0.3);
+    const [b] = barrels(g2);
+    g2.strike(GRENADE_SPOT.left + GRENADE_SPOT.w / 2, GRENADE_SPOT.top + GRENADE_SPOT.h / 2);
+    g2.strike(...drum(b!));
+    const o2 = run(g2, GRENADE_FUSE + 0.5);
+    expect(o2.filter((x) => x.type === 'blast').length).toBe(2);
+  });
+});

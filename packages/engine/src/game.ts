@@ -49,6 +49,8 @@ export function messageOn(blink: number | undefined, age: number): boolean {
 export const RELOAD_SPOT: Box = { left: 0.905, top: 0.9, w: 0.085, h: 0.09 };
 /** The grenade button, bottom left (spec 6.4): shoot it to arm a grenade, then shoot where it should land. Only there when the pack has grenades. */
 export const GRENADE_SPOT: Box = { left: 0.01, top: 0.9, w: 0.085, h: 0.09 };
+/** How much nearer or farther (in scene depth) an actor can be and still be caught in an actor's blast. */
+const BLAST_DEPTH = 0.2;
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
 /** Match mode: seconds of "Shooter ready" before "Standby". */
@@ -209,7 +211,7 @@ export interface Sprite {
   flash: boolean;
   /** 0 when the attack timer starts, 1 when it lands; null when no attack is coming. */
   threat: number | null;
-  kind: 'enemy' | 'friendly' | 'boss' | 'target' | 'projectile' | 'pickup' | 'choice' | 'barrier' | 'trigger';
+  kind: 'enemy' | 'friendly' | 'boss' | 'target' | 'projectile' | 'object' | 'pickup' | 'choice' | 'barrier' | 'trigger';
   /** Crouched behind cover: its crouch_zones apply. */
   crouched?: boolean;
   /** Actor id, pickup id or choice target id. */
@@ -334,7 +336,8 @@ export class Game {
   private friendliesSpawned = 0;
   private outbox: Outgoing[] = [];
   private random: () => number;
-  private blasts: { x: number; y: number; at: number }[] = [];
+  /** Blasts to come: grenades thrown, and actors that explode when they die (a radius and damage of their own). */
+  private blasts: { x: number; y: number; at: number; own?: { r: number; depth: number; def: NonNullable<Actor['explode']> } }[] = [];
   /** Targets killed (hit) or escaped (miss), in order, for a level with a quota. */
   private tally: ('hit' | 'miss')[] = [];
   private tallyTotal = 0;
@@ -368,7 +371,7 @@ export class Game {
         if (e.type !== 'spawn') continue;
         const d = pack.actors.get(e.actor);
         if (d?.kind === 'target') this.tallyTotal++;
-        if (d && (d.attack || d.kind === 'friendly')) this.harmful = true;
+        if (d && ((d.attack && d.kind !== 'object') || d.kind === 'friendly')) this.harmful = true;
       }
     }
     this.startScene(first);
@@ -554,8 +557,12 @@ export class Game {
     }
     if (this.weapon?.until !== null && this.weapon && this.time >= this.weapon.until) this.unequip();
     this.messages = this.messages.filter((m) => m.until > this.time);
-    for (const b of this.blasts.filter((b) => this.time >= b.at)) this.explode(b.x, b.y);
-    this.blasts = this.blasts.filter((b) => this.time < b.at);
+    // One at a time: a blast can set off more (an explosive caught in it).
+    for (let i = this.blasts.findIndex((b) => this.time >= b.at); i >= 0; i = this.blasts.findIndex((b) => this.time >= b.at)) {
+      const b = this.blasts.splice(i, 1)[0]!;
+      if (b.own) this.explode(b.x, b.y, b.own);
+      else this.explode(b.x, b.y);
+    }
     // Match mode: the scene's opening events show (targets stand ready) but nothing runs until the beep.
     if (this.match && !this.match.beeped) {
       while (this.nextEvent < this.events.length && this.events[this.nextEvent]!.t <= 0) this.run(this.events[this.nextEvent++]!);
@@ -611,7 +618,7 @@ export class Game {
     const s = this.scene;
     const lastCam = s.camera[s.camera.length - 1]!.t;
     const done = this.nextEvent >= this.events.length && !this.hold && !this.choice;
-    if (s.duration !== undefined ? this.sceneClock >= s.duration : done && this.sceneClock >= lastCam && !this.actors.some((a) => a.def.kind !== 'friendly' && !settled(a))) {
+    if (s.duration !== undefined ? this.sceneClock >= s.duration : done && this.sceneClock >= lastCam && !this.actors.some((a) => a.def.kind !== 'friendly' && a.def.kind !== 'object' && !settled(a))) {
       this.endScene('next');
     }
   }
@@ -658,7 +665,7 @@ export class Game {
         }
         if (def.kind === 'target') this.match?.targets.push(a);
         if (e.tag) a.tag = e.tag;
-        if (def.attack) a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
+        if (def.attack && def.kind !== 'object') a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
         if (def.kind === 'friendly') this.friendliesSpawned++;
         this.actors.push(a);
         if (def.sounds?.spawn) this.outbox.push({ type: 'sound', sfx: def.sounds.spawn });
@@ -807,6 +814,8 @@ export class Game {
     const spent = this.scene.shots !== undefined && this.ammo <= 0;
     for (const a of this.actors) {
       if (gone(a)) continue;
+      // Objects stay where they are and never attack.
+      if (a.def.kind === 'object') continue;
       if (this.time >= a.escapeAt || (spent && a.escapeAt < Infinity && this.time >= a.shootable)) {
         this.flee(a);
         continue;
@@ -1173,43 +1182,65 @@ export class Game {
     return cover < Infinity ? 'cover' : 'miss';
   }
 
-  /** A grenade goes off: everything within its radius takes its damage, cover or not. */
-  private explode(x: number, y: number) {
+  /**
+   * A blast: a grenade (own unset), or an actor that explodes as it dies. Everything within its radius takes
+   * its damage, cover or not; an actor's blast reaches only actors about as far from the camera as it was.
+   */
+  private explode(x: number, y: number, own?: { r: number; depth: number; def: NonNullable<Actor['explode']> }) {
     const g = this.pack.weapons?.grenade;
-    if (!g || this.phase !== 'playing') return;
-    this.outbox.push({ type: 'blast', x, y, r: g.radius }, { type: 'tone', name: 'explode' });
-    if (g.explode_sfx) this.outbox.push({ type: 'sound', sfx: g.explode_sfx });
-    if (g.effect) this.outbox.push({ type: 'effect', particle: g.effect, x, y });
+    if (this.phase !== 'playing' || (!own && !g)) return;
+    const radius = own ? own.r : g!.radius, damage = own ? own.def.damage : g!.damage, scoreMult = own ? own.def.score_mult : g!.score_mult;
+    const effect = own ? own.def.effect : g!.effect, sfx = own ? own.def.sfx : g!.explode_sfx;
+    this.outbox.push({ type: 'blast', x, y, r: radius }, { type: 'tone', name: 'explode' });
+    if (sfx) this.outbox.push({ type: 'sound', sfx });
+    if (effect) this.outbox.push({ type: 'effect', particle: effect, x, y });
     let any = false;
     for (const s of this.sprites()) {
       const a = this.actors.find((q) => q.uid === s.uid);
       if (!a || gone(a) || this.time < a.shootable) continue;
       // Distance to the nearest point of its box, in picture heights.
       const nx = Math.max(s.box.left, Math.min(x, s.box.left + s.box.w)), ny = Math.max(s.box.top, Math.min(y, s.box.top + s.box.h));
-      if (Math.hypot((nx - x) * ASPECT, ny - y) > g.radius) continue;
+      if (Math.hypot((nx - x) * ASPECT, ny - y) > radius) continue;
+      if (own && Math.abs(this.actorPos(a).depth - own.depth) > BLAST_DEPTH) continue;
       const cx = s.box.left + s.box.w / 2, cy = s.box.top + s.box.h / 2;
       if (a.def.kind === 'friendly') {
         this.hitActor(a, a.def.zones[0]!, cx, cy, 1);
         continue;
       }
-      any = true;
-      a.health -= g.damage;
+      if (a.def.kind !== 'object') any = true;
+      a.health -= damage;
       a.hitAt = this.time;
       a.hitsTaken++;
       if (a.health > 0) continue;
       a.dying = this.time;
+      this.died(a);
       if (a.def.effects?.die) this.outbox.push({ type: 'effect', particle: a.def.effects.die, x: cx, y: cy });
       if (a.def.sounds?.die) this.outbox.push({ type: 'sound', sfx: a.def.sounds.die });
       if (a.impact) continue;
-      this.kills++;
-      this.reactions.push(this.time - a.shootable);
-      const pts = Math.round(a.def.points * g.score_mult * this.comboMult * this.diff.score_mult);
+      const pts = Math.round(a.def.points * scoreMult * this.comboMult * this.diff.score_mult);
+      if (a.def.kind !== 'object') {
+        this.kills++;
+        this.reactions.push(this.time - a.shootable);
+        if (a.def.kind === 'target') this.tally.push('hit');
+      }
+      if (!pts) continue;
       this.score += pts;
       if (this.match) this.match.points += a.def.points;
-      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: 'grenade' });
+      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: own ? 'blast' : 'grenade' });
     }
-    // One combo step for the throw, not one per enemy (spec 6.5.1).
+    // One combo step for the blast, not one per enemy (spec 6.5.1).
     if (any) this.combo++;
+  }
+
+  /** An actor has just died: one that explodes goes off a moment later, where it was. */
+  private died(a: ActorInst) {
+    const ex = a.def.explode;
+    if (!ex) return;
+    const b = this.boxOf(a);
+    if (!b) return;
+    // From the middle of its first hit zone (the barrel itself, not the room its sheet leaves for the blast).
+    const z = a.def.zones[0]!, c = z.box ? [z.box[0], z.box[1]] : [0.5, 0.5];
+    this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, own: { r: ex.radius * b.h, depth: this.actorPos(a).depth, def: ex } });
   }
 
   /**
@@ -1304,6 +1335,20 @@ export class Game {
     a.hitAt = this.time;
     if (def.effects?.hit) this.outbox.push({ type: 'effect', particle: def.effects.hit, x, y });
     if (def.sounds?.hit) this.outbox.push({ type: 'sound', sfx: def.sounds.hit });
+    // An object (an explosive barrel): its points when it goes, no kill.
+    if (def.kind === 'object') {
+      if (a.health > 0) return 'hit';
+      a.dying = this.time;
+      this.died(a);
+      if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
+      if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
+      if (def.points) {
+        const pts = Math.round(def.points * zone.score_mult * this.comboMult * this.diff.score_mult);
+        this.score += pts;
+        this.outbox.push({ type: 'points', x, y, points: pts });
+      }
+      return 'kill';
+    }
     // A target scores every hit by the zone it lands in (practical shooting: two hits on paper, A/C/D).
     if (def.kind === 'target') {
       const pts = Math.round(def.points * zone.score_mult * this.comboMult * this.diff.score_mult);
@@ -1316,6 +1361,7 @@ export class Game {
       }
       if (a.health > 0) return 'hit';
       a.dying = this.time;
+      this.died(a);
       this.kills++;
       this.tally.push('hit');
       this.reactions.push(this.time - a.shootable);
@@ -1326,6 +1372,7 @@ export class Game {
     if (a.health > 0) return 'hit';
 
     a.dying = this.time;
+    this.died(a);
     if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
     if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
     const mult = this.comboMult * this.diff.score_mult;

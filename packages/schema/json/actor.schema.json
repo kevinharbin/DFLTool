@@ -23,9 +23,10 @@
         "friendly",
         "boss",
         "target",
-        "projectile"
+        "projectile",
+        "object"
       ],
-      "description": "target: shot for score and never shoots back (paper and steel); every hit scores points times the zone's score_mult"
+      "description": "target: shot for score and never shoots back (paper and steel); every hit scores points times the zone's score_mult. object: a thing in the scene that can be shot (an explosive barrel); it never attacks or escapes, and a scene does not wait for it"
     },
     "name": {
       "type": "string"
@@ -653,6 +654,50 @@
           "pattern": "^[a-z0-9_-]{1,48}$"
         }
       },
+      "additionalProperties": false
+    },
+    "explode": {
+      "description": "It explodes when it dies (shot, or caught in another blast), hurting the actors near it",
+      "type": "object",
+      "properties": {
+        "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "How far the blast reaches from the middle of the actor, in the actor's own heights on screen"
+        },
+        "damage": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Damage to every actor it reaches, cover or not; another actor that explodes goes off too"
+        },
+        "delay": {
+          "default": 0.15,
+          "description": "Seconds from its death to the blast",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "score_mult": {
+          "default": 1,
+          "description": "Points for what the blast kills, times their own points",
+          "type": "number",
+          "minimum": 0
+        },
+        "effect": {
+          "description": "Particle effect of the blast",
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,48}$"
+        },
+        "sfx": {
+          "description": "Sound of the blast",
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,48}$"
+        }
+      },
+      "required": [
+        "radius",
+        "damage"
+      ],
       "additionalProperties": false
     },
     "difficulty": {

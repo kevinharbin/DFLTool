@@ -150,7 +150,9 @@ function build(strict: boolean) {
   const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional(), accuracy_mult: positive.optional() });
   const actor = obj({
     ...head,
-    kind: z.enum(['enemy', 'friendly', 'boss', 'target', 'projectile']).describe('target: shot for score and never shoots back (paper and steel); every hit scores points times the zone\'s score_mult'),
+    kind: z
+      .enum(['enemy', 'friendly', 'boss', 'target', 'projectile', 'object'])
+      .describe("target: shot for score and never shoots back (paper and steel); every hit scores points times the zone's score_mult. object: a thing in the scene that can be shot (an explosive barrel); it never attacks or escapes, and a scene does not wait for it"),
     name: z.string().optional(),
     sprite: obj({
       sheet: ref,
@@ -191,6 +193,16 @@ function build(strict: boolean) {
       .optional()
       .describe('When killed it stops, hangs a moment, then drops down off the picture (birds, clays)'),
     effects: obj({ hit: ref.optional(), die: ref.optional() }).optional(),
+    explode: obj({
+      radius: positive.describe("How far the blast reaches from the middle of the actor, in the actor's own heights on screen"),
+      damage: positive.describe('Damage to every actor it reaches, cover or not; another actor that explodes goes off too'),
+      delay: z.number().min(0).max(5).default(0.15).describe('Seconds from its death to the blast'),
+      score_mult: z.number().min(0).default(1).describe("Points for what the blast kills, times their own points"),
+      effect: ref.optional().describe('Particle effect of the blast'),
+      sfx: ref.optional().describe('Sound of the blast'),
+    })
+      .optional()
+      .describe('It explodes when it dies (shot, or caught in another blast), hurting the actors near it'),
     difficulty: obj({ easy: mults.optional(), normal: mults.optional(), hard: mults.optional() }).optional(),
   }).superRefine((a, ctx) => {
     if ((a.kind === 'enemy' || a.kind === 'boss') && !a.attack) ctx.addIssue({ code: 'custom', path: ['attack'], message: `an actor of kind ${a.kind} needs an attack` });

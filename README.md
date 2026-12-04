@@ -166,6 +166,7 @@ Flat levels are unchanged.
 
 Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic (no league's marks):
 
+- Actors of kind `object` are things in the scene that can be shot, such as the demo's explosive `barrel`. An object never attacks or escapes, a scene does not wait for it (a hold until clear or the scene's end), and destroying it scores its `points` but is not a kill. An actor with an `explode` block (any kind) blows up a moment after it dies (`delay`, default 0.15 s), from the middle of its first hit zone. It does `damage` to every actor within `radius` (in the actor's own sprite heights) at about its depth (within 0.2), cover or not, like a grenade. An exploding actor caught in it goes off too, so barrels set each other off. What a blast kills scores its points × `score_mult`, labelled "blast". The demo's barrel (yellow with a black hazard band, not red: the detector looks for red) takes one hit and does 4 damage within 0.9 of its height. There are barrels beside the first grunts in `canyon-run` and `city-blocks`.
 - Actors of kind `target`: shot for score, never shoot back, and count toward clearing the scene. Every hit scores `points` × the zone's `score_mult`, labelled with the zone's name.
   - `paper-classic`: cardboard target with A, B (head), C and D zones scoring 5, 3, 3 and 1; two hits neutralize it, and it turns edge-on.
   - `paper-defensive`: cardboard target with -0, -1 and -3 zones scoring 5, 3 and 1; two hits.

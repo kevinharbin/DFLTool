@@ -16,8 +16,8 @@ describe('the Hangar Demo sample pack', () => {
 
   it('gives the engine typed content with defaults filled in', () => {
     const p = r.pack!;
-    expect([...p.actors.keys()].sort()).toEqual(['bolt', 'drone', 'grunt', 'rifleman']);
-    expect(p.manifest.assets).toHaveLength(16);
+    expect([...p.actors.keys()].sort()).toEqual(['barrel', 'bolt', 'drone', 'grunt', 'rifleman']);
+    expect(p.manifest.assets).toHaveLength(17);
     const grunt = p.actors.get('grunt')!;
     expect(grunt.sprite.anchor).toEqual([0.5, 1]);
     expect(grunt.zones[1]!.damage_mult).toBe(1);
@@ -98,7 +98,7 @@ describe('other checks', () => {
     );
     expect(r.messages.map((m) => `${m.severity} ${m.path} ${m.text}`).sort()).toEqual([
       'error /health health must be at least 1',
-      'error /kind kind must be one of enemy, friendly, boss, target, projectile',
+      'error /kind kind must be one of enemy, friendly, boss, target, projectile, object',
       'error /zones zones is required',
       'warning /colour unknown field "colour" is ignored',
     ]);
