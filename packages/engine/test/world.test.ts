@@ -134,6 +134,8 @@ describe('world levels', () => {
     const tr = g.transition();
     expect(tr?.kind).toBe('travel');
     expect(g.strike(0.5, 0.5)).toBe('ignored');
+    // The HUD says so: the rounds and pickups are shown muted until the camera arrives.
+    expect(g.hud().holdFire).toBe(true);
     const start = g.cam3()!;
     while (g.transition()) {
       g.update(DT);
@@ -144,6 +146,7 @@ describe('world levels', () => {
     expect(at.x).toBeCloseTo(want.x, 6);
     expect(at.z).toBeCloseTo(want.z, 6);
     expect(at.yaw).toBeCloseTo(want.yaw, 6);
+    expect(g.hud().holdFire).toBe(false);
   });
 
   it('a prop in the line of fire stops shots at what is behind it', () => {

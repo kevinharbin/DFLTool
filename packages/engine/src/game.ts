@@ -1472,6 +1472,11 @@ export class Game {
       showHealth: this.harmful,
       /** The scene's own shots, when it has them (no reloading). */
       shotsOnly: this.scene.shots !== undefined,
+      /**
+       * Shots at the picture are ignored just now: between scenes (the camera travelling, a fade, a slide) or
+       * waiting for the beep. The rounds and pickups are shown muted. The reload and grenade spots still work.
+       */
+      holdFire: this.phase === 'playing' && (this.trans !== null || this.standby),
     };
   }
 }
