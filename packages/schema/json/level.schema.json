@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "name": {
       "type": "string",
@@ -326,7 +326,7 @@
         "weapon": {
           "description": "A weapon from weapons.json, active from the start",
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "grenades": {
           "description": "Grenades carried at the start (up to max_carried)",
@@ -459,7 +459,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "name": {
             "type": "string"
@@ -649,7 +649,7 @@
                   "properties": {
                     "sheet": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "animation": {
                       "type": "string",
@@ -773,7 +773,7 @@
               "goto": {
                 "description": "Where to go when time runs out; the scene ends as usual when not given",
                 "type": "string",
-                "pattern": "^[a-z0-9-]{1,48}$"
+                "pattern": "^[a-z0-9_-]{1,48}$"
               },
               "show": {
                 "default": true,
@@ -808,7 +808,7 @@
                     },
                     "actor": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "at": {
                       "type": "array",
@@ -901,7 +901,7 @@
                     },
                     "tag": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "mirror": {
                       "type": "boolean"
@@ -933,7 +933,7 @@
                     },
                     "target": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "path": {
                       "minItems": 1,
@@ -1022,7 +1022,7 @@
                     },
                     "pickup": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "at": {
                       "type": "array",
@@ -1085,7 +1085,7 @@
                     },
                     "id": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     }
                   },
                   "required": [
@@ -1109,7 +1109,7 @@
                     "id": {
                       "description": "Names the choice so string conditions can ask which target was shot",
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "targets": {
                       "minItems": 1,
@@ -1119,7 +1119,7 @@
                         "properties": {
                           "id": {
                             "type": "string",
-                            "pattern": "^[a-z0-9-]{1,48}$"
+                            "pattern": "^[a-z0-9_-]{1,48}$"
                           },
                           "at": {
                             "type": "array",
@@ -1150,7 +1150,7 @@
                             "properties": {
                               "sheet": {
                                 "type": "string",
-                                "pattern": "^[a-z0-9-]{1,48}$"
+                                "pattern": "^[a-z0-9_-]{1,48}$"
                               },
                               "animation": {
                                 "type": "string",
@@ -1165,11 +1165,11 @@
                           },
                           "goto": {
                             "type": "string",
-                            "pattern": "^[a-z0-9-]{1,48}$"
+                            "pattern": "^[a-z0-9_-]{1,48}$"
                           },
                           "sets_flag": {
                             "type": "string",
-                            "pattern": "^[a-z0-9-]{1,48}$"
+                            "pattern": "^[a-z0-9_-]{1,48}$"
                           }
                         },
                         "required": [
@@ -1187,7 +1187,7 @@
                     },
                     "default": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     }
                   },
                   "required": [
@@ -1244,7 +1244,7 @@
                     },
                     "sfx": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "volume": {
                       "type": "number",
@@ -1369,7 +1369,7 @@
                     },
                     "particle": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "at": {
                       "type": "array",
@@ -1419,7 +1419,7 @@
                       "default": "next",
                       "description": "A scene id in this level, next or end",
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     }
                   },
                   "required": [
@@ -1441,14 +1441,14 @@
                     },
                     "id": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "sprite": {
                       "type": "object",
                       "properties": {
                         "sheet": {
                           "type": "string",
-                          "pattern": "^[a-z0-9-]{1,48}$"
+                          "pattern": "^[a-z0-9_-]{1,48}$"
                         },
                         "animation": {
                           "type": "string",
@@ -1498,7 +1498,7 @@
                     "goto": {
                       "description": "When shot: where this scene goes when it ends (a scene id, next or end)",
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "now": {
                       "default": false,
@@ -1507,7 +1507,7 @@
                     },
                     "sets_flag": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "points": {
                       "default": 0,
@@ -1517,11 +1517,11 @@
                     },
                     "sfx": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "effect": {
                       "type": "string",
-                      "pattern": "^[a-z0-9-]{1,48}$"
+                      "pattern": "^[a-z0-9_-]{1,48}$"
                     }
                   },
                   "required": [

@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "name": {
       "type": "string",
@@ -22,7 +22,7 @@
     },
     "start": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "nodes": {
       "minItems": 1,
@@ -32,11 +32,11 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "level": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "next": {
             "default": [],
@@ -46,7 +46,7 @@
               "properties": {
                 "to": {
                   "type": "string",
-                  "pattern": "^[a-z0-9-]{1,48}$"
+                  "pattern": "^[a-z0-9_-]{1,48}$"
                 },
                 "when": {
                   "$ref": "#/$defs/__schema0"
@@ -127,7 +127,7 @@
           "properties": {
             "flag": {
               "type": "string",
-              "pattern": "^[a-z0-9-]{1,48}$"
+              "pattern": "^[a-z0-9_-]{1,48}$"
             }
           },
           "required": [
@@ -143,11 +143,11 @@
               "properties": {
                 "id": {
                   "type": "string",
-                  "pattern": "^[a-z0-9-]{1,48}$"
+                  "pattern": "^[a-z0-9_-]{1,48}$"
                 },
                 "target": {
                   "type": "string",
-                  "pattern": "^[a-z0-9-]{1,48}$"
+                  "pattern": "^[a-z0-9_-]{1,48}$"
                 }
               },
               "required": [

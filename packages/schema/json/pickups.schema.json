@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "pickups": {
       "type": "array",
@@ -23,7 +23,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "type": {
             "type": "string",
@@ -41,14 +41,14 @@
           },
           "weapon": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "sprite": {
             "type": "object",
             "properties": {
               "sheet": {
                 "type": "string",
-                "pattern": "^[a-z0-9-]{1,48}$"
+                "pattern": "^[a-z0-9_-]{1,48}$"
               },
               "animation": {
                 "type": "string",
@@ -80,11 +80,11 @@
           },
           "collect_sfx": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "effect": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           }
         },
         "required": [

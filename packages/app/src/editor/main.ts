@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -42,7 +42,7 @@ import {
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const enc = new TextEncoder();
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const ID_RE = /^[a-z0-9_-]{1,48}$/;
 
 // ---------- State ----------
 
@@ -226,9 +226,10 @@ $<HTMLSelectElement>('levelSel').onchange = (e) => openLevel((e.target as HTMLSe
 
 $('newLevel').onclick = () => {
   if (!files.size) return;
-  const id = prompt('Id for the new level (lowercase letters, digits and hyphens):', freeId(levelFiles().map((f) => f.slice(7, -5)), 'level-new'));
-  if (id === null) return;
-  if (!ID_RE.test(id)) return alert('The id must be 1 to 48 lowercase letters, digits or hyphens.');
+  const typed = prompt('Id for the new level (lowercase letters, digits, hyphens and underscores; anything else becomes an underscore):', freeId(levelFiles().map((f) => f.slice(7, -5)), 'level-new'));
+  if (typed === null) return;
+  const id = toId(typed.trim());
+  if (!ID_RE.test(id)) return alert('The id needs at least one character.');
   const f = `levels/${id}.json`;
   if (files.has(f)) return alert(`${f} already exists.`);
   const bg = level?.scenes[0]?.background ?? [];
@@ -1348,6 +1349,26 @@ function txt(get: () => string | undefined, set: (v: string | undefined) => void
   i.onchange = () => edit(() => set(i.value === '' && o.optional ? undefined : i.value));
   return i;
 }
+/** A text box for an id: as it is typed, letters go lowercase and anything an id cannot have becomes an underscore. */
+function idTxt(get: () => string | undefined, set: (v: string | undefined) => void, o: { optional?: boolean; placeholder?: string } = {}) {
+  const i = el('input', { type: 'text', value: get() ?? '', placeholder: o.placeholder ?? '' });
+  i.maxLength = 48;
+  i.oninput = () => {
+    const at = i.selectionStart, clean = toId(i.value);
+    if (clean === i.value) return;
+    i.value = clean;
+    if (at !== null) i.setSelectionRange(at, at);
+  };
+  i.onchange = () => {
+    const v = toId(i.value.trim());
+    if (v === '' && !o.optional) {
+      i.value = get() ?? '';
+      return setStatus('An id needs at least one character.');
+    }
+    edit(() => set(v === '' ? undefined : v));
+  };
+  return i;
+}
 function pick(options: string[], get: () => string | undefined, set: (v: string | undefined) => void, o: { optional?: boolean } = {}) {
   const s = el('select');
   const cur = get();
@@ -1485,7 +1506,7 @@ function eventForm(e: Ev): Node[] {
           ),
         );
       }
-      out.push(field('tag', txt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
+      out.push(field('tag', idTxt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
       out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
       out.push(el('p', { className: 'hint' }, "If not killed by then it flies up and away, and counts as escaped. It also goes when the scene's shots run out."));
       if (e.path) {
@@ -1510,10 +1531,10 @@ function eventForm(e: Ev): Node[] {
       out.push(...pickupSettings(e));
       break;
     case 'checkpoint':
-      out.push(field('id', txt(() => e.id as string, (v) => (e.id = v ?? ''))));
+      out.push(field('id', idTxt(() => e.id as string, (v) => (e.id = v ?? ''))));
       break;
     case 'choice': {
-      out.push(field('id', txt(() => e.id as string | undefined, (v) => put(e, 'id', v), { optional: true, placeholder: 'for conditions' })));
+      out.push(field('id', idTxt(() => e.id as string | undefined, (v) => put(e, 'id', v), { optional: true, placeholder: 'for conditions' })));
       out.push(field('timeout (s)', num(() => e.timeout as number | undefined, (v) => put(e, 'timeout', v), { min: 0.1, optional: true })));
       const targets = e.targets as Target[];
       out.push(field('default', pick(targets.map((t) => t.id), () => e.default as string | undefined, (v) => put(e, 'default', v), { optional: true })));
@@ -1521,9 +1542,9 @@ function eventForm(e: Ev): Node[] {
       targets.forEach((t, i) => {
         const on = sel?.kind === 'event' && sel.target === i;
         out.push(el('h3', { style: on ? 'color:#e8b04a' : '' }, `Target ${i + 1}`));
-        out.push(field('id', txt(() => t.id, (v) => (t.id = v ?? ''))));
+        out.push(field('id', idTxt(() => t.id, (v) => (t.id = v ?? ''))));
         out.push(field('goes to', pick(gotos, () => t.goto, (v) => (t.goto = v!))));
-        out.push(field('sets flag', txt(() => t.sets_flag, (v) => put(t, 'sets_flag', v), { optional: true })));
+        out.push(field('sets flag', idTxt(() => t.sets_flag, (v) => put(t, 'sets_flag', v), { optional: true })));
         out.push(field('at (x, y)', ...vec(t)));
         out.push(field('depth', depthIn(() => t.depth, (v) => put(t, 'depth', v), '0.5')));
         const sh = I.sheets.find((x) => x.id === t.sprite.sheet);
@@ -1589,7 +1610,7 @@ function eventForm(e: Ev): Node[] {
     case 'trigger': {
       const spr = e.sprite as { sheet: string; animation: string };
       const sh = I.sheets.find((x) => x.id === spr.sheet);
-      out.push(field('id', txt(() => e.id as string, (v) => (e.id = v ?? ''))));
+      out.push(field('id', idTxt(() => e.id as string, (v) => (e.id = v ?? ''))));
       out.push(field('sprite', pick(I.sheets.map((x) => x.id), () => spr.sheet, (v) => (e.sprite = { sheet: v!, animation: I.sheets.find((x) => x.id === v)?.anims[0] ?? spr.animation })), pick(sh?.anims ?? [], () => spr.animation, (v) => (spr.animation = v!))));
       out.push(field('at (x, y)', ...vec(e)));
       out.push(depthField());
@@ -1600,7 +1621,7 @@ function eventForm(e: Ev): Node[] {
       const now = el('input', { type: 'checkbox', checked: !!e.now });
       now.onchange = () => edit(() => put(e, 'now', now.checked || undefined));
       out.push(field('go at once', now, el('span', { className: 'hint' }, 'else when the scene ends')));
-      out.push(field('sets flag', txt(() => e.sets_flag as string | undefined, (v) => put(e, 'sets_flag', v), { optional: true, placeholder: 'for campaign links' })));
+      out.push(field('sets flag', idTxt(() => e.sets_flag as string | undefined, (v) => put(e, 'sets_flag', v), { optional: true, placeholder: 'for campaign links' })));
       out.push(field('points', num(() => e.points as number | undefined, (v) => put(e, 'points', v === undefined ? undefined : Math.round(v)), { step: 50, min: 0, optional: true, placeholder: '0' })));
       out.push(field('sound', pick(I.sfx, () => e.sfx as string | undefined, (v) => put(e, 'sfx', v), { optional: true })));
       out.push(field('effect', pick(I.particles, () => e.effect as string | undefined, (v) => put(e, 'effect', v), { optional: true })));
@@ -1773,16 +1794,25 @@ function sceneForm(): Node[] {
   out.push(
     field(
       'id',
-      txt(
+      idTxt(
         () => s.id,
         (v) => {
           if (!v || v === s.id) return;
-          // Keep links to this scene in the level pointing at it.
-          for (const sc of l.scenes)
+          if (l.scenes.some((o) => o !== s && o.id === v)) return setStatus(`Scene id "${v}" is already used in this level.`);
+          // Keep links to this scene in the level pointing at it: gotos, timers, and other stations' ways from it.
+          for (const sc of l.scenes) {
             for (const e of sc.events) {
-              if (e.type === 'end_scene' && e.goto === s.id) e.goto = v;
+              if ((e.type === 'end_scene' || e.type === 'trigger') && e.goto === s.id) e.goto = v;
               if (e.type === 'choice') for (const t of e.targets as Target[]) if (t.goto === s.id) t.goto = v;
             }
+            const timer = sc.timer as { goto?: string } | undefined;
+            if (timer?.goto === s.id) timer.goto = v;
+            const from = (sc.station as StationJ | undefined)?.arrive_from;
+            if (from?.[s.id]) {
+              from[v] = from[s.id]!;
+              delete from[s.id];
+            }
+          }
           s.id = v;
         },
       ),

@@ -14,7 +14,7 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]{1,48}$"
+      "pattern": "^[a-z0-9_-]{1,48}$"
     },
     "weapons": {
       "default": [],
@@ -24,7 +24,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "name": {
             "type": "string",
@@ -78,11 +78,11 @@
           },
           "fire_sfx": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           },
           "hit_effect": {
             "type": "string",
-            "pattern": "^[a-z0-9-]{1,48}$"
+            "pattern": "^[a-z0-9_-]{1,48}$"
           }
         },
         "required": [
@@ -116,15 +116,15 @@
         },
         "arm_sfx": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "explode_sfx": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         },
         "effect": {
           "type": "string",
-          "pattern": "^[a-z0-9-]{1,48}$"
+          "pattern": "^[a-z0-9_-]{1,48}$"
         }
       },
       "required": [
