@@ -567,8 +567,10 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
 
-  // Health and armor, top left.
+  // Health and armor, top left; a level with a quota has the tally instead (nothing there shoots back).
   const hw = 26 * u;
+  if (h.tally) drawTally(h.tally, X, Y, u);
+  if (h.showHealth) {
   ctx.fillStyle = '#000a';
   ctx.fillRect(X(0.015), Y(0.025), hw + 0.8 * u, 3.6 * u);
   ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#3fd16b' : '#ff4d4d';
@@ -580,6 +582,7 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#fff';
   ctx.fillText(`${Math.round(h.health)}`, X(0.015) + hw + 2 * u, Y(0.025) + 0.5 * u);
+  }
 
   // Score and combo, top right.
   ctx.textAlign = 'right';
@@ -674,6 +677,8 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     }
   }
 
+  // A scene with its own shots has no reloading: no reload spot, and no EMPTY (what is left flies off).
+  if (h.shotsOnly) return;
   // Reload spot, bottom right (spec 6.4).
   const R = RELOAD_SPOT;
   const pulse = h.low || h.ammo === 0 ? 0.5 + 0.5 * Math.sin(clock * 10) : 0;
@@ -724,12 +729,59 @@ function frame(now: number) {
   if (g && !paused) {
     g.update(dt);
     for (const o of g.drain()) handle(o);
-    if (g.phase === 'down' && $('down').hidden) $('down').hidden = false;
+    if (g.phase === 'down' && $('down').hidden) {
+      // Short of a quota, or shot down.
+      $('dhead').textContent = g.failed ? 'Round failed' : "You're down";
+      $('dtext').textContent = g.failed ? `${g.failed} Try again from the last checkpoint.` : 'You go back to the last checkpoint with the score you had there. Each restart cuts the end-of-level bonuses by 25%.';
+      $('cont').textContent = g.failed ? 'Try again' : 'Continue from checkpoint';
+      $('down').hidden = false;
+    }
     if (g.phase === 'complete' && $('done').hidden) showSummary(g);
   }
   draw();
   if (laser.running && game && !paused) mask.record(cv);
   requestAnimationFrame(frame);
+}
+
+/** Bottom centre: a mark per target (hit, escaped, still to come), and a tick at the quota. No red or green: the detector looks for them. */
+function drawTally(t: NonNullable<ReturnType<Game['hud']>['tally']>, X: (x: number) => number, Y: (y: number) => number, u: number) {
+  const n = t.total, r = Math.min(1.5 * u, (60 * u) / Math.max(1, n) / 2.6), step = r * 2.6;
+  const hits = t.marks.filter((m) => m === 'hit').length;
+  const w = n * step + 14 * u, cx = X(0.5), cy = Y(0.955), left = cx - w / 2;
+  ctx.fillStyle = '#000a';
+  ctx.fillRect(left, cy - 2.6 * u, w, 5.2 * u);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${2.4 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = hits >= t.quota ? '#ffd23f' : '#fff';
+  ctx.fillText('HIT', left + 1.2 * u, cy);
+  const x0 = left + 8 * u + r;
+  for (let i = 0; i < n; i++) {
+    const m = t.marks[i], x = x0 + i * step;
+    ctx.beginPath();
+    ctx.arc(x, cy, r, 0, 7);
+    if (m === 'hit') {
+      ctx.fillStyle = '#ffd23f';
+      ctx.fill();
+    } else {
+      ctx.fillStyle = m === 'miss' ? '#ffffff18' : '#ffffff55';
+      ctx.fill();
+      if (m === 'miss') {
+        ctx.strokeStyle = '#8a94a0';
+        ctx.lineWidth = Math.max(1, 0.3 * u);
+        ctx.stroke();
+      }
+    }
+  }
+  // The quota: a bar after that many marks.
+  if (t.quota > 0 && t.quota <= n) {
+    ctx.fillStyle = '#6fe6ff';
+    ctx.fillRect(x0 + (t.quota - 0.5) * step - 0.25 * u, cy - 2.2 * u, 0.5 * u, 4.4 * u);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#cfd6df';
+  ctx.font = `700 ${2 * u}px system-ui, sans-serif`;
+  ctx.fillText(`${hits}/${t.quota}`, left + w - 1 * u, cy);
 }
 
 function showSummary(g: Game) {
@@ -745,6 +797,7 @@ function showSummary(g: Game) {
     ...s.bonuses.map((b) => [b.name, `+${b.points.toLocaleString()}`] as [string, string]),
     ['Total', s.total.toLocaleString()],
   ];
+  if (s.tally) rows.unshift(['Hit', `${s.tally.hits} of ${s.tally.total} (needed ${s.tally.quota})`]);
   const m = s.match;
   if (m) {
     // The score sheet of a practical match stage.

@@ -11,6 +11,8 @@ import { buildTargets, targetFrames } from './targets.js';
 import { buildProps, buildWalls, propFrames, wallFrames } from './stage.js';
 import { bayImage, bayNear } from './bay.js';
 import { buildPowerups, powerupFrames } from './powerups.js';
+import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
+import { cornfield, cornfieldNear, lakeDusk, lakeDuskNear, marshDawn, marshDawnNear } from './marsh.js';
 
 const SS = 2;
 
@@ -61,4 +63,15 @@ export const SHEETS = {
   props: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildProps, frames: propFrames }),
   'range-bay': bayImage,
   'range-bay-near': bayNear,
+  // Marsh Flight: three plumages of the same bird, the clay disc, and the three places with their near layers.
+  'bird-slate': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('slate'), frames: birdFrames() }),
+  'bird-brown': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('brown'), frames: birdFrames() }),
+  'bird-gold': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('gold'), frames: birdFrames() }),
+  clay: () => sheet({ cols: 8, rows: 2, w: 128, h: 128, view: [-0.2, 0.2, -0.2, 0.2], build: buildClay, frames: clayFrames() }),
+  'marsh-dawn': marshDawn,
+  'marsh-dawn-near': marshDawnNear,
+  cornfield,
+  'cornfield-near': cornfieldNear,
+  'lake-dusk': lakeDusk,
+  'lake-dusk-near': lakeDuskNear,
 };

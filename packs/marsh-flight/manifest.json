@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "id": "marsh-flight",
+  "name": "Marsh Flight",
+  "version": "0.1.0",
+  "author": "DFLTool",
+  "description": "Birds burst up out of the reeds and zig-zag across the sky: three shots a wave before they get away. Hit enough each round to go on. Five rounds over a marsh at dawn, a cornfield and a lake at dusk, with a clay-disc bonus round.",
+  "tags": [
+    "birds",
+    "arcade",
+    "demo"
+  ],
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "marsh-campaign"
+  ],
+  "preview": "assets/images/preview.png",
+  "assets": [
+    {
+      "file": "assets/images/preview.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/marsh-dawn.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/marsh-dawn-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/cornfield.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/cornfield-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/lake-dusk.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/lake-dusk-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-slate.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-brown.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-gold.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/clay.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    }
+  ]
+}

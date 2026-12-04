@@ -112,6 +112,10 @@ interface ActorInst {
   accuracyMult: number;
   /** The animation chosen for each state (a state may list several to pick from). */
   anims: Anims;
+  /** Game time it flies off if still alive (spawn escape); Infinity when it stays. */
+  escapeAt: number;
+  /** Flying up and away: when it went and where from. Not shootable; gone when off the top. */
+  fled: { at: number; x: number; y: number; depth: number; s: number } | null;
 }
 
 interface Anims {
@@ -126,6 +130,7 @@ interface Anims {
   move_toward?: string;
   move_away?: string;
   crouch?: string;
+  flee?: string;
 }
 
 interface PickupInst {
@@ -163,7 +168,13 @@ interface Checkpoint {
   event: number;
   clock: number;
   score: number;
+  /** Tally marks made by then. */
+  tally: number;
 }
+
+/** Seconds an escaping actor takes to fly off, and how fast it climbs (picture heights per second). */
+const FLEE_TIME = 2;
+const FLEE_SPEED = 0.8;
 
 export interface Sprite {
   uid: number;
@@ -203,6 +214,8 @@ export interface Summary {
   health: number;
   /** Practical match scoring, when the rules set match. */
   match: MatchSummary | null;
+  /** A level with a quota: targets killed, how many there were, and how many were needed. */
+  tally: { hits: number; total: number; quota: number } | null;
 }
 
 export interface MatchSummary {
@@ -243,6 +256,8 @@ export class Game {
   readonly rules: ResolvedRules;
   readonly difficulty: Difficulty;
   phase: 'playing' | 'down' | 'complete' = 'playing';
+  /** Why the player is down when it is not health: a missed quota. Null otherwise. */
+  failed: string | null = null;
   time = 0;
   sceneIndex = 0;
   sceneClock = 0;
@@ -289,6 +304,11 @@ export class Game {
   private outbox: Outgoing[] = [];
   private random: () => number;
   private blasts: { x: number; y: number; at: number }[] = [];
+  /** Targets killed (hit) or escaped (miss), in order, for a level with a quota. */
+  private tally: ('hit' | 'miss')[] = [];
+  private tallyTotal = 0;
+  /** Something in this level can hurt the player: otherwise the HUD has no health bar. */
+  private harmful = false;
   /** Match mode: when the beep sounds (game time), shot times after it, and the scoring tallies. */
   private match: { beepAt: number; beeped: boolean; shots: number[]; points: number; down: number; zones: Record<string, number>; targets: ActorInst[] } | null = null;
 
@@ -312,8 +332,16 @@ export class Game {
     if (lo?.grenades && pack.weapons?.grenade) this.grenades = Math.min(pack.weapons.grenade.max_carried, lo.grenades);
     if (lo?.weapon) this.equip(lo.weapon, lo.weapon_rounds, lo.weapon_time);
     const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
+    for (const s of level.scenes) {
+      for (const e of s.events) {
+        if (e.type !== 'spawn') continue;
+        const d = pack.actors.get(e.actor);
+        if (d?.kind === 'target') this.tallyTotal++;
+        if (d && (d.attack || d.kind === 'friendly')) this.harmful = true;
+      }
+    }
     this.startScene(first);
-    this.checkpoint = { scene: first, event: 0, clock: 0, score: 0 };
+    this.checkpoint = { scene: first, event: 0, clock: 0, score: 0, tally: 0 };
   }
 
   get scene(): Scene {
@@ -324,7 +352,7 @@ export class Game {
   }
   /** Rounds the magazine holds now: the gun's, plus a weapon's bonus while it lasts. */
   get magazine() {
-    return this.rules.player.magazine + (this.weapon?.def.magazine_bonus ?? 0);
+    return this.scene.shots ?? this.rules.player.magazine + (this.weapon?.def.magazine_bonus ?? 0);
   }
   /** Match mode: waiting for the start beep. */
   get standby() {
@@ -419,6 +447,11 @@ export class Game {
     const from = this.scene, fromView = this.view(), fromCam = this.cam3();
     this.trans = null;
     this.sceneIndex = i;
+    // A scene with its own shots starts with exactly that many; after one, the gun is full again.
+    if (this.scene.shots !== undefined || (from.shots !== undefined && from !== this.scene)) {
+      this.ammo = this.magazine;
+      this.reloadingUntil = 0;
+    }
     this.sceneStart = this.time;
     this.triggers = [];
     this.nextOverride = null;
@@ -493,7 +526,7 @@ export class Game {
 
     // Holds and choices pause the scene clock.
     if (this.hold) {
-      const clear = !this.actors.some((a) => (a.def.kind === 'enemy' || a.def.kind === 'boss' || a.def.kind === 'target') && a.dying === null);
+      const clear = !this.actors.some((a) => (a.def.kind === 'enemy' || a.def.kind === 'boss' || a.def.kind === 'target') && !settled(a));
       if ((this.hold.until === 'clear' && clear) || (this.hold.endsAt !== null && this.time >= this.hold.endsAt)) this.hold = null;
     }
     if (this.choice && this.choice.timeoutAt !== null && this.time >= this.choice.timeoutAt) {
@@ -523,7 +556,7 @@ export class Game {
     const s = this.scene;
     const lastCam = s.camera[s.camera.length - 1]!.t;
     const done = this.nextEvent >= this.events.length && !this.hold && !this.choice;
-    if (s.duration !== undefined ? this.sceneClock >= s.duration : done && this.sceneClock >= lastCam && !this.actors.some((a) => a.def.kind !== 'friendly' && a.dying === null)) {
+    if (s.duration !== undefined ? this.sceneClock >= s.duration : done && this.sceneClock >= lastCam && !this.actors.some((a) => a.def.kind !== 'friendly' && !settled(a))) {
       this.endScene('next');
     }
   }
@@ -560,6 +593,8 @@ export class Game {
           accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
           delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
           anims,
+          escapeAt: e.escape !== undefined ? this.time + spawnAnim + e.escape * this.diff.timer_mult : Infinity,
+          fled: null,
         };
         if (e.path) {
           a.route = expandPath(e.path, e.loop, e.depth);
@@ -574,7 +609,7 @@ export class Game {
         break;
       }
       case 'move': {
-        const a = this.actors.find((x) => x.tag === e.target && x.dying === null);
+        const a = this.actors.find((x) => x.tag === e.target && !gone(x));
         if (a) {
           const p = this.actorPos(a);
           a.x = p.x;
@@ -592,7 +627,7 @@ export class Game {
         break;
       }
       case 'checkpoint':
-        this.checkpoint = { scene: this.sceneIndex, event: this.nextEvent, clock: e.t, score: this.score };
+        this.checkpoint = { scene: this.sceneIndex, event: this.nextEvent, clock: e.t, score: this.score, tally: this.tally.length };
         break;
       case 'choice':
         this.choice = { event: e, timeoutAt: e.timeout !== undefined ? this.time + e.timeout * this.diff.timer_mult : null };
@@ -635,14 +670,48 @@ export class Game {
     return a ? a.frames.length / a.fps : 0;
   }
 
-  private actorPos(a: ActorInst, at = this.time) {
+  private actorPos(a: ActorInst, at = this.time): { x: number; y: number; depth: number; dwelling: boolean; crouch: boolean } {
+    const f = a.fled;
+    if (f && at >= f.at) {
+      // Up and away, drifting the way it was going.
+      const k = at - f.at, q = this.pathPos(a, f.at - MOVE_SAMPLE), dx = (Math.sign(f.x - q.x) * 0.25) / f.s;
+      return { x: f.x + dx * k, y: f.y - (FLEE_SPEED / f.s) * k * (0.6 + 0.4 * k), depth: f.depth, dwelling: false, crouch: false };
+    }
+    const fall = a.def.die_fall;
+    if (fall && a.dying !== null && at >= a.dying) {
+      // Hit: it stops where it was, hangs a moment, then drops.
+      const p = this.pathPos(a, a.dying), k = Math.max(0, at - a.dying - fall.pause);
+      const s = Math.max(0.05, this.proj(p.x, p.y, p.depth).s);
+      return { ...p, y: p.y + (fall.speed / s) * k * (0.7 + 0.6 * k), dwelling: false, crouch: false };
+    }
+    return this.pathPos(a, at);
+  }
+
+  private pathPos(a: ActorInst, at: number) {
     if (!a.route) return { x: a.x, y: a.y, depth: a.depth, dwelling: false, crouch: false };
     return pathAt(a.route, at - a.born, a.x, a.y, a.depth);
   }
 
+  /** It flies up and away: not shootable now, counted as escaped. */
+  private flee(a: ActorInst) {
+    const p = this.actorPos(a);
+    a.fled = { at: this.time, x: p.x, y: p.y, depth: p.depth, s: Math.max(0.05, this.proj(p.x, p.y, p.depth).s) };
+    a.nextAttack = Infinity;
+    if (a.def.kind === 'target') {
+      this.tally.push('miss');
+      if (!this.messages.some((m) => m.text === 'Got away' && m.until > this.time + 0.6)) this.messages.push({ text: 'Got away', position: 'center', until: this.time + 1.2 });
+    }
+    if (a.def.sounds?.escape) this.outbox.push({ type: 'sound', sfx: a.def.sounds.escape });
+  }
+
   private updateActors(dt: number) {
+    const spent = this.scene.shots !== undefined && this.ammo <= 0;
     for (const a of this.actors) {
-      if (a.dying !== null) continue;
+      if (gone(a)) continue;
+      if (this.time >= a.escapeAt || (spent && a.escapeAt < Infinity && this.time >= a.shootable)) {
+        this.flee(a);
+        continue;
+      }
       if (a.impact) {
         a.depth -= a.impact.speed * dt;
         if (a.depth <= 0) {
@@ -679,11 +748,13 @@ export class Game {
         a.telegraphed = false;
       }
     }
-    // Remove actors whose death animation (or a short fade) has finished.
+    // Remove actors whose death animation (or a short fade, or a fall) has finished, and those that flew off.
     this.actors = this.actors.filter((a) => {
+      if (a.fled) return this.time - a.fled.at < FLEE_TIME;
       if (a.dying === null) return true;
-      const die = a.anims.die;
-      return this.time - a.dying < (die ? this.animLength(a.def.sprite.sheet, die) : 0.3);
+      const die = a.anims.die, fall = a.def.die_fall;
+      const len = Math.max(die ? this.animLength(a.def.sprite.sheet, die) : 0.3, fall ? fall.pause + 1.2 / fall.speed : 0);
+      return this.time - a.dying < len;
     });
   }
 
@@ -728,6 +799,8 @@ export class Game {
       delayMult: 1,
       accuracyMult: 1,
       anims: this.pickAnims(def),
+      escapeAt: Infinity,
+      fled: null,
     });
   }
 
@@ -755,6 +828,10 @@ export class Game {
       const anims = a.anims;
       let animation = anims.idle, start = a.shootable, crouched = false;
       if (a.dying !== null) [animation, start] = [anims.die ?? anims.idle, a.dying];
+      else if (a.fled) {
+        const move = moveAnimation(anims as unknown as Record<string, string>, moveDirection(p.x - a.fled.x, p.y - a.fled.y, 0, Math.max(MOVE_SAMPLE, this.time - a.fled.at)));
+        [animation, start] = [anims.flee ?? move ?? anims.idle, a.fled.at];
+      }
       else if (this.time < a.shootable && anims.spawn) [animation, start] = [anims.spawn, a.born];
       else if (this.time - a.hitAt < HIT_SHOW && anims.hit) [animation, start] = [anims.hit, a.hitAt];
       else if (anims.attack && a.nextAttack - this.time < ATTACK_SHOW) [animation, start] = [anims.attack, a.nextAttack - ATTACK_SHOW];
@@ -768,8 +845,8 @@ export class Game {
         if (move) [animation, start] = [move, a.born];
       }
       const delay = a.def.attack ? a.def.attack.delay * a.delayMult : 0;
-      const threat = a.dying === null && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
-      const fade = a.dying !== null && !anims.die ? 1 - (this.time - a.dying) / 0.3 : 1;
+      const threat = !gone(a) && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
+      const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : 1;
       out.push({
         uid: a.uid,
         sheet: a.def.sprite.sheet,
@@ -826,7 +903,7 @@ export class Game {
   private resolveStrike(x: number, y: number): StrikeResult {
     if (this.phase !== 'playing') return 'ignored';
     if (inBox(RELOAD_SPOT, x, y)) {
-      if (this.reloading || this.ammo >= this.magazine) return 'ignored';
+      if (this.reloading || this.ammo >= this.magazine || this.scene.shots !== undefined) return 'ignored';
       this.reloadingUntil = this.time + this.rules.player.reload_time;
       this.outbox.push({ type: 'tone', name: 'reload' });
       return 'reload';
@@ -930,7 +1007,7 @@ export class Game {
         continue;
       }
       const a = this.actors.find((q) => q.uid === s.uid);
-      if (!a || a.dying !== null || this.time < a.shootable) continue;
+      if (!a || gone(a) || this.time < a.shootable) continue;
       const zones = s.crouched ? (a.def.crouch_zones ?? a.def.zones) : a.def.zones;
       const zi = zoneAt(zones, s.box, x, y);
       if (zi < 0) continue;
@@ -949,7 +1026,7 @@ export class Game {
     let any = false;
     for (const s of this.sprites()) {
       const a = this.actors.find((q) => q.uid === s.uid);
-      if (!a || a.dying !== null || this.time < a.shootable) continue;
+      if (!a || gone(a) || this.time < a.shootable) continue;
       // Distance to the nearest point of its box, in picture heights.
       const nx = Math.max(s.box.left, Math.min(x, s.box.left + s.box.w)), ny = Math.max(s.box.top, Math.min(y, s.box.top + s.box.h));
       if (Math.hypot((nx - x) * ASPECT, ny - y) > g.radius) continue;
@@ -1083,6 +1160,7 @@ export class Game {
       if (a.health > 0) return 'hit';
       a.dying = this.time;
       this.kills++;
+      this.tally.push('hit');
       this.reactions.push(this.time - a.shootable);
       if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
       if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
@@ -1131,6 +1209,8 @@ export class Game {
     this.blasts = [];
     this.combo = 0;
     this.score = cp.score;
+    this.tally.length = cp.tally;
+    this.failed = null;
     this.startScene(cp.scene);
     this.nextEvent = cp.event;
     this.sceneClock = cp.clock;
@@ -1139,6 +1219,13 @@ export class Game {
   }
 
   private complete() {
+    const q = this.level.quota, got = this.tally.filter((m) => m === 'hit').length;
+    if (q !== undefined && got < q) {
+      // Short of the quota: down, back to the last checkpoint (the start of the level if there is none).
+      this.phase = 'down';
+      this.failed = `You hit ${got} of ${this.tallyTotal}; you needed ${q}.`;
+      return;
+    }
     this.phase = 'complete';
     const sc = this.rules.score;
     const d = this.diff.score_mult;
@@ -1177,6 +1264,7 @@ export class Game {
       damageTaken: this.damageTaken,
       health: this.health,
       match: this.matchSummary(),
+      tally: q !== undefined ? { hits: got, total: this.tallyTotal, quota: q } : null,
     };
   }
 
@@ -1238,8 +1326,19 @@ export class Game {
       /** Match mode: waiting for the beep, and the stage clock since it. */
       standby: this.standby,
       stageTime: this.match?.beeped ? this.time - this.match.beepAt : null,
+      /** A level with a quota: each target so far (hit or escaped), how many there are, and how many must be hit. */
+      tally: this.level.quota !== undefined ? { marks: [...this.tally], total: this.tallyTotal, quota: this.level.quota } : null,
+      /** Whether to show health: false when nothing in the level can hurt the player. */
+      showHealth: this.harmful,
+      /** The scene's own shots, when it has them (no reloading). */
+      shotsOnly: this.scene.shots !== undefined,
     };
   }
+}
+
+/** Dead, dying or flown off: no longer in play. */
+function gone(a: ActorInst): boolean {
+  return a.dying !== null || a.fled !== null;
 }
 
 /**
@@ -1247,6 +1346,11 @@ export class Game {
  * enemy killed with a weak-point shot halfway through its attack delay at a x2 combo, every pickup
  * taken, 90% accuracy, no damage.
  */
+/** Out of play and not still on its way off the picture (flying away or falling), which a scene waits for. */
+function settled(a: ActorInst): boolean {
+  return gone(a) && !a.fled && !(a.dying !== null && a.def.die_fall);
+}
+
 export function estimatePar(pack: Pack, level: Level, rules: ResolvedRules): number {
   const sc = rules.score;
   let pts = 0;

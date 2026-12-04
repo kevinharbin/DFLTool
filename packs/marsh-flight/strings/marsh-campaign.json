@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "marsh-campaign",
+  "name": "Marsh Flight",
+  "start": "n1",
+  "nodes": [
+    {
+      "id": "n1",
+      "level": "round-1",
+      "next": [
+        {
+          "to": "n2"
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "level": "round-2",
+      "next": [
+        {
+          "to": "n3"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "level": "round-3",
+      "next": [
+        {
+          "to": "n4"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "level": "clay-bonus",
+      "next": [
+        {
+          "to": "n5"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "level": "round-4",
+      "next": [
+        {
+          "to": "n6"
+        }
+      ]
+    },
+    {
+      "id": "n6",
+      "level": "round-5",
+      "end": true
+    }
+  ]
+}
