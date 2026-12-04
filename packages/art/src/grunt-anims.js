@@ -32,7 +32,9 @@ const ready = {
   chest: { rx: 2, ry: 10 },
   head: { rx: -3, ry: 10 },
   legs: { L: { rx: -9, rz: 4, knee: 10 }, R: { rx: 9, rz: -5, knee: 7 } },
-  rifle: { pos: [-0.1, -0.02, 0.26], rx: 30, ry: -12 },
+  // Low ready, right-handed: right hand on the pistol grip at the belly, stock up by the right shoulder,
+  // muzzle down and across toward the left hip, left hand on the handguard.
+  rifle: { pos: [0, 0.02, 0.24], rx: 37, ry: 72, rz: -6 },
 };
 
 const aim = merge(ready, {
@@ -48,17 +50,17 @@ const crouch = merge(ready, {
   chest: { rx: 8 },
   head: { rx: -18 },
   legs: { L: { rx: -80, rz: 6, knee: 112 }, R: { rx: -10, rz: -6, knee: 128 } },
-  rifle: { pos: [-0.1, -0.06, 0.24], rx: 45, ry: -20 },
+  rifle: { pos: [0, -0.02, 0.24], rx: 44, ry: 66, rz: -6 },
 });
 
-const flinch = merge(ready, { spine: { rx: -8 }, chest: { rx: -14, ry: 22 }, head: { rx: -20, ry: 25 }, rifle: { rx: 8, ry: -35 }, tint: 0.65 });
+const flinch = merge(ready, { spine: { rx: -8 }, chest: { rx: -14, ry: 22 }, head: { rx: -20, ry: 25 }, rifle: { rx: 24, ry: 52 }, tint: 0.65 });
 
 // Arms let go of the rifle in the falls.
 const limp = { L: { rx: -20, rz: 25, elbow: 25 }, R: { rx: -10, rz: 20, elbow: 35 } };
 const flail = { L: { rx: -130, rz: 40, elbow: 40 }, R: { rx: -110, rz: 50, elbow: 30 } };
 const onFloor = (x, z, ry) => ({ dropped: true, pos: [x, 0.035, z], rx: 0, ry, rz: 90 });
 
-const breathe = (k) => merge(ready, { chest: { rx: 2 + k * 2 }, spine: { rx: 5 - k }, head: { rx: -3 + k * 1.5 }, rifle: { rx: 30 - k * 2.5, pos: [-0.1, -0.02 + k * 0.008, 0.26] } });
+const breathe = (k) => merge(ready, { chest: { rx: 2 + k * 2 }, spine: { rx: 5 - k }, head: { rx: -3 + k * 1.5 }, rifle: { rx: 37 - k * 2, pos: [0, 0.02 + k * 0.008, 0.24] } });
 
 export const gruntFrames = {
   0: merge(crouch, { tint: 0.0 }),
@@ -105,13 +107,13 @@ export const gruntFrames = {
   34: merge(ready, { root: { rz: 70, ry: -70, y: 0.08 }, spine: { rx: 25 }, chest: { rx: 30 }, head: { rx: 30, rz: -20 }, legs: { L: { rx: -40, knee: 95 }, R: { rx: -30, knee: 90 } }, hipsAt: [0, 0.5, 0], arms: { L: { rx: -30, rz: 10, elbow: 40 }, R: { rx: 20, rz: 30, elbow: 20 } }, rifle: onFloor(-0.25, 0.4, -60) }),
 };
 
-// Walking: rifle carried across the chest so it stays inside the cell when seen side on.
+// Walking: the same low ready, rifle across the body, so it stays inside the cell when seen side on.
 const carry = merge(ready, {
   root: { ry: 0 },
   spine: { rx: 6 },
   chest: { rx: 3, ry: 0 },
   head: { rx: -2, ry: 0 },
-  rifle: { pos: [0.02, 0.02, 0.24], rx: 30, ry: -62, rz: 0 },
+  rifle: { pos: [0, 0.03, 0.24], rx: 37, ry: 72, rz: -6 },
 });
 
 /** One frame of the walk cycle, phase k from 0 to 1, body turned ry degrees from facing the camera. */
@@ -128,7 +130,7 @@ function walk(ry, k) {
       L: { rx: -swing * s, rz: 2, knee: 6 + 48 * Math.max(0, c) ** 2 },
       R: { rx: swing * s, rz: -2, knee: 6 + 48 * Math.max(0, -c) ** 2 },
     },
-    rifle: { pos: [0.02, 0.02 + 0.006 * Math.abs(s), 0.24], rx: 30 + 2 * s, ry: -62, rz: 0 },
+    rifle: { pos: [0, 0.03 + 0.006 * Math.abs(s), 0.24], rx: 37 + 2 * s, ry: 72, rz: -6 },
   });
 }
 
@@ -147,7 +149,7 @@ const duck = (k) =>
     chest: { rx: 12 + k * 2, ry: 6 },
     head: { rx: 6 + k * 2 },
     legs: { L: { rx: -85, rz: 6, knee: 118 }, R: { rx: -15, rz: -6, knee: 135 } },
-    rifle: { pos: [-0.08, 0.0, 0.22], rx: 62 - k * 2, ry: -18 },
+    rifle: { pos: [-0.04, 0.0, 0.22], rx: 62 - k * 2, ry: 22 },
   });
 gruntFrames[67] = duck(0);
 gruntFrames[68] = duck(1);
