@@ -489,27 +489,27 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
     t.needsUpdate = true;
     t.repeat.set(w.len / 8, 1);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w.len, H), mat(0xffffff, { map: t }));
-    // A plane faces +z in three.js (south); turn it to face into the hall.
+    // The group turns to the wall's heading, which points out of the hall: its local -z is out (V flips z),
+    // so the plane, facing +z, faces into the hall as it is, and what stands on the wall goes at +z.
     const o = new THREE.Group();
     m.position.y = H / 2;
-    m.rotation.y = Math.PI;
     o.add(m);
     put(o, w.at[0], w.at[1], w.heading);
     g.add(o);
     // Columns along the wall.
     for (let s = -w.len / 2 + 4; s <= w.len / 2 - 4; s += 8) {
       const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, H, 0.8), mat(0x5f6872));
-      col.position.set(s, H / 2, -0.4);
+      col.position.set(s, H / 2, 0.4);
       o.add(col);
     }
     // A big door in the middle of the long walls.
     if (w.len >= 30) {
       const door = new THREE.Mesh(new THREE.BoxGeometry(Math.min(18, w.len * 0.4), H * 0.62, 0.2), mat(0x39414a));
-      door.position.set(0, H * 0.31, -0.15);
+      door.position.set(0, H * 0.31, 0.15);
       o.add(door);
       for (let i = -3; i <= 3; i++) {
         const seam = new THREE.Mesh(new THREE.BoxGeometry(0.08, H * 0.62, 0.25), mat(0x2b3138));
-        seam.position.set((i * Math.min(18, w.len * 0.4)) / 7, H * 0.31, -0.2);
+        seam.position.set((i * Math.min(18, w.len * 0.4)) / 7, H * 0.31, 0.2);
         o.add(seam);
       }
     }

@@ -151,6 +151,22 @@
             62
           ],
           [
+            -3,
+            62
+          ],
+          [
+            -3,
+            74
+          ],
+          [
+            -7,
+            74
+          ],
+          [
+            -7,
+            62
+          ],
+          [
             -10,
             62
           ],
@@ -925,16 +941,42 @@
           ],
           "depth": 0.75,
           "height": 0.12,
-          "goto": "end",
+          "goto": "exit-out",
           "now": true,
           "points": 500
         },
         {
           "t": 30,
           "type": "end_scene",
-          "goto": "end"
+          "goto": "exit-out"
         }
       ]
+    },
+    {
+      "id": "exit-out",
+      "name": "Out the door",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -5,
+          66
+        ],
+        "heading": 0,
+        "via": [
+          [
+            -5,
+            60
+          ]
+        ],
+        "speed": 22
+      },
+      "events": []
     }
   ]
 }

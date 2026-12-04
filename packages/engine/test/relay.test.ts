@@ -29,7 +29,7 @@ describe('relay station', () => {
     expect(r.pack!.levels.get('relay-station')!.about?.author).toBeTruthy();
   });
 
-  it('plays through every station to the exit switch', () => {
+  it('plays through every station to the exit switch and out the door', () => {
     const g = new Game(r.pack!, 'relay-station', { random: () => 0.5, spots: 'bar' });
     const seen = new Set<string>();
     let switched = false;
@@ -47,6 +47,6 @@ describe('relay station', () => {
     }
     expect(g.phase).toBe('complete');
     expect(switched).toBe(true);
-    expect([...seen]).toEqual(['atrium', 'west-door', 'coolant-hall', 'catwalk', 'maze', 'maze-corner', 'exit-hall']);
+    expect([...seen]).toEqual(['atrium', 'west-door', 'coolant-hall', 'catwalk', 'maze', 'maze-corner', 'exit-hall', 'exit-out']);
   });
 });
