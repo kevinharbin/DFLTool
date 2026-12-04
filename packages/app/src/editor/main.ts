@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { MESSAGE_FONTS, packRoot, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { laserTint, MESSAGE_FONTS, packRoot, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -15,6 +15,7 @@ import {
   EVENT_TYPES,
   freeId,
   freeTag,
+  MESSAGE_SWATCHES,
   levelText,
   pathLength,
   newEvent,
@@ -1291,11 +1292,33 @@ function num(get: () => number | undefined, set: (v: number | undefined) => void
   return i;
 }
 /** A colour well with a reset button: blank uses the default. */
+/**
+ * A message colour: preset swatches that are safe with the laser detector, and Custom… for any other
+ * colour; a strong red or green picked there is kept, with the same warning the pack check gives.
+ */
 function colorIn(get: () => string | undefined, set: (v: string | undefined) => void, def: string) {
-  const i = el('input', { type: 'color', value: get() ?? def, className: 'swatch' });
-  i.onchange = () => edit(() => set(i.value.toLowerCase() === def ? undefined : i.value.toLowerCase()));
+  const pickColor = (v: string) => edit(() => set(v.toLowerCase() === def ? undefined : v.toLowerCase()));
+  const cur = (get() ?? def).toLowerCase();
+  const swatches = el(
+    'span',
+    { className: 'swatches' },
+    ...MESSAGE_SWATCHES.map((c) => {
+      const b = el('button', { className: `sw${c === cur ? ' on' : ''}`, title: c, onclick: () => pickColor(c) });
+      b.style.background = c;
+      return b;
+    }),
+  );
+  const i = el('input', { type: 'color', value: cur, className: 'swatch', title: 'Custom colour' });
+  i.onchange = () => pickColor(i.value);
   const code = el('span', { className: 'hint' }, get() ?? `${def} (default)`);
-  return el('span', { className: 'row', style: 'margin:0' }, i, code, get() ? btn('×', () => edit(() => set(undefined)), 'Back to the default') : '');
+  const tint = laserTint(cur);
+  return el(
+    'span',
+    { className: 'colorin' },
+    swatches,
+    el('span', { className: 'row', style: 'margin:0' }, el('span', { className: 'hint' }, 'Custom…'), i, code, get() ? btn('×', () => edit(() => set(undefined)), 'Back to the default') : ''),
+    tint ? el('span', { className: 'warnline' }, `${cur} is a strong ${tint}: the laser detector looks for ${tint} light and may take the text for a shot`) : '',
+  );
 }
 /** A depth: a slider from 0 (near) to 1 (far) beside a number box. The picture follows the slider as it moves. */
 function depthIn(get: () => number | undefined, set: (v: number | undefined) => void, placeholder: string, step = 0.02) {
@@ -2114,7 +2137,7 @@ function buildMapBar() {
 }
 $('mapBtn').onclick = () => setMap(!mapMode);
 // For tests and the console, like the play page's window.dfl.
-(window as unknown as { dflEditor: unknown }).dflEditor = { get level() { return level; }, get sceneIndex() { return sceneI; }, map: mapView, undo: () => undoRedo(true) };
+(window as unknown as { dflEditor: unknown }).dflEditor = { get level() { return level; }, get sceneIndex() { return sceneI; }, map: mapView, undo: () => undoRedo(true), selectEvent: (i: number) => select({ kind: 'event', ev: scene().events[i]! }) };
 
 refresh();
 initOpen().catch(openErr);
