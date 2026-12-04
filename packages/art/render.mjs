@@ -31,6 +31,15 @@ const OUT = {
   'cornfield-near': 'marsh-flight/assets/images',
   'lake-dusk': 'marsh-flight/assets/images',
   'lake-dusk-near': 'marsh-flight/assets/images',
+  'toon-bird-sky': 'marsh-flight/assets/sheets',
+  'toon-bird-violet': 'marsh-flight/assets/sheets',
+  'toon-bird-sunny': 'marsh-flight/assets/sheets',
+  'toon-marsh': 'marsh-flight/assets/images',
+  'toon-marsh-near': 'marsh-flight/assets/images',
+  'toon-corn': 'marsh-flight/assets/images',
+  'toon-corn-near': 'marsh-flight/assets/images',
+  'toon-lake': 'marsh-flight/assets/images',
+  'toon-lake-near': 'marsh-flight/assets/images',
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(OUT);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "toon-bird-sunny",
+  "kind": "target",
+  "name": "Sunny puffwing",
+  "sprite": {
+    "sheet": "toon-bird-sunny-sheet",
+    "anchor": [
+      0.5,
+      0.5
+    ],
+    "height": 0.2,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "climb_right",
+    "move_right": "climb_right",
+    "move_left": "climb_left",
+    "move_away": "flee",
+    "move_toward": "fly_right",
+    "flee": "flee",
+    "hit": "hit",
+    "die": "die"
+  },
+  "health": 1,
+  "points": 1500,
+  "zones": [
+    {
+      "name": "bird",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.5,
+        0.56,
+        0.42
+      ]
+    }
+  ],
+  "die_fall": {
+    "pause": 0.4,
+    "speed": 1.4
+  },
+  "movement": {
+    "type": "fly"
+  }
+}

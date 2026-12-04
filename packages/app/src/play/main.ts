@@ -88,7 +88,17 @@ async function loadFiles(files: PackFiles, id: string) {
     img.src = URL.createObjectURL(new Blob([files.get(m.preview)! as BlobPart]));
     img.hidden = false;
   } else img.hidden = true;
+  // A pack with more than one campaign (such as a second art style) lets the player pick.
+  const camp = $<HTMLSelectElement>('camp');
+  camp.replaceChildren(...m.strings.map((sid) => new Option(pack!.strings.get(sid)?.name ?? sid, sid)));
+  $('camprow').hidden = playtest !== null || m.strings.length < 2;
   $<HTMLButtonElement>('go').disabled = false;
+}
+
+/** The campaign picked on the start card, or the pack's first. */
+function chosenCampaign() {
+  const sid = $<HTMLSelectElement>('camp').value;
+  return pack!.strings.get(pack!.strings.has(sid) ? sid : pack!.manifest.strings[0]!)!;
 }
 
 async function startAudio() {
@@ -110,7 +120,7 @@ async function startAudio() {
 function startCampaign() {
   if (!pack) return;
   if (playtest) return startLevel();
-  campaign = pack.strings.get(pack.manifest.strings[0]!)!;
+  campaign = chosenCampaign();
   nodeId = campaign.start;
   startLevel();
 }
@@ -847,7 +857,8 @@ function showSummary(g: Game) {
 /** For tests and debugging: start the campaign at the node that plays this level. */
 function startAt(levelId: string) {
   if (!pack) return;
-  campaign = pack.strings.get(pack.manifest.strings[0]!)!;
+  // The campaign that has this level, else the one picked.
+  campaign = [...pack.strings.values()].find((c) => c.nodes.some((n) => n.level === levelId)) ?? chosenCampaign();
   nodeId = campaign.nodes.find((n) => n.level === levelId)?.id ?? campaign.start;
   $('start').hidden = true;
   startLevel();

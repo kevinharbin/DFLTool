@@ -12,9 +12,12 @@ import { buildProps, buildWalls, propFrames, wallFrames } from './stage.js';
 import { bayImage, bayNear } from './bay.js';
 import { buildPowerups, powerupFrames } from './powerups.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
+import { toonCorn, toonCornNear, toonLake, toonLakeNear, toonMarsh, toonMarshNear } from './toon-marsh.js';
 import { cornfield, cornfieldNear, lakeDusk, lakeDuskNear, marshDawn, marshDawnNear } from './marsh.js';
 
 const SS = 2;
+/** Flatter, brighter light for toon materials. */
+const TOON_LIGHT = { ambient: 1.3, key: 2.2, rim: 0.6 };
 
 function renderer(w, h) {
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -25,8 +28,8 @@ function renderer(w, h) {
   return r;
 }
 
-/** Draw frames into a sheet. view: [left, right, bottom, top] in meters. */
-function sheet({ cols, rows, w, h, view, build, frames, lightOpts }) {
+/** Draw frames into a sheet. view: [left, right, bottom, top] in meters. outline: a dark line this many pixels wide around each frame's shape. */
+function sheet({ cols, rows, w, h, view, build, frames, lightOpts, outline = 0 }) {
   const out = document.createElement('canvas');
   out.width = cols * w;
   out.height = rows * h;
@@ -45,10 +48,28 @@ function sheet({ cols, rows, w, h, view, build, frames, lightOpts }) {
     model.pose(p);
     r.render(scene, cam);
     const n = +i;
-    o.drawImage(r.domElement, (n % cols) * w, Math.floor(n / cols) * h, w, h);
+    const fx = (n % cols) * w, fy = Math.floor(n / cols) * h;
+    if (outline) drawOutline(o, r.domElement, fx, fy, w, h, outline);
+    o.drawImage(r.domElement, fx, fy, w, h);
   }
   r.dispose();
   return out.toDataURL('image/png');
+}
+
+/** A cartoon outline: the frame's shape filled dark, drawn shifted all round, under the frame itself. */
+function drawOutline(o, src, fx, fy, w, h, px) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d');
+  x.drawImage(src, 0, 0, w, h);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#1c1e2c';
+  x.fillRect(0, 0, w, h);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    o.drawImage(c, fx + Math.cos(a) * px, fy + Math.sin(a) * px);
+  }
 }
 
 export const SHEETS = {
@@ -67,6 +88,16 @@ export const SHEETS = {
   'bird-slate': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('slate'), frames: birdFrames() }),
   'bird-brown': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('brown'), frames: birdFrames() }),
   'bird-gold': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('gold'), frames: birdFrames() }),
+  // The cartoon option: the same bird, big-headed and toon-shaded, in bright plumages with an outline.
+  'toon-bird-sky': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('sky', 'cartoon'), frames: birdFrames(), lightOpts: TOON_LIGHT, outline: 3 }),
+  'toon-bird-violet': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('violet', 'cartoon'), frames: birdFrames(), lightOpts: TOON_LIGHT, outline: 3 }),
+  'toon-bird-sunny': () => sheet({ cols: 8, rows: 5, w: 256, h: 256, view: [-0.5, 0.5, -0.5, 0.5], build: () => buildBird('sunny', 'cartoon'), frames: birdFrames(), lightOpts: TOON_LIGHT, outline: 3 }),
+  'toon-marsh': toonMarsh,
+  'toon-marsh-near': toonMarshNear,
+  'toon-corn': toonCorn,
+  'toon-corn-near': toonCornNear,
+  'toon-lake': toonLake,
+  'toon-lake-near': toonLakeNear,
   clay: () => sheet({ cols: 8, rows: 2, w: 128, h: 128, view: [-0.2, 0.2, -0.2, 0.2], build: buildClay, frames: clayFrames() }),
   'marsh-dawn': marshDawn,
   'marsh-dawn-near': marshDawnNear,

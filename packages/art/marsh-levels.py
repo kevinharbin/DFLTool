@@ -14,12 +14,14 @@ def w(rel, obj):
 
 
 ASSET = dict(license='CC0-1.0', author='DFLTool', origin='ai', attribution='Rendered from code in packages/art')
-images = ['preview', 'marsh-dawn', 'marsh-dawn-near', 'cornfield', 'cornfield-near', 'lake-dusk', 'lake-dusk-near']
-sheets = ['bird-slate', 'bird-brown', 'bird-gold', 'clay']
+images = ['preview', 'marsh-dawn', 'marsh-dawn-near', 'cornfield', 'cornfield-near', 'lake-dusk', 'lake-dusk-near',
+          'toon-marsh', 'toon-marsh-near', 'toon-corn', 'toon-corn-near', 'toon-lake', 'toon-lake-near']
+BIRD_SHEETS = ['bird-slate', 'bird-brown', 'bird-gold', 'toon-bird-sky', 'toon-bird-violet', 'toon-bird-sunny']
+sheets = BIRD_SHEETS + ['clay']
 
 # ---------- Sheets ----------
 r6 = lambda a: list(range(a, a + 6))
-for s in sheets[:3]:
+for s in BIRD_SHEETS:
     w(f'assets/sheets/{s}-sheet.json', {
         'schema': 1, 'id': f'{s}-sheet', 'image': f'assets/sheets/{s}.png',
         'grid': {'cols': 8, 'rows': 5, 'frame_w': 256, 'frame_h': 256},
@@ -41,15 +43,19 @@ w('assets/sheets/clay-sheet.json', {
 })
 
 # ---------- Actors ----------
+# The cartoon style has its own birds: same roles and points, sky blue for slate, violet for brown, sunny for gold.
 BIRDS = {
-    'slate': ('Slate reedwing', 500),
-    'brown': ('Russet reedwing', 750),
-    'gold': ('Golden reedwing', 1500),
+    'bird-slate': ('Slate reedwing', 500),
+    'bird-brown': ('Russet reedwing', 750),
+    'bird-gold': ('Golden reedwing', 1500),
+    'toon-bird-sky': ('Sky puffwing', 500),
+    'toon-bird-violet': ('Violet puffwing', 750),
+    'toon-bird-sunny': ('Sunny puffwing', 1500),
 }
 for k, (name, pts) in BIRDS.items():
-    w(f'actors/bird-{k}.json', {
-        'schema': 1, 'id': f'bird-{k}', 'kind': 'target', 'name': name,
-        'sprite': {'sheet': f'bird-{k}-sheet', 'anchor': [0.5, 0.5], 'height': 0.2, 'depth_scale': 0},
+    w(f'actors/{k}.json', {
+        'schema': 1, 'id': k, 'kind': 'target', 'name': name,
+        'sprite': {'sheet': f'{k}-sheet', 'anchor': [0.5, 0.5], 'height': 0.2, 'depth_scale': 0},
         'animations': {'idle': 'climb_right', 'move_right': 'climb_right', 'move_left': 'climb_left', 'move_away': 'flee', 'move_toward': 'fly_right', 'flee': 'flee', 'hit': 'hit', 'die': 'die'},
         'health': 1, 'points': pts,
         'zones': [{'name': 'bird', 'shape': 'ellipse', 'box': [0.5, 0.5, 0.56, 0.42]}],
@@ -75,14 +81,20 @@ w('rules.json', {
 
 # ---------- Levels ----------
 PLACES = {
-    'marsh': ('Marsh at dawn', 'marsh-dawn'),
-    'corn': ('Cornfield', 'cornfield'),
-    'lake': ('Lakeside at dusk', 'lake-dusk'),
+    'marsh': ('Marsh at dawn', 'marsh-dawn', 'toon-marsh'),
+    'corn': ('Cornfield', 'cornfield', 'toon-corn'),
+    'lake': ('Lakeside at dusk', 'lake-dusk', 'toon-lake'),
 }
+# Per style: the bird actor for each role, the end of a level id, and the background image.
+STYLES = {
+    'real': {'birds': {'slate': 'bird-slate', 'brown': 'bird-brown', 'gold': 'bird-gold'}, 'suffix': '', 'img': 1},
+    'cartoon': {'birds': {'slate': 'toon-bird-sky', 'brown': 'toon-bird-violet', 'gold': 'toon-bird-sunny'}, 'suffix': '-toon', 'img': 2},
+}
+style = STYLES['real']
 
 
 def bg(place):
-    img = PLACES[place][1]
+    img = PLACES[place][style['img']]
     return [{'image': f'assets/images/{img}.png', 'depth': 1}, {'image': f'assets/images/{img}-near.png', 'depth': 0.4}]
 
 
@@ -125,20 +137,22 @@ def round_level(n, place, waves, per_wave, quota, seg, escape, seed):
             speed = {'slate': 1, 'brown': 0.85, 'gold': 0.75}[kind]
             x0 = round(rnd.uniform(0.15, 0.85), 3)
             t = round(0.5 + b * 0.5, 2)
-            ev.append({'t': t, 'type': 'spawn', 'actor': f'bird-{kind}', 'at': [x0, 0.9], 'depth': 0.5, 'path': zigzag(rnd, x0, seg * speed), 'escape': escape, 'tag': f'b{b + 1}'})
+            ev.append({'t': t, 'type': 'spawn', 'actor': style['birds'][kind], 'at': [x0, 0.9], 'depth': 0.5, 'path': zigzag(rnd, x0, seg * speed), 'escape': escape, 'tag': f'b{b + 1}'})
         last = ev[-1]['t']
         ev.append({'t': round(last + 0.05, 2), 'type': 'hold', 'until': 'clear', 'max_hold': 20})
         ev.append({'t': round(last + 0.6, 2), 'type': 'end_scene', 'goto': 'next'})
         scenes.append({'id': f'wave-{k + 1}', 'name': f'Wave {k + 1}', 'background': bg(place), 'camera': CAM, 'shots': 3, 'events': ev})
-    w(f'levels/round-{n}.json', {'schema': 1, 'id': f'round-{n}', 'name': f'Round {n}: {PLACES[place][0]}', 'quota': quota, 'scenes': scenes})
+    w(f'levels/round-{n}{style["suffix"]}.json', {'schema': 1, 'id': f'round-{n}{style["suffix"]}', 'name': f'Round {n}: {PLACES[place][0]}', 'quota': quota, 'scenes': scenes})
 
 
-#                n  place    waves per quota seg   escape seed
-round_level(1, 'marsh', 10, 1, 6, 0.95, 6.5, 101)
-round_level(2, 'corn', 10, 1, 7, 0.8, 5.5, 102)
-round_level(3, 'lake', 10, 2, 12, 0.85, 6.0, 103)
-round_level(4, 'marsh', 10, 2, 14, 0.7, 5.0, 104)
-round_level(5, 'lake', 10, 2, 16, 0.6, 4.5, 105)
+
+def rounds():
+    #                n  place    waves per quota seg   escape seed
+    round_level(1, 'marsh', 10, 1, 6, 0.95, 6.5, 101)
+    round_level(2, 'corn', 10, 1, 7, 0.8, 5.5, 102)
+    round_level(3, 'lake', 10, 2, 12, 0.85, 6.0, 103)
+    round_level(4, 'marsh', 10, 2, 14, 0.7, 5.0, 104)
+    round_level(5, 'lake', 10, 2, 16, 0.6, 4.5, 105)
 
 
 def clay_level():
@@ -168,29 +182,37 @@ def clay_level():
         ev.append({'t': round(last + 0.05, 2), 'type': 'hold', 'until': 'clear', 'max_hold': 10})
         ev.append({'t': round(last + 0.4, 2), 'type': 'end_scene', 'goto': 'next'})
         scenes.append({'id': f'pair-{k + 1}', 'name': f'Pair {k + 1}', 'background': bg('corn'), 'camera': CAM, 'shots': 2, 'events': ev})
-    w('levels/clay-bonus.json', {'schema': 1, 'id': 'clay-bonus', 'name': 'Clay bonus', 'scenes': scenes})
+    sfx = style['suffix']
+    w(f'levels/clay-bonus{sfx}.json', {'schema': 1, 'id': f'clay-bonus{sfx}', 'name': 'Clay bonus', 'scenes': scenes})
 
 
-clay_level()
+# ---------- Campaigns: one per style, the same rounds ----------
+def campaign(sid, name):
+    sfx = style['suffix']
+    order = [f'{lv}{sfx}' for lv in ['round-1', 'round-2', 'round-3', 'clay-bonus', 'round-4', 'round-5']]
+    nodes = []
+    for i, lv in enumerate(order):
+        n = {'id': f'n{i + 1}', 'level': lv}
+        if i + 1 < len(order):
+            n['next'] = [{'to': f'n{i + 2}'}]
+        else:
+            n['end'] = True
+        nodes.append(n)
+    w(f'strings/{sid}.json', {'schema': 1, 'id': sid, 'name': name, 'start': 'n1', 'nodes': nodes})
 
-# ---------- Campaign ----------
-order = ['round-1', 'round-2', 'round-3', 'clay-bonus', 'round-4', 'round-5']
-nodes = []
-for i, lv in enumerate(order):
-    n = {'id': f'n{i + 1}', 'level': lv}
-    if i + 1 < len(order):
-        n['next'] = [{'to': f'n{i + 2}'}]
-    else:
-        n['end'] = True
-    nodes.append(n)
-w('strings/marsh-campaign.json', {'schema': 1, 'id': 'marsh-campaign', 'name': 'Marsh Flight', 'start': 'n1', 'nodes': nodes})
+
+for key, sid, name in [('real', 'marsh-campaign', 'Marsh Flight'), ('cartoon', 'marsh-cartoon', 'Marsh Flight: Cartoon')]:
+    style = STYLES[key]
+    rounds()
+    clay_level()
+    campaign(sid, name)
 
 # ---------- Manifest ----------
 w('manifest.json', {
-    'schema': 1, 'id': 'marsh-flight', 'name': 'Marsh Flight', 'version': '0.1.0', 'author': 'DFLTool',
-    'description': 'Birds burst up out of the reeds and zig-zag across the sky: three shots a wave before they get away. Hit enough each round to go on. Five rounds over a marsh at dawn, a cornfield and a lake at dusk, with a clay-disc bonus round.',
+    'schema': 1, 'id': 'marsh-flight', 'name': 'Marsh Flight', 'version': '0.2.0', 'author': 'DFLTool',
+    'description': 'Birds burst up out of the reeds and zig-zag across the sky: three shots a wave before they get away. Hit enough each round to go on. Five rounds over a marsh at dawn, a cornfield and a lake at dusk, with a clay-disc bonus round. Pick Cartoon for the same rounds with bright, big-eyed birds in a sunny picture-book marsh.',
     'tags': ['birds', 'arcade', 'demo'], 'engine_min': '0.1.0', 'modes': ['one', 'color', 'split'],
-    'strings': ['marsh-campaign'], 'preview': 'assets/images/preview.png',
+    'strings': ['marsh-campaign', 'marsh-cartoon'], 'preview': 'assets/images/preview.png',
     'assets': [dict(file=f'assets/images/{n}.png', **ASSET) for n in images] + [dict(file=f'assets/sheets/{n}.png', **ASSET) for n in sheets],
 })
 print('ok')
