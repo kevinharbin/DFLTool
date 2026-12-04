@@ -8,6 +8,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
+import { pinBack, pinPull, reloadDone, reloadStart, toss } from './foley.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -216,6 +217,12 @@ function play(file: string, volume = 1) {
 
 function tone(name: string) {
   if (!audio) return;
+  // Mechanical sounds: a magazine change fitted to the reload's length, the slide, a grenade's pin and spoon.
+  if (name === 'reload') return reloadStart(audio, audio.destination, game?.rules.player.reload_time ?? 0.8);
+  if (name === 'reloaded') return reloadDone(audio, audio.destination);
+  if (name === 'arm') return pinPull(audio, audio.destination);
+  if (name === 'disarm') return pinBack(audio, audio.destination);
+  if (name === 'toss') return toss(audio, audio.destination);
   const t = audio.currentTime;
   const o = audio.createOscillator(), g = audio.createGain();
   o.connect(g).connect(audio.destination);
@@ -230,11 +237,8 @@ function tone(name: string) {
   };
   if (name === 'shot') set('square', 300, 80, 0.08, 0.12);
   else if (name === 'empty') set('square', 1400, 1300, 0.03, 0.15);
-  else if (name === 'reload') set('triangle', 500, 250, 0.12, 0.2);
-  else if (name === 'reloaded') set('triangle', 400, 900, 0.1, 0.2);
   else if (name === 'hurt') set('sawtooth', 160, 60, 0.3, 0.25);
   else if (name === 'collect') set('sine', 700, 1400, 0.15, 0.2);
-  else if (name === 'arm') set('square', 900, 600, 0.06, 0.12);
   else if (name === 'explode') {
     set('sawtooth', 120, 30, 0.6, 0.35);
     noise(0.5, 0.4);
