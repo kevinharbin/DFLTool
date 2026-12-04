@@ -54,7 +54,7 @@
   "points": 150,
   "attack": {
     "type": "telegraph",
-    "delay": 1.1,
+    "delay": 0.9,
     "damage": 18,
     "telegraph_sfx": "gunner-aim",
     "accuracy": 0.85,

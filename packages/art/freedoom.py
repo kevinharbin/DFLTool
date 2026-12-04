@@ -211,7 +211,7 @@ def main():
         sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
     actors['gunner'] = enemy('gunner', 'Husk gunner', 'spos', 'gunner', 1.8, {}, 'SPOS A-L',
         health=3, points=150,
-        attack={'type': 'telegraph', 'delay': 1.1, 'damage': 18, 'telegraph_sfx': 'gunner-aim', 'accuracy': 0.85, 'moving_accuracy': 0.5, 'repeat': 2.6},
+        attack={'type': 'telegraph', 'delay': 0.9, 'damage': 18, 'telegraph_sfx': 'gunner-aim', 'accuracy': 0.85, 'moving_accuracy': 0.5, 'repeat': 2.6},
         sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
     actors['wisp'] = enemy('wisp', 'Wisp', 'troo', 'wisp', 1.9, {'attack': 'EFG', 'pain': 'H', 'die': 'IJKLM'}, 'TROO A-M',
         health=3, points=150, movement={'type': 'walk'},
@@ -242,7 +242,7 @@ def main():
         'sprite': {'sheet': 'barrel-sheet', 'height': round(1.05 / PICTURE_M / (b - t), 4), 'anchor': info['anchor']},
         'animations': {'idle': 'idle', 'hit': 'hit', 'die': 'die'}, 'health': 1, 'points': 25,
         'zones': [{'name': 'barrel', 'shape': 'rect', 'box': [round((l + r) / 2, 3), round((t + b) / 2, 3), round(r - l, 3), round(b - t, 3)]}],
-        'sounds': {'die': 'explosion'}, 'effects': {'die': 'burst'}, 'explode': {'radius': 0.9, 'damage': 4}}
+        'sounds': {'die': 'explosion'}, 'effects': {'die': 'burst'}, 'explode': {'radius': 1.3, 'damage': 4}}
     for a in actors.values():
         write_json(f'actors/{a["id"]}.json', a)
 

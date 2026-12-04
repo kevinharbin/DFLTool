@@ -1761,6 +1761,9 @@ function worldForm(l: LevelJ): Node[] {
     ['field of view (°)', 'fov', 5, 20, '55'],
   ];
   for (const [name, k, step, min, ph] of fields) out.push(field(name, num(() => w[k] as number | undefined, (v) => put(w, k, v === undefined ? undefined : k === 'seed' ? Math.round(v) : v), { step, min, optional: true, placeholder: ph })));
+  const clutter = el('input', { type: 'checkbox', checked: w.clutter !== false, title: "The set's own boulders, crates and containers, or parked cars; off when the level places all its props itself" });
+  clutter.onchange = () => edit(() => put(w, 'clutter', clutter.checked ? undefined : false));
+  out.push(field('clutter', clutter));
   const props = w.props ?? [];
   out.push(el('h3', {}, 'Props'));
   if (props.length) {
