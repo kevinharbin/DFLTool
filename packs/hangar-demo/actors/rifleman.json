@@ -21,7 +21,9 @@
     "move_right": "walk-right",
     "move_toward": "walk-toward",
     "move_away": "walk-away",
-    "crouch": "crouch"
+    "crouch": "crouch",
+    "rise": "rise",
+    "sink": "sink"
   },
   "health": 2,
   "points": 100,

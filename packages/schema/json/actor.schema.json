@@ -245,7 +245,41 @@
           ]
         },
         "crouch": {
-          "description": "While stopped at a path point with crouch set",
+          "description": "While stopped at a path point with crouch set, or down behind a prop in a world level",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "rise": {
+          "description": "Standing up from a crouch to shoot (from cover)",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          ]
+        },
+        "sink": {
+          "description": "Crouching back down behind cover after shooting",
           "anyOf": [
             {
               "type": "string",
