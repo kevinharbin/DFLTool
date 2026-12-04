@@ -296,7 +296,7 @@
           ]
         },
         "flee": {
-          "description": "While flying off after its escape time (or when the scene's shots run out); a move animation when not given",
+          "description": "While escaping after its escape time (or when the scene's shots run out); a move animation when not given",
           "anyOf": [
             {
               "type": "string",

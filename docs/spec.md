@@ -609,14 +609,14 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 - background: list of Layer, req. Layer: image (file, req), depth (default 1), scroll (parallax factor 0 to 1, default derived from depth).
 - camera: list of CameraKey, req. CameraKey: t (time, req), x, y (position), zoom (default 1), easing.
 - duration (time). Omit it when the scene ends by an end\_scene event or a hold.
-- shots (int): rounds for this scene only, with no reloading. The magazine is set to this when the scene starts (and back to full after it); once they are spent, everything with an escape time flies off.
+- shots (int): rounds for this scene only, with no reloading. The magazine is set to this when the scene starts (and back to full after it); once they are spent, everything with an escape time escapes.
 - events: list of Event, req.
 
 **Event types** (every event has t and type):
 
 | Type | Fields |
 | --- | --- |
-| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), escape (seconds after it appears: if not killed by then it flies up and away, is no longer shootable and counts as escaped) |
+| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), escape (seconds after it appears: if not killed by then it escapes (a flyer flies up and away, anything else runs off sideways out of the nearer side of the picture), is no longer shootable and counts as escaped) |
 | move | target (a tag, req), path (list of PathPoint, req) |
 | pickup | pickup (ref, req), at, depth, lifetime |
 | checkpoint | id (req); the players restart at the latest checkpoint when all of them are down |

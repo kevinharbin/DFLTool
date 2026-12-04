@@ -188,8 +188,8 @@ Match scoring (`match` in rules.json or a level's `rules`; addition to spec 6.11
 
 An original arcade bird shoot in flat painted scenes. Birds burst up from behind the reeds, corn or grass of a near layer and zig-zag across the sky; each wave gets three shots. The pieces it adds to the format:
 
-- A spawn's `escape`: seconds after it appears that it flies up and away if not killed. It is not shootable then, the scene does not wait for it once it is off the picture, and it counts as escaped ("Got away").
-- A scene's `shots`: rounds for that scene only, with no reloading and no reload spot. Once they are spent, everything with an escape time flies off at once.
+- A spawn's `escape`: seconds after it appears that it escapes if not killed. An actor with `movement` `fly` flies up and away; anything else (a walker, a standing target) runs off sideways along the ground, out of whichever side of the picture is nearer, using its `move_left` or `move_right` animation. It is not shootable then, the scene does not wait for it once it is off the picture, and it counts as escaped ("Got away").
+- A scene's `shots`: rounds for that scene only, with no reloading and no reload spot. Once they are spent, everything with an escape time escapes at once.
 - A level's `quota`: targets to kill to pass. A tally along the bottom shows a mark for each target (hit, escaped or still to come) and a bar at the quota; short of it at the end, the round is failed and the player tries again.
 - An actor's `die_fall`: a hit bird hangs a moment where it was hit, then drops out of the picture. It has a `flee` animation for flying off and an `escape` sound.
 - A level where nothing shoots back and no friendly can be hit shows no health bar.
