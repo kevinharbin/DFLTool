@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { schemas, type Level } from '@dfl/schema';
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildWorld, simplify, type WorldPlan } from '../src/world/build.ts';
 
@@ -68,5 +69,24 @@ describe('world walls', () => {
     expect(Math.min(...xs)).toBeGreaterThan(-20.5);
     expect(Math.max(...xs)).toBeLessThan(-8);
     expect(Math.max(...xs)).toBeGreaterThan(-13);
+  });
+
+  it('hangar walls face into the hall, so they show from inside', () => {
+    const level = demo('hangar-turns');
+    const g = buildWorld(level);
+    g.updateMatrixWorld(true);
+    const [sx, sz] = level.scenes[0]!.station!.at;
+    let n = 0;
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (m.geometry as THREE.BufferGeometry).type !== 'PlaneGeometry') return;
+      const p = m.getWorldPosition(new THREE.Vector3());
+      const f = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
+      if (Math.abs(f.y) > 0.5) return; // the floor and the roof
+      // Three's z is south: the station is at (sx, -sz).
+      expect(f.x * (sx - p.x) + f.z * (-sz - p.z)).toBeGreaterThan(0);
+      n++;
+    });
+    expect(n).toBe(4);
   });
 });
