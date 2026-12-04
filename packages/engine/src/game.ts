@@ -45,9 +45,10 @@ export function messageY(position: string | undefined): number {
 export function messageOn(blink: number | undefined, age: number): boolean {
   return !blink || (age * blink) % 1 < 0.5;
 }
-export const RELOAD_SPOT: Box = { left: 0.82, top: 0.81, w: 0.17, h: 0.18 };
+/** The reload spot, bottom right corner (spec 6.4). */
+export const RELOAD_SPOT: Box = { left: 0.905, top: 0.9, w: 0.085, h: 0.09 };
 /** The grenade button, bottom left (spec 6.4): shoot it to arm a grenade, then shoot where it should land. Only there when the pack has grenades. */
-export const GRENADE_SPOT: Box = { left: 0.01, top: 0.81, w: 0.17, h: 0.18 };
+export const GRENADE_SPOT: Box = { left: 0.01, top: 0.9, w: 0.085, h: 0.09 };
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
 /** Match mode: seconds of "Shooter ready" before "Standby". */
