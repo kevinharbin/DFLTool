@@ -153,3 +153,14 @@ const duck = (k) =>
   });
 gruntFrames[67] = duck(0);
 gruntFrames[68] = duck(1);
+
+// The rifleman's longer rifle: at low ready (and flinching) its muzzle dips more steeply, so it stays
+// inside the cell, and the rifle sits a little higher so the left hand still reaches the handguard.
+export const riflemanFrames = Object.fromEntries(
+  Object.entries(gruntFrames).map(([k, p]) => {
+    const rf = p.rifle;
+    if (!rf || rf.dropped || (rf.ry ?? 0) < 40) return [k, p];
+    const pos = rf.pos ?? [0, 0.02, 0.24];
+    return [k, merge(p, { rifle: { rx: (rf.rx ?? 0) + 16, pos: [pos[0], pos[1] + 0.03, pos[2]] } })];
+  }),
+);

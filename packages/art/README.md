@@ -1,6 +1,6 @@
 # @dfl/art
 
-Renders the demo pack's enemy sprite sheets (`packs/hangar-demo/assets/sheets/grunt.png`, `drone.png`,
+Renders the demo pack's enemy sprite sheets (`packs/hangar-demo/assets/sheets/grunt.png`, `rifleman.png`, `drone.png`,
 `bolt.png`) from low-poly 3D models, in a 2000s-console style: smooth shading, painted canvas
 textures, a warm key light and a cool rim light. The models are original and built in code with
 three.js; each frame is a pose, rendered by an orthographic camera at twice the cell size and scaled
@@ -17,6 +17,7 @@ runs in headless Chromium through SwiftShader.
 
 - `src/grunt.js` builds the soldier and poses it: angles in degrees, arms reach the rifle with a
   two-bone solver, standing poses keep the feet on the ground.
+- `buildGrunt('rifleman')` is the rifleman (`rifleman.png`): the same body and frames in desert tan, with a boonie hat, a scarf and a long marksman rifle with a big scope. `riflemanFrames` dips its longer muzzle more steeply at low ready so it stays in the cell.
 - `src/grunt-anims.js` lists its frames in the sheet's order. Standing, walking and crouched, the grunt holds the rifle right-handed at low ready: right hand on the pistol grip at the belly, stock up by the right shoulder, muzzle down across the body toward the left hip, left hand on the foregrip; falls go toward or away from the camera
   so the body stays in its cell.
   Walk cycles (8 frames, rifle carried across the chest so it fits the cell side on) face left,

@@ -51,9 +51,9 @@ function faceTexture() {
   });
 }
 
-function vestTexture() {
+function vestTexture(base = '#3c4232') {
   return paint(128, 128, (x, w, h) => {
-    x.fillStyle = '#3c4232';
+    x.fillStyle = base;
     x.fillRect(0, 0, w, h);
     grain(x, w, h, 16, 9);
     // Webbing rows.
@@ -64,17 +64,28 @@ function vestTexture() {
   });
 }
 
-export function buildGrunt() {
-  const fatiguesColors = ['#58613f', '#474f36', '#6a6a4e', '#363b2b'];
+/**
+ * The two looks. grunt: woodland green, helmet with goggles, a short carbine. rifleman: desert tan, a
+ * soft boonie hat and a scarf, a long marksman rifle with a big scope.
+ */
+const STYLES = {
+  grunt: { camo: ['#58613f', '#474f36', '#6a6a4e', '#363b2b'], vest: '#3c4232', pouch: '#4a4f3a', strap: '#26291f', hat: ['#59603f', '#434a31', '#6e6c4c'] },
+  rifleman: { camo: ['#a08e68', '#7f6d4c', '#c2b38e', '#5d5340'], vest: '#6b5e44', pouch: '#7d6f50', strap: '#3a3427', hat: ['#9c8a62', '#7b6a4a', '#b9a982'] },
+};
+
+export function buildGrunt(kind = 'grunt') {
+  const st = STYLES[kind];
+  const rifleman = kind === 'rifleman';
+  const fatiguesColors = st.camo;
   const fatigues = mat({ map: camo(fatiguesColors, 11, 0.45) });
   const fatiguesLegs = mat({ map: camo(fatiguesColors, 12, 0.45) });
-  const vest = mat({ map: vestTexture(), shininess: 20 });
-  const pouch = mat({ map: cloth('#4a4f3a', 3), shininess: 16 });
-  const strap = mat({ map: cloth('#26291f', 4) });
+  const vest = mat({ map: vestTexture(st.vest), shininess: 20 });
+  const pouch = mat({ map: cloth(st.pouch, 3), shininess: 16 });
+  const strap = mat({ map: cloth(st.strap, 4) });
   const boots = mat({ map: cloth('#1f1c18', 6, 10), shininess: 40, specular: 0x303030 });
   const gloves = mat({ map: cloth('#25231f', 7, 12), shininess: 25 });
   const skin = mat({ map: faceTexture(), shininess: 8 });
-  const helmet = mat({ map: camo(['#59603f', '#434a31', '#6e6c4c'], 21, 0.7), shininess: 30, specular: 0x2a2a2a });
+  const helmet = mat({ map: camo(st.hat, 21, 0.7), shininess: rifleman ? 6 : 30, specular: rifleman ? 0x0 : 0x2a2a2a });
   const metal = mat({ color: 0x2b2d30, shininess: 70, specular: 0x666666 });
   const metalDark = mat({ color: 0x18191b, shininess: 50, specular: 0x444444 });
   const polymer = mat({ color: 0x3b3a34, shininess: 25 });
@@ -165,29 +176,47 @@ export function buildGrunt() {
   jaw.scale.set(1, 0.8, 1);
   jaw.position.set(0, 0.06, 0.03);
   head.add(jaw);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet);
-  shell.scale.set(1, 0.92, 1.08);
-  shell.position.y = 0.155;
-  head.add(shell);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.012, 6, 20), helmet);
-  rim.rotation.x = Math.PI / 2;
-  rim.scale.set(1, 1.08, 1);
-  rim.position.y = 0.13;
-  head.add(rim);
-  // Goggles pushed up on the helmet front.
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.137, 0.01, 4, 20, Math.PI), strap);
-  band.rotation.x = Math.PI / 2 - 0.25;
-  band.position.y = 0.2;
-  head.add(band);
-  for (const s of [-1, 1]) {
-    const g = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), metalDark);
-    g.rotation.x = Math.PI / 2 - 0.5;
-    g.position.set(s * 0.045, 0.235, 0.115);
-    head.add(g);
-    const l = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), lens);
-    l.rotation.x = -0.5;
-    l.position.set(s * 0.045, 0.244, 0.131);
-    head.add(l);
+  if (rifleman) {
+    // A soft boonie hat with a wide floppy brim, and a scarf wound round the neck.
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.11, 14), helmet);
+    crown.position.y = 0.23;
+    head.add(crown);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.2, 0.014, 18), helmet);
+    brim.position.y = 0.18;
+    brim.rotation.x = 0.08;
+    head.add(brim);
+    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.121, 0.121, 0.025, 14), strap);
+    hatBand.position.y = 0.195;
+    head.add(hatBand);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.035, 6, 14), pouch);
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = -0.005;
+    neck.add(scarf);
+  } else {
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet);
+    shell.scale.set(1, 0.92, 1.08);
+    shell.position.y = 0.155;
+    head.add(shell);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.012, 6, 20), helmet);
+    rim.rotation.x = Math.PI / 2;
+    rim.scale.set(1, 1.08, 1);
+    rim.position.y = 0.13;
+    head.add(rim);
+    // Goggles pushed up on the helmet front.
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.137, 0.01, 4, 20, Math.PI), strap);
+    band.rotation.x = Math.PI / 2 - 0.25;
+    band.position.y = 0.2;
+    head.add(band);
+    for (const s of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), metalDark);
+      g.rotation.x = Math.PI / 2 - 0.5;
+      g.position.set(s * 0.045, 0.235, 0.115);
+      head.add(g);
+      const l = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), lens);
+      l.rotation.x = -0.5;
+      l.position.set(s * 0.045, 0.244, 0.131);
+      head.add(l);
+    }
   }
   // Headset ear cup and boom mic.
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10), polymer);
@@ -258,7 +287,15 @@ export function buildGrunt() {
     [0.03, 0.14, 0.06, 0, -0.03, 0.15, metalDark], // magazine
     [0.04, 0.08, 0.2, 0, 0.05, -0.2, polymer], // stock
     [0.05, 0.11, 0.04, 0, 0.03, -0.3, metalDark], // butt pad
-    [0.035, 0.035, 0.12, 0, 0.12, 0.08, metalDark], // optic
+    ...(rifleman
+      ? [
+          [0.05, 0.05, 0.3, 0, 0.14, 0.06, metalDark], // long scope
+          [0.07, 0.07, 0.04, 0, 0.14, 0.22, metalDark], // its objective bell
+          [0.06, 0.06, 0.03, 0, 0.14, -0.1, metalDark], // its eyepiece
+          [0.045, 0.06, 0.2, 0, 0.055, 0.52, polymer], // the longer handguard
+          [0.04, 0.03, 0.14, 0, 0.1, -0.2, polymer], // cheek rest
+        ]
+      : [[0.035, 0.035, 0.12, 0, 0.12, 0.08, metalDark]]), // optic
     [0.025, 0.06, 0.035, 0, -0.02, 0.33, polymer], // foregrip
   ];
   for (const [w, h, d, x, y, z, m] of parts) {
@@ -266,22 +303,24 @@ export function buildGrunt() {
     b.position.set(x, y, z);
     rifle.add(b);
   }
-  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 8), metal);
+  // The rifleman's barrel is 0.22 m longer, and everything at the muzzle moves out with it.
+  const ext = rifleman ? 0.22 : 0;
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2 + ext, 8), metal);
   barrel.rotation.x = Math.PI / 2;
-  barrel.position.set(0, 0.06, 0.54);
+  barrel.position.set(0, 0.06, 0.54 + ext / 2);
   rifle.add(barrel);
   const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 8), metalDark);
   brake.rotation.x = Math.PI / 2;
-  brake.position.set(0, 0.06, 0.65);
+  brake.position.set(0, 0.06, 0.65 + ext);
   rifle.add(brake);
   const optLens = new THREE.Mesh(new THREE.CircleGeometry(0.014, 10), lens);
-  optLens.position.set(0, 0.12, 0.141);
+  optLens.position.set(0, rifleman ? 0.14 : 0.12, rifleman ? 0.241 : 0.141);
   rifle.add(optLens);
   const flash = muzzleFlash();
-  flash.position.set(0, 0.06, 0.72);
+  flash.position.set(0, 0.06, 0.72 + ext);
   rifle.add(flash);
   const flashLight = new THREE.PointLight(0xffd9a0, 0, 1.5, 2);
-  flashLight.position.set(0, 0.06, 0.75);
+  flashLight.position.set(0, 0.06, 0.75 + ext);
   rifle.add(flashLight);
   const grips = { R: new THREE.Vector3(0, -0.04, 0.0), L: new THREE.Vector3(0, -0.05, 0.33) };
   rig.add(rifle);

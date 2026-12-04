@@ -1,6 +1,6 @@
 // Renders the demo pack's enemy sheets: serves this folder, opens page.html in headless Chromium
 // (WebGL through SwiftShader works) and writes each sheet's PNG into the pack.
-// Usage: pnpm --filter @dfl/art render [grunt drone bolt barriers barrel powerups targets walls props range-bay range-bay-near bird-slate ... lake-dusk-near]   (Playwright with Chromium must be installed)
+// Usage: pnpm --filter @dfl/art render [grunt rifleman drone bolt barriers barrel powerups targets walls props range-bay range-bay-near bird-slate ... lake-dusk-near]   (Playwright with Chromium must be installed)
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -12,6 +12,7 @@ const packs = join(here, '../../packs');
 // Where each picture goes: the sheets and backgrounds of the two demo packs.
 const OUT = {
   grunt: 'hangar-demo/assets/sheets',
+  rifleman: 'hangar-demo/assets/sheets',
   drone: 'hangar-demo/assets/sheets',
   bolt: 'hangar-demo/assets/sheets',
   barriers: 'hangar-demo/assets/sheets',

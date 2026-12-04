@@ -3,7 +3,7 @@
   "id": "rifleman",
   "kind": "enemy",
   "sprite": {
-    "sheet": "grunt-sheet",
+    "sheet": "rifleman-sheet",
     "height": 0.3
   },
   "animations": {
