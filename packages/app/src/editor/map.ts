@@ -114,6 +114,8 @@ function segDist(p: Pt, a: Pt, b: Pt): { d: number; f: number } {
 export class MapView {
   /** Prop type being placed by clicking, or null. */
   placing: string | null = null;
+  /** Placing via points: each click adds the next point of the way from scene src into scene to, until stopped. */
+  placingVia: { src: number; to: number } | null = null;
   /** Index of the selected prop in the world's props, or null. */
   selectedProp: number | null = null;
   private cx = 0;
@@ -154,7 +156,7 @@ export class MapView {
    * The via points of the way from scene src to scene i, as stored: the station's arrive_from entry for src
    * when it has one, else its via when src is the scene before it. With make, the list is made if missing.
    */
-  private viaOf(src: number, i: number, make = false): Pt[] | undefined {
+  viaOf(src: number, i: number, make = false): Pt[] | undefined {
     const lv = this.host.level(), st = this.stations()[i], id = lv?.scenes[src]?.id;
     if (!st || id === undefined) return undefined;
     const own = st.arrive_from?.[id];
@@ -164,7 +166,7 @@ export class MapView {
     return ((st.arrive_from ??= {})[id] = { via: [] }).via!;
   }
   /** Drop empty via lists left by a removal. */
-  private tidy(src: number, i: number) {
+  tidy(src: number, i: number) {
     const lv = this.host.level(), st = this.stations()[i], id = lv?.scenes[src]?.id;
     if (!st || id === undefined) return;
     const own = st.arrive_from?.[id];
@@ -358,7 +360,21 @@ export class MapView {
     x.lineTo(14 + m * this.k, H - 14);
     x.stroke();
     this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
-    if (this.placing) this.text(`Click to place a ${this.placing}. Esc stops.`, W / 2, 22, ACCENT, 12);
+    if (this.placing) this.banner(`Click to place a ${this.placing}. Esc stops.`);
+    const pv = this.placingVia;
+    if (pv) {
+      const ids = lv.scenes;
+      this.banner(`Click to add via points to the way from ${pv.src + 1}. ${ids[pv.src]?.id} into ${pv.to + 1}. ${ids[pv.to]?.id}, in order. Esc stops.`);
+      // The way being placed, as it stands now.
+      const from = sts[pv.src], to = sts[pv.to];
+      if (from && to) {
+        x.strokeStyle = ACCENT;
+        x.lineWidth = 3;
+        x.setLineDash([8, 5]);
+        this.polyline([from.at, ...(this.viaOf(pv.src, pv.to) ?? []), to.at]);
+        x.setLineDash([]);
+      }
+    }
   }
 
   private drawPlan(plan: WorldPlan, kit: string) {
@@ -399,6 +415,16 @@ export class MapView {
       x.arc(this.sx(r.at[0]), this.sy(r.at[1]), Math.max(1.5, r.r * this.k), 0, Math.PI * 2);
       x.fill();
     }
+  }
+
+  /** An instruction along the bottom of the map, clear of the toolbar. */
+  private banner(t: string) {
+    const x = this.x, W = this.W(), H = this.H();
+    x.font = '600 13px system-ui';
+    const w = x.measureText(t).width + 24;
+    x.fillStyle = 'rgba(13,17,22,0.85)';
+    x.fillRect(W / 2 - w / 2, H - 44, w, 26);
+    this.text(t, W / 2, H - 26, ACCENT, 13);
   }
 
   private niceStep(m: number) {
@@ -531,6 +557,13 @@ export class MapView {
     const w = this.world();
     if (!w) return;
     const p = this.toWorld(e);
+    if (this.placingVia && e.button === 0) {
+      // The next point of the way, before its station: the way goes through them in the order clicked.
+      const before = this.host.snapshot();
+      this.viaOf(this.placingVia.src, this.placingVia.to, true)!.push([this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
+      this.host.commit(before);
+      return;
+    }
     if (this.placing) {
       const before = this.host.snapshot();
       (w.props ??= []).push({ type: this.placing, at: [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)] });
@@ -568,7 +601,7 @@ export class MapView {
   private move(e: PointerEvent) {
     const g = this.drag, w = this.world();
     if (!g || !w) {
-      if (w) this.c.style.cursor = this.placing ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
+      if (w) this.c.style.cursor = this.placing || this.placingVia ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
       return;
     }
     const p = this.toWorld(e), fine = e.shiftKey;
@@ -675,5 +708,6 @@ export class MapView {
     this.fitted = '';
     this.selectedProp = null;
     this.placing = null;
+    this.placingVia = null;
   }
 }
