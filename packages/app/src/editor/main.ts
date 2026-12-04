@@ -1621,19 +1621,6 @@ function stationAhead(st: StationJ | undefined, m: number): StationJ {
   return out;
 }
 
-/** "x, z; x, z" for a list of points, and back. */
-const ptsText = (pts: [number, number][] | undefined) => (pts ?? []).map((p) => `${p[0]}, ${p[1]}`).join('; ');
-function parsePts(t: string): [number, number][] | null {
-  if (!t.trim()) return [];
-  const out: [number, number][] = [];
-  for (const part of t.split(';')) {
-    const n = part.split(',').map((v) => Number(v.trim()));
-    if (n.length !== 2 || !n.every(Number.isFinite)) return null;
-    out.push([r3(n[0]!), r3(n[1]!)]);
-  }
-  return out;
-}
-
 /** Where this scene's camera stands in the world, and how it gets there. */
 function stationForm(s: SceneJ): Node[] {
   const st = s.station as StationJ | undefined;
@@ -1669,21 +1656,30 @@ function stationForm(s: SceneJ): Node[] {
         if (e && !e.via?.length && e.speed === undefined) delete st.arrive_from![id];
         if (st.arrive_from && !Object.keys(st.arrive_from).length) delete st.arrive_from;
       };
-      const via = el('input', { type: 'text', value: ptsText(plain ? st.via : own()?.via), placeholder: 'straight there' });
-      via.onchange = () => {
-        const pts = parsePts(via.value);
-        if (!pts) return setStatus('Via points: write them as x, z; x, z');
-        edit(() => {
-          if (plain) put(st, 'via', pts.length ? pts : undefined);
-          else {
-            put(entry(), 'via', pts.length ? pts : undefined);
-            tidy();
-          }
-        });
-      };
+      // The way's points, each with x and z to correct by hand; Place on map adds them by clicking, in order.
+      const pts = () => mapView.viaOf(j, sceneI) ?? [];
+      const placing = mapView.placingVia?.src === j && mapView.placingVia.to === sceneI;
+      const rows = pts().map((_, k) =>
+        field(
+          `via ${k + 1} (x, z) m`,
+          num(() => pts()[k]?.[0], (v) => (pts()[k]![0] = v ?? 0), { step: 0.5 }),
+          num(() => pts()[k]?.[1], (v) => (pts()[k]![1] = v ?? 0), { step: 0.5 }),
+          btn('✕', () => edit(() => {
+            pts().splice(k, 1);
+            mapView.tidy(j, sceneI);
+          }), 'Remove this point'),
+        ),
+      );
+      const place = btn(placing ? 'Stop placing' : pts().length ? 'Place more on map' : 'Place on map', () => {
+        mapView.placingVia = placing ? null : { src: j, to: sceneI };
+        if (!mapMode) setMap(true);
+        else refresh();
+      }, 'Click on the map to add the way\'s via points in order, from this way\'s start to this station; Esc stops');
+      if (placing) place.classList.add('on');
       out.push(
-        el('p', { className: 'hint' }, `From ${j + 1}. ${id}${j === sceneI - 1 ? '' : ' (a branch or rejoin)'}`),
-        field('travel via', via),
+        el('p', { className: 'hint' }, `From ${j + 1}. ${id}${j === sceneI - 1 ? '' : ' (a branch or rejoin)'}${pts().length ? '' : ': straight there'}`),
+        ...rows,
+        el('div', { className: 'row' }, place),
         field('speed (m/s)', plain
           ? num(() => st.speed, (v) => put(st, 'speed', v), { step: 1, min: 0.5, optional: true, placeholder: speedHint })
           : num(() => own()?.speed, (v) => { put(entry(), 'speed', v); tidy(); }, { step: 1, min: 0.5, optional: true, placeholder: String(st.speed ?? speedHint) })),
@@ -2062,6 +2058,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelection();
   if (e.key.toLowerCase() === 'm' && !mod && level?.world) return setMap(!mapMode);
   if (e.key === 'Escape') {
+    if (mapMode && mapView.placingVia) return void ((mapView.placingVia = null), refresh());
     if (mapMode && mapView.placing) return void ((mapView.placing = null), buildMapBar());
     if (place) return setPlace(null);
     return select(null);
@@ -2146,7 +2143,7 @@ function setMap(on: boolean) {
   $('mapBar').hidden = !on;
   $('mapBtn').classList.toggle('on', on);
   if (on) buildMapBar();
-  else mapView.placing = null;
+  else [mapView.placing, mapView.placingVia] = [null, null];
   if (level) refresh();
 }
 /** The map's toolbar: a button per prop type to place one, and Fit. */

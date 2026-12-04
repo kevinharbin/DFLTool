@@ -155,7 +155,7 @@ Shots are ignored on the way, as in any scene change.
 
 **In the editor.** The picture shows the 3D set from the station:
 - **World section** (under Level): pick the set and edit the props. Picking a set gives every scene a station.
-- **Station section**: set the scene's place and heading, and under Arriving the via points and speed of each way into it (one per scene that leads here).
+- **Station section**: set the scene's place and heading, and under Arriving the via points and speed of each way into it (one per scene that leads here). **Place on map** opens the map and adds that way's via points where you click, in order toward the station (0.5 m steps, Shift for 0.1 m), until Esc or **Stop placing**. Each point then has its own x and z to correct by hand, and ✕ removes it.
 - **On the ground**: stands a spawn's feet on the floor at its depth.
 
 Flat levels are unchanged.
