@@ -6,6 +6,7 @@
  *
  * World axes: x east, y up, z north, in meters. Heading is degrees clockwise from north.
  */
+import { sceneLinks } from '@dfl/schema';
 import { ASPECT, depthSize, frameAspect, type Box, type View } from './view.ts';
 import type { Sheet } from '@dfl/schema';
 
@@ -93,6 +94,8 @@ export interface Station {
   eye?: number;
   via: [number, number][];
   speed?: number;
+  /** Ways here from scenes other than the one before it in the list, by scene id. */
+  arrive_from?: Record<string, { via: [number, number][]; speed?: number }>;
 }
 export interface WorldDef {
   speed: number;
@@ -248,6 +251,122 @@ export function levelRoute(scenes: { station?: Station }[]): [number, number][] 
   }
   const dedup = raw.filter((p, i) => i === 0 || Math.hypot(p[0] - raw[i - 1]![0], p[1] - raw[i - 1]![1]) > 0.01);
   return dedup.length ? smoothPath(dedup.length === 1 ? [dedup[0]!, dedup[0]!] : dedup) : [[0, 0]];
+}
+
+type SceneLinked = Parameters<typeof sceneLinks>[0][number] & { station?: Station };
+
+/**
+ * The way from one scene's station to another's: its own entry in arrive_from, else, from the scene just
+ * before it in the list, the station's via; from anywhere else, straight there.
+ */
+export function legOf(scenes: readonly SceneLinked[], from: number, to: number): { via: [number, number][]; speed?: number } {
+  const st = scenes[to]?.station, id = scenes[from]?.id;
+  if (!st) return { via: [] };
+  const own = id !== undefined ? st.arrive_from?.[id] : undefined;
+  if (own) return { via: own.via, ...(own.speed !== undefined ? { speed: own.speed } : st.speed !== undefined ? { speed: st.speed } : {}) };
+  return { via: from === to - 1 ? st.via : [], ...(st.speed !== undefined ? { speed: st.speed } : {}) };
+}
+
+/** One way between two stations, as raw points: from, its via points, to. */
+export interface Leg {
+  from: number;
+  to: number;
+  pts: [number, number][];
+}
+
+/** Every way the camera can travel in a world level: one per link between scenes that both have stations. */
+export function levelLegs(scenes: readonly SceneLinked[]): Leg[] {
+  const links = sceneLinks(scenes);
+  const out: Leg[] = [];
+  links.forEach((tos, i) => {
+    const a = scenes[i]!.station;
+    if (!a) return;
+    for (const j of tos) {
+      const b = scenes[j]!.station;
+      if (b) out.push({ from: i, to: j, pts: [a.at, ...legOf(scenes, i, j).via, b.at] });
+    }
+  });
+  return out;
+}
+
+/** A path a world is built along. */
+export interface WorldPath {
+  pts: [number, number][];
+  /** Whether the scenery runs on past each end. */
+  open: [boolean, boolean];
+  /**
+   * Which way it runs on, where that is not straight on along the path: at a start several ways leave, or a
+   * finish several ways reach, it runs on along the station's heading (back from it at a start).
+   */
+  run?: [[number, number] | null, [number, number] | null];
+}
+
+/**
+ * The paths a world is built along: the level's ways joined end to end wherever a station has just one way
+ * in and one way out, and smoothed. A level that only runs scene after scene is one path (the same as
+ * levelRoute); a fork, a rejoin or a loop gives several, meeting at their stations. open says which ends
+ * the scenery runs on past: the start, the finish or a dead end (once each).
+ */
+export function levelPaths(scenes: readonly SceneLinked[]): WorldPath[] {
+  // The same way both ways round is built once.
+  const key = (l: Leg) => l.pts.map((p) => p.join(',')).join(';');
+  const seen = new Set<string>();
+  const legs = levelLegs(scenes).filter((l) => {
+    const k = key(l), back = l.pts.slice().reverse().map((p) => p.join(',')).join(';');
+    if (seen.has(k) || seen.has(back)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (!legs.length) {
+    const st = scenes.find((s) => s.station)?.station;
+    return [{ pts: st ? [st.at, st.at] : [[0, 0], [0, 0]], open: [true, true] }];
+  }
+  const ins = new Map<number, number>(), outs = new Map<number, number>();
+  for (const l of legs) {
+    outs.set(l.from, (outs.get(l.from) ?? 0) + 1);
+    ins.set(l.to, (ins.get(l.to) ?? 0) + 1);
+  }
+  const through = (n: number) => ins.get(n) === 1 && outs.get(n) === 1;
+  const used = new Set<Leg>();
+  const chains: Leg[][] = [];
+  const follow = (first: Leg) => {
+    const c = [first];
+    used.add(first);
+    let cur = first;
+    while (through(cur.to)) {
+      const nx = legs.find((l) => l.from === cur.to && !used.has(l));
+      if (!nx) break;
+      c.push(nx);
+      used.add(nx);
+      cur = nx;
+    }
+    chains.push(c);
+  };
+  for (const l of legs) if (!used.has(l) && !through(l.from)) follow(l);
+  // What is left is a loop of stations passed straight through.
+  for (const l of legs) if (!used.has(l)) follow(l);
+  // A station no way comes into (the start) or goes on from (the finish, a dead end) is an open end, run on
+  // past by the first path that reaches it; the others stop short there, so the scenery is not doubled.
+  const claimed = new Set<number>();
+  const open = (n: number, first: boolean) => {
+    if ((first ? ins.get(n) : outs.get(n)) || claimed.has(n)) return false;
+    claimed.add(n);
+    return true;
+  };
+  const facing = (n: number, back: boolean): [number, number] => {
+    const h = rad(scenes[n]!.station!.heading ?? 0) + (back ? Math.PI : 0);
+    return [Math.sin(h), Math.cos(h)];
+  };
+  return chains.map((c) => {
+    const raw: [number, number][] = [c[0]!.pts[0]!];
+    for (const l of c) raw.push(...l.pts.slice(1));
+    const dedup = raw.filter((p, i) => i === 0 || Math.hypot(p[0] - raw[i - 1]![0], p[1] - raw[i - 1]![1]) > 0.01);
+    const a = c[0]!.from, z = c[c.length - 1]!.to;
+    const out: WorldPath = { pts: smoothPath(dedup.length === 1 ? [dedup[0]!, dedup[0]!] : dedup), open: [open(a, true), open(z, false)] };
+    const run: [[number, number] | null, [number, number] | null] = [out.open[0] && (outs.get(a) ?? 0) > 1 ? facing(a, true) : null, out.open[1] && (ins.get(z) ?? 0) > 1 ? facing(z, false) : null];
+    if (run[0] || run[1]) out.run = run;
+    return out;
+  });
 }
 
 /** Screen y (in the scene's own layout) of the ground at a depth, seen from the scene's frame: where to stand an actor's feet. */

@@ -2,9 +2,9 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validatePack, type Pack, type Sheet } from '@dfl/schema';
+import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, groundY, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { Game, groundY, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -307,5 +307,95 @@ describe('world levels', () => {
     const g = new Game(pack!, 'level-1');
     expect(g.cam3()).toBeNull();
     expect(g.isWorld).toBe(false);
+  });
+});
+
+describe('branching ways', () => {
+  const sc = (id: string, at: [number, number], events: unknown[] = [], extra: Record<string, unknown> = {}) => ({ id, station: { at, via: [], ...extra }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
+  const end = (goto: string) => ({ t: 0, type: 'end_scene', goto });
+  const sprite = { sheet: 'pack-sheet', animation: 'idle' };
+  const choice = { t: 0, type: 'choice', targets: [{ id: 'l', at: [0.3, 0.5], sprite, goto: 'left' }, { id: 'r', at: [0.7, 0.5], sprite, goto: 'right' }] };
+  // A fork: from a, left or right, both rejoining at d.
+  const fork = [
+    sc('a', [0, 0], [choice]),
+    sc('left', [-30, 30], [end('d')]),
+    sc('right', [30, 30], [], { via: [[30, 10]] }),
+    sc('d', [0, 60], [], { arrive_from: { left: { via: [[-30, 50]] } } }),
+  ];
+
+  it('scenes lead on by running into the next, and by every goto', () => {
+    expect(sceneLinks(fork as never)).toEqual([[1, 2], [3], [3], []]);
+  });
+
+  it('each way has its own via points: arrive_from for a branch, via from the scene before in the list, else straight', () => {
+    const scenes = fork as never;
+    expect(legOf(scenes, 1, 3).via).toEqual([[-30, 50]]);
+    expect(legOf(scenes, 2, 3).via).toEqual([]);
+    expect(legOf(scenes, 1, 2).via).toEqual([[30, 10]]);
+    expect(legOf(scenes, 0, 2).via).toEqual([]);
+  });
+
+  it('a level that runs scene after scene is one path, the same as the route', () => {
+    const line = [sc('a', [0, 0]), sc('b', [0, 30], [], { via: [[10, 15]] }), sc('c', [20, 50])];
+    const paths = levelPaths(line as never);
+    expect(paths).toHaveLength(1);
+    expect(paths[0]!.pts).toEqual(levelRoute(line as never));
+    expect(paths[0]!.open).toEqual([true, true]);
+  });
+
+  it('a fork and a rejoin give a path per way, meeting at their stations', () => {
+    const paths = levelPaths(fork as never);
+    // Each branch is one path from the fork through its station to the rejoin.
+    expect(paths).toHaveLength(2);
+    for (const p of paths) {
+      expect(p.pts[0]).toEqual([0, 0]);
+      expect(p.pts[p.pts.length - 1]).toEqual([0, 60]);
+    }
+    expect(paths.map((p) => p.pts.some((q) => q[0] === -30 && q[1] === 30))).toEqual([true, false]);
+    // The scenery runs on past the start and the finish once, not once per branch.
+    expect(paths.map((p) => p.open)).toEqual([[true, true], [false, false]]);
+    // A fork in the middle: no open end there.
+    const mid = levelPaths([sc('s', [0, -30]), ...fork] as never);
+    expect(mid.filter((p) => p.open[0] || p.open[1])).toHaveLength(2);
+    expect(mid.find((p) => p.pts[0]![1] === -30)!.open).toEqual([true, false]);
+  });
+
+  it('a goto travels its own way: through the arrive_from via points', () => {
+    const lv = { schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' }, scenes: [
+      sc('a', [0, 0], [end('c')]),
+      sc('b', [0, 40], [{ t: 0, type: 'hold', until: 'time', time: 20 }]),
+      sc('c', [40, 0], [{ t: 0, type: 'hold', until: 'time', time: 20 }], { arrive_from: { a: { via: [[20, 25]] } } }),
+    ] };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w');
+    g.update(1 / 60);
+    expect(g.sceneIndex).toBe(2);
+    let near = Infinity;
+    while (g.transition()) {
+      g.update(1 / 60);
+      near = Math.min(near, Math.hypot(g.cam3()!.x - 20, g.cam3()!.z - 25));
+    }
+    expect(near).toBeLessThan(0.5);
+  });
+
+  it('the pack check flags ways that cannot be travelled and branches that run into each other', () => {
+    const lv = { schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' }, scenes: [
+      sc('a', [0, 0], [choice]),
+      // No end_scene: runs on into right as well.
+      sc('left', [-30, 30]),
+      sc('right', [30, 30], [end('d')], { via: [[30, 10]] }),
+      sc('d', [0, 60], [], { arrive_from: { nowhere: { via: [] }, a: { via: [] } } }),
+      // The way from d to e passes over a's station.
+      sc('e', [0, -30], [], { via: [[0, 1]] }),
+    ] };
+    const { messages } = loadDemo({ 'levels/w.json': lv });
+    const codes = messages.map((m) => m.code);
+    expect(codes).toEqual(expect.arrayContaining(['ref/scene', 'world/arrive-from-unused', 'world/branch-runs-on', 'world/way-over-station']));
+    // right's via is the way from left, and left does lead there (by running on), so that via is used.
+    expect(codes).not.toContain('world/via-unused');
+    const lv2 = { ...lv, scenes: [lv.scenes[0], { ...lv.scenes[1], events: [end('d')] }, lv.scenes[2], lv.scenes[3]] };
+    const codes2 = loadDemo({ 'levels/w.json': lv2 }).messages.map((m) => m.code);
+    expect(codes2).toContain('world/via-unused');
+    expect(codes2).not.toContain('world/branch-runs-on');
   });
 });

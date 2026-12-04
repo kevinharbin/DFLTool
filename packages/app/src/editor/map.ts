@@ -2,14 +2,25 @@
  * The level editor's top-down map of a world level: the route, each scene's station with its view, the
  * via points the camera travels through, and the props, all in meters with north up. Stations, via
  * points and props are dragged to move them; the dot ahead of a station or a selected prop turns it.
- * Double-clicking the route adds a via point there, and double-clicking a via point removes it.
+ * Every way the camera can travel is drawn, forks and rejoins included (the scene links decide them).
+ * Double-clicking a way adds a via point to it, and double-clicking a via point removes it. A way into a
+ * station from the scene before it in the list keeps its points in the station's via; a way from any other
+ * scene keeps them in the station's arrive_from, under that scene's id. Red marks a way through a prop.
  */
-import { ASPECT, levelRoute, PROP_COVER, type Cam3 } from '@dfl/engine';
+import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
 
-export type StationJ = { at: [number, number]; heading?: number; pitch?: number; eye?: number; via?: [number, number][]; speed?: number };
+export type StationJ = {
+  at: [number, number];
+  heading?: number;
+  pitch?: number;
+  eye?: number;
+  via?: [number, number][];
+  speed?: number;
+  arrive_from?: Record<string, { via?: [number, number][]; speed?: number }>;
+};
 export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number };
 export type WorldJ = { kit: string; fov?: number; props?: PropJ[] } & Record<string, unknown>;
-type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown }[] };
+type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown; events?: unknown[]; timer?: unknown }[] };
 
 /** A marker for something placed in the current scene (an actor's spawn point), seen from above. */
 export interface MapMark {
@@ -53,7 +64,7 @@ type Drag =
   | { kind: 'pan'; cx: number; cz: number; px: number; py: number }
   | { kind: 'station'; i: number; from: Pt; o: Pt; before: string }
   | { kind: 'heading'; i: number; before: string }
-  | { kind: 'via'; i: number; j: number; from: Pt; o: Pt; before: string }
+  | { kind: 'via'; i: number; src: number; j: number; from: Pt; o: Pt; before: string }
   | { kind: 'prop'; i: number; from: Pt; o: Pt; before: string }
   | { kind: 'turn'; i: number; before: string };
 
@@ -129,6 +140,38 @@ export class MapView {
   private stations(): (StationJ | undefined)[] {
     return (this.host.level()?.scenes ?? []).map((s) => s.station as StationJ | undefined);
   }
+  private scenesForWays() {
+    return (this.host.level()?.scenes ?? []).map((s) => ({ events: [], ...s })) as unknown as Parameters<typeof levelLegs>[0];
+  }
+  /** Every way between stations, from the scene links. */
+  private legs(): Leg[] {
+    return levelLegs(this.scenesForWays());
+  }
+  /**
+   * The via points of the way from scene src to scene i, as stored: the station's arrive_from entry for src
+   * when it has one, else its via when src is the scene before it. With make, the list is made if missing.
+   */
+  private viaOf(src: number, i: number, make = false): Pt[] | undefined {
+    const lv = this.host.level(), st = this.stations()[i], id = lv?.scenes[src]?.id;
+    if (!st || id === undefined) return undefined;
+    const own = st.arrive_from?.[id];
+    if (own) return make ? (own.via ??= []) : own.via;
+    if (src === i - 1) return make ? (st.via ??= []) : st.via;
+    if (!make) return undefined;
+    return ((st.arrive_from ??= {})[id] = { via: [] }).via!;
+  }
+  /** Drop empty via lists left by a removal. */
+  private tidy(src: number, i: number) {
+    const lv = this.host.level(), st = this.stations()[i], id = lv?.scenes[src]?.id;
+    if (!st || id === undefined) return;
+    const own = st.arrive_from?.[id];
+    if (own && !own.via?.length) {
+      delete own.via;
+      if (own.speed === undefined) delete st.arrive_from![id];
+      if (!Object.keys(st.arrive_from!).length) delete st.arrive_from;
+    }
+    if (st.via && !st.via.length) delete st.via;
+  }
 
   // ---------- Coordinates ----------
 
@@ -156,7 +199,8 @@ export class MapView {
   /** Frame everything in the level: stations, via points and props. */
   fit() {
     const pts: Pt[] = [];
-    for (const st of this.stations()) if (st) pts.push(st.at, ...(st.via ?? []));
+    for (const st of this.stations()) if (st) pts.push(st.at);
+    for (const l of this.legs()) pts.push(...l.pts);
     for (const p of this.world()?.props ?? []) pts.push(p.at);
     if (!pts.length) pts.push([0, 0]);
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
@@ -194,25 +238,27 @@ export class MapView {
     this.grid();
     const sts = this.stations();
     const cur = this.host.sceneIndex();
-    // The road the camera takes, smoothed as the game smooths it.
-    const route = levelRoute(sts.map((s) => (s ? { station: { at: s.at, heading: 0, pitch: 0, via: s.via ?? [] } } : {})));
+    // The roads the camera takes, smoothed as the game smooths them: one per way, forks and rejoins included.
+    const ways = levelPaths(this.scenesForWays());
+    const legs = this.legs();
     x.lineCap = x.lineJoin = 'round';
     x.strokeStyle = '#2a323d';
     x.lineWidth = Math.max(6, 6 * this.k);
-    this.polyline(route);
+    for (const wy of ways) this.polyline(wy.pts);
     x.strokeStyle = '#59636f';
     x.lineWidth = 1.5;
     x.setLineDash([6, 6]);
-    this.polyline(route);
+    for (const wy of ways) this.polyline(wy.pts);
     x.setLineDash([]);
-    // The way into the current scene's station, through its via points.
-    const prev = this.prevStation(cur);
-    const st = sts[cur];
-    if (st && prev) {
+    // The ways into the current scene's station, through their via points; the ways out of it, dashed.
+    for (const l of legs) {
+      if (l.to !== cur && l.from !== cur) continue;
       x.strokeStyle = ACCENT;
       x.lineWidth = 1.5;
-      x.globalAlpha = 0.6;
-      this.polyline([prev.at, ...(st.via ?? []), st.at]);
+      x.globalAlpha = l.to === cur ? 0.6 : 0.35;
+      if (l.to !== cur) x.setLineDash([4, 5]);
+      this.polyline(l.pts);
+      x.setLineDash([]);
       x.globalAlpha = 1;
     }
     // Props.
@@ -233,6 +279,22 @@ export class MapView {
       if (this.k > 3) this.text(p.type, this.sx(p.at[0]), this.sy(p.at[1]) + 4, sel ? ACCENT : '#e9edf2', 11);
       if (sel) this.handle(this.turnHandle(p), ACCENT);
     });
+    // Where a way runs through a prop, in red: the camera would travel through it.
+    const polys = (w.props ?? []).flatMap((p) => propFootprint(p));
+    x.strokeStyle = '#ff5a4a';
+    x.lineWidth = 4;
+    for (const l of legs) {
+      let run: Pt[] = [];
+      const flush = () => {
+        if (run.length > 1) this.polyline(run);
+        run = [];
+      };
+      for (const q of smoothPath(l.pts)) {
+        if (polys.some((poly) => inPoly(poly, q[0], q[1]))) run.push(q);
+        else flush();
+      }
+      flush();
+    }
     // Actors placed in the current scene.
     for (const m of this.host.marks()) {
       x.beginPath();
@@ -248,12 +310,9 @@ export class MapView {
     const cam = this.host.camNow();
     if (cam) this.cone([cam.x, cam.z], cam.yaw, cam.fov / cam.zoom, '#7fe0ff', 0.10, 1);
     // Stations: the view from each, its via points, and its number.
-    sts.forEach((s, i) => {
-      if (!s) return;
-      const on = i === cur;
-      const fov = w.fov ?? 55;
-      this.cone(s.at, rad(s.heading ?? 0), fov, on ? ACCENT : '#9aa4b1', on ? 0.16 : 0.06, on ? 1.5 : 1);
-      for (const v of s.via ?? []) {
+    for (const l of legs) {
+      const on = l.to === cur;
+      for (const v of this.viaOf(l.from, l.to) ?? []) {
         const X = this.sx(v[0]), Y = this.sy(v[1]);
         x.beginPath();
         x.moveTo(X, Y - 5);
@@ -266,6 +325,12 @@ export class MapView {
         x.strokeStyle = '#0d1116';
         x.stroke();
       }
+    }
+    sts.forEach((s, i) => {
+      if (!s) return;
+      const on = i === cur;
+      const fov = w.fov ?? 55;
+      this.cone(s.at, rad(s.heading ?? 0), fov, on ? ACCENT : '#9aa4b1', on ? 0.16 : 0.06, on ? 1.5 : 1);
       const X = this.sx(s.at[0]), Y = this.sy(s.at[1]);
       x.beginPath();
       x.arc(X, Y, 10, 0, Math.PI * 2);
@@ -383,11 +448,6 @@ export class MapView {
     const h = rad(p.heading ?? 0), L = propReach(p) + 20 / this.k;
     return [p.at[0] + Math.sin(h) * L, p.at[1] + Math.cos(h) * L];
   }
-  private prevStation(i: number): StationJ | undefined {
-    const sts = this.stations();
-    for (let j = i - 1; j >= 0; j--) if (sts[j]) return sts[j];
-    return undefined;
-  }
 
   // ---------- Picking and dragging ----------
 
@@ -404,9 +464,9 @@ export class MapView {
       const s = sts[i];
       if (s && d(s.at) < this.near(11)) return { kind: 'station', i, from: p, o: [...s.at], before };
     }
-    for (let i = 0; i < sts.length; i++) {
-      const vs = sts[i]?.via ?? [];
-      for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i, j, from: p, o: [...vs[j]!], before };
+    for (const l of this.legs()) {
+      const vs = this.viaOf(l.from, l.to) ?? [];
+      for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i: l.to, src: l.from, j, from: p, o: [...vs[j]!], before };
     }
     for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7)) return { kind: 'mark', m };
     const props = w.props ?? [];
@@ -478,7 +538,7 @@ export class MapView {
         sts[g.i]!.at = moved(g);
         break;
       case 'via':
-        sts[g.i]!.via![g.j] = moved(g);
+        this.viaOf(g.src, g.i)![g.j] = moved(g);
         break;
       case 'heading': {
         const s = sts[g.i]!, step = fine ? 1 : 5;
@@ -508,35 +568,32 @@ export class MapView {
     if (g && g.kind !== 'pan') this.host.commit(g.before);
   }
 
-  /** Double-click: a via point goes; on the way into a station, a via point is added there. */
+  /** Double-click: a via point goes; on a way between two stations, a via point is added to that way. */
   private dbl(e: MouseEvent) {
     const w = this.world();
     if (!w) return;
-    const p = this.toWorld(e), sts = this.stations(), before = this.host.snapshot();
-    for (let i = 0; i < sts.length; i++) {
-      const vs = sts[i]?.via ?? [];
+    const p = this.toWorld(e), before = this.host.snapshot(), legs = this.legs();
+    for (const l of legs) {
+      const vs = this.viaOf(l.from, l.to) ?? [];
       const j = vs.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < this.near(7));
       if (j >= 0) {
         vs.splice(j, 1);
-        if (!vs.length) delete sts[i]!.via;
+        this.tidy(l.from, l.to);
         return this.host.commit(before);
       }
     }
-    // The nearest leg of the way: from a station's previous station, through its via points, to it.
-    let best: { i: number; j: number; d: number } | null = null;
-    for (let i = 1; i < sts.length; i++) {
-      const s = sts[i], from = this.prevStation(i);
-      if (!s || !from) continue;
-      const legs: Pt[] = [from.at, ...(s.via ?? []), s.at];
-      for (let j = 0; j + 1 < legs.length; j++) {
-        const { d } = segDist(p, legs[j]!, legs[j + 1]!);
-        if (!best || d < best.d) best = { i, j, d };
+    // The nearest way: from one station, through its via points, to the next. The way into the current scene wins a tie.
+    const cur = this.host.sceneIndex();
+    let best: { l: Leg; j: number; d: number } | null = null;
+    for (const l of legs) {
+      for (let j = 0; j + 1 < l.pts.length; j++) {
+        const d = segDist(p, l.pts[j]!, l.pts[j + 1]!).d - (l.to === cur ? 0.01 : 0);
+        if (!best || d < best.d) best = { l, j, d };
       }
     }
     if (!best || best.d > this.near(12)) return;
-    const s = sts[best.i]!;
-    (s.via ??= []).splice(best.j, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
-    if (best.i !== this.host.sceneIndex()) this.host.setScene(best.i);
+    this.viaOf(best.l.from, best.l.to, true)!.splice(best.j, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
+    if (best.l.to !== this.host.sceneIndex()) this.host.setScene(best.l.to);
     this.host.commit(before);
   }
 
