@@ -7,7 +7,7 @@
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
-import { makeRoute, projectScene, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
+import { makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -193,6 +193,8 @@ export interface Sprite {
   crouched?: boolean;
   /** Actor id, pickup id or choice target id. */
   id: string;
+  /** In a world level: how far in front of the camera it is (m, along the view), for cover by props. */
+  dist?: number;
 }
 
 export interface Summary {
@@ -396,11 +398,17 @@ export class Game {
   }
 
   /** Screen box of a sprite at a scene position, through the flat view or the 3D camera. */
-  private sbox(sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number], depthScale: number): Box {
+  private sbox(sheet: Sheet, x: number, y: number, depth: number, height: number, anchor: readonly [number, number], depthScale: number): Box & { dist?: number } {
     const cam = this.cam3(), f = this.frame();
     if (!cam || !f) return spriteBox(this.view(), sheet, x, y, depth, height, anchor, depthScale);
     const b = spriteBox3(cam, f, sheet, x, y, depth, height, anchor);
-    return { left: b.left, top: b.top, w: b.w, h: b.h };
+    return { left: b.left, top: b.top, w: b.w, h: b.h, dist: b.dist };
+  }
+
+  /** World levels: how far along the view a shot through a screen point meets a prop (Infinity for none). */
+  private propCover(x: number, y: number): number {
+    const props = this.level.world?.props, cam = this.cam3();
+    return props?.length && cam ? propCoverAt(cam, props, x, y) : Infinity;
   }
 
   /** The scene's camera keys at the scene clock: the flat view (a world level moves its station camera by it). */
@@ -815,7 +823,7 @@ export class Game {
     if (this.health <= 0) this.phase = 'down';
   }
 
-  private boxOf(a: ActorInst, p = this.actorPos(a)): Box {
+  private boxOf(a: ActorInst, p = this.actorPos(a)): Box & { dist?: number } {
     const sheet = this.pack.sheets.get(a.def.sprite.sheet)!;
     return this.sbox(sheet, p.x, p.y, p.depth, a.def.sprite.height, a.def.sprite.anchor, a.def.sprite.depth_scale);
   }
@@ -847,12 +855,14 @@ export class Game {
       const delay = a.def.attack ? a.def.attack.delay * a.delayMult : 0;
       const threat = !gone(a) && !a.impact && a.def.kind !== 'friendly' && Number.isFinite(a.nextAttack) && delay > 0 ? Math.max(0, 1 - (a.nextAttack - this.time) / (a.attacked && a.def.attack?.repeat ? a.def.attack.repeat * a.delayMult : delay)) : null;
       const fade = a.dying !== null && !anims.die && !a.def.die_fall ? 1 - (this.time - a.dying) / 0.3 : 1;
+      const box = this.boxOf(a, p);
       out.push({
         uid: a.uid,
         sheet: a.def.sprite.sheet,
         animation,
         time: this.time - start,
-        box: this.boxOf(a, p),
+        box,
+        ...(box.dist !== undefined ? { dist: box.dist } : {}),
         depth: p.depth,
         alpha: Math.max(0, fade),
         flash: this.time - a.hitAt < 0.08,
@@ -873,14 +883,16 @@ export class Game {
       if (!def.sprite) continue;
       const sheet = this.pack.sheets.get(def.sprite.sheet)!;
       const left = p.until - this.time;
-      out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box: this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
+      const box = this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1);
+      out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box, ...(box.dist !== undefined ? { dist: box.dist } : {}), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
     }
     for (const t of this.triggers) {
       const e = t.e;
       const sheet = this.pack.sheets.get(e.sprite.sheet);
       if (!sheet) continue;
       const left = t.until - this.time;
-      out.push({ uid: t.uid, sheet: e.sprite.sheet, animation: e.sprite.animation, time: this.time, box: this.sbox(sheet, e.at[0], e.at[1], e.depth, e.height, [0.5, 0.5], 1), depth: e.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'trigger', id: e.id });
+      const box = this.sbox(sheet, e.at[0], e.at[1], e.depth, e.height, [0.5, 0.5], 1);
+      out.push({ uid: t.uid, sheet: e.sprite.sheet, animation: e.sprite.animation, time: this.time, box, ...(box.dist !== undefined ? { dist: box.dist } : {}), depth: e.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'trigger', id: e.id });
     }
     if (this.choice) {
       for (const t of this.choice.event.targets) {
@@ -979,8 +991,11 @@ export class Game {
   private resolvePoint(x: number, y: number, damage: number, near = false): StrikeResult {
     // Nearest first: sprites() is far to near.
     const sprites = this.sprites().reverse();
+    // In a world level a prop in the line of fire stops the shot before anything behind it.
+    const cover = near ? Infinity : this.propCover(x, y);
     for (const s of sprites) {
       if (s.alpha <= 0) continue;
+      if (s.dist !== undefined && s.dist > cover && s.kind !== 'choice') continue;
       if (s.kind === 'choice' && inBox(s.box, x, y)) {
         if (!this.choice) continue;
         const c = this.choice.event;
@@ -1013,7 +1028,7 @@ export class Game {
       if (zi < 0) continue;
       return this.hitActor(a, zones[zi]!, x, y, damage);
     }
-    return 'miss';
+    return cover < Infinity ? 'cover' : 'miss';
   }
 
   /** A grenade goes off: everything within its radius takes its damage, cover or not. */

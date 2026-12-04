@@ -131,11 +131,13 @@ function wreck(r: () => number) {
   const scorch = new THREE.Mesh(new THREE.CircleGeometry(8, 10), burnt);
   scorch.rotation.x = -Math.PI / 2;
   scorch.position.y = 0.06;
+  scorch.userData.flat = true;
   g.add(body, nose, canopy, wing, torn, fin, engine, scorch);
   for (let i = 0; i < 7; i++) {
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.6 + r() * 1.4, 0.12, 0.5 + r() * 1.2), r() < 0.5 ? hull : dark);
     plate.position.set((r() - 0.5) * 14, 0.1, (r() - 0.5) * 18);
     plate.rotation.set((r() - 0.5) * 0.6, r() * 6, (r() - 0.5) * 0.6);
+    plate.userData.flat = true;
     g.add(plate);
   }
   return g;
@@ -218,10 +220,18 @@ function tree(r: () => number) {
   return g;
 }
 
+/** The layer of the props' meshes that hide what is behind them. */
+export const COVER_LAYER = 1;
+
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
     p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : tree(r);
   o.scale.setScalar(p.scale);
+  // Props are cover: on layer 1 too, which the cover pass draws (not the flat bits on the ground).
+  o.userData.prop = true;
+  o.traverse((m) => {
+    if (m instanceof THREE.Mesh && !m.userData.flat) m.layers.enable(COVER_LAYER);
+  });
   return put(o, p.at[0], p.at[1], p.heading);
 }
 

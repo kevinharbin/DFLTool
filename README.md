@@ -127,6 +127,7 @@ A level may have a `world`. Then it is a 3D place the camera travels through, ra
 - `eye`: camera height in meters (default 1.7).
 - `fov`: vertical field of view in degrees (default 55).
 - `props`: set pieces placed in meters. Each is a `wreck`, `rock`, `crate`, `container`, `car`, `barrel`, `lamp` or `tree`, with `at` [x, z], `heading` and `scale`.
+  - Props are cover, like barriers. A shot whose line of fire meets a prop before an actor, pickup or trigger hits the prop instead (the engine uses a few boxes per prop type, `PROP_COVER`). The part of a sprite behind a nearer prop is hidden in the game, so an enemy can stand or crouch behind a crate, car or wreck and show only what is above or beside it. The editor draws the hidden part faintly, so it can still be picked. Hit-radius probes and grenade blasts are not stopped, the same as with barriers.
 
 World axes are x east and z north, in meters. A heading is degrees clockwise from north. Colours stay clear of strong red and green, because the laser detector looks for those.
 

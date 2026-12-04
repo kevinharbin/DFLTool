@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, groundY, makeRoute, project, projectScene, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { Game, groundY, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -144,6 +144,34 @@ describe('world levels', () => {
     expect(at.x).toBeCloseTo(want.x, 6);
     expect(at.z).toBeCloseTo(want.z, 6);
     expect(at.yaw).toBeCloseTo(want.yaw, 6);
+  });
+
+  it('a prop in the line of fire stops shots at what is behind it', () => {
+    const f = station(0, 0);
+    // A crate 6 m ahead: a shot at it meets it about 5.35 m out; over it or beside it, nothing.
+    const crate = [{ type: 'crate', at: [0, 6] as [number, number], heading: 0, scale: 1 }];
+    const p = projectWorld(f, [0, 0.6, 6]);
+    expect(propCoverAt(f, crate, p.x, p.y)).toBeCloseTo(5.35, 1);
+    expect(propCoverAt(f, crate, p.x, 0.2)).toBe(Infinity);
+    expect(propCoverAt(f, crate, 0.9, p.y)).toBe(Infinity);
+    // Turned and scaled: a container lying across the view is wide, and twice the size is twice as tall.
+    const c = [{ type: 'container', at: [0, 12] as [number, number], heading: 90, scale: 2 }];
+    expect(propCoverAt(f, c, projectWorld(f, [5, 1, 12]).x, projectWorld(f, [5, 1, 12]).y)).toBeLessThan(12);
+    expect(propCoverAt(f, c, projectWorld(f, [0, 4.8, 12]).x, projectWorld(f, [0, 4.8, 12]).y)).toBeLessThan(12);
+
+    // In a game: an enemy crouched behind a crate is cover low down, and a hit over the top.
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: crate },
+      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'grunt', at: [0.5, groundY(f, 0.5)], depth: 0.5 }, { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w');
+    for (let k = 0; k < 120; k++) g.update(1 / 60);
+    const s = g.sprites().find((x) => x.id === 'grunt')!;
+    expect(s.dist).toBeCloseTo(10, 6);
+    const cx = s.box.left + s.box.w / 2;
+    expect(g.strike(cx, s.box.top + s.box.h * 0.85)).toBe('cover');
+    expect(['hit', 'kill']).toContain(g.strike(cx, s.box.top + s.box.h * 0.25));
   });
 
   it('flat levels have no 3D camera', () => {
