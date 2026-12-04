@@ -227,6 +227,81 @@ describe('world levels', () => {
     expect(seen.slice(from)).toEqual(['crouch', 'rise', 'idle', 'attack', 'idle', 'sink', 'crouch']);
   });
 
+  it('what a scene leaves stays where it was as the camera travels on, then goes', () => {
+    const f = station(0, 0);
+    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8'));
+    const slow = { ...grunt, id: 'slow', attack: { ...grunt.attack, delay: 2.5, accuracy: 1, damage: 50 } };
+    const g0 = groundY(f, 0.5);
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' },
+      scenes: [
+        { id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [
+          { t: 0, type: 'spawn', actor: 'slow', at: [0.35, g0], depth: 0.5, tag: 'k' },
+          { t: 0, type: 'spawn', actor: 'slow', at: [0.65, g0], depth: 0.5, tag: 'alive' },
+          { t: 0, type: 'pickup', pickup: 'health-pack', at: [0.5, 0.75], depth: 0.4, lifetime: 30 },
+          { t: 0.8, type: 'end_scene', goto: 'next' },
+        ] },
+        { id: 'b', station: { at: [0, 40] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 20 }] },
+      ],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv, 'actors/slow.json': slow });
+    const g = new Game(pack!, 'w');
+    const run = (sec: number) => { for (let k = 0; k < sec * 60; k++) g.update(1 / 60); };
+    // Past its spawn animation, so it can be shot.
+    run(0.6);
+    const k = g.sprites().find((s) => s.id === 'slow' && s.box.left < 0.4)!;
+    expect(g.strike(k.box.left + k.box.w / 2, k.box.top + k.box.h * 0.5)).not.toBe('miss');
+    run(0.3);
+    expect(g.sceneIndex).toBe(1);
+    // Just after leaving: the body, the one still standing (fading) and the pickup are all still drawn.
+    const now = g.sprites();
+    expect(now.filter((s) => s.id === 'slow')).toHaveLength(2);
+    const alive = now.find((s) => s.id === 'slow' && s.alpha < 1 && s.alpha > 0);
+    expect(alive).toBeDefined();
+    const pk = now.find((s) => s.kind === 'pickup')!;
+    expect(pk).toBeDefined();
+    expect(pk).toBeDefined();
+    run(1.2);
+    expect(g.sprites().filter((s) => s.id === 'slow' && s.alpha > 0 && !(s.animation.startsWith('die')))).toHaveLength(0);
+    // Long past them: all gone, and the player was never hurt.
+    run(8);
+    expect(g.sprites().filter((s) => s.id === 'slow' || s.kind === 'pickup')).toEqual([]);
+    expect(g.health).toBe(g.rules.player.health);
+  });
+
+  it('a pickup left behind can be shot from the next station while it is still in view', () => {
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' },
+      scenes: [
+        { id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'pickup', pickup: 'health-pack', at: [0.5, 0.6], depth: 0.9, lifetime: 30 }, { t: 0.2, type: 'end_scene', goto: 'next' }] },
+        // A few meters on and turned a little: the pickup, far off before, is still ahead.
+        { id: 'b', station: { at: [1, 6], heading: 5 }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 20 }] },
+      ],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w');
+    for (let k = 0; k < 6 * 60; k++) g.update(1 / 60);
+    expect(g.transition()).toBeNull();
+    const pk = g.sprites().find((s) => s.kind === 'pickup')!;
+    expect(pk).toBeDefined();
+    expect(g.strike(pk.box.left + pk.box.w / 2, pk.box.top + pk.box.h / 2)).toBe('pickup');
+  });
+
+  it('a checkpoint restart or a cut leaves nothing behind', () => {
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' },
+      scenes: [
+        { id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'pickup', pickup: 'health-pack', at: [0.5, 0.75], depth: 0.4, lifetime: 30 }, { t: 0.2, type: 'end_scene', goto: 'next' }] },
+        { id: 'b', station: { at: [0, 40] }, enter: { type: 'cut' }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 5 }] },
+      ],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w');
+    for (let k = 0; k < 30; k++) g.update(1 / 60);
+    expect(g.sceneIndex).toBe(1);
+    expect(g.sprites().filter((s) => s.kind === 'pickup')).toEqual([]);
+  });
+
   it('flat levels have no 3D camera', () => {
     const { pack } = loadDemo();
     const g = new Game(pack!, 'level-1');
