@@ -6,6 +6,8 @@ Ideas and planned work not started yet. Each item says what it is and what to lo
 
 [Freedoom](https://freedoom.github.io/) is a free, open-source set of graphics, sounds and levels made as a replacement for Doom's, for use with the open-sourced Doom engine. Design a level (or a small pack) for DFLTool that uses its sprites, textures and sounds, with layouts and encounters of our own.
 
+Started: `packs/relay-station` has the level (a world level in the hangar kit with its own walls, our own names and layout) and the status-bar HUD, with the Hangar Demo's sheets as stand-ins. Still to do: the sprites, the face, the new props (pillar, console, mainframe), and a kit of its own.
+
 Look into first:
 
 - **Licence.** Freedoom's assets are under a BSD-style licence. Read the project's licence file and confirm that a pack can bundle converted sprites and sounds, and what credit it must carry (the pack's `manifest.json` author and description, and a credits file in the pack).

@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "switch-sheet",
+  "image": "assets/sheets/switch.png",
+  "grid": {
+    "cols": 2,
+    "rows": 1,
+    "frame_w": 64,
+    "frame_h": 96
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 2,
+      "loop": true
+    }
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "id": "brute",
+  "kind": "enemy",
+  "sprite": {
+    "sheet": "grunt-sheet",
+    "height": 0.38
+  },
+  "animations": {
+    "spawn": "spawn",
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": [
+      "die",
+      "die-back",
+      "die-forward",
+      "die-crumple"
+    ],
+    "move_left": "walk-left",
+    "move_right": "walk-right",
+    "move_toward": "walk-toward",
+    "move_away": "walk-away",
+    "crouch": "crouch",
+    "rise": "rise",
+    "sink": "sink"
+  },
+  "health": 8,
+  "points": 300,
+  "zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.15,
+        0.3,
+        0.25
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.6,
+        0.6,
+        0.7
+      ]
+    }
+  ],
+  "crouch_zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.43,
+        0.45,
+        0.26,
+        0.17
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.45,
+        0.76,
+        0.42,
+        0.48
+      ]
+    }
+  ],
+  "attack": {
+    "type": "telegraph",
+    "delay": 1.4,
+    "damage": 25,
+    "telegraph_sfx": "grunt-aim",
+    "accuracy": 0.9,
+    "moving_accuracy": 0.5,
+    "repeat": 3
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  },
+  "name": "Brute"
+}

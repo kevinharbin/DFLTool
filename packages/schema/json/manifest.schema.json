@@ -71,6 +71,15 @@
       "type": "string",
       "maxLength": 500
     },
+    "hud": {
+      "default": "overlay",
+      "description": "overlay: health, rounds and buttons drawn over the picture; status_bar: a panelled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons",
+      "type": "string",
+      "enum": [
+        "overlay",
+        "status_bar"
+      ]
+    },
     "assets": {
       "type": "array",
       "items": {

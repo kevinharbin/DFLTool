@@ -100,16 +100,17 @@ ul { margin:6px 0; padding-left:20px; }
     </div>
     <div class="group" id="campGroup" hidden><h3>Campaign</h3><div class="choices" id="campTiles"></div></div>
     <div class="group" id="lvlGroup" hidden><h3>Level</h3><div class="choices levels" id="lvlTiles"></div></div>
+    <p class="muted" id="lvlAbout" hidden></p>
     <div class="pair">
       <div class="group"><h3>Difficulty</h3><div class="choices" id="diffTiles"></div></div>
       <div class="group"><h3>Options</h3><div class="choices"><button class="big" id="fsBtn"></button><button class="big dev" id="zonesBtn" hidden></button><button class="big" id="helpBtn">How to play</button></div></div>
     </div>
     <ul class="help muted" id="help" hidden>
       <li>Shoot with the laser (a click or tap works too).</li>
-      <li>Shoot <b>RELOAD</b> in the bottom right corner to reload.</li>
+      <li id="helpReload">Shoot <b>RELOAD</b> in the bottom right corner to reload.</li>
       <li>Shoot enemies before they fire: listen for their warning sound. Shoot the bolts the drones fire.</li>
       <li>Shoot pickups to collect them: health, a shotgun (a spread of pellets for a while) or a grenade.</li>
-      <li>Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.</li>
+      <li id="helpGrenade">Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.</li>
       <li>Not every enemy shot lands, and fewer do while they are on the move.</li>
       <li class="dev" hidden>Keys: P or Escape pauses, H shows hit zones, R reloads.</li>
     </ul>

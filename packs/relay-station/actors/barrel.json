@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "barrel",
+  "kind": "object",
+  "name": "Explosive barrel",
+  "sprite": {
+    "sheet": "barrel-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "idle",
+    "hit": "hit",
+    "die": "die"
+  },
+  "health": 1,
+  "points": 25,
+  "zones": [
+    {
+      "name": "barrel",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.755,
+        0.37,
+        0.46
+      ]
+    }
+  ],
+  "sounds": {
+    "die": "explosion"
+  },
+  "effects": {
+    "die": "burst"
+  },
+  "explode": {
+    "radius": 0.9,
+    "damage": 4
+  }
+}

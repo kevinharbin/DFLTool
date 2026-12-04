@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "id": "relay-station",
+  "name": "Relay Station",
+  "version": "0.1.0",
+  "author": "DFLTool",
+  "description": "One world level in a quiet relay station, with a status-bar HUD. Stand-in art from the Hangar Demo until its own sprites are made.",
+  "tags": [
+    "sci-fi",
+    "world",
+    "status-bar"
+  ],
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "relay-campaign"
+  ],
+  "hud": "status_bar",
+  "assets": [
+    {
+      "file": "assets/audio/drone-hum.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/explosion.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/grunt-aim.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hit.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/pickup.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/spark.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/barrel.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bolt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/drone.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/grunt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/health-pack.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/powerups.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/switch.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "source": "Drawn by script; a stand-in for the exit switch"
+    }
+  ]
+}

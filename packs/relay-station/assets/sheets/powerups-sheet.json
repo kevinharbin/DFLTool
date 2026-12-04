@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "powerups-sheet",
+  "image": "assets/sheets/powerups.png",
+  "grid": {
+    "cols": 8,
+    "rows": 2,
+    "frame_w": 256,
+    "frame_h": 256
+  },
+  "animations": {
+    "shotgun": {
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "grenade": {
+      "frames": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  }
+}

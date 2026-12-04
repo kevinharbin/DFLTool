@@ -874,7 +874,9 @@ function drawView() {
   }
 
   // The reload spot, and the grenade spot when the pack has grenades: shots there never reach the scene.
-  const spots: [typeof RELOAD_SPOT, string][] = [[RELOAD_SPOT, 'reload'], ...(pack?.weapons?.grenade ? [[GRENADE_SPOT, 'grenade'] as [typeof RELOAD_SPOT, string]] : [])];
+  // A pack with a status bar has its buttons on the bar, under the picture, and none here.
+  const spots: [typeof RELOAD_SPOT, string][] =
+    pack?.manifest.hud === 'status_bar' ? [] : [[RELOAD_SPOT, 'reload'], ...(pack?.weapons?.grenade ? [[GRENADE_SPOT, 'grenade'] as [typeof RELOAD_SPOT, string]] : [])];
   for (const [b, name] of spots) {
     vx.setLineDash([5, 4]);
     vx.strokeStyle = '#ffffff55';

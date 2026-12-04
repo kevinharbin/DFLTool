@@ -1,0 +1,940 @@
+{
+  "schema": 1,
+  "id": "relay-station",
+  "name": "Relay Station",
+  "about": {
+    "author": "DFLTool",
+    "description": "Relay Station Kestrel went quiet three days ago. Fight from the atrium, down the coolant hall and through the maze to the exit switch.",
+    "credits": "Stand-in art and sounds from the Hangar Demo pack until this pack has its own sprites."
+  },
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 150,
+  "loadout": {
+    "grenades": 1
+  },
+  "world": {
+    "kit": "hangar",
+    "seed": 7,
+    "speed": 9,
+    "turn_rate": 200,
+    "props": [
+      {
+        "type": "crate",
+        "at": [
+          -4.5,
+          8
+        ],
+        "heading": 10
+      },
+      {
+        "type": "crate",
+        "at": [
+          5.5,
+          9.5
+        ]
+      },
+      {
+        "type": "container",
+        "at": [
+          7.5,
+          13
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crate",
+        "at": [
+          -23,
+          12.8
+        ],
+        "heading": 30
+      },
+      {
+        "type": "crate",
+        "at": [
+          -27,
+          7.2
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -30,
+          27
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -38.8,
+          33
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -25,
+          38.8
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -8.8,
+          49
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -1.2,
+          53
+        ],
+        "heading": 15
+      },
+      {
+        "type": "lamp",
+        "at": [
+          -9.4,
+          57
+        ]
+      },
+      {
+        "type": "lamp",
+        "at": [
+          -0.6,
+          57
+        ]
+      }
+    ],
+    "walls": [
+      {
+        "pts": [
+          [
+            -10,
+            -4
+          ],
+          [
+            10,
+            -4
+          ],
+          [
+            10,
+            16
+          ],
+          [
+            -10,
+            16
+          ],
+          [
+            -10,
+            14
+          ],
+          [
+            -28,
+            14
+          ],
+          [
+            -28,
+            30
+          ],
+          [
+            0,
+            30
+          ],
+          [
+            0,
+            62
+          ],
+          [
+            -10,
+            62
+          ],
+          [
+            -10,
+            40
+          ],
+          [
+            -40,
+            40
+          ],
+          [
+            -40,
+            6
+          ],
+          [
+            -10,
+            6
+          ]
+        ],
+        "closed": true
+      },
+      {
+        "pts": [
+          [
+            -20,
+            35
+          ],
+          [
+            -20,
+            40
+          ],
+          [
+            -17,
+            40
+          ],
+          [
+            -17,
+            35
+          ]
+        ],
+        "closed": true
+      },
+      {
+        "pts": [
+          [
+            -12,
+            30
+          ],
+          [
+            -12,
+            35
+          ],
+          [
+            -9,
+            35
+          ],
+          [
+            -9,
+            30
+          ]
+        ],
+        "closed": true
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "atrium",
+      "name": "Atrium",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Relay Station Kestrel",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.38,
+            0.659
+          ],
+          "depth": 0.52
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.3,
+            0.663
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.22,
+              "y": 0.663
+            },
+            {
+              "t": 2.5,
+              "x": 0.3,
+              "y": 0.663
+            }
+          ]
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.72,
+            0.673
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.8,
+              "y": 0.673
+            },
+            {
+              "t": 2.5,
+              "x": 0.7,
+              "y": 0.673
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.58,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.5,
+            0.693
+          ],
+          "depth": 0.35
+        },
+        {
+          "t": 6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "west-door",
+      "name": "West door",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          10
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.45,
+            0.653
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.62,
+              "y": 0.653
+            },
+            {
+              "t": 2.5,
+              "x": 0.45,
+              "y": 0.653
+            }
+          ]
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.58,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.5,
+            0.32
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 3,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.35,
+            0.702
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "coolant-hall",
+      "name": "Coolant hall",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -16,
+          10
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Mind the barrels",
+          "duration": 2.5,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.4,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.47,
+            0.648
+          ],
+          "depth": 0.58
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.54,
+            0.642
+          ],
+          "depth": 0.61
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.36,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 1.3,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.6,
+            0.636
+          ],
+          "depth": 0.64
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.66,
+            0.663
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.7,
+              "y": 0.663
+            },
+            {
+              "t": 2.5,
+              "x": 0.62,
+              "y": 0.663,
+              "dwell": 4
+            }
+          ]
+        },
+        {
+          "t": 4.0,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.4,
+            0.3
+          ],
+          "depth": 0.7
+        },
+        {
+          "t": 4.5,
+          "type": "pickup",
+          "pickup": "armor",
+          "at": [
+            0.6,
+            0.693
+          ],
+          "depth": 0.35
+        },
+        {
+          "t": 5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "catwalk",
+      "name": "Catwalk",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -34,
+          16
+        ],
+        "heading": 0,
+        "via": [
+          [
+            -34,
+            10
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.4,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.4,
+            0.699
+          ],
+          "depth": 0.32
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.5,
+            0.605
+          ],
+          "depth": 0.8,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.605,
+              "depth": 0.8
+            },
+            {
+              "t": 5,
+              "x": 0.5,
+              "y": 0.702,
+              "depth": 0.3,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.3,
+            0.644
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.68,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "maze",
+      "name": "Maze",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -32,
+          34
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.64,
+            0.659
+          ],
+          "depth": 0.52,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.72,
+              "y": 0.659
+            },
+            {
+              "t": 2.5,
+              "x": 0.62,
+              "y": 0.659,
+              "dwell": 3
+            }
+          ],
+          "fire_while_moving": false
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.56,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.48,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.35,
+            0.648
+          ],
+          "depth": 0.58
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "maze-corner",
+      "name": "Maze corner",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -15,
+          37
+        ],
+        "heading": 90,
+        "via": [
+          [
+            -22,
+            33
+          ],
+          [
+            -16,
+            33
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.42,
+            0.663
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 0.9,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.6,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.5,
+            0.3
+          ],
+          "depth": 0.65
+        },
+        {
+          "t": 2.5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.55,
+            0.699
+          ],
+          "depth": 0.32
+        },
+        {
+          "t": 2.5,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.4,
+            0.699
+          ],
+          "depth": 0.32
+        },
+        {
+          "t": 3,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 3.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "exit-hall",
+      "name": "Exit hall",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -5,
+          42
+        ],
+        "heading": 0,
+        "via": [
+          [
+            -5,
+            38
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.38,
+            0.653
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.64,
+            0.648
+          ],
+          "depth": 0.58
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.5,
+            0.64
+          ],
+          "depth": 0.62
+        },
+        {
+          "t": 2.5,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.5,
+            0.595
+          ],
+          "depth": 0.85,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.595,
+              "depth": 0.85
+            },
+            {
+              "t": 6,
+              "x": 0.5,
+              "y": 0.693,
+              "depth": 0.35,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.37,
+            0.624
+          ],
+          "depth": 0.7
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 4.1,
+          "type": "message",
+          "text": "Shoot the exit switch",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 4.1,
+          "type": "trigger",
+          "id": "exit-switch",
+          "sprite": {
+            "sheet": "switch-sheet",
+            "animation": "idle"
+          },
+          "at": [
+            0.5,
+            0.5
+          ],
+          "depth": 0.75,
+          "height": 0.12,
+          "goto": "end",
+          "now": true,
+          "points": 500
+        },
+        {
+          "t": 30,
+          "type": "end_scene",
+          "goto": "end"
+        }
+      ]
+    }
+  ]
+}

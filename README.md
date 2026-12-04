@@ -17,6 +17,7 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 - `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds.
 - `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
 - `packs/marsh-flight`: an arcade bird shoot over painted marshes (see below).
+- `packs/relay-station`: one world level in a relay station, with a status-bar HUD (see below).
 - `packages/engine` (`@dfl/engine`): the game core. It plays a level from a loaded pack for one player: timed events, camera, actors on paths with hit zones, telegraphed and projectile attacks, health, the magazine and reload spot, pickups, holds, checkpoints, scoring with combos and end-of-level bonuses, and campaign links. It does no drawing, so it is tested in Node.
 - `packages/app` (`@dfl/app`): the pages deployed to GitHub Pages.
   - `index.html` is the hub: **Play** opens the game as it is meant to be played, and tiles open the tools and test pages below.
@@ -198,6 +199,14 @@ An original arcade bird shoot in flat painted scenes. Birds burst up from behind
 - A level where nothing shoots back and no friendly can be hit shows no health bar.
 
 The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, faster), a clay disc, and three places with near layers (marsh at dawn, a cornfield, a lakeside at dusk). Five rounds of ten waves, one bird a wave and then two, with faster birds, shorter escapes and higher quotas each round, and a clay-pair bonus round after round 3. A second campaign, **Marsh Flight: Cartoon**, plays the same rounds in a cartoon style: big-headed, big-eyed toon-shaded birds with a dark outline (sky blue, violet and sunny yellow for the same three roles) over flat, outlined picture-book versions of the three places. Pick it with Campaign on the play page's start card, which appears for any pack with more than one campaign. Its art is rendered from `packages/art/src/birds.js` (the `cartoon` style), `marsh.js` and `toon-marsh.js`; the levels and both campaigns come from `packages/art/marsh-levels.py`.
+
+### Status bar and Relay Station (`packs/relay-station`)
+
+- A manifest's `hud: status_bar` draws the HUD as a bar of panels under the picture: ammo, health, arms (the weapon and what is left of it, or the magazine), a face, armor and grenades, in a blocky amber pixel font with no red in it. The picture shrinks to make room.
+- The **ammo panel is the reload button** and the **grenade panel is the grenade button**: shoot them as you would the corner spots. There are no spots in the picture then, so a shot in a corner is a shot. The R key presses the ammo panel. The engine side is `GameOptions.spots: 'bar'` and `Game.press('reload' | 'grenade', x, y)`.
+- The face is a stand-in helmet whose visor dims and cracks as health drops, until the pack has a face sheet.
+- A level's `about` (author, description, credits) shows under the level picker. Licences stay per asset in `manifest.json`.
+- The level: seven stations in the hangar kit with its own walls (an atrium, a west door, the coolant hall with a row of barrels, a catwalk room where a brute charges, a maze with two fins, its corner, and the exit hall), ending when the exit switch is shot. Its actors have their own names (husk trooper, husk gunner with a quick hard hit, wisp throwing embers, brute) but borrow the Hangar Demo's sheets and sounds as stand-ins, and the exit switch is a placeholder drawing. The medkit and armor both use the demo's health pack sprite for now.
 
 ### Weapons, grenades and enemy fire
 
