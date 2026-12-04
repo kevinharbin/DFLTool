@@ -4,8 +4,9 @@
  * level from the scene being edited on the play page.
  */
 import { MESSAGE_FONTS, packRoot, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { WorldView } from '../world/view.ts';
+import { MapView, type StationJ, type WorldJ } from './map.ts';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -151,6 +152,8 @@ function openLevel(f: string) {
   sceneI = 0;
   sel = null;
   playhead = 0;
+  mapView.reset();
+  if (!level.world) setMap(false);
   fillLevels();
   refresh();
 }
@@ -1582,8 +1585,6 @@ function eventForm(e: Ev): Node[] {
   return out;
 }
 
-type StationJ = { at: [number, number]; heading?: number; pitch?: number; eye?: number; via?: [number, number][]; speed?: number };
-type WorldJ = { kit: string; seed?: number; speed?: number; turn_rate?: number; eye?: number; fov?: number; props?: { type: string; at: [number, number]; heading?: number; scale?: number }[] };
 
 /** A station some meters on from another, looking the same way. */
 function stationAhead(st: StationJ | undefined, m: number): StationJ {
@@ -1689,13 +1690,13 @@ function worldForm(l: LevelJ): Node[] {
       t.append(
         el(
           'tr',
-          {},
+          { className: mapMode && mapView.selectedProp === i ? 'sel' : '' },
           el('td', {}, pick([...WORLD_PROPS], () => p.type, (v) => (p.type = v!))),
           el('td', {}, num(() => p.at[0], (v) => (p.at = [v ?? 0, p.at[1]]), { step: 1 })),
           el('td', {}, num(() => p.at[1], (v) => (p.at = [p.at[0], v ?? 0]), { step: 1 })),
           el('td', {}, num(() => p.heading, (v) => put(p, 'heading', v || undefined), { step: 15, optional: true, placeholder: '0' })),
           el('td', {}, num(() => p.scale, (v) => put(p, 'scale', v), { step: 0.1, min: 0.1, optional: true, placeholder: '1' })),
-          el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; }), 'Remove prop')),
+          el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; mapView.selectedProp = null; }), 'Remove prop')),
         ),
       ),
     );
@@ -1712,7 +1713,7 @@ function worldForm(l: LevelJ): Node[] {
         }),
       ),
     ),
-    el('p', { className: 'hint' }, 'Positions are meters: x east, z north. A station looks along its heading, 0 north.'),
+    el('p', { className: 'hint' }, 'Positions are meters: x east, z north. A station looks along its heading, 0 north. Map (M) shows the level from above, where stations, via points and props can be dragged.'),
   );
   return out;
 }
@@ -1965,6 +1966,8 @@ function updateButtons() {
   $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : 'Open a pack folder in Chrome or Edge to save to it directly';
   for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;
   $<HTMLButtonElement>('dlZip').disabled = !files.size;
+  $<HTMLButtonElement>('mapBtn').disabled = !level?.world;
+  if (mapMode && !level?.world) setMap(false);
   $<HTMLButtonElement>('newLevel').disabled = !files.size;
   if (dirty.size && !$('status').textContent) setStatus('Unsaved changes');
 }
@@ -2003,8 +2006,11 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     return duplicateSelection();
   }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && mapMode && mapView.deleteSelected()) return;
   if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelection();
+  if (e.key.toLowerCase() === 'm' && !mod && level?.world) return setMap(!mapMode);
   if (e.key === 'Escape') {
+    if (mapMode && mapView.placing) return void ((mapView.placing = null), buildMapBar());
     if (place) return setPlace(null);
     return select(null);
   }
@@ -2032,11 +2038,83 @@ function frame(now: number) {
     playhead += dt;
     if (playhead > sceneSpan(scene())) playhead = 0;
   }
-  drawView();
+  if (mapMode) mapView.draw();
+  else drawView();
   drawTimeline();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// ---------- Map ----------
+
+/** Where something in a scene stands in the world, seen from above: its spot laid out in front of the scene's station. */
+function groundOf(s: SceneJ, at: [number, number], depth: number): { x: number; z: number } | null {
+  const frame = frameOf3(s);
+  if (!frame) return null;
+  const p = scenePoint(frame, at[0], at[1], depth);
+  return { x: p[0], z: p[2] };
+}
+const mapView = new MapView($<HTMLCanvasElement>('map'), {
+  level: () => level,
+  sceneIndex: () => sceneI,
+  setScene: (i) => {
+    sceneI = i;
+    sel = null;
+    playhead = 0;
+    refresh();
+  },
+  snapshot: () => JSON.stringify(level),
+  commit: (before) => {
+    commit(before);
+    if (mapMode) buildMapBar();
+  },
+  refresh: () => refresh(),
+  camNow: () => (level?.world ? (viewAt(scene(), playhead).cam ?? null) : null),
+  marks: () => {
+    if (!level?.world) return [];
+    const s = scene();
+    const out = [];
+    for (const e of s.events) {
+      if ((e.type !== 'spawn' && e.type !== 'pickup') || !Array.isArray(e.at)) continue;
+      const g = groundOf(s, e.at as [number, number], (e.depth as number | undefined) ?? 0.5);
+      if (!g) continue;
+      const ev = e;
+      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }) });
+    }
+    return out;
+  },
+});
+let mapMode = false;
+function setMap(on: boolean) {
+  mapMode = on;
+  $('map').hidden = !on;
+  $('view').hidden = on;
+  $('mapBar').hidden = !on;
+  $('mapBtn').classList.toggle('on', on);
+  if (on) buildMapBar();
+  else mapView.placing = null;
+  if (level) refresh();
+}
+/** The map's toolbar: a button per prop type to place one, and Fit. */
+function buildMapBar() {
+  const bar = $('mapBar');
+  bar.replaceChildren(
+    btn('Fit', () => mapView.fit(), 'Frame the whole level'),
+    ...WORLD_PROPS.map((t) => {
+      const b = btn(`+ ${t}`, () => {
+        mapView.placing = mapView.placing === t ? null : t;
+        buildMapBar();
+      }, `Click on the map to place a ${t}; hold Shift to place more`);
+      b.className = `small${mapView.placing === t ? ' on' : ''}`;
+      return b;
+    }),
+    el('span', { className: 'hint' }, 'Drag to move · the dot ahead turns · double-click the way: add a via point, or remove one · Shift: fine · wheel: zoom · Del: remove prop'),
+  );
+  for (const b of bar.querySelectorAll('button')) b.classList.add('small');
+}
+$('mapBtn').onclick = () => setMap(!mapMode);
+// For tests and the console, like the play page's window.dfl.
+(window as unknown as { dflEditor: unknown }).dflEditor = { get level() { return level; }, get sceneIndex() { return sceneI; }, map: mapView, undo: () => undoRedo(true) };
 
 refresh();
 initOpen().catch(openErr);
