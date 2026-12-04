@@ -16,7 +16,10 @@ const bird = {
   points: 100,
   zones: [{ name: 'body', shape: 'rect', box: [0.5, 0.5, 1, 1] }],
   die_fall: { pause: 0.3, speed: 2 },
+  movement: { type: 'fly' },
 };
+// The same, on foot: it runs off sideways instead.
+const walker = { ...bird, id: 'walker', die_fall: undefined, movement: { type: 'walk' } };
 
 type Sc = { events: unknown[]; shots?: number };
 function load(scenes: Sc[], quota?: number) {
@@ -32,6 +35,7 @@ function load(scenes: Sc[], quota?: number) {
   walk(dir);
   const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
   files.set('actors/bird.json', enc(bird));
+  files.set('actors/walker.json', enc(walker));
   const level = {
     schema: 1,
     id: 'marsh',
@@ -68,6 +72,30 @@ describe('flying targets', () => {
     g.restart();
     expect(g.phase).toBe('playing');
     expect(g.hud().tally!.marks).toEqual([]);
+  });
+
+  it('on foot, run off sideways out of the nearer side, along the ground', () => {
+    const on = (x: number) => ({ t: 0, type: 'spawn', actor: 'walker', at: [x, 0.6], depth: 0.5, escape: 1 });
+    const { pack, errors } = load([{ events: [on(0.35), on(0.8), { t: 0.1, type: 'hold', until: 'clear', max_hold: 20 }] }]);
+    expect(errors).toEqual([]);
+    const g = new Game(pack, 'marsh');
+    const walkers = () => g.sprites().filter((s) => s.id === 'walker').sort((a, b) => a.box.left - b.box.left);
+    run(g, 1);
+    const [l0, r0] = walkers().map((s) => s.box);
+    run(g, 0.6);
+    const [l1, r1] = walkers().map((s) => s.box);
+    // Sideways, not up: the left one goes left, the right one right, both at the same height.
+    expect(l1!.left).toBeLessThan(l0!.left - 0.1);
+    expect(r1!.left).toBeGreaterThan(r0!.left + 0.1);
+    expect(l1!.top).toBeCloseTo(l0!.top, 6);
+    expect(r1!.top).toBeCloseTo(r0!.top, 6);
+    // Off the picture before the escape is over, then gone.
+    run(g, 1.2);
+    const [l2, r2] = walkers().map((s) => s.box);
+    expect(l2!.left + l2!.w).toBeLessThan(0);
+    expect(r2!.left).toBeGreaterThan(1);
+    run(g, 0.5);
+    expect(walkers()).toEqual([]);
   });
 
   it('hang, then drop when hit, and count as a hit', () => {

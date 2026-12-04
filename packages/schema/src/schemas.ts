@@ -167,7 +167,7 @@ function build(strict: boolean) {
       crouch: animName.optional().describe('While stopped at a path point with crouch set, or down behind a prop in a world level'),
       rise: animName.optional().describe('Standing up from a crouch to shoot (from cover)'),
       sink: animName.optional().describe('Crouching back down behind cover after shooting'),
-      flee: animName.optional().describe('While flying off after its escape time (or when the scene\'s shots run out); a move animation when not given'),
+      flee: animName.optional().describe('While escaping after its escape time (or when the scene\'s shots run out); a move animation when not given'),
     }),
     health: z.number().int().min(1),
     points: count.default(0),
@@ -291,7 +291,7 @@ function build(strict: boolean) {
   const fireMoving = z.boolean().optional().describe('Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped');
   const t = { t: time };
   const event = z.discriminatedUnion('type', [
-    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), escape: positive.optional().describe('Seconds after it appears that it flies up and away if not killed; it also goes when the scene\'s shots run out. Counted as escaped') }),
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), escape: positive.optional().describe('Seconds after it appears that it escapes if not killed: a flyer (movement fly) flies up and away, anything else runs off sideways out of the nearer side of the picture. It also goes when the scene\'s shots run out. Counted as escaped') }),
     obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
     obj({
       ...t,
@@ -385,7 +385,7 @@ function build(strict: boolean) {
     })
       .optional()
       .describe('Moves on after this many seconds even if enemies are left; holds do not stop it'),
-    shots: z.number().int().min(1).optional().describe('Rounds for this scene only, with no reloading: the magazine is set to this when the scene starts, and anything with an escape time flies off once they are spent'),
+    shots: z.number().int().min(1).optional().describe('Rounds for this scene only, with no reloading: the magazine is set to this when the scene starts, and anything with an escape time escapes once they are spent'),
     events: z.array(event),
   });
   const level = obj({

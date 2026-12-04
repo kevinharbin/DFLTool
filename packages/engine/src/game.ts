@@ -125,7 +125,8 @@ interface ActorInst {
   /** Game time it flies off if still alive (spawn escape); Infinity when it stays. */
   escapeAt: number;
   /** Flying up and away: when it went and where from. Not shootable; gone when off the top. */
-  fled: { at: number; x: number; y: number; depth: number; s: number } | null;
+  /** Escaped: when and where from, its scale there, and for one on foot the screen speed it runs off sideways at (- left, + right). */
+  fled: { at: number; x: number; y: number; depth: number; s: number; run?: number } | null;
   /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
   frame?: Cam3;
   /** Left behind by an ended scene (world levels): when. Still alive then, it fades out and does nothing. */
@@ -193,6 +194,8 @@ interface Checkpoint {
 /** Seconds an escaping actor takes to fly off, and how fast it climbs (picture heights per second). */
 const FLEE_TIME = 2;
 const FLEE_SPEED = 0.8;
+/** Least screen widths per second an escape on foot runs off at; faster when the edge is far, so it is gone within FLEE_TIME. */
+const RUN_OFF_SPEED = 0.45;
 
 export interface Sprite {
   uid: number;
@@ -725,6 +728,10 @@ export class Game {
 
   private actorPos(a: ActorInst, at = this.time): { x: number; y: number; depth: number; dwelling: boolean; crouch: boolean } {
     const f = a.fled;
+    if (f && at >= f.at && f.run !== undefined) {
+      // On foot: off to the side at a run, along the ground.
+      return { x: f.x + (f.run / f.s) * (at - f.at), y: f.y, depth: f.depth, dwelling: false, crouch: false };
+    }
     if (f && at >= f.at) {
       // Up and away, drifting the way it was going.
       const k = at - f.at, q = this.pathPos(a, f.at - MOVE_SAMPLE), dx = (Math.sign(f.x - q.x) * 0.25) / f.s;
@@ -745,10 +752,19 @@ export class Game {
     return pathAt(a.route, at - a.born, a.x, a.y, a.depth);
   }
 
-  /** It flies up and away: not shootable now, counted as escaped. */
+  /**
+   * It escapes: not shootable now, counted as escaped. A flyer flies up and away; anything else runs off the
+   * picture sideways, out of whichever side is nearer.
+   */
   private flee(a: ActorInst) {
-    const p = this.actorPos(a);
-    a.fled = { at: this.time, x: p.x, y: p.y, depth: p.depth, s: Math.max(0.05, this.proj(p.x, p.y, p.depth).s) };
+    const p = this.actorPos(a), q = this.proj(p.x, p.y, p.depth);
+    a.fled = { at: this.time, x: p.x, y: p.y, depth: p.depth, s: Math.max(0.05, q.s) };
+    if (a.def.movement?.type !== 'fly') {
+      const b = this.boxOf(a), right = q.x >= 0.5;
+      // Far enough that the whole sprite is past the edge.
+      const dist = right ? 1 - b.left : b.left + b.w;
+      a.fled.run = (right ? 1 : -1) * Math.max(RUN_OFF_SPEED, (dist + 0.02) / (FLEE_TIME * 0.85));
+    }
     a.nextAttack = Infinity;
     if (a.def.kind === 'target') {
       this.tally.push('miss');
