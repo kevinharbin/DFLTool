@@ -1,0 +1,576 @@
+/**
+ * The level editor's top-down map of a world level: the route, each scene's station with its view, the
+ * via points the camera travels through, and the props, all in meters with north up. Stations, via
+ * points and props are dragged to move them; the dot ahead of a station or a selected prop turns it.
+ * Double-clicking the route adds a via point there, and double-clicking a via point removes it.
+ */
+import { ASPECT, levelRoute, PROP_COVER, type Cam3 } from '@dfl/engine';
+
+export type StationJ = { at: [number, number]; heading?: number; pitch?: number; eye?: number; via?: [number, number][]; speed?: number };
+export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number };
+export type WorldJ = { kit: string; fov?: number; props?: PropJ[] } & Record<string, unknown>;
+type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown }[] };
+
+/** A marker for something placed in the current scene (an actor's spawn point), seen from above. */
+export interface MapMark {
+  x: number;
+  z: number;
+  color: string;
+  label: string;
+  selected: boolean;
+  /** Called when the marker is clicked. */
+  pick: () => void;
+}
+
+/** What the map needs from the editor. */
+export interface MapHost {
+  level(): LevelLike | null;
+  sceneIndex(): number;
+  setScene(i: number): void;
+  /** The level as JSON before a change, and the change made: one undo step. */
+  snapshot(): string;
+  commit(before: string): void;
+  refresh(): void;
+  /** The current scene's camera at the playhead, to show where it looks now. */
+  camNow(): Cam3 | null;
+  marks(): MapMark[];
+}
+
+const PROP_COLORS: Record<string, string> = {
+  wreck: '#8a96a8',
+  rock: '#a08f74',
+  crate: '#b98c4e',
+  container: '#5d86b8',
+  car: '#9a7fc0',
+  barrel: '#7a8f9a',
+  lamp: '#d8d2b0',
+  tree: '#7f9a6a',
+};
+const ACCENT = '#e8b04a';
+
+type Pt = [number, number];
+type Drag =
+  | { kind: 'pan'; cx: number; cz: number; px: number; py: number }
+  | { kind: 'station'; i: number; from: Pt; o: Pt; before: string }
+  | { kind: 'heading'; i: number; before: string }
+  | { kind: 'via'; i: number; j: number; from: Pt; o: Pt; before: string }
+  | { kind: 'prop'; i: number; from: Pt; o: Pt; before: string }
+  | { kind: 'turn'; i: number; before: string };
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+const deg = (r: number) => (r * 180) / Math.PI;
+const rad = (d: number) => (d * Math.PI) / 180;
+const norm360 = (d: number) => ((Math.round(d) % 360) + 360) % 360;
+
+/** World point of a point in a prop's own meters (x right, z toward its back), as the engine places them. */
+function propPoint(p: PropJ, lx: number, lz: number): Pt {
+  const h = rad(p.heading ?? 0), c = Math.cos(h), s = Math.sin(h), k = p.scale ?? 1;
+  return [p.at[0] + (lx * c - lz * s) * k, p.at[1] + (-lx * s - lz * c) * k];
+}
+/** A prop's footprint: the corners of each of its cover boxes, seen from above. */
+export function propFootprint(p: PropJ): Pt[][] {
+  return (PROP_COVER[p.type] ?? [[0, 0, 0, 1, 1, 1]]).map(([cx, , cz, w, , l]) => [
+    propPoint(p, cx - w / 2, cz - l / 2),
+    propPoint(p, cx + w / 2, cz - l / 2),
+    propPoint(p, cx + w / 2, cz + l / 2),
+    propPoint(p, cx - w / 2, cz + l / 2),
+  ]);
+}
+/** How far a prop reaches from its spot, in meters. */
+function propReach(p: PropJ): number {
+  let m = 0.5;
+  for (const poly of propFootprint(p)) for (const q of poly) m = Math.max(m, Math.hypot(q[0] - p.at[0], q[1] - p.at[1]));
+  return m;
+}
+function inPoly(poly: Pt[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]!, [xj, zj] = poly[j]!;
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+/** Distance from a point to a segment, and how far along it the nearest point is (0 to 1). */
+function segDist(p: Pt, a: Pt, b: Pt): { d: number; f: number } {
+  const vx = b[0] - a[0], vz = b[1] - a[1], L = vx * vx + vz * vz || 1;
+  const f = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vz) / L));
+  return { d: Math.hypot(p[0] - a[0] - f * vx, p[1] - a[1] - f * vz), f };
+}
+
+export class MapView {
+  /** Prop type being placed by clicking, or null. */
+  placing: string | null = null;
+  /** Index of the selected prop in the world's props, or null. */
+  selectedProp: number | null = null;
+  private cx = 0;
+  private cz = 0;
+  /** Pixels per meter. */
+  private k = 6;
+  private fitted = '';
+  private drag: Drag | null = null;
+  private readonly x: CanvasRenderingContext2D;
+
+  constructor(
+    private readonly c: HTMLCanvasElement,
+    private readonly host: MapHost,
+  ) {
+    this.x = c.getContext('2d')!;
+    c.addEventListener('pointerdown', (e) => this.down(e));
+    c.addEventListener('pointermove', (e) => this.move(e));
+    c.addEventListener('pointerup', () => this.up());
+    c.addEventListener('pointercancel', () => this.up());
+    c.addEventListener('dblclick', (e) => this.dbl(e));
+    c.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
+  }
+
+  private world(): WorldJ | null {
+    return (this.host.level()?.world as WorldJ | undefined) ?? null;
+  }
+  private stations(): (StationJ | undefined)[] {
+    return (this.host.level()?.scenes ?? []).map((s) => s.station as StationJ | undefined);
+  }
+
+  // ---------- Coordinates ----------
+
+  private W() {
+    return this.c.clientWidth;
+  }
+  private H() {
+    return this.c.clientHeight;
+  }
+  private sx(x: number) {
+    return this.W() / 2 + (x - this.cx) * this.k;
+  }
+  private sy(z: number) {
+    return this.H() / 2 - (z - this.cz) * this.k;
+  }
+  private toWorld(e: MouseEvent): Pt {
+    const r = this.c.getBoundingClientRect();
+    return [this.cx + (e.clientX - r.left - this.W() / 2) / this.k, this.cz - (e.clientY - r.top - this.H() / 2) / this.k];
+  }
+  /** Meters per pixel times a pixel radius: how near a click must be. */
+  private near(px: number) {
+    return px / this.k;
+  }
+
+  /** Frame everything in the level: stations, via points and props. */
+  fit() {
+    const pts: Pt[] = [];
+    for (const st of this.stations()) if (st) pts.push(st.at, ...(st.via ?? []));
+    for (const p of this.world()?.props ?? []) pts.push(p.at);
+    if (!pts.length) pts.push([0, 0]);
+    const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
+    const [x0, x1, z0, z1] = [Math.min(...xs) - 15, Math.max(...xs) + 15, Math.min(...zs) - 15, Math.max(...zs) + 25];
+    this.cx = (x0 + x1) / 2;
+    this.cz = (z0 + z1) / 2;
+    this.k = Math.max(0.5, Math.min(40, Math.min(this.W() / (x1 - x0), (this.H() - 40) / (z1 - z0))));
+  }
+
+  // ---------- Drawing ----------
+
+  draw() {
+    const c = this.c, x = this.x, dpr = devicePixelRatio || 1, W = this.W(), H = this.H();
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.fillStyle = '#0d1116';
+    x.fillRect(0, 0, W, H);
+    const lv = this.host.level(), w = this.world();
+    if (!lv || !w) {
+      x.fillStyle = '#9aa4b1';
+      x.font = '14px system-ui';
+      x.textAlign = 'center';
+      x.fillText('The map is for world levels: pick a set under World in the level settings.', W / 2, H / 2);
+      return;
+    }
+    // Fit once per level opened.
+    const key = `${lv.scenes[0]?.id}:${lv.scenes.length}:${this.c.clientWidth > 0}`;
+    if (this.fitted !== key && W > 0) {
+      this.fitted = key;
+      this.fit();
+    }
+    this.grid();
+    const sts = this.stations();
+    const cur = this.host.sceneIndex();
+    // The road the camera takes, smoothed as the game smooths it.
+    const route = levelRoute(sts.map((s) => (s ? { station: { at: s.at, heading: 0, pitch: 0, via: s.via ?? [] } } : {})));
+    x.lineCap = x.lineJoin = 'round';
+    x.strokeStyle = '#2a323d';
+    x.lineWidth = Math.max(6, 6 * this.k);
+    this.polyline(route);
+    x.strokeStyle = '#59636f';
+    x.lineWidth = 1.5;
+    x.setLineDash([6, 6]);
+    this.polyline(route);
+    x.setLineDash([]);
+    // The way into the current scene's station, through its via points.
+    const prev = this.prevStation(cur);
+    const st = sts[cur];
+    if (st && prev) {
+      x.strokeStyle = ACCENT;
+      x.lineWidth = 1.5;
+      x.globalAlpha = 0.6;
+      this.polyline([prev.at, ...(st.via ?? []), st.at]);
+      x.globalAlpha = 1;
+    }
+    // Props.
+    (w.props ?? []).forEach((p, i) => {
+      const sel = i === this.selectedProp;
+      for (const poly of propFootprint(p)) {
+        x.beginPath();
+        poly.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
+        x.closePath();
+        x.fillStyle = PROP_COLORS[p.type] ?? '#888';
+        x.globalAlpha = 0.85;
+        x.fill();
+        x.globalAlpha = 1;
+        x.strokeStyle = sel ? ACCENT : '#0d1116';
+        x.lineWidth = sel ? 2 : 1;
+        x.stroke();
+      }
+      if (this.k > 3) this.text(p.type, this.sx(p.at[0]), this.sy(p.at[1]) + 4, sel ? ACCENT : '#e9edf2', 11);
+      if (sel) this.handle(this.turnHandle(p), ACCENT);
+    });
+    // Actors placed in the current scene.
+    for (const m of this.host.marks()) {
+      x.beginPath();
+      x.arc(this.sx(m.x), this.sy(m.z), m.selected ? 6 : 4.5, 0, Math.PI * 2);
+      x.fillStyle = m.color;
+      x.fill();
+      x.strokeStyle = m.selected ? '#ffffff' : '#0d1116';
+      x.lineWidth = m.selected ? 2 : 1;
+      x.stroke();
+      if (m.label) this.text(m.label, this.sx(m.x) + 8, this.sy(m.z) - 6, m.color, 10, 'left');
+    }
+    // Where the current scene's camera looks at the playhead (its camera keys pan and zoom it).
+    const cam = this.host.camNow();
+    if (cam) this.cone([cam.x, cam.z], cam.yaw, cam.fov / cam.zoom, '#7fe0ff', 0.10, 1);
+    // Stations: the view from each, its via points, and its number.
+    sts.forEach((s, i) => {
+      if (!s) return;
+      const on = i === cur;
+      const fov = w.fov ?? 55;
+      this.cone(s.at, rad(s.heading ?? 0), fov, on ? ACCENT : '#9aa4b1', on ? 0.16 : 0.06, on ? 1.5 : 1);
+      for (const v of s.via ?? []) {
+        const X = this.sx(v[0]), Y = this.sy(v[1]);
+        x.beginPath();
+        x.moveTo(X, Y - 5);
+        x.lineTo(X + 5, Y);
+        x.lineTo(X, Y + 5);
+        x.lineTo(X - 5, Y);
+        x.closePath();
+        x.fillStyle = on ? ACCENT : '#59636f';
+        x.fill();
+        x.strokeStyle = '#0d1116';
+        x.stroke();
+      }
+      const X = this.sx(s.at[0]), Y = this.sy(s.at[1]);
+      x.beginPath();
+      x.arc(X, Y, 10, 0, Math.PI * 2);
+      x.fillStyle = on ? ACCENT : '#232a33';
+      x.fill();
+      x.strokeStyle = on ? '#1a1407' : '#9aa4b1';
+      x.lineWidth = 1.5;
+      x.stroke();
+      this.text(String(i + 1), X, Y + 4, on ? '#1a1407' : '#e9edf2', 11);
+      if (on) this.handle(this.headingHandle(s), ACCENT);
+    });
+    // North, and the scale.
+    this.text('N ↑', W - 24, 22, '#9aa4b1', 12);
+    const m = this.niceStep(90 / this.k);
+    x.strokeStyle = '#9aa4b1';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.moveTo(14, H - 14);
+    x.lineTo(14 + m * this.k, H - 14);
+    x.stroke();
+    this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
+    if (this.placing) this.text(`Click to place a ${this.placing}. Esc stops.`, W / 2, 22, ACCENT, 12);
+  }
+
+  private niceStep(m: number) {
+    for (const s of [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]) if (s >= m) return s;
+    return 1000;
+  }
+
+  private grid() {
+    const x = this.x, W = this.W(), H = this.H();
+    const step = this.niceStep(24 / this.k), major = step * 5;
+    const x0 = this.cx - W / 2 / this.k, x1 = this.cx + W / 2 / this.k, z0 = this.cz - H / 2 / this.k, z1 = this.cz + H / 2 / this.k;
+    x.lineWidth = 1;
+    for (let gx = Math.floor(x0 / step) * step; gx <= x1; gx += step) {
+      x.strokeStyle = Math.abs(gx % major) < 1e-6 ? '#212833' : '#161c23';
+      x.beginPath();
+      x.moveTo(Math.round(this.sx(gx)) + 0.5, 0);
+      x.lineTo(Math.round(this.sx(gx)) + 0.5, H);
+      x.stroke();
+    }
+    for (let gz = Math.floor(z0 / step) * step; gz <= z1; gz += step) {
+      x.strokeStyle = Math.abs(gz % major) < 1e-6 ? '#212833' : '#161c23';
+      x.beginPath();
+      x.moveTo(0, Math.round(this.sy(gz)) + 0.5);
+      x.lineTo(W, Math.round(this.sy(gz)) + 0.5);
+      x.stroke();
+    }
+    // The origin.
+    x.strokeStyle = '#2f3946';
+    x.beginPath();
+    x.moveTo(this.sx(0), 0);
+    x.lineTo(this.sx(0), H);
+    x.moveTo(0, this.sy(0));
+    x.lineTo(W, this.sy(0));
+    x.stroke();
+  }
+
+  private polyline(pts: Pt[]) {
+    const x = this.x;
+    x.beginPath();
+    pts.forEach((p, i) => (i ? x.lineTo(this.sx(p[0]), this.sy(p[1])) : x.moveTo(this.sx(p[0]), this.sy(p[1]))));
+    x.stroke();
+  }
+
+  private text(s: string, X: number, Y: number, color: string, size: number, align: CanvasTextAlign = 'center') {
+    const x = this.x;
+    x.font = `600 ${size}px system-ui, sans-serif`;
+    x.textAlign = align;
+    x.lineWidth = 3;
+    x.strokeStyle = '#0d1116';
+    x.strokeText(s, X, Y);
+    x.fillStyle = color;
+    x.fillText(s, X, Y);
+  }
+
+  private handle(p: Pt, color: string) {
+    const x = this.x;
+    x.beginPath();
+    x.arc(this.sx(p[0]), this.sy(p[1]), 6, 0, Math.PI * 2);
+    x.fillStyle = '#0d1116';
+    x.fill();
+    x.strokeStyle = color;
+    x.lineWidth = 2;
+    x.stroke();
+  }
+
+  /** A view from a point: yaw radians clockwise from north, fov the vertical field of view in degrees. */
+  private cone(at: Pt, yaw: number, fov: number, color: string, alpha: number, width: number) {
+    const x = this.x;
+    const half = Math.atan(Math.tan(rad(fov) / 2) * ASPECT);
+    const L = Math.max(30, 140 / this.k);
+    const a = (d: number): Pt => [at[0] + Math.sin(yaw + d) * L, at[1] + Math.cos(yaw + d) * L];
+    const [l, r] = [a(-half), a(half)];
+    x.beginPath();
+    x.moveTo(this.sx(at[0]), this.sy(at[1]));
+    x.lineTo(this.sx(l[0]), this.sy(l[1]));
+    x.lineTo(this.sx(r[0]), this.sy(r[1]));
+    x.closePath();
+    x.fillStyle = color;
+    x.globalAlpha = alpha;
+    x.fill();
+    x.globalAlpha = Math.min(1, alpha * 4);
+    x.strokeStyle = color;
+    x.lineWidth = width;
+    x.stroke();
+    x.globalAlpha = 1;
+  }
+
+  private headingHandle(s: StationJ): Pt {
+    const h = rad(s.heading ?? 0), L = 45 / this.k;
+    return [s.at[0] + Math.sin(h) * L, s.at[1] + Math.cos(h) * L];
+  }
+  private turnHandle(p: PropJ): Pt {
+    const h = rad(p.heading ?? 0), L = propReach(p) + 20 / this.k;
+    return [p.at[0] + Math.sin(h) * L, p.at[1] + Math.cos(h) * L];
+  }
+  private prevStation(i: number): StationJ | undefined {
+    const sts = this.stations();
+    for (let j = i - 1; j >= 0; j--) if (sts[j]) return sts[j];
+    return undefined;
+  }
+
+  // ---------- Picking and dragging ----------
+
+  /** The thing under a world point, nearest first in what the eye goes to: handles, stations, via points, actors, props. */
+  private hit(p: Pt): Exclude<Drag, { kind: 'pan' }> | { kind: 'mark'; m: MapMark } | null {
+    const sts = this.stations(), cur = this.host.sceneIndex(), w = this.world()!;
+    const d = (q: Pt) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const before = '';
+    const sp = this.selectedProp !== null ? w.props?.[this.selectedProp] : undefined;
+    if (sp && d(this.turnHandle(sp)) < this.near(9)) return { kind: 'turn', i: this.selectedProp!, before };
+    const cs = sts[cur];
+    if (cs && d(this.headingHandle(cs)) < this.near(9)) return { kind: 'heading', i: cur, before };
+    for (let i = sts.length - 1; i >= 0; i--) {
+      const s = sts[i];
+      if (s && d(s.at) < this.near(11)) return { kind: 'station', i, from: p, o: [...s.at], before };
+    }
+    for (let i = 0; i < sts.length; i++) {
+      const vs = sts[i]?.via ?? [];
+      for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i, j, from: p, o: [...vs[j]!], before };
+    }
+    for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7)) return { kind: 'mark', m };
+    const props = w.props ?? [];
+    for (let i = props.length - 1; i >= 0; i--) {
+      const pr = props[i]!;
+      if (propFootprint(pr).some((poly) => inPoly(poly, p[0], p[1])) || d(pr.at) < this.near(8)) return { kind: 'prop', i, from: p, o: [...pr.at], before };
+    }
+    return null;
+  }
+
+  private snap(v: number, fine: boolean) {
+    return fine ? r2(Math.round(v * 10) / 10) : Math.round(v * 2) / 2;
+  }
+
+  private down(e: PointerEvent) {
+    const w = this.world();
+    if (!w) return;
+    const p = this.toWorld(e);
+    if (this.placing) {
+      const before = this.host.snapshot();
+      (w.props ??= []).push({ type: this.placing, at: [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)] });
+      this.selectedProp = w.props.length - 1;
+      if (!e.shiftKey) this.placing = null;
+      this.host.commit(before);
+      return;
+    }
+    const h = e.button === 0 ? this.hit(p) : null;
+    if (!h) {
+      if (this.selectedProp !== null && e.button === 0) {
+        this.selectedProp = null;
+        this.host.refresh();
+      }
+      this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
+    } else if (h.kind === 'mark') {
+      h.m.pick();
+      return;
+    } else {
+      h.before = this.host.snapshot();
+      this.drag = h;
+      if (h.kind === 'station' || h.kind === 'heading' || h.kind === 'via') {
+        if (h.i !== this.host.sceneIndex()) this.host.setScene(h.i);
+      }
+      if (h.kind === 'prop' || h.kind === 'turn') {
+        if (this.selectedProp !== h.i) {
+          this.selectedProp = h.i;
+          this.host.refresh();
+        }
+      }
+    }
+    this.c.setPointerCapture(e.pointerId);
+  }
+
+  private move(e: PointerEvent) {
+    const g = this.drag, w = this.world();
+    if (!g || !w) {
+      if (w) this.c.style.cursor = this.placing ? 'crosshair' : this.hit(this.toWorld(e)) ? 'pointer' : 'grab';
+      return;
+    }
+    const p = this.toWorld(e), fine = e.shiftKey;
+    const sts = this.stations();
+    // Moved by whole steps from where it was, so a drag keeps its other digits.
+    const moved = (g: { from: Pt; o: Pt }): Pt => [r2(g.o[0] + this.snap(p[0] - g.from[0], fine)), r2(g.o[1] + this.snap(p[1] - g.from[1], fine))];
+    switch (g.kind) {
+      case 'pan':
+        this.cx = g.cx - (e.clientX - g.px) / this.k;
+        this.cz = g.cz + (e.clientY - g.py) / this.k;
+        break;
+      case 'station':
+        sts[g.i]!.at = moved(g);
+        break;
+      case 'via':
+        sts[g.i]!.via![g.j] = moved(g);
+        break;
+      case 'heading': {
+        const s = sts[g.i]!, step = fine ? 1 : 5;
+        const h = norm360(Math.round(deg(Math.atan2(p[0] - s.at[0], p[1] - s.at[1])) / step) * step);
+        if (h) s.heading = h;
+        else delete s.heading;
+        break;
+      }
+      case 'prop': {
+        const pr = w.props![g.i]!;
+        pr.at = moved(g);
+        break;
+      }
+      case 'turn': {
+        const pr = w.props![g.i]!, step = fine ? 1 : 5;
+        const h = norm360(Math.round(deg(Math.atan2(p[0] - pr.at[0], p[1] - pr.at[1])) / step) * step);
+        if (h) pr.heading = h;
+        else delete pr.heading;
+        break;
+      }
+    }
+  }
+
+  private up() {
+    const g = this.drag;
+    this.drag = null;
+    if (g && g.kind !== 'pan') this.host.commit(g.before);
+  }
+
+  /** Double-click: a via point goes; on the way into a station, a via point is added there. */
+  private dbl(e: MouseEvent) {
+    const w = this.world();
+    if (!w) return;
+    const p = this.toWorld(e), sts = this.stations(), before = this.host.snapshot();
+    for (let i = 0; i < sts.length; i++) {
+      const vs = sts[i]?.via ?? [];
+      const j = vs.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < this.near(7));
+      if (j >= 0) {
+        vs.splice(j, 1);
+        if (!vs.length) delete sts[i]!.via;
+        return this.host.commit(before);
+      }
+    }
+    // The nearest leg of the way: from a station's previous station, through its via points, to it.
+    let best: { i: number; j: number; d: number } | null = null;
+    for (let i = 1; i < sts.length; i++) {
+      const s = sts[i], from = this.prevStation(i);
+      if (!s || !from) continue;
+      const legs: Pt[] = [from.at, ...(s.via ?? []), s.at];
+      for (let j = 0; j + 1 < legs.length; j++) {
+        const { d } = segDist(p, legs[j]!, legs[j + 1]!);
+        if (!best || d < best.d) best = { i, j, d };
+      }
+    }
+    if (!best || best.d > this.near(12)) return;
+    const s = sts[best.i]!;
+    (s.via ??= []).splice(best.j, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
+    if (best.i !== this.host.sceneIndex()) this.host.setScene(best.i);
+    this.host.commit(before);
+  }
+
+  private wheel(e: WheelEvent) {
+    e.preventDefault();
+    const before = this.toWorld(e);
+    this.k = Math.max(0.5, Math.min(60, this.k * Math.exp(-e.deltaY * 0.0015)));
+    // Keep the point under the pointer where it was.
+    const after = this.toWorld(e);
+    this.cx += before[0] - after[0];
+    this.cz += before[1] - after[1];
+  }
+
+  /** Remove the selected prop; false when none is selected. */
+  deleteSelected(): boolean {
+    const w = this.world();
+    if (this.selectedProp === null || !w?.props?.[this.selectedProp]) return false;
+    const before = this.host.snapshot();
+    w.props.splice(this.selectedProp, 1);
+    if (!w.props.length) delete w.props;
+    this.selectedProp = null;
+    this.host.commit(before);
+    return true;
+  }
+
+  /** Where a world point is on the map canvas, in CSS pixels. */
+  screenOf(x: number, z: number): { x: number; y: number } {
+    return { x: this.sx(x), y: this.sy(z) };
+  }
+
+  /** Forget the framing, so the next level opened is fitted afresh. */
+  reset() {
+    this.fitted = '';
+    this.selectedProp = null;
+    this.placing = null;
+  }
+}

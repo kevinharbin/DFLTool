@@ -22,7 +22,11 @@ aside.right > section { padding:10px; }
 #problems { flex:0 0 auto; max-height:35%; overflow:auto; border-top:1px solid var(--line); }
 .center { display:flex; flex-direction:column; min-width:0; min-height:0; }
 #viewWrap { flex:1 1 auto; position:relative; min-height:0; background:#000; }
-#view { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#view, #map { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#map[hidden], #view[hidden], #mapBar[hidden] { display:none; }
+#mapBar { position:absolute; left:8px; top:8px; right:8px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; pointer-events:none; }
+#mapBar > * { pointer-events:auto; }
+#mapBar .hint { margin:0 0 0 6px; background:#0d1116cc; padding:2px 6px; border-radius:6px; pointer-events:none; }
 #transport { display:flex; gap:8px; align-items:center; padding:6px 10px; border-top:1px solid var(--line); background:var(--panel); }
 #tlWrap { flex:0 0 190px; position:relative; border-top:1px solid var(--line); }
 #timeline { position:absolute; inset:0; width:100%; height:100%; display:block; }
@@ -118,10 +122,11 @@ a { color:var(--accent); }
     <div id="palette" class="palette"></div>
   </aside>
   <div class="center">
-    <div id="viewWrap"><canvas id="view"></canvas></div>
+    <div id="viewWrap"><canvas id="view"></canvas><canvas id="map" hidden></canvas><div id="mapBar" hidden></div></div>
     <div id="transport">
       <button id="play" class="small" title="Space">Play</button>
       <button id="toStart" class="small" title="Home">⏮</button>
+      <button id="mapBtn" class="small" title="M: the world level seen from above">Map</button>
       <span id="time" style="font-variant-numeric:tabular-nums;min-width:110px"></span>
       <label><input type="checkbox" id="ghosts" checked> Show later events</label>
       <label><input type="checkbox" id="zones"> Hit zones</label>
