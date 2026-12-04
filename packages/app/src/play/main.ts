@@ -457,7 +457,10 @@ function draw() {
   if (world && cam) ctx.drawImage(world.render(cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
   const tr = g.transition();
   if (world && cam && tr) {
-    // Travelling between stations, or fading through black to the next one: the set alone.
+    // Travelling between stations, or fading through black to the next one: the set, and what the last
+    // scene left in it (bodies, pickups), until the camera leaves them behind.
+    const left = g.sprites().filter((s) => s.dist !== undefined);
+    for (const s of left) drawSprite(s, X, Y, P.w, P.h, world.cover(cam, P.w * dpr, P.h * dpr, s.dist!, s.box), true);
     if (tr.kind === 'fade') {
       const f = ease('ease-in-out', tr.progress);
       ctx.fillStyle = `rgba(0,0,0,${f < 0.5 ? f * 2 : (1 - f) * 2})`;
@@ -490,7 +493,8 @@ function draw() {
   // A layer is drawn before (behind) a sprite at the same depth; projectiles flying out are always in front.
   // In a world level, the props nearer than a sprite hide the part of it behind them.
   const cover = (s: Sprite) => (world && cam && s.dist !== undefined ? world.cover(cam, P.w * dpr, P.h * dpr, s.dist, s.box) : null);
-  for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h, cover(s)) });
+  const hold = g.hud().holdFire;
+  for (const s of g.sprites()) items.push({ depth: s.depth - 1e-6, draw: () => drawSprite(s, X, Y, P.w, P.h, cover(s), hold) });
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) it.draw();
 
@@ -627,7 +631,7 @@ const coverCv = document.createElement('canvas');
 const coverCtx = coverCv.getContext('2d')!;
 
 /** cover: a picture-sized mask, white where props hide the sprite (a world level), or null. */
-function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: HTMLCanvasElement | null = null) {
+function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: HTMLCanvasElement | null = null, holdFire = false) {
   const sheet = pack!.sheets.get(s.sheet)!;
   const img = images.get(sheet.image);
   const fr = frameOf(sheet, s.animation, s.time);
@@ -639,13 +643,16 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.rect(bx - bw, by - bh, bw * 3, Y(s.clipBottom) - (by - bh));
     ctx.clip();
   }
-  ctx.globalAlpha = s.alpha;
+  // While shots are ignored, a pickup is shown greyed and faint: it cannot be collected just now.
+  const muted = holdFire && s.kind === 'pickup';
+  ctx.globalAlpha = s.alpha * (muted ? 0.45 : 1);
+  const look = muted ? 'grayscale(1) brightness(0.8)' : s.flash ? 'brightness(2.5)' : 'none';
   if (img && cover) {
     // Drawn on its own, the covered part cut out, then onto the picture.
     const cw = Math.max(1, Math.ceil(bw)), ch = Math.max(1, Math.ceil(bh));
     if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
     coverCtx.clearRect(0, 0, cw, ch);
-    coverCtx.filter = s.flash ? 'brightness(2.5)' : 'none';
+    coverCtx.filter = look;
     coverCtx.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, cw, ch);
     coverCtx.filter = 'none';
     coverCtx.globalCompositeOperation = 'destination-out';
@@ -653,7 +660,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     coverCtx.globalCompositeOperation = 'source-over';
     ctx.drawImage(coverCv, 0, 0, cw, ch, bx, by, bw, bh);
   } else {
-    if (s.flash) ctx.filter = 'brightness(2.5)';
+    ctx.filter = look;
     if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
     ctx.filter = 'none';
   }
@@ -750,8 +757,9 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   // Rounds, bottom left; right of the grenade button when there is one.
   const rw = 1.4 * u, rh = 4.2 * u, gap = 0.6 * u;
   const rx = h.grenadeMax ? GRENADE_SPOT.left + GRENADE_SPOT.w + 0.012 : 0.015;
+  // Greyed while shots are ignored (between scenes, before the beep), so the player can see the gun is not live.
   for (let i = 0; i < h.magazine; i++) {
-    ctx.fillStyle = i < h.ammo ? '#e8b04a' : '#ffffff22';
+    ctx.fillStyle = i < h.ammo ? (h.holdFire ? '#8a8f96' : '#e8b04a') : h.holdFire ? '#ffffff14' : '#ffffff22';
     ctx.fillRect(X(rx) + i * (rw + gap), Y(0.95) - rh, rw, rh);
   }
   // The weapon in hand: its name over a bar of what is left (time or rounds), above the rounds.
@@ -760,11 +768,11 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.font = `800 ${2.6 * u}px system-ui, sans-serif`;
-    ctx.fillStyle = '#6fe6ff';
+    ctx.fillStyle = h.holdFire ? '#8a8f96' : '#6fe6ff';
     ctx.fillText(h.weapon.name.toUpperCase() + (h.weapon.free ? `  +${h.weapon.free} free` : ''), wx, wy);
     ctx.fillStyle = '#000a';
     ctx.fillRect(wx, wy + 0.4 * u, bw, 1.2 * u);
-    ctx.fillStyle = '#6fe6ff';
+    ctx.fillStyle = h.holdFire ? '#8a8f96' : '#6fe6ff';
     ctx.fillRect(wx, wy + 0.4 * u, bw * h.weapon.left, 1.2 * u);
     ctx.textBaseline = 'top';
   }
