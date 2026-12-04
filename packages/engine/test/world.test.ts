@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { coverPolys, Game, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { blastZone, coverPolys, Game, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -209,6 +209,40 @@ describe('world levels', () => {
     // Some of the screen is covered and some is not.
     expect(inside).toBeGreaterThan(n * 0.05);
     expect(inside).toBeLessThan(n * 0.95);
+  });
+
+  it("a barrel's blast zone on the map is where its blast hurts", () => {
+    const f = station(0, 0);
+    // A barrel in the middle, grunts around it: near and far across the screen, nearer and farther away.
+    const spots: [number, number, boolean][] = [[0.58, 0.42, true], [0.44, 0.58, true], [0.4, 0.5, true], [0.2, 0.5, false], [0.8, 0.5, false], [0.63, 0.12, false], [0.5, 0.9, false]];
+    const spawn = (actor: string, x: number, d: number) => ({ t: 0, type: 'spawn', actor, at: [x, groundY(f, d)], depth: d });
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [] },
+      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [spawn('barrel', 0.5, 0.5), ...spots.map(([x, d]) => spawn('grunt', x, d)), { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const def = pack!.actors.get('barrel')!;
+    const zone = blastZone(f, 0.5, groundY(f, 0.5), 0.5, def.sprite.height, def.explode!.radius);
+    const inside = (p: [number, number]) => {
+      let c = false;
+      for (let i = 0, j = zone.length - 1; i < zone.length; j = i++) {
+        const [xi, zi] = zone[i]!, [xj, zj] = zone[j]!;
+        if (zi > p[1] !== zj > p[1] && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    };
+    // Where each grunt stands on the ground: inside the zone or not, as meant.
+    for (const [x, d, hit] of spots) {
+      const p = scenePoint(f, x, groundY(f, d), d);
+      expect([x, d, inside([p[0], p[2]])]).toEqual([x, d, hit]);
+    }
+    const g = new Game(pack!, 'w', { random: () => 0.99 });
+    for (let k = 0; k < 30; k++) g.update(1 / 60);
+    const b = g.sprites().find((s) => s.id === 'barrel')!;
+    expect(g.strike(b.box.left + b.box.w / 2, b.box.top + 0.755 * b.box.h)).toBe('kill');
+    for (let k = 0; k < 60; k++) g.update(1 / 60);
+    // The grunts inside it died; the ones outside did not.
+    expect(g.kills).toBe(spots.filter((s) => s[2]).length);
   });
 
   it('an enemy behind a prop stays down out of sight and pops up to shoot', () => {

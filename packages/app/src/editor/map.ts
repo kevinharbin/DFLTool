@@ -8,6 +8,7 @@
  * scene keeps them in the station's arrive_from, under that scene's id. Red marks a way through a prop.
  * The level's own walls (world.walls) are lines with ticks on their solid side: drag a point or a whole
  * wall, double-click a wall to add a point and a point to remove it. Red dots mark a way crossing one.
+ * An actor that explodes (a barrel) shows where its blast reaches, dashed in orange.
  */
 import type { WallLine, WorldPlan } from '../world/build.ts';
 import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
@@ -32,6 +33,8 @@ export interface MapMark {
   color: string;
   label: string;
   selected: boolean;
+  /** Where its blast reaches when it explodes (an explosive barrel): an outline of world [x, z] points. */
+  zone?: [number, number][];
   /** Called when the marker is clicked. */
   pick: () => void;
 }
@@ -63,6 +66,8 @@ const PROP_COLORS: Record<string, string> = {
   tree: '#7f9a6a',
 };
 const ACCENT = '#e8b04a';
+/** Blast zones on the map. */
+const BLAST = '#ffb347';
 /** The level's own walls on the map. */
 const WALL = '#d6c7a1';
 
@@ -440,8 +445,25 @@ export class MapView {
           }
       }
     }
+    // The blast zones of the current scene's explosives: what each would hurt as it goes off.
+    const marks = this.host.marks();
+    for (const m of marks) {
+      if (!m.zone) continue;
+      x.beginPath();
+      m.zone.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
+      x.closePath();
+      x.fillStyle = BLAST;
+      x.globalAlpha = m.selected ? 0.3 : 0.16;
+      x.fill();
+      x.globalAlpha = 1;
+      x.strokeStyle = BLAST;
+      x.lineWidth = m.selected ? 2 : 1;
+      x.setLineDash([5, 4]);
+      x.stroke();
+      x.setLineDash([]);
+    }
     // Actors placed in the current scene.
-    for (const m of this.host.marks()) {
+    for (const m of marks) {
       x.beginPath();
       x.arc(this.sx(m.x), this.sy(m.z), m.selected ? 6 : 4.5, 0, Math.PI * 2);
       x.fillStyle = m.color;
