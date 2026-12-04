@@ -156,6 +156,7 @@ function openLevel(f: string) {
   playhead = 0;
   mapView.reset();
   if (!level.world) setMap(false);
+  else if (mapMode) buildMapBar();
   fillLevels();
   refresh();
 }
@@ -2085,7 +2086,9 @@ addEventListener('keydown', (e) => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && mapMode && mapView.deleteSelected()) return;
   if (e.key === 'Delete' || e.key === 'Backspace') return deleteSelection();
   if (e.key.toLowerCase() === 'm' && !mod && level?.world) return setMap(!mapMode);
+  if (e.key === 'Enter' && mapMode && mapView.drawingWall !== null) return mapView.stopWall();
   if (e.key === 'Escape') {
+    if (mapMode && mapView.drawingWall !== null) return mapView.stopWall();
     if (mapMode && mapView.placingVia) return void ((mapView.placingVia = null), refresh());
     if (mapMode && mapView.placing) return void ((mapView.placing = null), buildMapBar());
     if (place) return setPlace(null);
@@ -2145,7 +2148,10 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     commit(before);
     if (mapMode) buildMapBar();
   },
-  refresh: () => refresh(),
+  refresh: () => {
+    refresh();
+    if (mapMode) buildMapBar();
+  },
   // While something is dragged, the last plan: the set is rebuilt once the drag ends.
   plan: (fresh) => (fresh ? worldView() : world3)?.plan ?? null,
   camNow: () => (level?.world ? (viewAt(scene(), playhead).cam ?? null) : null),
@@ -2187,9 +2193,30 @@ function buildMapBar() {
       b.className = `small${mapView.placing === t ? ' on' : ''}`;
       return b;
     }),
-    el('span', { className: 'hint' }, 'Drag to move · the dot ahead turns · double-click the way: add a via point, or remove one · Shift: fine · wheel: zoom · Del: remove prop'),
+    ...wallButtons(),
+    el('span', { className: 'hint' }, 'Drag to move · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
   );
   for (const b of bar.querySelectorAll('button')) b.classList.add('small');
+}
+/** The map's wall tools: start editing the set's walls, draw one, change the selected one, or go back to the kit's. */
+function wallButtons(): HTMLElement[] {
+  const w = level?.world as WorldJ | undefined;
+  if (!w) return [];
+  const drawing = mapView.drawingWall !== null;
+  const draw = btn(drawing ? 'Stop wall' : '+ wall', () => (drawing ? mapView.stopWall() : mapView.drawWall()), 'Click on the map to add the points of a new wall, in order: the solid side is on the right');
+  if (drawing) draw.classList.add('on');
+  if (!w.walls) return [btn('Edit walls', () => mapView.ownWalls(), "Copy the walls the set builds along the ways into the level, to move them by hand (they stop following the ways)"), draw];
+  const out: HTMLElement[] = [draw];
+  const sw = mapView.selectedWall !== null ? w.walls[mapView.selectedWall] : undefined;
+  if (sw) {
+    out.push(
+      btn('Flip side', () => mapView.editWall('flip'), 'Put the solid side of the selected wall on the other side of its line'),
+      btn(sw.closed ? 'Open loop' : 'Close loop', () => mapView.editWall('loop'), 'Join the last point of the selected wall back to its first, or open it again'),
+      btn('Delete wall', () => mapView.deleteSelected(), 'Remove the selected wall (Del)'),
+    );
+  }
+  out.push(btn('Auto walls', () => mapView.autoWalls(), "Drop the level's own walls: the set builds its walls along the ways again"));
+  return out;
 }
 $('mapBtn').onclick = () => setMap(!mapMode);
 // For tests and the console, like the play page's window.dfl.
