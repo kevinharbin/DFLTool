@@ -353,6 +353,16 @@ function build(strict: boolean) {
       eye: z.number().min(0.2).max(50).optional().describe("Camera height in meters; the world's eye height when not given"),
       via: z.array(z.tuple([z.number(), z.number()])).default([]).describe('Points the camera passes through on its way here from the last scene'),
       speed: positive.optional().describe("Travel speed in m/s on the way here; the world's speed when not given"),
+      arrive_from: z
+        .record(
+          z.string(),
+          obj({
+            via: z.array(z.tuple([z.number(), z.number()])).default([]).describe('Points the camera passes through on its way here from that scene'),
+            speed: positive.optional().describe('Travel speed in m/s on that way'),
+          }),
+        )
+        .optional()
+        .describe('Ways here from scenes other than the one before it in the list (a branch, a rejoin), by scene id. The world is built along every way, so the camera never goes through its walls'),
     })
       .optional()
       .describe('In a world level: where the camera stands for this scene. The scene\'s positions are laid out in front of it'),

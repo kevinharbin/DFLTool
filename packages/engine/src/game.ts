@@ -7,7 +7,7 @@
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
-import { makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
+import { legOf, makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -477,6 +477,7 @@ export class Game {
   }
 
   private startScene(i: number, enter = false) {
+    const fromIndex = this.sceneIndex;
     const from = this.scene, fromView = this.view(), fromCam = this.cam3(), fromFrame = this.frame();
     this.trans = null;
     this.sceneIndex = i;
@@ -501,7 +502,9 @@ export class Game {
       else {
         this.sceneClock = 0;
         const to = sceneCam(stationCam(st, w), this.flatView());
-        const route = makeRoute(fromCam, to, st.via, st.speed ?? w.speed, w.turn_rate);
+        // The way from the scene just played: a branch or a rejoin has its own (arrive_from).
+        const leg = legOf(this.level.scenes, fromIndex, i);
+        const route = makeRoute(fromCam, to, leg.via, leg.speed ?? w.speed, w.turn_rate);
         this.trans = { kind: 'travel', start: this.time, time: route.time, from, fromView, route, fromCam };
       }
     } else if (w && this.trans) this.trans = null;

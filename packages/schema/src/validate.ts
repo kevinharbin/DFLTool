@@ -438,6 +438,8 @@ export function validatePack(input: PackFiles): PackResult {
     const choices = new Map<string, Set<string>>();
     choicesByLevel.set(lv.id, choices);
     const edges: number[][] = lv.scenes.map(() => []);
+    // The scenes each scene sends play to by a goto (not by running on into the next).
+    const sent: Set<number>[] = lv.scenes.map(() => new Set());
 
     lv.scenes.forEach((s, si) => {
       const at = `/scenes/${si}`;
@@ -469,7 +471,10 @@ export function validatePack(input: PackFiles): PackResult {
         if (j === undefined) {
           const hint = closest(g, sceneIds.keys());
           err(file, p, 'ref/scene', `no scene "${g}" in this level${hint ? `; did you mean "${hint}"?` : ''} (use a scene id, next or end)`);
-        } else edges[si]!.push(j);
+        } else {
+          edges[si]!.push(j);
+          sent[si]!.add(j);
+        }
       };
       s.events.forEach((e, ei) => {
         const ep = `${at}/events/${ei}`;
@@ -571,6 +576,7 @@ export function validatePack(input: PackFiles): PackResult {
       }
       if (!ends && si + 1 < lv.scenes.length) edges[si]!.push(si + 1);
     });
+    if (lv.world) worldWays(err, warn, file, lv.scenes, edges, sent);
     if (lv.quota !== undefined) {
       const n = lv.scenes.reduce((k, s) => k + s.events.filter((e) => e.type === 'spawn' && actors.get(e.actor)?.v.kind === 'target').length, 0);
       if (lv.quota > n) err(file, '/quota', 'level/quota-too-high', `the quota is ${lv.quota}, but only ${n} targets spawn in this level`);
@@ -662,6 +668,65 @@ export function validatePack(input: PackFiles): PackResult {
 }
 
 /** Messages as text, grouped by file, errors first, for the checker and the pack test mode. */
+/** The world level's ways between stations: arrive_from keys, via points no way uses, branches that run into each other, ways over other stations. */
+type Say = (file: string, path: string, code: string, text: string) => void;
+function worldWays(
+  err: Say,
+  warn: Say,
+  file: string,
+  scenes: readonly { id: string; events: readonly { type: string }[]; station?: { at: [number, number]; via: [number, number][]; arrive_from?: Record<string, { via: [number, number][] }> | undefined } | undefined }[],
+  edges: number[][],
+  sent: Set<number>[],
+) {
+  const ids = new Map(scenes.map((s, i) => [s.id, i]));
+  const leadsTo = (from: number, to: number) => edges[from]?.includes(to) ?? false;
+  scenes.forEach((s, si) => {
+    const at = `/scenes/${si}/station`, st = s.station;
+    if (!st) return;
+    for (const key of Object.keys(st.arrive_from ?? {})) {
+      const j = ids.get(key);
+      if (j === undefined) {
+        const hint = closest(key, ids.keys());
+        err(file, `${at}/arrive_from/${key}`, 'ref/scene', `no scene "${key}" in this level${hint ? `; did you mean "${hint}"?` : ''}`);
+      } else if (!leadsTo(j, si)) warn(file, `${at}/arrive_from/${key}`, 'world/arrive-from-unused', `scene "${key}" never leads here, so this way is never travelled`);
+    }
+    if (st.via.length && si > 0 && !leadsTo(si - 1, si))
+      warn(file, `${at}/via`, 'world/via-unused', `via is the way here from the scene before in the list ("${scenes[si - 1]!.id}"), which never leads here; put it under arrive_from for the scene that does`);
+    // A branch that runs on into the next scene, when a fork sends play to both: it was meant to end with a goto.
+    const next = si + 1;
+    if (next < scenes.length && leadsTo(si, next) && !sent[si]!.has(next) && sent.some((t, fi) => fi !== si && t.has(si) && t.has(next)))
+      warn(file, `/scenes/${si}`, 'world/branch-runs-on', `scene "${s.id}" and "${scenes[next]!.id}" are both branches of one fork, but "${s.id}" has no end_scene, so it runs on into "${scenes[next]!.id}" too; end it with an end_scene goto where the branch rejoins`);
+  });
+  // A way passing over another scene's station: the camera would drive through where that scene stands.
+  scenes.forEach((s, from) => {
+    const a = s.station;
+    if (!a) return;
+    for (const to of new Set(edges[from])) {
+      const b = scenes[to]?.station;
+      if (!b) continue;
+      const via = b.arrive_from?.[s.id]?.via ?? (to === from + 1 ? b.via : []);
+      const pts = [a.at, ...via, b.at];
+      scenes.forEach((o, oi) => {
+        if (oi === from || oi === to || !o.station) return;
+        const q = o.station.at;
+        if (Math.hypot(q[0] - a.at[0], q[1] - a.at[1]) < 0.5 || Math.hypot(q[0] - b.at[0], q[1] - b.at[1]) < 0.5) return;
+        for (let k = 1; k < pts.length; k++) {
+          if (segDist(q, pts[k - 1]!, pts[k]!) < 3) {
+            warn(file, `/scenes/${to}/station`, 'world/way-over-station', `the way from "${s.id}" to "${scenes[to]!.id}" passes over the station of "${o.id}"; add via points around it`);
+            return;
+          }
+        }
+      });
+    }
+  });
+}
+
+function segDist(p: [number, number], a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-9;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2));
+  return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
+}
+
 export function formatMessages(messages: PackMessage[]): string {
   const byFile = new Map<string, PackMessage[]>();
   for (const m of messages) byFile.set(m.file, [...(byFile.get(m.file) ?? []), m]);

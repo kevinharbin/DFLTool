@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { laserTint, MESSAGE_FONTS, packRoot, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, validatePack, WORLD_KITS, WORLD_PROPS, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -1649,18 +1649,44 @@ function stationForm(s: SceneJ): Node[] {
     field('pitch (°)', num(() => st.pitch, (v) => put(st, 'pitch', v || undefined), { step: 2, min: -60, max: 60, optional: true, placeholder: '0 level' })),
     field('eye height (m)', num(() => st.eye, (v) => put(st, 'eye', v), { step: 0.1, min: 0.2, max: 50, optional: true, placeholder: String((level!.world as WorldJ).eye ?? 1.7) })),
   );
-  if (sceneI > 0) {
-    const via = el('input', { type: 'text', value: ptsText(st.via), placeholder: 'straight there' });
-    via.onchange = () => {
-      const pts = parsePts(via.value);
-      if (!pts) return setStatus('Via points: write them as x, z; x, z');
-      edit(() => put(st, 'via', pts.length ? pts : undefined));
-    };
-    out.push(
-      el('h3', {}, 'Arriving'),
-      field('travel via', via),
-      field('speed (m/s)', num(() => st.speed, (v) => put(st, 'speed', v), { step: 1, min: 0.5, optional: true, placeholder: String((level!.world as WorldJ).speed ?? 6) })),
-    );
+  // Every scene that leads here (the next scene in the list, or a goto) is a way in, with its own via points and speed.
+  const links = sceneLinks(level!.scenes as unknown as Parameters<typeof sceneLinks>[0]);
+  const froms = links.flatMap((to, j) => (to.includes(sceneI) && level!.scenes[j]!.station ? [j] : []));
+  if (sceneI > 0 || froms.length) {
+    out.push(el('h3', {}, 'Arriving'));
+    const speedHint = String((level!.world as WorldJ).speed ?? 6);
+    for (const j of froms) {
+      const id = level!.scenes[j]!.id;
+      // From the scene before in the list the way is the station's own via, unless arrive_from has its own entry.
+      const own = () => st.arrive_from?.[id];
+      const plain = j === sceneI - 1 && !own();
+      const entry = () => ((st.arrive_from ??= {})[id] ??= {});
+      const tidy = () => {
+        const e = own();
+        if (e && !e.via?.length && e.speed === undefined) delete st.arrive_from![id];
+        if (st.arrive_from && !Object.keys(st.arrive_from).length) delete st.arrive_from;
+      };
+      const via = el('input', { type: 'text', value: ptsText(plain ? st.via : own()?.via), placeholder: 'straight there' });
+      via.onchange = () => {
+        const pts = parsePts(via.value);
+        if (!pts) return setStatus('Via points: write them as x, z; x, z');
+        edit(() => {
+          if (plain) put(st, 'via', pts.length ? pts : undefined);
+          else {
+            put(entry(), 'via', pts.length ? pts : undefined);
+            tidy();
+          }
+        });
+      };
+      out.push(
+        el('p', { className: 'hint' }, `From ${j + 1}. ${id}${j === sceneI - 1 ? '' : ' (a branch or rejoin)'}`),
+        field('travel via', via),
+        field('speed (m/s)', plain
+          ? num(() => st.speed, (v) => put(st, 'speed', v), { step: 1, min: 0.5, optional: true, placeholder: speedHint })
+          : num(() => own()?.speed, (v) => { put(entry(), 'speed', v); tidy(); }, { step: 1, min: 0.5, optional: true, placeholder: String(st.speed ?? speedHint) })),
+      );
+    }
+    if (!froms.length) out.push(el('p', { className: 'hint' }, 'No scene leads here, so the camera never travels to this station.'));
     const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
     out.push(
       field(
@@ -1670,7 +1696,7 @@ function stationForm(s: SceneJ): Node[] {
           else s.enter = { ...enter(), type: v };
         }),
       ),
-      el('p', { className: 'hint' }, 'The camera travels from the last station to this one at the speed, through the via points (x, z in meters), turning as the way turns. Fade goes through black; cut jumps.'),
+      el('p', { className: 'hint' }, 'The camera travels from the station it was at to this one at the speed, through that way\'s via points (x, z in meters), turning as the way turns. A fork or rejoin gets one way per scene that leads here. Fade goes through black; cut jumps.'),
     );
   }
   return out;
