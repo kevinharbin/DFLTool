@@ -10,7 +10,7 @@ import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
-import { pinBack, pinPull, reloadDone, reloadStart, toss } from './foley.ts';
+import { masterOut, synth } from './foley.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -24,6 +24,8 @@ const images = new Map<string, ImageBitmap>();
 const audioBytes = new Map<string, ArrayBuffer>();
 const sounds = new Map<string, AudioBuffer>();
 let audio: AudioContext | null = null;
+/** Where every sound goes: the limiter in front of the speakers. */
+let out: AudioNode | null = null;
 
 let game: Game | null = null;
 /** The 3D set of the level being played, when it is a world level. */
@@ -233,6 +235,7 @@ function chosenCampaign() {
  */
 function unlockAudio() {
   audio ??= new AudioContext();
+  out ??= masterOut(audio);
   if (audio.state === 'suspended') audio.resume().catch(() => {});
 }
 addEventListener('pointerdown', unlockAudio, { capture: true });
@@ -389,57 +392,17 @@ function reloadKey() {
 
 function play(file: string, volume = 1) {
   const b = sounds.get(file);
-  if (!audio || !b) return;
+  if (!audio || !out || !b) return;
   const src = audio.createBufferSource();
   const g = audio.createGain();
   g.gain.value = volume;
   src.buffer = b;
-  src.connect(g).connect(audio.destination);
+  src.connect(g).connect(out);
   src.start();
 }
 
 function tone(name: string) {
-  if (!audio) return;
-  // Mechanical sounds: a magazine change fitted to the reload's length, the slide, a grenade's pin and spoon.
-  if (name === 'reload') return reloadStart(audio, audio.destination, game?.rules.player.reload_time ?? 0.8);
-  if (name === 'reloaded') return reloadDone(audio, audio.destination);
-  if (name === 'arm') return pinPull(audio, audio.destination);
-  if (name === 'disarm') return pinBack(audio, audio.destination);
-  if (name === 'toss') return toss(audio, audio.destination);
-  const t = audio.currentTime;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.connect(g).connect(audio.destination);
-  const set = (type: OscillatorType, f0: number, f1: number, dur: number, vol: number) => {
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.start(t);
-    o.stop(t + dur);
-  };
-  if (name === 'shot') set('square', 300, 80, 0.08, 0.12);
-  else if (name === 'empty') set('square', 1400, 1300, 0.03, 0.15);
-  else if (name === 'hurt') set('sawtooth', 160, 60, 0.3, 0.25);
-  else if (name === 'collect') set('sine', 700, 1400, 0.15, 0.2);
-  else if (name === 'explode') {
-    set('sawtooth', 120, 30, 0.6, 0.35);
-    noise(0.5, 0.4);
-  } else if (name === 'whiz') set('sine', 2200, 600, 0.25, 0.12);
-  // The start beep: a shot timer's long, flat tone.
-  else if (name === 'beep') set('square', 2800, 2790, 0.35, 0.15);
-}
-
-/** A burst of noise, for blasts. */
-function noise(dur: number, vol: number) {
-  if (!audio) return;
-  const n = Math.floor(audio.sampleRate * dur), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0);
-  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
-  const src = audio.createBufferSource(), g = audio.createGain();
-  src.buffer = b;
-  g.gain.value = vol;
-  src.connect(g).connect(audio.destination);
-  src.start();
+  if (audio && out) synth(audio, out, name, game?.rules.player.reload_time ?? 0.8);
 }
 
 // ---------- Effects ----------

@@ -6,8 +6,7 @@
       "file": "assets/audio/grunt-aim.ogg"
     },
     "hit": {
-      "file": "assets/audio/hit.ogg",
-      "volume": 0.8
+      "file": "assets/audio/hit.ogg"
     },
     "drone-hum": {
       "file": "assets/audio/drone-hum.ogg"
