@@ -19,6 +19,8 @@ import colorsys, json, os, shutil, struct, subprocess, sys
 import numpy as np
 from PIL import Image
 
+from loudness import OGG, level, target_for
+
 FD = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
 PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/relay-station')
 SPR, GFX, PAT, SND, FLA = (os.path.join(FD, d) for d in ('sprites', 'graphics', 'patches', 'sounds', 'flats'))
@@ -276,7 +278,7 @@ def main():
         im.save(os.path.join(PACK, f'assets/images/tex-{k}.png'), optimize=True)
         assets.append({'file': f'assets/images/tex-{k}.png', 'attribution': f"Freedoom {'patch' if d == 'patches' else 'flat'} {n.upper()}" + (', recoloured' if extra else ''), **FREEDOOM})
 
-    # Sounds, as ogg.
+    # Sounds, as ogg, levelled to the same loudness as every other pack's (loudness.py).
     sounds = {
         'trooper-sight': 'dsposit1', 'trooper-aim': 'dsposact', 'trooper-pain': 'dspopain', 'trooper-die': 'dspodth1',
         'gunner-aim': 'dssgcock', 'wisp-sight': 'dsbgsit1', 'wisp-throw': 'dsfirsht', 'wisp-die': 'dsbgdth1', 'ember-burst': 'dsfirxpl',
@@ -286,7 +288,7 @@ def main():
     os.makedirs(os.path.join(PACK, 'assets/audio'), exist_ok=True)
     for sid, src in sounds.items():
         out = os.path.join(PACK, f'assets/audio/{sid}.ogg')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.join(SND, f'{src}.wav'), '-ar', '22050', '-c:a', 'libvorbis', '-q:a', '4', out], check=True)
+        level(os.path.join(SND, f'{src}.wav'), out, target_for(sid), OGG)
         assets.append({'file': f'assets/audio/{sid}.ogg', 'attribution': f'Freedoom sound {src.upper()}', **FREEDOOM})
     write_json('assets/audio.json', {'schema': 1, 'id': 'audio', 'sfx': {sid: {'file': f'assets/audio/{sid}.ogg'} for sid in sounds}})
 

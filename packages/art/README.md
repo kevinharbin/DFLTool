@@ -60,3 +60,15 @@ It needs Pillow and ffmpeg (with libvorbis).
 - Recolouring: strong reds turn steel blue, greens teal and leftover orange amber, and the script stops if any pixel still passes the laser detector's red or green test. Fireballs are cyan and the barrel's burst amber.
 - It writes the actors (with our names and stats), `items`, `switch` and `face` sheets, the sounds as Ogg, `assets/audio.json`, the manifest's asset entries with credit, and copies Freedoom's licence to `LICENSE-freedoom.txt`.
 - Textures for the base kit, at 32 pixels a meter: `tex-wall` (patch `BASE2`), `tex-floor` (`FLOOR4_8`), `tex-carpet` (`FLAT14`), `tex-sludge` (`NUKAGE1`, turned teal), `tex-catwalk` (`FCGRATE1`) and `tex-ceiling` (`CEIL5_1`).
+
+## Sound levels (`loudness.py`)
+
+Every pack's sounds should play at the same loudness as each other and as the game's built-in sounds:
+-20 LUFS momentary max (EBU R128, the loudest 400 ms), explosions -17, with peaks under -1 dBTP.
+
+```bash
+python3 packages/art/loudness.py packs/*         # report each sound, and fail if any is off by more than 1 dB
+python3 packages/art/loudness.py --fix packs/*   # re-encode the ones that are off
+```
+
+It needs ffmpeg. The report also shows each sound as heard in the game, with its `volume` from `assets/audio.json`. A very spiky sound (a click) is held under the peak ceiling, so it can end up a little under the target. `freedoom.py` levels its sounds the same way as it converts them, measuring the encoded file and correcting it, since resampling and the codec can move the level by a few dB.
