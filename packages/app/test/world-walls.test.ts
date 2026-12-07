@@ -166,4 +166,25 @@ describe('world walls', () => {
       expect(doors!(20, outside)).toBe('0.000');
     });
   });
+
+  it('rocks are closed shells: every edge is shared by two faces', () => {
+    const level = demo('canyon-run');
+    level.world!.props.push({ type: 'rock', at: [0, 0], heading: 0, scale: 1 } as never);
+    const rocks: THREE.BufferGeometry[] = [];
+    buildWorld(level).traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry.type === 'IcosahedronGeometry') rocks.push(o.geometry);
+    });
+    expect(rocks.length).toBeGreaterThan(1);
+    for (const g of rocks) {
+      const pos = g.attributes.position!;
+      const key = (i: number) => `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+      const edges = new Map<string, number>();
+      for (let f = 0; f < pos.count; f += 3)
+        for (const [a, b] of [[f, f + 1], [f + 1, f + 2], [f + 2, f]] as const) {
+          const e = [key(a), key(b)].sort().join('|');
+          edges.set(e, (edges.get(e) ?? 0) + 1);
+        }
+      expect([...edges.values()].every((n) => n === 2)).toBe(true);
+    }
+  });
 });
