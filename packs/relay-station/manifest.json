@@ -19,6 +19,7 @@
   "strings": [
     "relay-campaign"
   ],
+  "preview": "assets/images/preview.png",
   "hud": "status_bar",
   "assets": [
     {
@@ -278,6 +279,14 @@
     {
       "file": "assets/audio/switch.ogg",
       "attribution": "Freedoom sound DSSWTCHN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/preview.png",
+      "attribution": "Screenshot of the pack's catwalk scene, showing Freedoom sprites and textures",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
