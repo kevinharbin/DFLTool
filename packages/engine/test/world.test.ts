@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { blastZone, coverPolys, Game, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { blastZone, coverPolys, Game, sceneOfWorld, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -27,6 +27,20 @@ const station = (x: number, z: number, heading = 0) => stationCam({ at: [x, z], 
 const sheet = { grid: { frame_w: 100, frame_h: 200 } } as unknown as Sheet;
 
 describe('world projection', () => {
+  it('sceneOfWorld is the reverse of scenePoint, and null behind the station or out of depth reach', () => {
+    const f = station(12, -40, 135);
+    for (const [x, y, d] of [[0.5, 0.5, 0.5], [0.2, 0.7, 0.1], [0.9, 0.3, 0.9], [0.4, 0.66, 0.45]] as const) {
+      const q = sceneOfWorld(f, scenePoint(f, x, y, d))!;
+      expect(q.x).toBeCloseTo(x, 9);
+      expect(q.y).toBeCloseTo(y, 9);
+      expect(q.depth).toBeCloseTo(d, 9);
+    }
+    const behind = scenePoint(f, 0.5, 0.5, 0.5);
+    expect(sceneOfWorld(f, [2 * f.x - behind[0], behind[1], 2 * f.z - behind[2]])).toBeNull();
+    const far = scenePoint(f, 0.5, 0.5, 1);
+    expect(sceneOfWorld(f, [f.x + (far[0] - f.x) * 1.5, far[1], f.z + (far[2] - f.z) * 1.5])).toBeNull();
+  });
+
   it('from its station, a scene looks exactly as it would flat', () => {
     const f = station(12, -40, 135);
     for (const [x, y, d] of [[0.5, 0.5, 0.5], [0.2, 0.7, 0.1], [0.9, 0.3, 0.9], [0.4, 0.66, 0.45]] as const) {

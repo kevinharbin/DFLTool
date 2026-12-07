@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -2327,6 +2327,38 @@ function groundOf(s: SceneJ, at: [number, number], depth: number): { x: number; 
   const p = scenePoint(frame, at[0], at[1], depth);
   return { x: p[0], z: p[2] };
 }
+/**
+ * Moves something in a scene so it stands at world (x, z) seen from above, at the same height (a flyer keeps
+ * its height); its path moves with it. False, and nothing changed, where it cannot stand: behind the station,
+ * nearer or farther than depth reaches, or off the scene's layout.
+ */
+function moveOnGround(s: SceneJ, e: Record<string, unknown>, x: number, z: number): boolean {
+  const frame = frameOf3(s);
+  if (!frame || !Array.isArray(e.at)) return false;
+  const at = e.at as [number, number], d0 = (e.depth as number | undefined) ?? 0.5;
+  const p0 = scenePoint(frame, at[0], at[1], d0);
+  const dx = x - p0[0], dz = z - p0[2];
+  const to = (sx: number, sy: number, sd: number) => {
+    const p = scenePoint(frame, sx, sy, sd);
+    const q = sceneOfWorld(frame, [p[0] + dx, p[1], p[2] + dz]);
+    return q && q.x >= -0.5 && q.x <= 1.5 && q.y >= -0.5 && q.y <= 1.5 ? q : null;
+  };
+  const n = to(at[0], at[1], d0);
+  const path = Array.isArray(e.path) ? (e.path as { x: number; y: number; depth?: number }[]) : [];
+  const moved = path.map((pt) => to(pt.x, pt.y, pt.depth ?? d0));
+  if (!n || moved.some((m) => !m)) return false;
+  const r3 = (v: number) => Math.round(v * 1000) / 1000, r4 = (v: number) => Math.round(v * 10000) / 10000;
+  e.at = [r3(n.x), r4(n.y)];
+  e.depth = r3(n.depth);
+  path.forEach((pt, i) => {
+    const m = moved[i]!;
+    pt.x = r3(m.x);
+    pt.y = r4(m.y);
+    // A point without its own depth takes the spawn's; it gets one where it now lies at another.
+    if (pt.depth !== undefined || Math.abs(m.depth - n.depth) > 0.002) pt.depth = r3(m.depth);
+  });
+  return true;
+}
 const mapView = new MapView($<HTMLCanvasElement>('map'), {
   level: () => level,
   sceneIndex: () => sceneI,
@@ -2360,7 +2392,7 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
       // An actor that explodes: where its blast reaches, from where it stands.
       const def = e.type === 'spawn' ? pack?.actors.get(String(e.actor)) : undefined, frame = frameOf3(s);
       const zone = def?.explode && frame ? blastZone(frame, (e.at as number[])[0]!, (e.at as number[])[1]!, (e.depth as number | undefined) ?? 0.5, def.sprite.height, def.explode.radius) : undefined;
-      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), ...(zone ? { zone } : {}) });
+      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}) });
     }
     return out;
   },
@@ -2391,7 +2423,7 @@ function buildMapBar() {
     }),
     ...wallButtons(),
     ...floorButtons(),
-    el('span', { className: 'hint' }, 'Drag to move · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
+    el('span', { className: 'hint' }, 'Drag to move (stations, via points, props, actors and pickups) · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
   );
   for (const b of bar.querySelectorAll('button')) b.classList.add('small');
 }

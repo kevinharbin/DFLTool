@@ -40,6 +40,8 @@ export interface MapMark {
   zone?: [number, number][];
   /** Called when the marker is clicked. */
   pick: () => void;
+  /** Moves it to a world point; false when it cannot stand there (behind the station, or out of reach). */
+  move?: (x: number, z: number) => boolean;
 }
 
 /** What the map needs from the editor. */
@@ -87,7 +89,8 @@ type Drag =
   | { kind: 'wallPt'; w: number; j: number; from: Pt; o: Pt; before: string }
   | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string }
   | { kind: 'floorPt'; f: number; j: number; from: Pt; o: Pt; before: string }
-  | { kind: 'floor'; f: number; from: Pt; o: Pt[]; before: string };
+  | { kind: 'floor'; f: number; from: Pt; o: Pt[]; before: string }
+  | { kind: 'mark'; m: MapMark; from: Pt; o: Pt; before: string };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -766,7 +769,7 @@ export class MapView {
   // ---------- Picking and dragging ----------
 
   /** The thing under a world point, nearest first in what the eye goes to: handles, stations, via points, actors, props. */
-  private hit(p: Pt): Exclude<Drag, { kind: 'pan' }> | { kind: 'mark'; m: MapMark } | null {
+  private hit(p: Pt): Exclude<Drag, { kind: 'pan' }> | null {
     const sts = this.stations(), cur = this.host.sceneIndex(), w = this.world()!;
     const d = (q: Pt) => Math.hypot(q[0] - p[0], q[1] - p[1]);
     const before = '';
@@ -782,7 +785,10 @@ export class MapView {
       const vs = this.viaOf(l.from, l.to) ?? [];
       for (let j = 0; j < vs.length; j++) if (d(vs[j]!) < this.near(7)) return { kind: 'via', i: l.to, src: l.from, j, from: p, o: [...vs[j]!], before };
     }
-    for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7)) return { kind: 'mark', m };
+    // The nearest marker: actors often stand close together.
+    let mk: MapMark | null = null;
+    for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7) && (!mk || d([m.x, m.z]) < d([mk.x, mk.z]))) mk = m;
+    if (mk) return { kind: 'mark', m: mk, from: p, o: [mk.x, mk.z], before };
     const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
     if (sf) for (let j = 0; j < sf.pts.length; j++) if (d(sf.pts[j]!) < this.near(7)) return { kind: 'floorPt', f: this.selectedFloor!, j, from: p, o: [...sf.pts[j]!], before };
     const walls = w.walls ?? [];
@@ -852,8 +858,11 @@ export class MapView {
       }
       this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
     } else if (h.kind === 'mark') {
+      // Picked, and dragged when it can move.
       h.m.pick();
-      return;
+      if (!h.m.move) return;
+      h.before = this.host.snapshot();
+      this.drag = h;
     } else if (h.kind === 'floor' && this.selectedFloor !== h.f) {
       // A first click on a floor area selects it; the map pans as usual.
       this.selectedFloor = h.f;
@@ -929,6 +938,12 @@ export class MapView {
       case 'floorPt':
         w.floors![g.f]!.pts[g.j] = moved(g);
         break;
+      case 'mark': {
+        // Where it cannot stand, it stays where it last could.
+        const q = moved(g);
+        g.m.move?.(q[0], q[1]);
+        break;
+      }
       case 'floor': {
         const [dx, dz] = moved({ from: g.from, o: [0, 0] });
         w.floors![g.f]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
@@ -949,7 +964,7 @@ export class MapView {
     this.drag = null;
     if (!g || g.kind === 'pan') return;
     // A click on a wall selects it; only a drag that moved it is a change.
-    if ((g.kind === 'wall' || g.kind === 'floor') && JSON.stringify(this.host.level()) === g.before) return;
+    if ((g.kind === 'wall' || g.kind === 'floor' || g.kind === 'mark') && JSON.stringify(this.host.level()) === g.before) return;
     this.host.commit(g.before);
   }
 
