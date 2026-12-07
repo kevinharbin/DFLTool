@@ -23,8 +23,9 @@
     {
       "file": "assets/images/preview.png",
       "license": "CC0-1.0",
-      "author": "Example",
-      "origin": "human"
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Screenshot of the pack's Hangar Turns level, last bay"
     },
     {
       "file": "assets/images/hangar-far.png",
