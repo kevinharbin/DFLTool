@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { laserTint, validatePack } from '@dfl/schema';
 
-import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, newLevel, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -101,5 +101,20 @@ describe('editor model', () => {
 describe('message swatches', () => {
   it('leave out the strong reds and greens the laser detector looks for', () => {
     for (const c of MESSAGE_SWATCHES) expect([c, laserTint(c)]).toEqual([c, null]);
+  });
+});
+
+describe('path depths', () => {
+  it("a point without its own depth takes the point before's, as the game does; the first takes the spawn's", () => {
+    const path = [{ t: 0, x: 0.5, y: 0.6 }, { t: 5, x: 0.5, y: 0.7, depth: 0.3 }, { t: 6, x: 0.6, y: 0.7 }];
+    expect(pathDepths(path, 0.8)).toEqual([0.8, 0.3, 0.3]);
+    pinDepths(path, 0.8);
+    expect(path.map((p) => p.depth)).toEqual([0.8, 0.3, 0.3]);
+  });
+
+  it('an actor shows first at its path start when the path starts at once, else where it spawns', () => {
+    expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 0, x: 0.62, y: 0.65 }] })).toEqual({ at: [0.62, 0.65], depth: 0.55 });
+    expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 1, x: 0.62, y: 0.65, depth: 0.4 }] })).toEqual({ at: [0.45, 0.65], depth: 0.55 });
+    expect(startOf({ at: [0.45, 0.65] })).toEqual({ at: [0.45, 0.65], depth: 0.5 });
   });
 });
