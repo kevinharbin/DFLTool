@@ -2359,6 +2359,64 @@ function moveOnGround(s: SceneJ, e: Record<string, unknown>, x: number, z: numbe
   });
   return true;
 }
+/** An actor's path on the map: its points over the ground, and moving, adding and removing them there. */
+function pathOnMap(s: SceneJ, e: Record<string, unknown>) {
+  const frame = frameOf3(s), path = Array.isArray(e.path) ? (e.path as PathPt[]) : null;
+  if (!frame || !path?.length || !Array.isArray(e.at)) return {};
+  const d0 = () => (e.depth as number | undefined) ?? 0.5;
+  const r3 = (v: number) => Math.round(v * 1000) / 1000, r4 = (v: number) => Math.round(v * 10000) / 10000;
+  /** The scene position over world (x, z) at the height of world point h; null where nothing can stand. */
+  const at = (h: number, x: number, z: number) => {
+    const q = sceneOfWorld(frame, [x, h, z]);
+    return q && q.x >= -0.5 && q.x <= 1.5 && q.y >= -0.5 && q.y <= 1.5 ? q : null;
+  };
+  const world = (pt: PathPt) => scenePoint(frame, pt.x, pt.y, pt.depth ?? d0());
+  /** Puts a point at q: its depth is written when it is not the spawn's. */
+  const put = (pt: PathPt, q: { x: number; y: number; depth: number }) => {
+    pt.x = r3(q.x);
+    pt.y = r4(q.y);
+    if (pt.depth !== undefined || Math.abs(q.depth - d0()) > 0.002) pt.depth = r3(q.depth);
+  };
+  return {
+    path: path.map((pt) => {
+      const w = world(pt);
+      return { x: w[0], z: w[2], stop: !!pt.dwell };
+    }),
+    movePoint: (j: number, x: number, z: number) => {
+      const pt = path[j]!, q = at(world(pt)[1], x, z);
+      if (!q) return false;
+      const a = e.at as [number, number];
+      // The first point is where it starts: the spawn moves with it when they are one place.
+      if (j === 0 && Math.abs(a[0] - pt.x) < 1e-3 && Math.abs(a[1] - pt.y) < 1e-3 && (pt.depth ?? d0()) === d0()) {
+        const old = d0();
+        // Points that took the spawn's depth keep it.
+        for (const o of path) if (o !== pt && o.depth === undefined && Math.abs(q.depth - old) > 0.002) o.depth = old;
+        e.at = [r3(q.x), r4(q.y)];
+        e.depth = r3(q.depth);
+        pt.x = r3(q.x);
+        pt.y = r4(q.y);
+        if (pt.depth !== undefined) pt.depth = r3(q.depth);
+        return true;
+      }
+      put(pt, q);
+      return true;
+    },
+    addPoint: (j: number, x: number, z: number) => {
+      const a = path[j]!, b = path[j + 1]!;
+      const q = at((world(a)[1] + world(b)[1]) / 2, x, z);
+      if (!q) return false;
+      const pt: PathPt = { t: Math.round(((a.t + b.t) / 2) * 100) / 100, x: 0, y: 0 };
+      put(pt, q);
+      path.splice(j + 1, 0, pt);
+      return true;
+    },
+    removePoint: (j: number) => {
+      if (j === 0 || path.length < 2) return false;
+      path.splice(j, 1);
+      return true;
+    },
+  };
+}
 const mapView = new MapView($<HTMLCanvasElement>('map'), {
   level: () => level,
   sceneIndex: () => sceneI,
@@ -2392,7 +2450,7 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
       // An actor that explodes: where its blast reaches, from where it stands.
       const def = e.type === 'spawn' ? pack?.actors.get(String(e.actor)) : undefined, frame = frameOf3(s);
       const zone = def?.explode && frame ? blastZone(frame, (e.at as number[])[0]!, (e.at as number[])[1]!, (e.depth as number | undefined) ?? 0.5, def.sprite.height, def.explode.radius) : undefined;
-      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}) });
+      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}), ...pathOnMap(s, ev) });
     }
     return out;
   },
@@ -2423,7 +2481,7 @@ function buildMapBar() {
     }),
     ...wallButtons(),
     ...floorButtons(),
-    el('span', { className: 'hint' }, 'Drag to move (stations, via points, props, actors and pickups) · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
+    el('span', { className: 'hint' }, 'Drag to move (stations, via points, props, actors and pickups, path points) · double-click a path: add a point, or remove one · the dot ahead turns · double-click a way or wall: add a point, or remove one · Shift: fine · wheel: zoom · Del: remove prop or wall'),
   );
   for (const b of bar.querySelectorAll('button')) b.classList.add('small');
 }
