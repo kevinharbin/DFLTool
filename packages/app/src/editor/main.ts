@@ -1783,9 +1783,9 @@ function worldForm(l: LevelJ): Node[] {
   out.push(el('h3', {}, 'Props'));
   if (props.length) {
     const t = el('table', { className: 'pts' }, el('tr', {}, ...['type', 'x', 'z', 'heading', 'scale', ''].map((h) => el('th', {}, h))));
-    props.forEach((p, i) =>
-      t.append(
-        el(
+    if (mapView.selectedProp === null) scrolledProp = null;
+    props.forEach((p, i) => {
+      const row = el(
           'tr',
           { className: mapMode && mapView.selectedProp === i ? 'sel' : '' },
           el('td', {}, pick([...WORLD_PROPS], () => p.type, (v) => (p.type = v!))),
@@ -1794,9 +1794,22 @@ function worldForm(l: LevelJ): Node[] {
           el('td', {}, num(() => p.heading, (v) => put(p, 'heading', v || undefined), { step: 15, optional: true, placeholder: '0' })),
           el('td', {}, num(() => p.scale, (v) => put(p, 'scale', v), { step: 0.1, min: 0.1, optional: true, placeholder: '1' })),
           el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; mapView.selectedProp = null; }), 'Remove prop')),
-        ),
-      ),
-    );
+        );
+      // Working in a row selects its prop on the map.
+      row.addEventListener('focusin', () => {
+        if (mapView.selectedProp === i) return;
+        mapView.selectedProp = scrolledProp = i;
+        mapView.selectedWall = mapView.selectedFloor = null;
+        for (const r of t.querySelectorAll('tr.sel')) r.classList.remove('sel');
+        if (mapMode) row.classList.add('sel');
+      });
+      // Picked on the map: its row is brought into view, once.
+      if (mapMode && mapView.selectedProp === i && scrolledProp !== i) {
+        scrolledProp = i;
+        scrollToProp = true;
+      }
+      t.append(row);
+    });
     out.push(t);
   }
   out.push(
@@ -2101,7 +2114,21 @@ function hudForm(): Node[] {
   return out;
 }
 
+/** What the inspector showed last, so a rebuild of the same form keeps its scroll. */
+let inspShown: { sel: unknown; scene: number; hud: boolean } | null = null;
 function renderInspector() {
+  const same = inspShown && inspShown.sel === sel && inspShown.scene === sceneI && inspShown.hud === hudMode;
+  const top = same ? insp.scrollTop : 0;
+  inspShown = { sel, scene: sceneI, hud: hudMode };
+  fillInspector();
+  insp.scrollTop = top;
+  // A prop just picked on the map: its row brought into view.
+  if (scrollToProp) {
+    scrollToProp = false;
+    insp.querySelector('table.pts tr.sel')?.scrollIntoView({ block: 'nearest' });
+  }
+}
+function fillInspector() {
   insp.innerHTML = '';
   if (hudMode) return void insp.append(...hudForm());
   if (!level) return;
@@ -2455,6 +2482,9 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     return out;
   },
 });
+/** The prop whose row in the inspector was last brought into view. */
+let scrolledProp: number | null = null;
+let scrollToProp = false;
 let mapMode = false;
 function setMap(on: boolean) {
   mapMode = on;
