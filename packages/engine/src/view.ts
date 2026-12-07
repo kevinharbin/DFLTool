@@ -54,7 +54,21 @@ export function spriteBox(view: View, sheet: Sheet, x: number, y: number, depth:
   return { left: p.x - anchor[0] * w, top: p.y - anchor[1] * h, w, h };
 }
 
-/** Which of an actor's hit zones (its zones, or crouch_zones while crouched) a screen point falls in, in zone order; -1 for none. */
+/**
+ * The hit zones an actor's sprite has now: crouch_zones while crouched, the pose_zones of the role whose
+ * animation it is playing, or its zones.
+ */
+export function zonesFor(def: Actor, s: { crouched?: boolean; animation: string }): Actor['zones'] {
+  if (s.crouched) return def.crouch_zones ?? def.zones;
+  if (def.pose_zones)
+    for (const [role, zones] of Object.entries(def.pose_zones)) {
+      const a = (def.animations as Record<string, string | string[] | undefined>)[role];
+      if (zones && (a === s.animation || (Array.isArray(a) && a.includes(s.animation)))) return zones;
+    }
+  return def.zones;
+}
+
+/** Which of these hit zones (see zonesFor) a screen point falls in, in zone order; -1 for none. */
 export function zoneAt(zones: Actor['zones'], box: Box, sx: number, sy: number): number {
   const u = (sx - box.left) / box.w, v = (sy - box.top) / box.h;
   if (u < -0.5 || u > 1.5 || v < -0.5 || v > 1.5) return -1;

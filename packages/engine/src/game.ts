@@ -6,7 +6,7 @@
  */
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
-import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, type Box, type View } from './view.ts';
+import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, zonesFor, type Box, type View } from './view.ts';
 import { BLAST_DEPTH, legOf, makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -1199,7 +1199,7 @@ export class Game {
       }
       const a = this.actors.find((q) => q.uid === s.uid);
       if (!a || gone(a) || this.time < a.shootable) continue;
-      const zones = s.crouched ? (a.def.crouch_zones ?? a.def.zones) : a.def.zones;
+      const zones = zonesFor(a.def, s);
       const zi = zoneAt(zones, s.box, x, y);
       if (zi < 0) continue;
       return this.hitActor(a, zones[zi]!, x, y, damage);

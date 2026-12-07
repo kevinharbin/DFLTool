@@ -3,7 +3,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { expandPath, Game, moveAnimation, moveDirection, nextNode, pathAt, RELOAD_SPOT, type Sprite } from '../src/index.ts';
+import { expandPath, Game, moveAnimation, moveDirection, nextNode, pathAt, RELOAD_SPOT, zonesFor, type Sprite } from '../src/index.ts';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
@@ -27,7 +27,7 @@ const DT = 1 / 60;
 /** Screen point of a sprite's first zone (the weak point on both enemies). */
 function aim(s: Sprite, zone = 0): [number, number] {
   const def = pack.actors.get(s.id);
-  const z = (s.crouched ? (def?.crouch_zones ?? def?.zones) : def?.zones)?.[zone];
+  const z = (def ? zonesFor(def, s) : undefined)?.[zone];
   if (!z?.box) return [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
   return [s.box.left + z.box[0] * s.box.w, s.box.top + z.box[1] * s.box.h];
 }
@@ -46,6 +46,20 @@ function play(g: Game, every = 6, maxSeconds = 120) {
     if (t) g.strike(...aim(t));
   }
 }
+
+describe('hit zones by pose', () => {
+  it("uses an actor's pose_zones while that animation plays, crouch_zones while crouched, and zones otherwise", () => {
+    for (const id of ['grunt', 'rifleman']) {
+      const def = pack.actors.get(id)!;
+      const head = (animation: string, crouched = false) => zonesFor(def, { animation, crouched })[0]!.box![0];
+      // Side on, the head is toward the way it walks.
+      expect(head('walk-left')).toBeLessThan(0.4);
+      expect(head('walk-right')).toBeGreaterThan(0.6);
+      expect(head('walk-toward')).toBe(0.5);
+      expect(zonesFor(def, { animation: 'walk-left', crouched: true })).toBe(def.crouch_zones);
+    }
+  });
+});
 
 describe('playing the Hangar level', () => {
   it('a sharp shooter clears it without damage and gets bonuses and a rank', () => {

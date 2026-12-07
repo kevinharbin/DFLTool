@@ -100,6 +100,7 @@ Cover and enemy routes (additions to spec 6.11.7):
 - A scene may list `barriers`: a sprite (sheet and animation) standing at `at` (its bottom edge), `depth` and `height`. They are drawn at their depth among the actors. A shot that lands on a blocking barrier stops there (`cover`) and does not reach an actor behind it. The demo pack's `barriers-sheet` has a concrete barrier, crates, sandbags and a steel barricade. A barrier's `openings` (`[center x, center y, width, height]`, shares of its box) are holes shots pass through, such as a port in a wall.
 
 - A path point may have `dwell` (seconds to stop there; later points come that much later) and `crouch` (crouch while stopped, using the actor's `crouch` animation and `crouch_zones`). A crouched actor stands up just before its attack lands. An actor whose path has stops shoots only while stopped.
+- An actor's `pose_zones` gives hit zones for one of its animations, by role (`move_left`, `move_right`, `attack` and so on), for poses where the body sits elsewhere in the frame: side on, the demo's grunt and rifleman carry their head toward the way they walk, so their `move_left` and `move_right` zones sit there. Its `zones` apply otherwise, and `crouch_zones` while crouched. The play page's hit zones (H) and the editor's show the zones for the pose on screen.
 - A spawn or move may set `loop`: `cycle` walks back to the first point and goes round again, and `bounce` goes back along the path and forth again. Without it, the actor stays at the last point.
 
 Scene flow (additions to spec 6.11.7):
