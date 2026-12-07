@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { schemas, type Level } from '@dfl/schema';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildWorld, simplify, type WorldPlan } from '../src/world/build.ts';
+import { buildWorld, ELEVATOR_WAIT, simplify, type WorldPlan } from '../src/world/build.ts';
 
 // The set paints its textures on canvases: a canvas that draws nothing is enough here.
 beforeAll(() => {
@@ -143,7 +143,8 @@ describe('world walls', () => {
 
     it('sludge sinks into a pit and a catwalk gets rails where no way crosses', () => {
       const level = relay();
-      const rails = (l: Level) => meshes(buildWorld(l)).filter((m) => (m.geometry as THREE.BoxGeometry).parameters?.height === 0.05 && (m.geometry as THREE.BoxGeometry).parameters.width > 1);
+      // The catwalk's rails: long amber bars.
+      const rails = (l: Level) => meshes(buildWorld(l)).filter((m) => (m.geometry as THREE.BoxGeometry).parameters?.height === 0.05 && (m.geometry as THREE.BoxGeometry).parameters.width > 1 && (m.material as THREE.MeshLambertMaterial).color.getHex() === 0xc9a940);
       const low = meshes(buildWorld(level)).filter((m) => m.getWorldPosition(new THREE.Vector3()).y < -0.1);
       expect(low.length).toBeGreaterThan(0);
       // The relay catwalk runs north, and the way crosses its two short ends: rails on the long sides only.
@@ -151,6 +152,18 @@ describe('world walls', () => {
       const none = { ...level, world: { ...level.world!, floors: level.world!.floors!.filter((f) => f.type !== 'catwalk' && f.type !== 'sludge') } };
       expect(rails(none).length).toBe(0);
       expect(meshes(buildWorld(none)).filter((m) => m.getWorldPosition(new THREE.Vector3()).y < -0.1).length).toBe(0);
+    });
+  
+    it("the elevator's doors close once the camera has been inside a moment, and open again when it leaves", () => {
+      const g = buildWorld(relay());
+      g.updateMatrixWorld(true);
+      const [doors] = g.userData.animate as ((time: number, cam: THREE.Vector3) => string)[];
+      const inCar = new THREE.Vector3(-5, 1.7, -68.9), outside = new THREE.Vector3(-5, 1.7, -60);
+      expect(doors!(0, outside)).toBe('0.000');
+      expect(doors!(10, inCar)).toBe('0.000');
+      expect(doors!(10 + ELEVATOR_WAIT + 0.75, inCar)).toBe('0.500');
+      expect(doors!(10 + ELEVATOR_WAIT + 2, inCar)).toBe('1.000^');
+      expect(doors!(20, outside)).toBe('0.000');
     });
   });
 });

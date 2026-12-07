@@ -26,6 +26,8 @@ export class WorldView {
   private shown = '';
   private smallCv: HTMLCanvasElement | null = null;
   private smallOk = false;
+  /** Parts that move by themselves: each set for a time and camera, returning what it shows. */
+  private animate: ((time: number, cam: THREE.Vector3) => string)[];
 
   constructor(level: Level, images?: ReadonlyMap<string, TexImage>) {
     this.canvas = document.createElement('canvas');
@@ -33,6 +35,7 @@ export class WorldView {
     this.renderer.setPixelRatio(1);
     this.scene = buildWorld(level, images);
     this.plan = this.scene.userData.plan as WorldPlan;
+    this.animate = this.scene.userData.animate as typeof this.animate;
     this.props = level.world?.props ?? [];
     this.scene.updateMatrixWorld(true);
     this.key = WorldView.keyOf(level);
@@ -53,11 +56,17 @@ export class WorldView {
   /**
    * Renders the world through cam for a picture of w x h device pixels; returns the canvas. With
    * again false it is not drawn when camera and size are as last time: the canvas still shows it, when it
-   * is on the page (copy it elsewhere only right after a call with again true).
+   * is on the page (copy it elsewhere only right after a call with again true). With a time (seconds,
+   * any running clock), parts that move by themselves move: an elevator's doors close behind the camera.
    */
-  render(cam: Cam3, w: number, h: number, again = true): HTMLCanvasElement {
+  render(cam: Cam3, w: number, h: number, again = true, time?: number): HTMLCanvasElement {
     [w, h] = WorldView.size(w, h);
-    const k = `${cam.x},${cam.y},${cam.z},${cam.yaw},${cam.pitch},${cam.fov},${cam.zoom},${w},${h}`;
+    let moving = '';
+    if (time !== undefined && this.animate.length) {
+      const at = new THREE.Vector3(cam.x, cam.y, -cam.z);
+      for (const f of this.animate) moving += f(time, at);
+    }
+    const k = `${cam.x},${cam.y},${cam.z},${cam.yaw},${cam.pitch},${cam.fov},${cam.zoom},${w},${h},${moving}`;
     if (!again && k === this.shown) return this.canvas;
     this.shown = k;
     if (this.canvas.width !== w || this.canvas.height !== h) this.renderer.setSize(w, h, false);
