@@ -7,7 +7,7 @@
     "color",
     "split"
   ],
-  "par_time": 25,
+  "par_time": 50,
   "scenes": [
     {
       "id": "hangar",
@@ -339,6 +339,353 @@
         },
         {
           "t": 8.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "hangar-2",
+      "name": "Back bay",
+      "background": [
+        {
+          "image": "assets/images/hangar-far.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/hangar-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 10,
+          "x": 0.52,
+          "y": 0.5,
+          "zoom": 1.08,
+          "easing": "ease-in-out"
+        }
+      ],
+      "enter": {
+        "type": "dolly",
+        "time": 1.0
+      },
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "barricade"
+          },
+          "at": [
+            0.4,
+            0.69
+          ],
+          "depth": 0.42
+        },
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "sandbags"
+          },
+          "at": [
+            0.8,
+            0.7
+          ],
+          "depth": 0.44
+        }
+      ],
+      "events": [
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.1,
+            0.66
+          ],
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.66
+            },
+            {
+              "t": 2.5,
+              "x": 0.4,
+              "y": 0.66,
+              "dwell": 2.5,
+              "crouch": true
+            },
+            {
+              "t": 4,
+              "x": 0.28,
+              "y": 0.66,
+              "dwell": 1.5
+            }
+          ],
+          "loop": "bounce"
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.78,
+            0.66
+          ],
+          "path": [
+            {
+              "t": 0,
+              "x": 0.78,
+              "y": 0.66,
+              "dwell": 3,
+              "crouch": true
+            },
+            {
+              "t": 1,
+              "x": 0.66,
+              "y": 0.66,
+              "dwell": 1.5
+            }
+          ],
+          "loop": "cycle"
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.58,
+            0.6
+          ],
+          "depth": 0.7
+        },
+        {
+          "t": 4.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.9,
+            0.28
+          ],
+          "depth": 0.45,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.28
+            },
+            {
+              "t": 6,
+              "x": 0.1,
+              "y": 0.32
+            }
+          ]
+        },
+        {
+          "t": 5.5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.25,
+            0.75
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 9.0,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 10.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "dock-2",
+      "name": "Far dock",
+      "background": [
+        {
+          "image": "assets/images/dock-far.png",
+          "depth": 1.0
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        },
+        {
+          "t": 8,
+          "x": 0.48,
+          "y": 0.5,
+          "zoom": 1.05
+        }
+      ],
+      "enter": {
+        "type": "dolly",
+        "time": 1.2
+      },
+      "timer": {
+        "time": 30
+      },
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "crates"
+          },
+          "at": [
+            0.2,
+            0.72
+          ],
+          "depth": 0.44
+        },
+        {
+          "sprite": {
+            "sheet": "barriers-sheet",
+            "animation": "concrete"
+          },
+          "at": [
+            0.66,
+            0.71
+          ],
+          "depth": 0.43
+        }
+      ],
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last push",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.2,
+            0.7
+          ],
+          "path": [
+            {
+              "t": 0,
+              "x": 0.2,
+              "y": 0.7,
+              "dwell": 2,
+              "crouch": true
+            },
+            {
+              "t": 1,
+              "x": 0.32,
+              "y": 0.7,
+              "dwell": 1.5
+            }
+          ],
+          "loop": "cycle"
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.95,
+            0.7
+          ],
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.7
+            },
+            {
+              "t": 2.5,
+              "x": 0.66,
+              "y": 0.7,
+              "dwell": 2.5,
+              "crouch": true
+            },
+            {
+              "t": 3.5,
+              "x": 0.8,
+              "y": 0.7,
+              "dwell": 1.5
+            }
+          ],
+          "loop": "bounce"
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.45,
+            0.6
+          ],
+          "depth": 0.7
+        },
+        {
+          "t": 4.0,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.1,
+            0.3
+          ],
+          "depth": 0.4,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.3
+            },
+            {
+              "t": 6,
+              "x": 0.9,
+              "y": 0.28
+            }
+          ]
+        },
+        {
+          "t": 5.0,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.85,
+            0.25
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.75
+          ]
+        },
+        {
+          "t": 8.0,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 9.0,
           "type": "end_scene",
           "goto": "end"
         }

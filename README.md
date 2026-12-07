@@ -14,7 +14,7 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 
 - `packages/detector` (`@dfl/detector`): laser spot detection, strike tracking (debounce and pulse length) and screen mapping (homography), with unit tests and the clip replay command. The M0 page and the replay use this same code.
 - `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
-- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds.
+- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds. Its campaign runs Hangar (4 scenes: two hangar bays and two docks), Canyon Run (6 wrecks up a canyon), Hangar Turns (8 stops, turning in place and crossing the hangar floor) and City Blocks (8 scenes: six blocks and two corners).
 - `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
 - `packs/marsh-flight`: an arcade bird shoot over painted marshes (see below).
 - `packs/relay-station`: one world level in a relay station, with a status-bar HUD (see below).

@@ -67,7 +67,7 @@ describe('playing the Hangar level', () => {
     play(g);
     expect(g.phase).toBe('complete');
     const s = g.summary!;
-    expect(s.kills).toBe(8); // 6 grunts, 2 drones
+    expect(s.kills).toBe(17); // 10 grunts, 2 riflemen, 5 drones
     expect(s.damageTaken).toBe(false);
     expect(s.accuracy).toBe(1);
     expect(s.bonuses.map((b) => b.name)).toEqual(expect.arrayContaining(['Accuracy 100%', 'Flawless', 'Health 100']));
@@ -117,7 +117,7 @@ describe('playing the Hangar level', () => {
     expect(g.scene.id).toBe('dock');
     play(g);
     expect(g.phase).toBe('complete');
-    expect(g.summary!.kills).toBe(5); // the dock's 4 grunts and 1 drone
+    expect(g.summary!.kills).toBe(14); // from the dock on: 8 grunts, 2 riflemen and 4 drones
   });
 
   it('shows the animation for the way an actor moves along its path', () => {
