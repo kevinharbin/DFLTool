@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
+import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -21,6 +21,7 @@ import {
   MESSAGE_SWATCHES,
   levelText,
   pathLength,
+  travelRoute,
   newEvent,
   newLevel,
   newScene,
@@ -69,6 +70,8 @@ type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 
 let sel: Sel = null;
 let playhead = 0;
 let playing = false;
+/** The camera's travel from one scene's station to another's playing in the picture (and on the map). */
+let travel: { from: number; to: number; route: Route; t: number } | null = null;
 let place: { type: 'spawn' | 'pickup' | 'barrier'; id: string; anim?: string } | null = null;
 
 const history = new Map<string, { undo: string[]; redo: string[] }>();
@@ -807,6 +810,23 @@ function drawView() {
   vx.clip();
   vx.fillStyle = '#000';
   vx.fillRect(P.x, P.y, P.w, P.h);
+  // The camera travelling between stations: the set alone, as the player sees it on the way.
+  const tw = travel && worldView();
+  if (travel && tw) {
+    const t = Math.min(travel.t, travel.route.time);
+    vx.drawImage(tw.render(routeCam(travel.route, t), P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
+    const name = (i: number) => `${i + 1}. ${level!.scenes[i]!.id}`;
+    const label = `Travelling ${name(travel.from)} → ${name(travel.to)}   ${t.toFixed(1)} / ${travel.route.time.toFixed(1)} s   (Esc stops)`;
+    vx.font = '13px system-ui';
+    vx.textAlign = 'left';
+    const lw = vx.measureText(label).width;
+    vx.fillStyle = 'rgba(5,7,10,0.7)';
+    vx.fillRect(P.x + 8, P.y + 8, lw + 16, 24);
+    vx.fillStyle = '#e8b04a';
+    vx.fillText(label, P.x + 16, P.y + 25);
+    vx.restore();
+    return;
+  }
   const wv = view.cam && worldView();
   if (wv && view.cam) vx.drawImage(wv.render(view.cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
   const list = items(view);
@@ -1716,13 +1736,14 @@ function stationForm(s: SceneJ): Node[] {
       out.push(
         el('p', { className: 'hint' }, `From ${j + 1}. ${id}${j === sceneI - 1 ? '' : ' (a branch or rejoin)'}${pts().length ? '' : ': straight there'}`),
         ...rows,
-        el('div', { className: 'row' }, place),
+        el('div', { className: 'row' }, travelBtn(j, sceneI), place),
         field('speed (m/s)', plain
           ? num(() => st.speed, (v) => put(st, 'speed', v), { step: 1, min: 0.5, optional: true, placeholder: speedHint })
           : num(() => own()?.speed, (v) => { put(entry(), 'speed', v); tidy(); }, { step: 1, min: 0.5, optional: true, placeholder: String(st.speed ?? speedHint) })),
       );
     }
     if (!froms.length) out.push(el('p', { className: 'hint' }, 'No scene leads here, so the camera never travels to this station.'));
+    else out.push(el('p', { className: 'hint' }, 'Play shows the camera travelling that way here, as in the game (T plays the first).'));
     const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
     out.push(
       field(
@@ -1735,7 +1756,27 @@ function stationForm(s: SceneJ): Node[] {
       el('p', { className: 'hint' }, 'The camera travels from the station it was at to this one at the speed, through that way\'s via points (x, z in meters), turning as the way turns. A fork or rejoin gets one way per scene that leads here. Fade goes through black; cut jumps.'),
     );
   }
+  // Every scene this one leads to: the next in the list, a goto or a choice's targets.
+  const tos = links[sceneI]?.filter((k) => level!.scenes[k]?.station) ?? [];
+  if (tos.length) {
+    out.push(el('h3', {}, 'Leaving'));
+    for (const k of tos) out.push(el('div', { className: 'row' }, travelBtn(sceneI, k), el('span', { className: 'hint', style: 'margin:0' }, `To ${k + 1}. ${level!.scenes[k]!.id}`)));
+    out.push(el('p', { className: 'hint' }, 'Play shows the camera travelling on to that scene\'s station, as in the game (Shift+T plays the first). Its via points and speed are in that scene\'s Arriving.'));
+  }
   return out;
+}
+
+/** Plays (or stops) the camera's travel from scene `from` to scene `to` in the picture. */
+function playTravel(from: number, to: number) {
+  const on = travel?.from === from && travel.to === to;
+  const route = on || !level ? null : travelRoute(level, from, to);
+  travel = route && { from, to, route, t: 0 };
+  if (travel && playing) togglePlay();
+  renderInspector();
+}
+function travelBtn(from: number, to: number) {
+  const on = travel?.from === from && travel.to === to;
+  return btn(on ? '■ Stop' : '▶ Play', () => playTravel(from, to), 'Show the camera travelling this way, as in the game');
 }
 
 /** The level's 3D world: its kit and look, and the props placed in it. */
@@ -2353,6 +2394,7 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && mapMode && mapView.drawingWall !== null) return mapView.stopWall();
   if (e.key === 'Enter' && mapMode && mapView.drawingFloor !== null) return mapView.stopFloor();
   if (e.key === 'Escape') {
+    if (travel) return playTravel(travel.from, travel.to);
     if (mapMode && mapView.drawingFloor !== null) return mapView.stopFloor();
     if (mapMode && mapView.drawingWall !== null) return mapView.stopWall();
     if (mapMode && mapView.placingVia) return void ((mapView.placingVia = null), refresh());
@@ -2365,12 +2407,23 @@ addEventListener('keydown', (e) => {
     return togglePlay();
   }
   if (e.key === 'Home') playhead = 0;
+  if ((e.key === 't' || e.key === 'T') && level?.world) {
+    const links = sceneLinks(level.scenes as unknown as Parameters<typeof sceneLinks>[0]);
+    const k = e.shiftKey ? links[sceneI]?.find((j) => level!.scenes[j]?.station) : links.findIndex((to, j) => to.includes(sceneI) && !!level!.scenes[j]!.station);
+    if (travel) playTravel(travel.from, travel.to);
+    else if (k !== undefined && k >= 0) playTravel(e.shiftKey ? sceneI : k, e.shiftKey ? k : sceneI);
+    return;
+  }
   if (e.key === 'ArrowLeft') playhead = Math.max(0, r3(playhead - (e.shiftKey ? 1 : 0.1)));
   if (e.key === 'ArrowRight') playhead = r3(playhead + (e.shiftKey ? 1 : 0.1));
 });
 
 function togglePlay() {
   playing = !playing;
+  if (playing && travel) {
+    travel = null;
+    renderInspector();
+  }
   $('play').textContent = playing ? 'Pause' : 'Play';
 }
 $('play').onclick = togglePlay;
@@ -2380,6 +2433,15 @@ let last = performance.now();
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (travel) {
+    travel.t += dt;
+    // It ends a moment after the camera arrives, or when another scene is opened.
+    const shown = travel.from === sceneI || travel.to === sceneI;
+    if (travel.t > travel.route.time + 0.8 || !shown) {
+      travel = null;
+      renderInspector();
+    }
+  }
   if (playing && level) {
     playhead += dt;
     if (playhead > sceneSpan(scene())) playhead = 0;
@@ -2506,7 +2568,7 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
   },
   // While something is dragged, the last plan: the set is rebuilt once the drag ends.
   plan: (fresh) => (fresh ? worldView() : world3)?.plan ?? null,
-  camNow: () => (level?.world ? (viewAt(scene(), playhead).cam ?? null) : null),
+  camNow: () => (level?.world ? (travel ? routeCam(travel.route, Math.min(travel.t, travel.route.time)) : (viewAt(scene(), playhead).cam ?? null)) : null),
   marks: () => {
     if (!level?.world) return [];
     const s = scene();

@@ -2,7 +2,7 @@
  * The level as the editor holds it: the raw JSON of a level file, with no defaults filled in, so saving
  * writes back only what the author set. Pure helpers here are unit-tested in Node.
  */
-import { along, expandPath, pathAt, type Loop, type PathState } from '@dfl/engine';
+import { along, expandPath, legOf, makeRoute, pathAt, sceneCam, stationCam, type Loop, type PathState, type Route } from '@dfl/engine';
 
 export interface PathPt {
   t: number;
@@ -109,6 +109,30 @@ export function spawnPos(scene: SceneJ, e: Ev, t: number): PathState {
 export function pathLength(path: PathPt[] | undefined): number {
   if (!path?.length) return 0;
   return path[path.length - 1]!.t + path.reduce((s, k) => s + (k.dwell ?? 0), 0);
+}
+
+type WorldJ = { speed?: number; turn_rate?: number; eye?: number; fov?: number };
+type StationJ = { at: [number, number]; heading?: number; pitch?: number; eye?: number };
+
+/** A scene's station camera as the game makes it (defaults filled in), at its view at time t; null without a station. */
+function stationAt(level: LevelJ, s: SceneJ, t: number) {
+  const w = level.world as WorldJ | undefined, st = s.station as StationJ | undefined;
+  if (!w || !st) return null;
+  const frame = stationCam({ at: st.at, heading: st.heading ?? 0, pitch: st.pitch ?? 0, eye: st.eye, via: [] }, { speed: w.speed ?? 6, turn_rate: w.turn_rate ?? 90, eye: w.eye ?? 1.7, fov: w.fov ?? 55 });
+  return sceneCam(frame, cameraAt(s, t));
+}
+
+/**
+ * The camera's travel in a world level from scene `from` (as it ends: its last camera key) to scene `to`'s
+ * station, as the game makes it: along the way between them (its via points and speed). Null where either
+ * has no station.
+ */
+export function travelRoute(level: LevelJ, from: number, to: number): Route | null {
+  const a = level.scenes[from], b = level.scenes[to], w = level.world as WorldJ | undefined;
+  const fromCam = a && stationAt(level, a, sceneSpan(a)), toCam = b && stationAt(level, b, 0);
+  if (!w || !fromCam || !toCam) return null;
+  const leg = legOf(level.scenes as never, from, to);
+  return makeRoute(fromCam, toCam, leg.via, leg.speed ?? w.speed ?? 6, w.turn_rate ?? 90);
 }
 
 /** The scene length the timeline shows: the duration if set, else a little past the last event or camera key. */

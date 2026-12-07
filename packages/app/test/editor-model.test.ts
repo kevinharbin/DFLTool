@@ -2,8 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { laserTint, validatePack } from '@dfl/schema';
+import { routeCam } from '@dfl/engine';
 
-import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, travelRoute, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -116,5 +117,22 @@ describe('path depths', () => {
     expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 0, x: 0.62, y: 0.65 }] })).toEqual({ at: [0.62, 0.65], depth: 0.55 });
     expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 1, x: 0.62, y: 0.65, depth: 0.4 }] })).toEqual({ at: [0.45, 0.65], depth: 0.55 });
     expect(startOf({ at: [0.45, 0.65] })).toEqual({ at: [0.45, 0.65], depth: 0.5 });
+  });
+
+  it('travels from one station to the next as the game does: through the way\'s via points, own way for a branch', () => {
+    const sc = (id: string, at: [number, number], extra: Record<string, unknown> = {}): SceneJ => ({ ...scene([]), id, station: { at, heading: 0, ...extra } });
+    const level = { id: 'l', name: 'L', world: { kit: 'canyon', speed: 5 }, scenes: [sc('a', [0, 0]), sc('b', [0, 40], { via: [[10, 20]] }), sc('c', [0, 80], { arrive_from: { a: { via: [[-10, 40]] } } })] };
+    expect(travelRoute({ ...level, world: undefined }, 0, 1)).toBeNull();
+    const r = travelRoute(level, 0, 1)!;
+    expect(r.speed).toBe(5);
+    const start = routeCam(r, 0), end = routeCam(r, r.time);
+    expect([start.x, start.z]).toEqual([0, 0]);
+    expect(end.x).toBeCloseTo(0);
+    expect(end.z).toBeCloseTo(40);
+    // Through its via point: east of the straight line on the way.
+    expect(Math.max(...Array.from({ length: 50 }, (_, k) => routeCam(r, (r.time * k) / 49).x))).toBeGreaterThan(5);
+    // A branch's own way (arrive_from) goes west.
+    const b = travelRoute(level, 0, 2)!;
+    expect(Math.min(...Array.from({ length: 50 }, (_, k) => routeCam(b, (b.time * k) / 49).x))).toBeLessThan(-5);
   });
 });
