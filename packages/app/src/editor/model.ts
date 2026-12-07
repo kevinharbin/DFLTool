@@ -253,3 +253,19 @@ export const MESSAGE_SWATCHES = [
   '#ffb0d0', '#e0a0ff', '#b48cff', '#7f6cff',
   '#7fe0ff', '#7fc4e8', '#4fa6ee', '#2f6fc8', '#40c0c0',
 ] as const;
+
+/** Each path point's depth as the game takes it: its own, else the point before's, else the spawn's. */
+export function pathDepths(path: PathPt[], d0: number): number[] {
+  let d = d0;
+  return path.map((pt) => (d = pt.depth ?? d));
+}
+/** Writes every point's depth out, as the game takes it, so a change to one cannot move the points after it. */
+export function pinDepths(path: PathPt[], d0: number) {
+  pathDepths(path, d0).forEach((d, i) => (path[i]!.depth = d));
+}
+/** Where an actor shows first: its path's first point when that starts at once, else where it spawns. */
+export function startOf(e: Record<string, unknown>): { at: [number, number]; depth: number } {
+  const d0 = (e.depth as number | undefined) ?? 0.5, path = Array.isArray(e.path) ? (e.path as PathPt[]) : [];
+  const p = path[0];
+  return p && p.t <= 0 ? { at: [p.x, p.y], depth: p.depth ?? d0 } : { at: e.at as [number, number], depth: d0 };
+}

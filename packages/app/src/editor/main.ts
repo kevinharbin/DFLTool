@@ -39,6 +39,9 @@ import {
   type LevelJ,
   type SceneJ,
   type PathPt,
+  pathDepths,
+  pinDepths,
+  startOf,
   type Target,
 } from './model.ts';
 
@@ -2354,16 +2357,18 @@ function groundOf(s: SceneJ, at: [number, number], depth: number): { x: number; 
   const p = scenePoint(frame, at[0], at[1], depth);
   return { x: p[0], z: p[2] };
 }
+const r4 = (v: number) => Math.round(v * 10000) / 10000;
+
 /**
- * Moves something in a scene so it stands at world (x, z) seen from above, at the same height (a flyer keeps
- * its height); its path moves with it. False, and nothing changed, where it cannot stand: behind the station,
- * nearer or farther than depth reaches, or off the scene's layout.
+ * Moves something in a scene so it shows first at world (x, z) seen from above, at the same height (a flyer
+ * keeps its height); its spawn place and path move with it. False, and nothing changed, where it cannot
+ * stand: behind the station, nearer or farther than depth reaches, or off the scene's layout.
  */
 function moveOnGround(s: SceneJ, e: Record<string, unknown>, x: number, z: number): boolean {
   const frame = frameOf3(s);
   if (!frame || !Array.isArray(e.at)) return false;
   const at = e.at as [number, number], d0 = (e.depth as number | undefined) ?? 0.5;
-  const p0 = scenePoint(frame, at[0], at[1], d0);
+  const st = startOf(e), p0 = scenePoint(frame, st.at[0], st.at[1], st.depth);
   const dx = x - p0[0], dz = z - p0[2];
   const to = (sx: number, sy: number, sd: number) => {
     const p = scenePoint(frame, sx, sy, sd);
@@ -2371,18 +2376,18 @@ function moveOnGround(s: SceneJ, e: Record<string, unknown>, x: number, z: numbe
     return q && q.x >= -0.5 && q.x <= 1.5 && q.y >= -0.5 && q.y <= 1.5 ? q : null;
   };
   const n = to(at[0], at[1], d0);
-  const path = Array.isArray(e.path) ? (e.path as { x: number; y: number; depth?: number }[]) : [];
-  const moved = path.map((pt) => to(pt.x, pt.y, pt.depth ?? d0));
+  const path = Array.isArray(e.path) ? (e.path as PathPt[]) : [];
+  const depths = pathDepths(path, d0);
+  const moved = path.map((pt, i) => to(pt.x, pt.y, depths[i]!));
   if (!n || moved.some((m) => !m)) return false;
-  const r3 = (v: number) => Math.round(v * 1000) / 1000, r4 = (v: number) => Math.round(v * 10000) / 10000;
   e.at = [r3(n.x), r4(n.y)];
   e.depth = r3(n.depth);
   path.forEach((pt, i) => {
     const m = moved[i]!;
     pt.x = r3(m.x);
     pt.y = r4(m.y);
-    // A point without its own depth takes the spawn's; it gets one where it now lies at another.
-    if (pt.depth !== undefined || Math.abs(m.depth - n.depth) > 0.002) pt.depth = r3(m.depth);
+    // Written out: a point without its own takes the one before's, which has moved by another amount.
+    pt.depth = r3(m.depth);
   });
   return true;
 }
@@ -2391,47 +2396,40 @@ function pathOnMap(s: SceneJ, e: Record<string, unknown>) {
   const frame = frameOf3(s), path = Array.isArray(e.path) ? (e.path as PathPt[]) : null;
   if (!frame || !path?.length || !Array.isArray(e.at)) return {};
   const d0 = () => (e.depth as number | undefined) ?? 0.5;
-  const r3 = (v: number) => Math.round(v * 1000) / 1000, r4 = (v: number) => Math.round(v * 10000) / 10000;
-  /** The scene position over world (x, z) at the height of world point h; null where nothing can stand. */
+  /** The scene position over world (x, z) at height h; null where nothing can stand. */
   const at = (h: number, x: number, z: number) => {
     const q = sceneOfWorld(frame, [x, h, z]);
     return q && q.x >= -0.5 && q.x <= 1.5 && q.y >= -0.5 && q.y <= 1.5 ? q : null;
   };
-  const world = (pt: PathPt) => scenePoint(frame, pt.x, pt.y, pt.depth ?? d0());
-  /** Puts a point at q: its depth is written when it is not the spawn's. */
+  const world = (i: number) => scenePoint(frame, path[i]!.x, path[i]!.y, pathDepths(path, d0())[i]!);
   const put = (pt: PathPt, q: { x: number; y: number; depth: number }) => {
     pt.x = r3(q.x);
     pt.y = r4(q.y);
-    if (pt.depth !== undefined || Math.abs(q.depth - d0()) > 0.002) pt.depth = r3(q.depth);
+    pt.depth = r3(q.depth);
   };
   return {
-    path: path.map((pt) => {
-      const w = world(pt);
+    path: path.map((pt, i) => {
+      const w = world(i);
       return { x: w[0], z: w[2], stop: !!pt.dwell };
     }),
     movePoint: (j: number, x: number, z: number) => {
-      const pt = path[j]!, q = at(world(pt)[1], x, z);
+      const pt = path[j]!, q = at(world(j)[1], x, z);
       if (!q) return false;
+      pinDepths(path, d0());
       const a = e.at as [number, number];
-      // The first point is where it starts: the spawn moves with it when they are one place.
-      if (j === 0 && Math.abs(a[0] - pt.x) < 1e-3 && Math.abs(a[1] - pt.y) < 1e-3 && (pt.depth ?? d0()) === d0()) {
-        const old = d0();
-        // Points that took the spawn's depth keep it.
-        for (const o of path) if (o !== pt && o.depth === undefined && Math.abs(q.depth - old) > 0.002) o.depth = old;
+      // The first point is where it starts: the spawn place moves with it when they are one place.
+      if (j === 0 && Math.abs(a[0] - pt.x) < 1e-3 && Math.abs(a[1] - pt.y) < 1e-3 && Math.abs(pt.depth! - d0()) < 1e-3) {
         e.at = [r3(q.x), r4(q.y)];
         e.depth = r3(q.depth);
-        pt.x = r3(q.x);
-        pt.y = r4(q.y);
-        if (pt.depth !== undefined) pt.depth = r3(q.depth);
-        return true;
       }
       put(pt, q);
       return true;
     },
     addPoint: (j: number, x: number, z: number) => {
-      const a = path[j]!, b = path[j + 1]!;
-      const q = at((world(a)[1] + world(b)[1]) / 2, x, z);
+      const q = at((world(j)[1] + world(j + 1)[1]) / 2, x, z);
       if (!q) return false;
+      pinDepths(path, d0());
+      const a = path[j]!, b = path[j + 1]!;
       const pt: PathPt = { t: Math.round(((a.t + b.t) / 2) * 100) / 100, x: 0, y: 0 };
       put(pt, q);
       path.splice(j + 1, 0, pt);
@@ -2439,6 +2437,7 @@ function pathOnMap(s: SceneJ, e: Record<string, unknown>) {
     },
     removePoint: (j: number) => {
       if (j === 0 || path.length < 2) return false;
+      pinDepths(path, d0());
       path.splice(j, 1);
       return true;
     },
@@ -2471,7 +2470,9 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     const out = [];
     for (const e of s.events) {
       if ((e.type !== 'spawn' && e.type !== 'pickup') || !Array.isArray(e.at)) continue;
-      const g = groundOf(s, e.at as [number, number], (e.depth as number | undefined) ?? 0.5);
+      // Where it shows first: a path that starts at once starts it there.
+      const st = startOf(e);
+      const g = groundOf(s, st.at, st.depth);
       if (!g) continue;
       const ev = e;
       // An actor that explodes: where its blast reaches, from where it stands.
