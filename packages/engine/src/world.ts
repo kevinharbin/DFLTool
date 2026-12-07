@@ -63,6 +63,18 @@ export function projectScene(cam: Cam3, frame: Cam3, x: number, y: number, depth
   return projectWorld(cam, scenePoint(frame, x, y, depth));
 }
 
+/**
+ * The scene position (x, y and depth, in the scene's own layout) of a world point seen from the scene's frame:
+ * the reverse of scenePoint. Null when the point is behind the frame or nearer or farther than depth 0 to 1 reaches.
+ */
+export function sceneOfWorld(frame: Cam3, p: V3): { x: number; y: number; depth: number } | null {
+  const q = projectWorld({ ...frame, zoom: 1 }, p);
+  if (q.dist < 0.05) return null;
+  const depth = 0.5 - (D0 / q.dist - 1) / 1.2;
+  if (depth < 0 || depth > 1) return null;
+  return { x: q.x, y: q.y, depth };
+}
+
 /** The scene position at depth whose projection through cam is the screen point (sx, sy). */
 export function unprojectScene(cam: Cam3, frame: Cam3, sx: number, sy: number, depth: number): { x: number; y: number } {
   const ca = axes(cam), fa = axes(frame);
