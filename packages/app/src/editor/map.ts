@@ -42,6 +42,8 @@ export interface MapMark {
   pick: () => void;
   /** Moves it to a world point; false when it cannot stand there (behind the station, or out of reach). */
   move?: (x: number, z: number) => boolean;
+  /** Where it is at the playhead, when it moves (along a path, or a later move's). */
+  now?: { x: number; z: number };
   /** Its path over the ground, point by point (stop: it waits there). */
   path?: { x: number; z: number; stop: boolean }[];
   /** Moves path point j to a world point; false when it cannot go there. */
@@ -591,6 +593,18 @@ export class MapView {
       x.lineWidth = m.selected ? 2 : 1;
       x.stroke();
       if (m.label) this.text(m.label, this.sx(m.x) + 8, this.sy(m.z) - 6, m.color, 10, 'left');
+    }
+    // Where moving actors are at the playhead: a ring in their colour (the selected one's larger).
+    for (const m of marks) {
+      if (!m.now) continue;
+      x.beginPath();
+      x.arc(this.sx(m.now.x), this.sy(m.now.z), m.selected ? 7 : 5, 0, Math.PI * 2);
+      x.strokeStyle = '#0d1116';
+      x.lineWidth = m.selected ? 5 : 4;
+      x.stroke();
+      x.strokeStyle = m.color;
+      x.lineWidth = m.selected ? 2.5 : 1.75;
+      x.stroke();
     }
     // Where the current scene's camera looks at the playhead (its camera keys pan and zoom it).
     const cam = this.host.camNow();

@@ -21,6 +21,7 @@ import {
   MESSAGE_SWATCHES,
   levelText,
   pathLength,
+  pathWindow,
   newEvent,
   newLevel,
   newScene,
@@ -69,6 +70,8 @@ type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 
 let sel: Sel = null;
 let playhead = 0;
 let playing = false;
+/** While a path plays: its event, and the stretch of the scene the playhead goes round. */
+let pathPlay: { ev: Ev; from: number; to: number } | null = null;
 let place: { type: 'spawn' | 'pickup' | 'barrier'; id: string; anim?: string } | null = null;
 
 const history = new Map<string, { undo: string[]; redo: string[] }>();
@@ -1399,6 +1402,17 @@ function pick(options: string[], get: () => string | undefined, set: (v: string 
 function btn(text: string, onclick: () => void, title = '') {
   return el('button', { className: 'small', textContent: text, title, onclick });
 }
+/** Plays the event's path over and over (the playhead goes round its stretch of the scene), or stops it. */
+function playPathBtn(e: Ev) {
+  const on = pathPlay?.ev === e;
+  return btn(on ? '■ Stop path' : '▶ Play path', () => {
+    const w = on ? null : pathWindow(e);
+    pathPlay = w && { ev: e, ...w };
+    if (w) playhead = w.from;
+    setPlaying(!!w);
+  }, 'Play this path over and over, from when the event happens until the path ends (a cycle round once, a bounce there and back). P plays and stops it.');
+}
+
 /** Sets or deletes an optional field. */
 function put(o: object, k: string, v: unknown) {
   const r = o as Record<string, unknown>;
@@ -1526,7 +1540,7 @@ function eventForm(e: Ev): Node[] {
       out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
       out.push(el('p', { className: 'hint' }, "If not killed by then it flies up and away, and counts as escaped. It also goes when the scene's shots run out."));
       if (e.path) {
-        out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, btn('Remove path', () => edit(() => delete e.path))));
+        out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, playPathBtn(e), btn('Remove path', () => edit(() => delete e.path))));
       } else {
         const [x, y] = e.at as [number, number];
         out.push(el('div', { className: 'row' }, btn('Add path', () => edit(() => (e.path = [{ t: 0, x, y }, { t: 2, x: r3(clamp(x + 0.2, -0.5, 1.5)), y }]))), el('span', { className: 'hint' }, 'Makes it move after it appears.')));
@@ -1537,7 +1551,7 @@ function eventForm(e: Ev): Node[] {
     }
     case 'move':
       out.push(field('target tag', pick(tags(s), () => e.target as string, (v) => (e.target = v))));
-      out.push(el('h3', {}, 'Path'), pathTable(e));
+      out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, playPathBtn(e)));
       break;
     case 'pickup':
       out.push(field('pickup', pick(I.pickups, () => e.pickup as string, (v) => (e.pickup = v))));
@@ -2365,13 +2379,24 @@ addEventListener('keydown', (e) => {
     return togglePlay();
   }
   if (e.key === 'Home') playhead = 0;
+  if (e.key === 'p' || e.key === 'P') {
+    const ev = sel?.kind === 'event' ? sel.ev : null;
+    if (pathPlay) setPlaying(false);
+    else if (ev && pathWindow(ev)) playPathBtn(ev).click();
+    return;
+  }
   if (e.key === 'ArrowLeft') playhead = Math.max(0, r3(playhead - (e.shiftKey ? 1 : 0.1)));
   if (e.key === 'ArrowRight') playhead = r3(playhead + (e.shiftKey ? 1 : 0.1));
 });
 
-function togglePlay() {
-  playing = !playing;
+function setPlaying(on: boolean) {
+  playing = on;
+  if (!on) pathPlay = null;
   $('play').textContent = playing ? 'Pause' : 'Play';
+  renderInspector();
+}
+function togglePlay() {
+  setPlaying(!playing);
 }
 $('play').onclick = togglePlay;
 $('toStart').onclick = () => (playhead = 0);
@@ -2382,7 +2407,17 @@ function frame(now: number) {
   last = now;
   if (playing && level) {
     playhead += dt;
-    if (playhead > sceneSpan(scene())) playhead = 0;
+    // A path playing stops when its event is no longer selected or is gone from the scene.
+    if (pathPlay && (sel?.kind !== 'event' || sel.ev !== pathPlay.ev || !scene().events.includes(pathPlay.ev))) setPlaying(false);
+    if (pathPlay) {
+      // Its stretch follows edits to the path.
+      const w = pathWindow(pathPlay.ev);
+      if (!w) setPlaying(false);
+      else {
+        Object.assign(pathPlay, w);
+        if (playhead > w.to || playhead < w.from) playhead = w.from;
+      }
+    } else if (playhead > sceneSpan(scene())) playhead = 0;
   }
   if (mapMode) mapView.draw();
   else drawView();
@@ -2521,7 +2556,11 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
       // An actor that explodes: where its blast reaches, from where it stands.
       const def = e.type === 'spawn' ? pack?.actors.get(String(e.actor)) : undefined, frame = frameOf3(s);
       const zone = def?.explode && frame ? blastZone(frame, (e.at as number[])[0]!, (e.at as number[])[1]!, (e.depth as number | undefined) ?? 0.5, def.sprite.height, def.explode.radius) : undefined;
-      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}), ...pathOnMap(s, ev) });
+      // Where a moving actor is at the playhead, once it is there.
+      const moves = e.type === 'spawn' && (Array.isArray(e.path) || (e.tag && s.events.some((m) => m.type === 'move' && m.target === e.tag)));
+      const p = moves && playhead >= e.t ? spawnPos(s, e, playhead) : null;
+      const now = p ? groundOf(s, [p.x, p.y], p.depth) : null;
+      out.push({ ...g, ...(now ? { now } : {}), color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}), ...pathOnMap(s, ev) });
     }
     return out;
   },

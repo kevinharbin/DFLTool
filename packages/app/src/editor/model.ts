@@ -111,6 +111,19 @@ export function pathLength(path: PathPt[] | undefined): number {
   return path[path.length - 1]!.t + path.reduce((s, k) => s + (k.dwell ?? 0), 0);
 }
 
+/**
+ * The stretch of the scene, in scene seconds, that shows a spawn's or move's path once through: from the
+ * event until the path ends (a cycle's way back to its first point included, a bounce there and back),
+ * with a moment at the end of a path that stays. Null without a path.
+ */
+export function pathWindow(e: Ev): { from: number; to: number } | null {
+  const path = e.path as PathPt[] | undefined;
+  if (!path?.length) return null;
+  const x = expandPath(path, e.loop as Loop | undefined, depthOf(e));
+  const tail = x.loop === 'bounce' ? 2 * x.end - x.start : x.loop === 'cycle' ? x.end : x.end + 0.6;
+  return { from: e.t, to: e.t + Math.max(0.5, tail) };
+}
+
 /** The scene length the timeline shows: the duration if set, else a little past the last event or camera key. */
 export function sceneSpan(scene: SceneJ): number {
   if (scene.duration) return scene.duration;

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { laserTint, validatePack } from '@dfl/schema';
 
-import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, pathWindow, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -116,5 +116,15 @@ describe('path depths', () => {
     expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 0, x: 0.62, y: 0.65 }] })).toEqual({ at: [0.62, 0.65], depth: 0.55 });
     expect(startOf({ at: [0.45, 0.65], depth: 0.55, path: [{ t: 1, x: 0.62, y: 0.65, depth: 0.4 }] })).toEqual({ at: [0.45, 0.65], depth: 0.55 });
     expect(startOf({ at: [0.45, 0.65] })).toEqual({ at: [0.45, 0.65], depth: 0.5 });
+  });
+
+  it('plays a path once through: to its end, round a cycle, there and back for a bounce', () => {
+    const path = [{ t: 0, x: 0.2, y: 0.6 }, { t: 2, x: 0.5, y: 0.6, dwell: 1 }, { t: 4, x: 0.8, y: 0.6 }];
+    const e = { t: 3, type: 'spawn', actor: 'grunt', at: [0.2, 0.6], path } as Ev;
+    expect(pathWindow({ t: 3, type: 'spawn', actor: 'grunt', at: [0.2, 0.6] } as Ev)).toBeNull();
+    expect(pathWindow(e)).toEqual({ from: 3, to: 3 + 5 + 0.6 });
+    // A cycle walks back to the first point in an average leg (2 s).
+    expect(pathWindow({ ...e, loop: 'cycle' })).toEqual({ from: 3, to: 3 + 7 });
+    expect(pathWindow({ ...e, loop: 'bounce' })).toEqual({ from: 3, to: 3 + 10 });
   });
 });
