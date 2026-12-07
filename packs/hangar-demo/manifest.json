@@ -135,6 +135,13 @@
       "license": "CC0-1.0",
       "author": "Example",
       "origin": "human"
+    },
+    {
+      "file": "assets/sheets/signs.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn by packages/art/signs.py"
     }
   ]
 }

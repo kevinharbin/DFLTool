@@ -14,7 +14,7 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 
 - `packages/detector` (`@dfl/detector`): laser spot detection, strike tracking (debounce and pulse length) and screen mapping (homography), with unit tests and the clip replay command. The M0 page and the replay use this same code.
 - `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
-- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds. Its campaign runs Hangar (4 scenes: two hangar bays and two docks), Canyon Run (6 wrecks up a canyon), Hangar Turns (8 stops, turning in place and crossing the hangar floor) and City Blocks (8 scenes: six blocks and two corners).
+- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds. Its campaign runs Hangar (4 scenes: two hangar bays and two docks), Canyon Run (6 wrecks up a canyon, each fought in three waves, with two side loops), Hangar Turns (8 stops, turning in place and crossing the hangar floor) and City Blocks (8 scenes: six blocks and two corners).
 - `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
 - `packs/marsh-flight`: an arcade bird shoot over painted marshes (see below).
 - `packs/relay-station`: one world level in a relay station, with a status-bar HUD (see below).
@@ -119,7 +119,7 @@ One addition to spec 6.11: a choice event may have an `id`, which a string condi
 
 ### 3D world levels
 A level may have a `world`. Then it is a 3D place the camera travels through, rather than a set of painted pictures. The hangar demo has three of these after its first level:
-- **Canyon Run** goes down a canyon from one crashed ship to the next.
+- **Canyon Run** goes down a canyon from one crashed ship to the next. Each wreck is fought in three waves, a hold until clear between them, so each takes at least three magazines of body shots (34 to 37 health of enemies). At the third wreck a choice of way signs (`signs-sheet`, drawn by `packages/art/signs.py`) goes ahead or right; right runs through a side canyon (Side canyon) and loops back to the first wreck. At the fourth, left runs through the Dry wash and loops back to the second. Not shooting a sign goes ahead after 8 s.
 - **Hangar Turns** turns from bay to bay inside a hangar.
 - **City Blocks** goes down a street and round a corner.
 
