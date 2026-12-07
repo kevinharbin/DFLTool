@@ -7,7 +7,7 @@
     "color",
     "split"
   ],
-  "par_time": 70,
+  "par_time": 140,
   "world": {
     "kit": "hangar",
     "seed": 2,
@@ -73,6 +73,66 @@
           6
         ],
         "heading": 5
+      },
+      {
+        "type": "container",
+        "at": [
+          -7.0,
+          32.0
+        ],
+        "heading": 2
+      },
+      {
+        "type": "crate",
+        "at": [
+          3.0,
+          29.0
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -9.91,
+          20.83
+        ],
+        "heading": 30
+      },
+      {
+        "type": "barrel",
+        "at": [
+          2.5,
+          47.0
+        ]
+      },
+      {
+        "type": "barrel",
+        "at": [
+          3.3,
+          47.6
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -5.0,
+          48.0
+        ]
+      },
+      {
+        "type": "container",
+        "at": [
+          14.12,
+          33.69
+        ],
+        "heading": 20
+      },
+      {
+        "type": "crate",
+        "at": [
+          8.31,
+          29.42
+        ],
+        "heading": 45
       }
     ]
   },
@@ -328,7 +388,7 @@
         {
           "t": 0.2,
           "type": "message",
-          "text": "Last bay",
+          "text": "Into the hangar",
           "duration": 2,
           "position": "top"
         },
@@ -384,6 +444,357 @@
         },
         {
           "t": 3.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "mid-floor",
+      "name": "Mid floor",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          18
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.633,
+            0.6338
+          ],
+          "depth": 0.65
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.788,
+            0.6089
+          ],
+          "depth": 0.778,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.788,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 3,
+              "x": 0.68,
+              "y": 0.6089,
+              "depth": 0.778,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.436,
+            0.596
+          ],
+          "depth": 0.843
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.35,
+            0.3
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "container-row",
+      "name": "Container row",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          18
+        ],
+        "heading": 300
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.379,
+            0.6458
+          ],
+          "depth": 0.589
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.635,
+            0.6166
+          ],
+          "depth": 0.738
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.264,
+            0.6021
+          ],
+          "depth": 0.812,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.264,
+              "y": 0.6021,
+              "depth": 0.812
+            },
+            {
+              "t": 3,
+              "x": 0.399,
+              "y": 0.6021,
+              "depth": 0.812,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 4.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "far-wall",
+      "name": "Far wall",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -1,
+          36
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.659,
+            0.6296
+          ],
+          "depth": 0.672
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.336,
+            0.6237
+          ],
+          "depth": 0.702
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.596
+          ],
+          "depth": 0.843
+        },
+        {
+          "t": 3.0,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.7,
+            0.28
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.7,
+              "y": 0.28
+            },
+            {
+              "t": 4,
+              "x": 0.3,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "last-bay",
+      "name": "Last bay",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -1,
+          36
+        ],
+        "heading": 110
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last bay",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.633,
+            0.6338
+          ],
+          "depth": 0.65
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.458,
+            0.6256
+          ],
+          "depth": 0.692
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.736,
+            0.6021
+          ],
+          "depth": 0.812,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.736,
+              "y": 0.6021,
+              "depth": 0.812
+            },
+            {
+              "t": 3,
+              "x": 0.652,
+              "y": 0.6021,
+              "depth": 0.812,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.8,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.25,
+            0.3
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 3.8,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.75,
+            0.28
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.5,
           "type": "end_scene",
           "goto": "next"
         }

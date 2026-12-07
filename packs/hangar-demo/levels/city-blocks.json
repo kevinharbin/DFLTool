@@ -7,7 +7,7 @@
     "color",
     "split"
   ],
-  "par_time": 80,
+  "par_time": 160,
   "world": {
     "kit": "street",
     "seed": 9,
@@ -64,6 +64,52 @@
         "at": [
           52,
           97
+        ]
+      },
+      {
+        "type": "car",
+        "at": [
+          112.0,
+          95.0
+        ],
+        "heading": 175
+      },
+      {
+        "type": "crate",
+        "at": [
+          123.0,
+          136.0
+        ],
+        "heading": 15
+      },
+      {
+        "type": "car",
+        "at": [
+          123.0,
+          181.0
+        ],
+        "heading": 175
+      },
+      {
+        "type": "barrel",
+        "at": [
+          130.0,
+          183.0
+        ]
+      },
+      {
+        "type": "car",
+        "at": [
+          128.5,
+          229.0
+        ],
+        "heading": 80
+      },
+      {
+        "type": "crate",
+        "at": [
+          122.0,
+          226.0
         ]
       }
     ]
@@ -376,7 +422,7 @@
         {
           "t": 0.2,
           "type": "message",
-          "text": "Last block",
+          "text": "Halfway",
           "duration": 2,
           "position": "top"
         },
@@ -452,6 +498,427 @@
         },
         {
           "t": 5.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "block-4",
+      "name": "Fourth block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          100,
+          98
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.382,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.345,
+            0.642
+          ],
+          "depth": 0.609
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.619,
+            0.6201
+          ],
+          "depth": 0.721
+        },
+        {
+          "t": 1.6,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.284,
+            0.6089
+          ],
+          "depth": 0.778,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.284,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 3,
+              "x": 0.377,
+              "y": 0.6166,
+              "depth": 0.738,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.4,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.47,
+            0.5907
+          ],
+          "depth": 0.87
+        },
+        {
+          "t": 3.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.7,
+            0.27
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "corner-2",
+      "name": "Second corner",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          126,
+          124
+        ],
+        "heading": 0,
+        "via": [
+          [
+            116,
+            98
+          ],
+          [
+            123,
+            103
+          ],
+          [
+            126,
+            112
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.377,
+            0.6237
+          ],
+          "depth": 0.702
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.719,
+            0.6021
+          ],
+          "depth": 0.812,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.719,
+              "y": 0.6021,
+              "depth": 0.812
+            },
+            {
+              "t": 3,
+              "x": 0.608,
+              "y": 0.6089,
+              "depth": 0.778,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.5907
+          ],
+          "depth": 0.87
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.3,
+            0.28
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.3,
+              "y": 0.28
+            },
+            {
+              "t": 4,
+              "x": 0.75,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "block-5",
+      "name": "Fifth block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          126,
+          170
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.371,
+            0.6296
+          ],
+          "depth": 0.672
+        },
+        {
+          "t": 1.3,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.653,
+            0.6158
+          ],
+          "depth": 0.742
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.264,
+            0.6021
+          ],
+          "depth": 0.812,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.264,
+              "y": 0.6021,
+              "depth": 0.812
+            },
+            {
+              "t": 3,
+              "x": 0.466,
+              "y": 0.6021,
+              "depth": 0.812,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.6,
+            0.27
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "block-6",
+      "name": "Last block",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          126,
+          216
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last block",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.594,
+            0.6134
+          ],
+          "depth": 0.755
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.307,
+            0.6458
+          ],
+          "depth": 0.589
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.472,
+            0.5859
+          ],
+          "depth": 0.895
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.736,
+            0.6021
+          ],
+          "depth": 0.812,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.736,
+              "y": 0.6021,
+              "depth": 0.812
+            },
+            {
+              "t": 3,
+              "x": 0.669,
+              "y": 0.6021,
+              "depth": 0.812,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.2,
+            0.3
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4.2,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.8,
+            0.26
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 5.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.7,
           "type": "end_scene",
           "goto": "next"
         }

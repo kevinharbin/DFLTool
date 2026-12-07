@@ -7,7 +7,7 @@
     "color",
     "split"
   ],
-  "par_time": 70,
+  "par_time": 140,
   "world": {
     "kit": "canyon",
     "seed": 4,
@@ -77,6 +77,62 @@
         "at": [
           2.8,
           125
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          2.26,
+          161.98
+        ],
+        "heading": 20
+      },
+      {
+        "type": "rock",
+        "at": [
+          -3.24,
+          166.56
+        ],
+        "scale": 1.0
+      },
+      {
+        "type": "rock",
+        "at": [
+          -4.5,
+          212.0
+        ],
+        "scale": 1.2
+      },
+      {
+        "type": "crate",
+        "at": [
+          3.0,
+          213.0
+        ],
+        "heading": 340
+      },
+      {
+        "type": "wreck",
+        "at": [
+          4.49,
+          267.87
+        ],
+        "heading": 75,
+        "scale": 0.7
+      },
+      {
+        "type": "crate",
+        "at": [
+          0.29,
+          258.46
+        ],
+        "heading": 10
+      },
+      {
+        "type": "barrel",
+        "at": [
+          7.85,
+          258.14
         ]
       }
     ]
@@ -322,7 +378,7 @@
         {
           "t": 0.2,
           "type": "message",
-          "text": "Last wreck",
+          "text": "Another wreck",
           "duration": 2,
           "position": "top"
         },
@@ -398,6 +454,356 @@
         },
         {
           "t": 6.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "crash-4",
+      "name": "Gully",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -3,
+          152
+        ],
+        "heading": 15,
+        "via": [
+          [
+            -3,
+            128
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.409,
+            0.6201
+          ],
+          "depth": 0.721
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.61,
+            0.6328
+          ],
+          "depth": 0.656
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.812,
+            0.6256
+          ],
+          "depth": 0.692,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.812,
+              "y": 0.6256,
+              "depth": 0.692
+            },
+            {
+              "t": 2.5,
+              "x": 0.691,
+              "y": 0.6256,
+              "depth": 0.692,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.359,
+            0.6067
+          ],
+          "depth": 0.789
+        },
+        {
+          "t": 3.6,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.82,
+            0.3
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.82,
+              "y": 0.3
+            },
+            {
+              "t": 5,
+              "x": 0.2,
+              "y": 0.33
+            }
+          ]
+        },
+        {
+          "t": 5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "crash-5",
+      "name": "Narrows",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -1,
+          200
+        ],
+        "heading": 0,
+        "via": [
+          [
+            1,
+            172
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.355,
+            0.6219
+          ],
+          "depth": 0.711
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.651,
+            0.6142
+          ],
+          "depth": 0.751
+        },
+        {
+          "t": 2.3,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.29,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.29,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 3,
+              "x": 0.466,
+              "y": 0.6021,
+              "depth": 0.812,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.25,
+            0.28
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 4.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.75,
+            0.3
+          ],
+          "depth": 0.6
+        },
+        {
+          "t": 5.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "crash-6",
+      "name": "Survivors",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          2,
+          248
+        ],
+        "heading": 10,
+        "via": [
+          [
+            0,
+            224
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Last wreck",
+          "duration": 2,
+          "position": "top"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "rifleman",
+          "at": [
+            0.333,
+            0.6445
+          ],
+          "depth": 0.596
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.562,
+            0.6256
+          ],
+          "depth": 0.692
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.683,
+            0.6349
+          ],
+          "depth": 0.645
+        },
+        {
+          "t": 2.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.788,
+            0.6089
+          ],
+          "depth": 0.778,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.788,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 3,
+              "x": 0.705,
+              "y": 0.6126,
+              "depth": 0.759,
+              "dwell": 2,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.3,
+            0.3
+          ],
+          "depth": 0.45
+        },
+        {
+          "t": 4.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.7,
+            0.28
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.7,
+              "y": 0.28
+            },
+            {
+              "t": 4,
+              "x": 0.4,
+              "y": 0.3
+            }
+          ]
+        },
+        {
+          "t": 5.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.0,
           "type": "end_scene",
           "goto": "next"
         }
