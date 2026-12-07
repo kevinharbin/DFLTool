@@ -3,7 +3,7 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
+import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -746,7 +746,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.lineWidth = 1;
     ctx.strokeRect(bx, by, bw, bh);
     const def = s.kind === 'barrier' ? undefined : pack!.actors.get(s.id);
-    for (const z of (s.crouched ? (def?.crouch_zones ?? def?.zones) : def?.zones) ?? []) {
+    for (const z of (def ? zonesFor(def, s) : undefined) ?? []) {
       ctx.beginPath();
       if (z.shape === 'polygon') z.points!.forEach(([u, v], i) => (i ? ctx.lineTo(bx + u * bw, by + v * bh) : ctx.moveTo(bx + u * bw, by + v * bh)));
       else if (z.shape === 'rect') ctx.rect(bx + (z.box![0] - z.box![2] / 2) * bw, by + (z.box![1] - z.box![3] / 2) * bh, z.box![2] * bw, z.box![3] * bh);

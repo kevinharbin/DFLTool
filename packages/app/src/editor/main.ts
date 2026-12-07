@@ -4,7 +4,7 @@
  * level from the scene being edited on the play page.
  */
 import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, type Box, type Cam3, type View } from '@dfl/engine';
+import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
@@ -528,6 +528,8 @@ interface Item {
   target?: number;
   bar?: Barrier;
   ghost: boolean;
+  /** A spawn's animation now and whether it is crouched, for its hit zones. */
+  pose?: { animation: string; crouched: boolean };
   draw: () => void;
 }
 
@@ -619,7 +621,7 @@ function items(view: EView): Item[] {
         const q = spawnPos(s, e, Math.max(playhead, e.t) - 0.1);
         const named = Object.fromEntries(Object.entries(def.animations).filter(([, v]) => v !== undefined).map(([k, v]) => [k, firstAnim(v!)]));
         const anim = (playhead >= e.t && pos.crouch && named.crouch) || (playhead > e.t && moveAnimation(named, moveDirection(pos.x - q.x, pos.y - q.y, pos.depth - q.depth, 0.1))) || firstAnim(def.animations.idle);
-        push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
+        push({ depth: pos.depth, box, ev: e, ghost, pose: { animation: anim, crouched: !!(playhead >= e.t && pos.crouch && named.crouch) }, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
       } else {
         const box = markerBox(view, pos.x, pos.y - 0.06, pos.depth, 0.12);
         push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, undefined, '', 0, COLORS.spawn!, String(e.actor)) });
@@ -861,7 +863,7 @@ function drawView() {
     const b = it.box;
     if (showZones && it.ev?.type === 'spawn') {
       const def = pack?.actors.get(it.ev!.actor as string);
-      for (const z of def?.zones ?? []) {
+      for (const z of (def && (it.pose ? zonesFor(def, it.pose) : def.zones)) ?? []) {
         vx.strokeStyle = z.weak ? '#ffd166' : '#5ad1c4';
         vx.lineWidth = 1;
         vx.beginPath();

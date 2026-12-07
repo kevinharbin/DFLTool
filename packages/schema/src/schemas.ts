@@ -223,6 +223,10 @@ function build(strict: boolean) {
     shared: z.boolean().default(false),
     zones: z.array(zone).min(1),
     crouch_zones: z.array(zone).min(1).optional().describe('Hit zones while crouched; zones when not given'),
+    pose_zones: z
+      .partialRecord(z.enum(['idle', 'spawn', 'attack', 'hit', 'move', 'move_left', 'move_right', 'move_toward', 'move_away', 'rise', 'sink', 'flee']), z.array(zone).min(1))
+      .optional()
+      .describe('Hit zones while one of its animations plays (by role, such as move_left), for poses where the body sits elsewhere in the frame; zones otherwise. crouch_zones still apply while crouched'),
     attack: attack.optional(),
     movement: obj({ type: z.enum(['none', 'walk', 'run', 'fly', 'custom']).default('none'), speed: z.number().min(0).optional() }).optional(),
     sounds: obj({ spawn: ref.optional(), hit: ref.optional(), die: ref.optional(), escape: ref.optional() }).optional(),
