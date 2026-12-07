@@ -42,6 +42,14 @@ export interface MapMark {
   pick: () => void;
   /** Moves it to a world point; false when it cannot stand there (behind the station, or out of reach). */
   move?: (x: number, z: number) => boolean;
+  /** Its path over the ground, point by point (stop: it waits there). */
+  path?: { x: number; z: number; stop: boolean }[];
+  /** Moves path point j to a world point; false when it cannot go there. */
+  movePoint?: (j: number, x: number, z: number) => boolean;
+  /** Adds a path point at a world point, after point j. */
+  addPoint?: (j: number, x: number, z: number) => boolean;
+  /** Removes path point j. */
+  removePoint?: (j: number) => boolean;
 }
 
 /** What the map needs from the editor. */
@@ -90,7 +98,8 @@ type Drag =
   | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string }
   | { kind: 'floorPt'; f: number; j: number; from: Pt; o: Pt; before: string }
   | { kind: 'floor'; f: number; from: Pt; o: Pt[]; before: string }
-  | { kind: 'mark'; m: MapMark; from: Pt; o: Pt; before: string };
+  | { kind: 'mark'; m: MapMark; from: Pt; o: Pt; before: string }
+  | { kind: 'markPt'; m: MapMark; j: number; from: Pt; o: Pt; before: string };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -546,6 +555,32 @@ export class MapView {
       x.stroke();
       x.setLineDash([]);
     }
+    // Actors' paths: dashed from point to point, a square where it stops; the selected actor's bright.
+    for (const m of marks) {
+      const path = m.path;
+      if (!path || path.length < 2) continue;
+      x.globalAlpha = m.selected ? 1 : 0.55;
+      x.strokeStyle = m.color;
+      x.lineWidth = m.selected ? 2 : 1.25;
+      x.setLineDash([6, 4]);
+      x.beginPath();
+      x.moveTo(this.sx(m.x), this.sy(m.z));
+      path.forEach((q) => x.lineTo(this.sx(q.x), this.sy(q.z)));
+      x.stroke();
+      x.setLineDash([]);
+      path.forEach((q, j) => {
+        const X = this.sx(q.x), Y = this.sy(q.z), r = m.selected ? 4 : 3;
+        x.fillStyle = j === path.length - 1 || q.stop ? m.color : '#0d1116';
+        x.strokeStyle = m.color;
+        x.lineWidth = 1.5;
+        x.beginPath();
+        if (q.stop) x.rect(X - r, Y - r, r * 2, r * 2);
+        else x.arc(X, Y, r, 0, Math.PI * 2);
+        x.fill();
+        x.stroke();
+      });
+      x.globalAlpha = 1;
+    }
     // Actors placed in the current scene.
     for (const m of marks) {
       x.beginPath();
@@ -789,6 +824,9 @@ export class MapView {
     let mk: MapMark | null = null;
     for (const m of this.host.marks()) if (d([m.x, m.z]) < this.near(7) && (!mk || d([m.x, m.z]) < d([mk.x, mk.z]))) mk = m;
     if (mk) return { kind: 'mark', m: mk, from: p, o: [mk.x, mk.z], before };
+    // A point of an actor's path: the selected actor's first.
+    const pp = this.pathPointAt(p);
+    if (pp) return { kind: 'markPt', m: pp.m, j: pp.j, from: p, o: [pp.m.path![pp.j]!.x, pp.m.path![pp.j]!.z], before };
     const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
     if (sf) for (let j = 0; j < sf.pts.length; j++) if (d(sf.pts[j]!) < this.near(7)) return { kind: 'floorPt', f: this.selectedFloor!, j, from: p, o: [...sf.pts[j]!], before };
     const walls = w.walls ?? [];
@@ -806,6 +844,16 @@ export class MapView {
     // Inside a floor area: the last drawn on top.
     const fls = w.floors ?? [];
     for (let i = fls.length - 1; i >= 0; i--) if (inPoly(fls[i]!.pts, p[0], p[1])) return { kind: 'floor', f: i, from: p, o: fls[i]!.pts.map((q) => [...q] as Pt), before };
+    return null;
+  }
+
+  /** The path point under a world point, the selected actor's first. */
+  private pathPointAt(p: Pt): { m: MapMark; j: number } | null {
+    const marks = [...this.host.marks()].sort((a, b) => Number(b.selected) - Number(a.selected));
+    for (const m of marks) {
+      if (!m.path || !m.movePoint) continue;
+      for (let j = m.path.length - 1; j >= 0; j--) if (Math.hypot(m.path[j]!.x - p[0], m.path[j]!.z - p[1]) < this.near(6)) return { m, j };
+    }
     return null;
   }
 
@@ -857,10 +905,10 @@ export class MapView {
         this.host.refresh();
       }
       this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
-    } else if (h.kind === 'mark') {
+    } else if (h.kind === 'mark' || h.kind === 'markPt') {
       // Picked, and dragged when it can move.
-      h.m.pick();
-      if (!h.m.move) return;
+      if (!h.m.selected) h.m.pick();
+      if (h.kind === 'mark' ? !h.m.move : !h.m.movePoint) return;
       h.before = this.host.snapshot();
       this.drag = h;
     } else if (h.kind === 'floor' && this.selectedFloor !== h.f) {
@@ -944,6 +992,11 @@ export class MapView {
         g.m.move?.(q[0], q[1]);
         break;
       }
+      case 'markPt': {
+        const q = moved(g);
+        g.m.movePoint?.(g.j, q[0], q[1]);
+        break;
+      }
       case 'floor': {
         const [dx, dz] = moved({ from: g.from, o: [0, 0] });
         w.floors![g.f]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
@@ -964,7 +1017,7 @@ export class MapView {
     this.drag = null;
     if (!g || g.kind === 'pan') return;
     // A click on a wall selects it; only a drag that moved it is a change.
-    if ((g.kind === 'wall' || g.kind === 'floor' || g.kind === 'mark') && JSON.stringify(this.host.level()) === g.before) return;
+    if ((g.kind === 'wall' || g.kind === 'floor' || g.kind === 'mark' || g.kind === 'markPt') && JSON.stringify(this.host.level()) === g.before) return;
     this.host.commit(g.before);
   }
 
@@ -973,6 +1026,24 @@ export class MapView {
     const w = this.world();
     if (!w) return;
     const p = this.toWorld(e), before = this.host.snapshot(), legs = this.legs();
+    // An actor's path: a point goes (not its first), or one is added on a leg of it.
+    const pp = this.pathPointAt(p);
+    if (pp) {
+      if (pp.j > 0 && pp.m.removePoint?.(pp.j)) this.host.commit(before);
+      return;
+    }
+    for (const m of [...this.host.marks()].sort((a, b) => Number(b.selected) - Number(a.selected))) {
+      const path = m.path;
+      if (!path || !m.addPoint) continue;
+      for (let j = 0; j + 1 < path.length; j++) {
+        const a = path[j]!, b = path[j + 1]!, L2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2;
+        const t = L2 ? Math.max(0, Math.min(1, ((p[0] - a.x) * (b.x - a.x) + (p[1] - a.z) * (b.z - a.z)) / L2)) : 0;
+        if (Math.hypot(a.x + t * (b.x - a.x) - p[0], a.z + t * (b.z - a.z) - p[1]) < this.near(5)) {
+          if (m.addPoint(j, this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey))) this.host.commit(before);
+          return;
+        }
+      }
+    }
     for (const l of legs) {
       const vs = this.viaOf(l.from, l.to) ?? [];
       const j = vs.findIndex((v) => Math.hypot(v[0] - p[0], v[1] - p[1]) < this.near(7));
