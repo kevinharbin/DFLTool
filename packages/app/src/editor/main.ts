@@ -8,6 +8,7 @@ import { ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransfor
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { MapView, type StationJ, type WorldJ } from './map.ts';
+import { checkScene, type SceneIssue } from './scene-check.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
 import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
@@ -2163,14 +2164,56 @@ function validateSoon() {
       pack = r.pack;
       if (!had) buildPalette();
     }
+    // Keep a scene check that is on show up to date with the edits.
+    if (checked && checked.level === level && checked.scene === sceneI) runSceneCheck();
     renderProblems();
     renderInspector();
   }, 250);
 }
 
+/** The last scene check: for which level and scene, and what it found (null: the level is not a 3D one). */
+let checked: { level: LevelJ; scene: number; issues: SceneIssue[] | null } | null = null;
+
+/** Checks the open scene for enemies and pickups that cannot be shot, or stand inside things. */
+function runSceneCheck() {
+  if (!level) return;
+  const parsed = schemas.level.safeParse(level);
+  if (!level.world) checked = { level, scene: sceneI, issues: null };
+  else if (!pack || !parsed.success) return setStatus('Fix the errors in this level first: the scene check needs a level the game can load.');
+  else checked = { level, scene: sceneI, issues: checkScene(pack, parsed.data, sceneI, worldView()?.plan ?? null) };
+}
+
+function sceneCheckBox(): HTMLElement {
+  const wrap = el('div', {});
+  const b = el('button', { className: 'small', title: 'Look for enemies and pickups in this scene that cannot be shot: hidden behind props, off the picture, or standing inside a prop, rock, wall or building' }, 'Check scene');
+  b.onclick = () => {
+    runSceneCheck();
+    renderProblems();
+  };
+  b.disabled = !level;
+  wrap.append(el('div', { className: 'row' }, el('h3', { style: 'margin:0' }, 'Scene check'), b));
+  if (!level || checked?.level !== level || checked.scene !== sceneI) return wrap;
+  const issues = checked.issues;
+  if (!issues) wrap.append(el('p', { className: 'hint' }, 'Only 3D (world) levels can be checked: a flat level has no props to hide behind.'));
+  else if (!issues.length) wrap.append(el('p', { className: 'hint' }, `Scene ${sceneI + 1}: no problems found.`));
+  for (const m of issues ?? []) {
+    const ev = scene().events[m.event];
+    const r = el('button', { className: `msg ${m.severity}` }, el('b', {}, m.severity), ' ', m.text, ' ', el('small', {}, `event ${m.event + 1}${ev ? `, ${ev.t.toFixed(1)} s` : ''}`));
+    r.onclick = () => {
+      if (!ev) return;
+      sel = { kind: 'event', ev };
+      playhead = ev.t;
+      refresh();
+    };
+    wrap.append(r);
+  }
+  return wrap;
+}
+
 function renderProblems() {
   const box = $('problems');
   box.innerHTML = '';
+  box.append(sceneCheckBox());
   const errs = messages.filter((m) => m.severity === 'error').length;
   const warns = messages.length - errs;
   box.append(el('h3', {}, errs || warns ? `Pack check: ${errs} error${errs === 1 ? '' : 's'}, ${warns} warning${warns === 1 ? '' : 's'}` : 'Pack check: no problems'));
