@@ -37,16 +37,19 @@ interface Spot {
   crouch: boolean;
 }
 
-/** Where a spawn is from when it appears until its path ends: every STEP seconds, and each stop. */
+/** Where a spawn is from when it appears until its path ends (or, for a loop, has gone round once, the way
+ * back of a cycle included): every STEP seconds, and each stop. */
 function spotsOf(e: Extract<Level['scenes'][number]['events'][number], { type: 'spawn' }>): Spot[] {
   const at = { t: 0, x: e.at[0], y: e.at[1], depth: e.depth, stop: false, crouch: false };
   if (!e.path?.length) return [at];
-  const p = expandPath(e.path, undefined, e.depth);
+  const p = expandPath(e.path, e.loop, e.depth);
   const out: Spot[] = [];
   for (let t = 0; t <= p.end + 1e-6; t += STEP) {
     const s = pathAt(p, t, e.at[0], e.at[1], e.depth);
     out.push({ t, x: s.x, y: s.y, depth: s.depth, stop: s.dwelling, crouch: s.crouch });
   }
+  // It stays at the end of a path that does not loop.
+  if (p.loop) return out;
   const s = pathAt(p, p.end, e.at[0], e.at[1], e.depth);
   out.push({ t: p.end, x: s.x, y: s.y, depth: s.depth, stop: true, crouch: s.crouch });
   return out;
@@ -125,6 +128,9 @@ export function checkScene(pack: Pack, level: Level, i: number, plan: WorldPlan 
       else found.through ??= [s, solid];
     });
     const name = def.name ?? e.actor;
+    // On a path that cycles or bounces it comes round again: hidden or off the picture where it stops is
+    // fine when some part of the path can be shot.
+    if (e.path?.length && e.loop && everOpen) found.hiddenStop = found.offStop = undefined;
     if (!everOpen) out.push({ event: n, severity: 'error', text: `${name} can never be shot: it is hidden behind props or off the picture the whole time` });
     else if (found.hiddenStop) out.push({ event: n, severity: 'warning', text: `${name} is hidden behind props where it stands${at(found.hiddenStop)}: it cannot be shot there` });
     if (found.offStop) out.push({ event: n, severity: 'warning', text: `${name} stops off the picture${at(found.offStop)}` });

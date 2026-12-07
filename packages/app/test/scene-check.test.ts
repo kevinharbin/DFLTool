@@ -68,4 +68,23 @@ describe('scene check', () => {
     const level = structuredClone(base), st = level.scenes[0]!.station!.at;
     expect(gruntAt(level, st[0] - 1, st[1] + 11)).toEqual([]);
   });
+
+  // Walks in from the side to behind a container put broadside 12 m ahead, and stops there.
+  const walker = (loop?: 'cycle' | 'bounce') => {
+    const level = structuredClone(base), s = level.scenes[0]!, st = s.station!.at, cam = stationCam(s.station!, level.world!);
+    level.world!.props.push({ type: 'container', at: [st[0], st[1] + 12], heading: 90, scale: 1 } as never);
+    const a = sceneOfWorld(cam, [st[0] + 4.5, 0, st[1] + 16])!, b = sceneOfWorld(cam, [st[0], 0, st[1] + 16])!;
+    const path = [{ t: 0, x: a.x, y: a.y, depth: a.depth }, { t: 2, x: b.x, y: b.y, depth: b.depth, dwell: 2 }];
+    s.events.push({ t: 0.1, type: 'spawn', actor: 'grunt', at: [a.x, a.y], depth: a.depth, path, ...(loop ? { loop } : {}) } as never);
+    return checkScene(p, level, 0, planOf(level)).filter((m) => m.event === s.events.length - 1).map((m) => m.text);
+  };
+
+  it('an enemy that stops for good behind a prop is hidden where it stands', () => {
+    expect(walker()).toContainEqual(expect.stringContaining('hidden behind props where it stands'));
+  });
+
+  it('an enemy on a cycling or bouncing path comes back out: hidden where it stops is fine', () => {
+    expect(walker('cycle')).toEqual([]);
+    expect(walker('bounce')).toEqual([]);
+  });
 });
