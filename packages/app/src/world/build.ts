@@ -175,7 +175,16 @@ function waysDist(ways: Way[], p: P2): number {
 function rock(r: () => number, size: number, color = 0x8f8272) {
   const g = new THREE.IcosahedronGeometry(size, 0);
   const pos = g.attributes.position!;
-  for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * (0.8 + r() * 0.5), pos.getY(i) * (0.55 + r() * 0.35), pos.getZ(i) * (0.8 + r() * 0.5));
+  // Each face has its own copy of its corners: move every copy of a corner alike, so the faces stay joined
+  // and the rock is a closed shell. Three draws for every copy all the same, so what is placed after a rock
+  // (the canyon's boulders) stays where it was.
+  const moved = new Map<string, [number, number, number]>();
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+    const drawn: [number, number, number] = [0.8 + r() * 0.5, 0.55 + r() * 0.35, 0.8 + r() * 0.5];
+    const s = moved.get(key) ?? (moved.set(key, drawn), drawn);
+    pos.setXYZ(i, pos.getX(i) * s[0], pos.getY(i) * s[1], pos.getZ(i) * s[2]);
+  }
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, mat(color));
   m.position.y = size * 0.25;
