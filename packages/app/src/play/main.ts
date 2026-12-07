@@ -687,7 +687,7 @@ function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number)
     worldAt = at;
     Object.assign(c.style, { left: `${P.x}px`, top: `${P.y}px`, width: `${P.w}px`, height: `${P.h}px` });
   }
-  world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale);
+  world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale, clock);
   if (laser.running) world.small();
   c.style.visibility = 'visible';
   ctx.clearRect(P.x, P.y, P.w, P.h);

@@ -403,6 +403,8 @@ export const PROP_COVER: Record<string, [number, number, number, number, number,
   pillar: [[0, 2.5, 0, 1, 5, 1]],
   console: [[0, 0.55, 0.05, 1.8, 1.1, 0.9], [0, 1.25, 0.3, 1.8, 0.5, 0.3]],
   mainframe: [[0, 1.2, 0, 2.6, 2.4, 1.1]],
+  // Its walls: the sides and back of the car, and the front wall either side of and over the door.
+  elevator: [[-1.44, 1.45, 0, 0.08, 2.9, 2.4], [1.44, 1.45, 0, 0.08, 2.9, 2.4], [0, 1.45, 1.24, 2.96, 2.9, 0.08], [-1.45, 2, -1.31, 1.1, 4, 0.24], [1.45, 2, -1.31, 1.1, 4, 0.24], [0, 3.2, -1.31, 1.8, 1.6, 0.24]],
 };
 
 export interface PropDef {

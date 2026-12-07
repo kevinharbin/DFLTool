@@ -360,9 +360,114 @@ function mainframe(r: () => number) {
   return g;
 }
 
+/**
+ * A lift car seen from inside: steel walls, a handrail, a lit ceiling, a button panel and a floor display,
+ * behind a 4 m front wall (to close off a corridor) with two sliding doors in it. The doors face its front
+ * (-z). They stand open; userData.animate closes them once the camera has been inside a moment (WorldView).
+ */
+function elevator() {
+  const g = new THREE.Group();
+  const W = 2.8, D = 2.4, H = 2.9, FRONT = 4, TALL = 4, DW = 1.8, DH = 2.4;
+  const steel = paint(64, 128, (x, w, h) => {
+    x.fillStyle = '#8d959d';
+    x.fillRect(0, 0, w, h);
+    const rr = rng(11);
+    // Brushed: fine vertical streaks.
+    for (let i = 0; i < 260; i++) {
+      x.fillStyle = `rgba(${rr() < 0.5 ? '255,255,255' : '30,34,40'},${0.04 + rr() * 0.06})`;
+      x.fillRect(Math.floor(rr() * w), 0, 1, h);
+    }
+    // A panel seam down one side and across the middle.
+    x.fillStyle = '#5c636b';
+    x.fillRect(0, 0, 2, h);
+    x.fillRect(0, h / 2, w, 1);
+  });
+  const steelMat = (sw: number, sh: number) => {
+    const t = steel.clone();
+    t.needsUpdate = true;
+    t.repeat.set(sw / 0.9, sh / 1.8);
+    return mat(0xffffff, { map: t });
+  };
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    b.position.set(x, y, z);
+    g.add(b);
+    return b;
+  };
+  const dark = mat(0x2a2e33), frame = mat(0x5c636b);
+  // The car: side and back walls, floor and ceiling.
+  box(0.08, H, D, steelMat(D, H), -W / 2 - 0.04, H / 2, 0);
+  box(0.08, H, D, steelMat(D, H), W / 2 + 0.04, H / 2, 0);
+  box(W + 0.16, H, 0.08, steelMat(W, H), 0, H / 2, D / 2 + 0.04);
+  const plate = paint(64, 64, (x, w, h) => {
+    x.fillStyle = '#3a3f45';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#596068';
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) x.fillRect(i * 8 + (j % 2) * 4 + 1, j * 8 + 3, 4, 1.5);
+  }, [W / 0.5, D / 0.5]);
+  box(W, 0.04, D, mat(0xffffff, { map: plate }), 0, 0.02, 0);
+  box(W + 0.16, 0.08, D + 0.16, dark, 0, H + 0.04, 0);
+  box(1.6, 0.04, 1.0, mat(0xf4f2e8, { emissive: 0xb0aa98 }), 0, H - 0.02, 0.1);
+  // A handrail round the back and sides.
+  const rail = mat(0xc8ccd0);
+  box(W - 0.3, 0.05, 0.05, rail, 0, 0.95, D / 2 - 0.08);
+  for (const sx of [-1, 1]) box(0.05, 0.05, D - 0.6, rail, sx * (W / 2 - 0.08), 0.95, 0.15);
+  // The front wall, in two skins with the doors between, so open doors slide out of sight.
+  const side = (FRONT - DW) / 2;
+  for (const z of [-D / 2 - 0.02, -D / 2 - 0.2]) {
+    for (const sx of [-1, 1]) box(side, TALL, 0.06, z > -D / 2 - 0.1 ? steelMat(side, TALL) : dark, sx * (DW / 2 + side / 2), TALL / 2, z);
+    box(DW, TALL - DH, 0.06, z > -D / 2 - 0.1 ? steelMat(DW, TALL - DH) : dark, 0, DH + (TALL - DH) / 2, z);
+  }
+  // The door frame, on both faces.
+  for (const z of [-D / 2 + 0.02, -D / 2 - 0.24]) {
+    for (const sx of [-1, 1]) box(0.1, DH, 0.04, frame, sx * (DW / 2 + 0.05), DH / 2, z);
+    box(DW + 0.2, 0.1, 0.04, frame, 0, DH + 0.05, z);
+  }
+  // The doors, open: each leaf slid into the wall beside the opening.
+  const leafMat = steelMat(DW / 2, DH);
+  const leaves = [-1, 1].map((sx) => box(DW / 2, DH, 0.05, leafMat, sx * DW * 0.75, DH / 2, -D / 2 - 0.11));
+  // Inside, by the door: a button panel, and over it a floor display whose up arrow lights as the car leaves.
+  box(0.32, 0.9, 0.03, frame, DW / 2 + 0.45, 1.25, -D / 2 + 0.02);
+  const button = mat(0xffd060, { emissive: 0x6a5010 });
+  for (let i = 0; i < 6; i++) box(0.07, 0.07, 0.03, button, DW / 2 + 0.45 + ((i % 2) - 0.5) * 0.12, 0.98 + Math.floor(i / 2) * 0.16, -D / 2 + 0.04);
+  const digits = paint(64, 32, (x, w, h) => {
+    x.fillStyle = '#101214';
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = '#ffc040';
+    x.font = 'bold 24px monospace';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('B2', w / 2, h / 2 + 1);
+  });
+  box(0.6, 0.3, 0.03, mat(0xffffff, { map: digits, emissive: 0x403020 }), 0.22, DH + 0.3, -D / 2 + 0.03);
+  const arrowOff = mat(0x24272b), arrowOn = mat(0xffd060, { emissive: 0xc08a20 });
+  // Upright, a three-sided cone shows the camera a triangle pointing up.
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.18, 3), arrowOff);
+  arrow.position.set(-0.28, DH + 0.3, -D / 2 + 0.05);
+  g.add(arrow);
+  let inside: number | null = null;
+  g.userData.animate = (time: number, cam: THREE.Vector3): string => {
+    const p = g.worldToLocal(cam.clone());
+    const isIn = Math.abs(p.x) < W / 2 && p.z > -D / 2 && p.z < D / 2;
+    if (!isIn) inside = null;
+    else inside ??= time;
+    // The doors start to close a moment after the camera comes in, and take 1.5 s.
+    const k = inside === null ? 0 : Math.min(1, Math.max(0, (time - inside - ELEVATOR_WAIT) / 1.5));
+    const c = k * k * (3 - 2 * k);
+    leaves.forEach((l, i) => (l.position.x = (i ? 1 : -1) * DW * (0.75 - 0.5 * c)));
+    const lit = c >= 1 && time - inside! > ELEVATOR_WAIT + 1.8;
+    arrow.material = lit ? arrowOn : arrowOff;
+    return `${c.toFixed(3)}${lit ? '^' : ''}`;
+  };
+  return g;
+}
+
+/** Seconds the elevator's doors wait, once the camera is inside, before they close. */
+export const ELEVATOR_WAIT = 1.2;
+
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
-    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : tree(r);
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator() : tree(r);
   o.scale.setScalar(p.scale);
   o.userData.prop = true;
   return put(o, p.at[0], p.at[1], p.heading);
@@ -982,5 +1087,9 @@ export function buildWorld(level: Level, images?: ReadonlyMap<string, TexImage>)
   const sun = new THREE.DirectionalLight(indoor ? 0xe8e6dc : 0xfffaf0, indoor ? 0.9 : 1.2);
   sun.position.set(0.5, 1, 0.3);
   scene.add(sun);
+  // Parts that move by themselves (an elevator's doors): each sets itself for a time and camera, and says what it shows.
+  const animate: ((time: number, cam: THREE.Vector3) => string)[] = [];
+  scene.traverse((o) => o.userData.animate && animate.push(o.userData.animate));
+  scene.userData.animate = animate;
   return scene;
 }
