@@ -5,12 +5,13 @@
 import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
-import { coverOver, cutCover } from '../world/cover.ts';
+import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
+import { drawStats, FrameStats } from './fps.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -30,6 +31,9 @@ let out: AudioNode | null = null;
 let game: Game | null = null;
 /** The 3D set of the level being played, when it is a world level. */
 let world: WorldView | null = null;
+/** The frame rate counter: F shows it, and play.html?fps starts with it shown. */
+const stats = new FrameStats();
+let showFps = new URLSearchParams(location.search).has('fps');
 let campaign: Campaign | null = null;
 let nodeId = '';
 let paused = false;
@@ -339,6 +343,7 @@ addEventListener('keydown', (e) => {
   if (!game) return;
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
   else if ((e.key === 'h' || e.key === 'H') && dev) showZones = !showZones;
+  else if (e.key === 'f' || e.key === 'F') showFps = !showFps;
   else if ((e.key === 'r' || e.key === 'R') && !paused) reloadKey();
 });
 
@@ -676,6 +681,8 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
 
 /** Whether the 3D set shows this frame, under the picture (the laser's content mask takes it in then). */
 let worldShown = false;
+/** Time spent on the 3D set this frame, ms. */
+let worldMs = 0;
 let worldAt = '';
 
 /** Shows the world level's set under the picture through cam: clears the picture there, draws it if it moved. */
@@ -687,19 +694,20 @@ function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number)
     worldAt = at;
     Object.assign(c.style, { left: `${P.x}px`, top: `${P.y}px`, width: `${P.w}px`, height: `${P.h}px` });
   }
+  const t0 = performance.now(), n = world.draws;
   world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale, clock);
   if (laser.running) world.small();
+  worldMs += performance.now() - t0;
+  if (world.draws !== n) stats.worldDrawn(world.info.calls, world.info.triangles);
   c.style.visibility = 'visible';
   ctx.clearRect(P.x, P.y, P.w, P.h);
   worldShown = true;
 }
 
-/** Where a sprite is drawn first when something covers part of it. */
-const coverCv = document.createElement('canvas');
-const coverCtx = coverCv.getContext('2d')!;
-
 /** cover: where props hide the sprite (a world level), or null. */
 function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => number, W: number, H: number, cover: CoverPoly[] | null = null, holdFire = false) {
+  stats.sprites++;
+  if (cover) stats.covered++;
   const sheet = pack!.sheets.get(s.sheet)!;
   const img = images.get(sheet.image);
   const fr = frameOf(sheet, s.animation, s.time);
@@ -715,21 +723,12 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   const muted = holdFire && s.kind === 'pickup';
   ctx.globalAlpha = s.alpha * (muted ? 0.45 : 1);
   const look = muted ? 'grayscale(1) brightness(0.8)' : s.flash ? 'brightness(2.5)' : 'none';
-  if (img && cover) {
-    // Drawn on its own, the covered part cut out, then onto the picture.
-    const cw = Math.max(1, Math.ceil(bw)), ch = Math.max(1, Math.ceil(bh));
-    if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
-    coverCtx.clearRect(0, 0, cw, ch);
-    coverCtx.filter = look;
-    coverCtx.drawImage(img, fr.x, fr.y, fr.w, fr.h, 0, 0, cw, ch);
-    coverCtx.filter = 'none';
-    cutCover(coverCtx, cover, s.box, cw, ch);
-    ctx.drawImage(coverCv, 0, 0, cw, ch, bx, by, bw, bh);
-  } else {
-    ctx.filter = look;
-    if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
-    ctx.filter = 'none';
-  }
+  // Behind props: clipped to what shows. (Cutting it on a canvas of its own was slow: Chrome copies that
+  // canvas whenever it is drawn on again in the same frame.)
+  if (cover) clipCover(ctx, cover, X, Y, { x: bx - 1, y: by - 1, w: bw + 2, h: bh + 2 });
+  ctx.filter = look;
+  if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+  ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.restore();
   if (s.kind === 'projectile') {
@@ -975,10 +974,13 @@ function frame(now: number) {
   last = now;
   clock += dt;
   hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
+  stats.frame(now);
   const g = game;
   if (g && !paused) {
+    const t0 = performance.now();
     g.update(dt);
     for (const o of g.drain()) handle(o);
+    stats.add('update', performance.now() - t0);
     if (g.phase === 'down' && $('down').hidden) {
       // Short of a quota, or shot down.
       $('dhead').textContent = g.failed ? 'Round failed' : "You're down";
@@ -988,7 +990,16 @@ function frame(now: number) {
     }
     if (g.phase === 'complete' && $('done').hidden) showSummary(g);
   }
+  worldMs = 0;
+  const t1 = performance.now();
   draw();
+  stats.add('world', worldMs);
+  stats.add('picture', performance.now() - t1 - worldMs);
+  if (showFps) {
+    const dpr = devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawStats(ctx, stats);
+  }
   if (laser.running && game && !paused) {
     const P = picture();
     mask.record(cv, worldShown && world ? { img: world.small(), x: P.x / innerWidth, y: P.y / innerHeight, w: P.w / innerWidth, h: P.h / innerHeight } : null);
@@ -1114,7 +1125,7 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot, stats };
 
 initLaser({
   picture,

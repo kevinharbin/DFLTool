@@ -26,6 +26,12 @@ export class WorldView {
   private shown = '';
   private smallCv: HTMLCanvasElement | null = null;
   private smallOk = false;
+  /** How many times the set has been drawn; with info, for a frame rate counter. */
+  draws = 0;
+  /** Draw calls and triangles of the last drawing. */
+  get info() {
+    return this.renderer.info.render;
+  }
   /** Parts that move by themselves: each set for a time and camera, returning what it shows. */
   private animate: ((time: number, cam: THREE.Vector3) => string)[];
 
@@ -79,6 +85,7 @@ export class WorldView {
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
     this.renderer.render(this.scene, c);
+    this.draws++;
     this.smallOk = false;
     return this.canvas;
   }

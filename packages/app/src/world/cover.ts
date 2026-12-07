@@ -35,3 +35,19 @@ export function cutCover(ctx: CanvasRenderingContext2D, polys: CoverPoly[], box:
   ctx.fill('nonzero');
   ctx.restore();
 }
+
+/**
+ * Clips ctx to leave out the covered part of a sprite, so it can be drawn straight onto the picture.
+ * X and Y turn screen shares into pixels; around is a rectangle (pixels) holding the whole sprite.
+ * Each polygon is clipped out on its own, as the rectangle with that polygon as a hole: overlapping
+ * polygons in one path would cancel out.
+ */
+export function clipCover(ctx: CanvasRenderingContext2D, polys: CoverPoly[], X: (x: number) => number, Y: (y: number) => number, around: { x: number; y: number; w: number; h: number }) {
+  for (const p of polys) {
+    const path = new Path2D();
+    path.rect(around.x, around.y, around.w, around.h);
+    p.forEach(([x, y], i) => (i ? path.lineTo(X(x), Y(y)) : path.moveTo(X(x), Y(y))));
+    path.closePath();
+    ctx.clip(path, 'evenodd');
+  }
+}
