@@ -708,9 +708,14 @@ export class Game {
       case 'sound':
         this.outbox.push({ type: 'sound', sfx: e.sfx, ...(e.volume !== undefined ? { volume: e.volume } : {}) });
         break;
-      case 'message':
+      case 'message': {
+        // A message where another still shows takes its place, so the two never overlap.
+        const spot = (m: { at?: readonly [number, number]; position: string }) => (m.at ? m.at.join(',') : m.position);
+        const here = spot(e);
+        this.messages = this.messages.filter((m) => spot(m) !== here);
         this.messages.push({ text: e.text, position: e.position, until: this.time + e.duration, at: e.at, blink: e.blink, from: this.time, font: e.font, bold: e.bold, size: e.size, color: e.color, outline: e.outline });
         break;
+      }
       case 'effect': {
         const p = this.proj(e.at[0], e.at[1], e.depth);
         this.outbox.push({ type: 'effect', particle: e.particle, x: p.x, y: p.y });

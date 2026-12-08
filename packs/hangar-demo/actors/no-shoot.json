@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "no-shoot",
+  "kind": "friendly",
+  "name": "Don't-shoot board",
+  "sprite": {
+    "sheet": "practice-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "board",
+    "die": "board-fall"
+  },
+  "health": 1,
+  "points": 0,
+  "zones": [
+    {
+      "name": "no-shoot",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.4,
+        0.3,
+        0.45
+      ]
+    }
+  ]
+}

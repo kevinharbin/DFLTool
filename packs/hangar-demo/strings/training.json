@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "training",
+  "name": "Basic Training",
+  "start": "t1",
+  "nodes": [
+    {
+      "id": "t1",
+      "level": "training",
+      "end": true
+    }
+  ]
+}

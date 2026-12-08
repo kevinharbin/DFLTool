@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "plate",
+  "kind": "target",
+  "name": "Practice plate",
+  "sprite": {
+    "sheet": "practice-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "idle": "plate",
+    "hit": "plate-hit",
+    "die": "plate-fall"
+  },
+  "health": 1,
+  "points": 50,
+  "zones": [
+    {
+      "name": "centre",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.325,
+        0.12,
+        0.12
+      ],
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "plate",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.325,
+        0.3,
+        0.3
+      ],
+      "score_mult": 1
+    }
+  ],
+  "effects": {
+    "hit": "spark"
+  }
+}

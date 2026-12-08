@@ -43,6 +43,20 @@ runs in headless Chromium through SwiftShader.
 The frame layouts must match the sheet JSON files next to the PNGs, and the hit zones in the actor
 files (head at the top 15% of the grunt's cell, the drone's eye in the middle).
 
+## Training plates and the Basic Training level
+
+```bash
+python3 packages/art/practice.py           # the plate and DON'T SHOOT board (practice-sheet)
+node packages/art/training-level.mjs        # packs/hangar-demo/levels/training.json
+```
+
+- `practice.py` (Pillow) draws the Hangar Demo's practice plate on a post (amber with a white centre; it
+  rocks when hit and falls back) and its DON'T SHOOT board, in 256 x 256 cells 2 m on a side. Their
+  sizes are where the `plate` and `no-shoot` actors' hit zones come from.
+- `training-level.mjs` writes the Basic Training level. It runs on Node 22, which runs the engine's
+  TypeScript directly, and places everything in meters from each station (right and ahead), turned
+  into scene positions with the engine's own camera. Edit it and run it again rather than the JSON.
+
 ## Freedoom sprites and sounds (`freedoom.py`)
 
 Converts [Freedoom](https://github.com/freedoom/freedoom)'s own sprites and sounds (BSD-3-Clause)

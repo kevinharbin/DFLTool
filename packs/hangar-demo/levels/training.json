@@ -1,0 +1,1749 @@
+{
+  "schema": 1,
+  "id": "training",
+  "name": "Basic Training",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_score": 12000,
+  "par_time": 360,
+  "about": {
+    "author": "DFLTool",
+    "description": "A walk round the training hangar, a bay for each skill: shooting, reloading, head hits, enemies that shoot back, cover, don't-shoot boards, pickups, grenades, barrels and drones, then a timed drill."
+  },
+  "world": {
+    "kit": "hangar",
+    "seed": 3,
+    "clutter": false,
+    "speed": 6,
+    "turn_rate": 120,
+    "props": [
+      {
+        "type": "crate",
+        "at": [
+          5,
+          81.5
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crate",
+        "at": [
+          11,
+          81.5
+        ],
+        "heading": 20
+      },
+      {
+        "type": "crate",
+        "at": [
+          8,
+          85
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crate",
+        "at": [
+          54,
+          41.3
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          54,
+          40
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          54,
+          38.7
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          33,
+          -23
+        ],
+        "heading": 180
+      },
+      {
+        "type": "crate",
+        "at": [
+          24,
+          -27.5
+        ],
+        "heading": 210
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "basics",
+      "name": "Shooting",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 270,
+        "arrive_from": {
+          "choose": {
+            "via": [
+              [
+                0,
+                -14
+              ]
+            ]
+          }
+        }
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Basic training",
+          "duration": 2.6,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 2.8,
+          "type": "message",
+          "text": "Shoot the plate",
+          "duration": 3.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 3.1,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.5,
+            0.7333
+          ],
+          "depth": 0.143
+        },
+        {
+          "t": 3.1,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 3.3,
+          "type": "message",
+          "text": "Hit the white centre for double points",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 3.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.331,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 3.9,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.65,
+            0.6814
+          ],
+          "depth": 0.407
+        },
+        {
+          "t": 4.5,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.5,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 4.7,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 5.3,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "reload",
+      "name": "Reloading",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          18
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Your magazine holds 10 rounds",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "When it runs dry, shoot RELOAD (bottom right)",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.162,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 1.85,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.297,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.432,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 2.15,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.568,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 2.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.703,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 2.45,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.838,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.095,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 2.75,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.23,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.365,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 3.05,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.635,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.77,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 3.35,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.905,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 3.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 3.7,
+          "type": "message",
+          "text": "Reload early, between targets, not in a fight",
+          "duration": 3.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.8,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "dummies",
+      "name": "Head hits",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          36
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Dummies take two body hits, or one to the head",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Head hits score double too",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.338,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.6,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.523,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.689,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2.2,
+          "type": "message",
+          "text": "Now a moving one: lead it a little",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.254,
+            0.6484
+          ],
+          "depth": 0.576,
+          "loop": "bounce",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.254,
+              "y": 0.6484,
+              "depth": 0.576
+            },
+            {
+              "t": 3.5,
+              "x": 0.746,
+              "y": 0.6484,
+              "depth": 0.576
+            }
+          ]
+        },
+        {
+          "t": 2.6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2.8,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 3.4,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "live",
+      "name": "Shoot first",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          54
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Live fire",
+          "duration": 2,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 2,
+          "type": "message",
+          "text": "These ones shoot back. Hear the click?",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2,
+          "type": "message",
+          "text": "That is its warning: shoot it before it fires",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 3.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.402,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 3.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.635,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 5.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.26,
+            0.6814
+          ],
+          "depth": 0.407
+        },
+        {
+          "t": 5.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 5.4,
+          "type": "message",
+          "text": "Not every shot hits you, but take no chances",
+          "duration": 3.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "name": "Cover",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          8,
+          72
+        ],
+        "heading": 0,
+        "via": [
+          [
+            0,
+            66
+          ],
+          [
+            2,
+            72
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "They duck behind cover",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Wait for them to stand up, then shoot",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.194,
+            0.654
+          ],
+          "depth": 0.547,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.194,
+              "y": 0.654,
+              "depth": 0.547
+            },
+            {
+              "t": 2.5,
+              "x": 0.347,
+              "y": 0.654,
+              "depth": 0.547,
+              "dwell": 3,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.7,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.806,
+            0.654
+          ],
+          "depth": 0.547,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.806,
+              "y": 0.654,
+              "depth": 0.547
+            },
+            {
+              "t": 2.5,
+              "x": 0.653,
+              "y": 0.654,
+              "depth": 0.547,
+              "dwell": 4,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.7,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.615
+          ],
+          "depth": 0.746,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.615,
+              "depth": 0.746,
+              "dwell": 2.5,
+              "crouch": true
+            },
+            {
+              "t": 1.5,
+              "x": 0.556,
+              "y": 0.6118,
+              "depth": 0.763
+            }
+          ]
+        },
+        {
+          "t": 2.9,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 3.1,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 3.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "no-shoot",
+      "name": "Don't shoot",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          26,
+          72
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Don't shoot the white boards",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Each one costs points and health",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.26,
+            0.6814
+          ],
+          "depth": 0.407
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "no-shoot",
+          "at": [
+            0.386,
+            0.6719
+          ],
+          "depth": 0.456
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.5,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "no-shoot",
+          "at": [
+            0.614,
+            0.6719
+          ],
+          "depth": 0.456
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.74,
+            0.6814
+          ],
+          "depth": 0.407
+        },
+        {
+          "t": 1.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 1.4,
+          "type": "message",
+          "text": "Closer together now: take your time",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "no-shoot",
+          "at": [
+            0.405,
+            0.7041
+          ],
+          "depth": 0.292
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.461,
+            0.6944
+          ],
+          "depth": 0.341
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.584,
+            0.6814
+          ],
+          "depth": 0.407
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "no-shoot",
+          "at": [
+            0.628,
+            0.6756
+          ],
+          "depth": 0.437
+        },
+        {
+          "t": 1.8,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 2.6,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "pickups",
+      "name": "Pickups",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          44,
+          58
+        ],
+        "heading": 90,
+        "via": [
+          [
+            38,
+            72
+          ],
+          [
+            44,
+            66
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shoot pickups to collect them",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Health tops you up; the shotgun spreads its shot",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.8,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.307,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 30
+        },
+        {
+          "t": 0.8,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.693,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 30,
+          "count": 12,
+          "time": 30
+        },
+        {
+          "t": 5.3,
+          "type": "message",
+          "text": "Take the shotgun to this group",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.435,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 5.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.5,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 5.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.565,
+            0.6633
+          ],
+          "depth": 0.5
+        },
+        {
+          "t": 5.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.472,
+            0.642
+          ],
+          "depth": 0.609
+        },
+        {
+          "t": 5.3,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.528,
+            0.642
+          ],
+          "depth": 0.609
+        },
+        {
+          "t": 5.3,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 5.5,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 6.1,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "grenades",
+      "name": "Grenades",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          44,
+          40
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shoot the grenade to pick it up",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.7,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.191,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 40,
+          "count": 3
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.443,
+            0.6445
+          ],
+          "depth": 0.596,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.443,
+              "y": 0.6445,
+              "depth": 0.596,
+              "dwell": 45,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.5,
+            0.6408
+          ],
+          "depth": 0.615,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.6408,
+              "depth": 0.615,
+              "dwell": 45,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.557,
+            0.6445
+          ],
+          "depth": 0.596,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.557,
+              "y": 0.6445,
+              "depth": 0.596,
+              "dwell": 45,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 4.7,
+          "type": "message",
+          "text": "Shoot the grenade button (bottom left)",
+          "duration": 6,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 4.7,
+          "type": "message",
+          "text": "then shoot where it should land: it goes over cover",
+          "duration": 6,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 4.7,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 60
+        },
+        {
+          "t": 4.9,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 5.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "barrels",
+      "name": "Barrels",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          44,
+          22
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shoot the barrel",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Its blast takes out everything near it",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.447,
+            0.6458
+          ],
+          "depth": 0.589
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.552,
+            0.6432
+          ],
+          "depth": 0.602
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.5,
+            0.6484
+          ],
+          "depth": 0.576
+        },
+        {
+          "t": 2.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2.4,
+          "type": "message",
+          "text": "Now live ones",
+          "duration": 3,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.46,
+            0.6328
+          ],
+          "depth": 0.656
+        },
+        {
+          "t": 3.3,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.565,
+            0.6306
+          ],
+          "depth": 0.667
+        },
+        {
+          "t": 4.3,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.514,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 4.3,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 4.5,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 5.1,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "drones",
+      "name": "Drones",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          44,
+          4
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Drones fire bolts at you",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shoot the bolts down, then the drone",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.5,
+            0.3301
+          ],
+          "depth": 0.692
+        },
+        {
+          "t": 1.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 1.9,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.365,
+            0.3559
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 3.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.616,
+            0.3079
+          ],
+          "depth": 0.738
+        },
+        {
+          "t": 3.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 3.6,
+          "type": "message",
+          "text": "Good",
+          "duration": 1.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 4.2,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "drill",
+      "name": "Final drill",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          30,
+          -14
+        ],
+        "heading": 180,
+        "via": [
+          [
+            44,
+            -6
+          ],
+          [
+            38,
+            -14
+          ]
+        ]
+      },
+      "timer": {
+        "time": 40,
+        "goto": "choose"
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Final drill",
+          "duration": 2.2,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 2.4,
+          "type": "message",
+          "text": "Clear the bay before the time runs out",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.224,
+            0.6666
+          ],
+          "depth": 0.483,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.224,
+              "y": 0.6666,
+              "depth": 0.483
+            },
+            {
+              "t": 2,
+              "x": 0.335,
+              "y": 0.6666,
+              "depth": 0.483,
+              "dwell": 2.5,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.457,
+            0.7177
+          ],
+          "depth": 0.222
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "no-shoot",
+          "at": [
+            0.36,
+            0.6921
+          ],
+          "depth": 0.353
+        },
+        {
+          "t": 3.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.569,
+            0.6306
+          ],
+          "depth": 0.667
+        },
+        {
+          "t": 3.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.653,
+            0.6286
+          ],
+          "depth": 0.677
+        },
+        {
+          "t": 4.9,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.615,
+            0.6338
+          ],
+          "depth": 0.65
+        },
+        {
+          "t": 6.4,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.5,
+            0.3527
+          ],
+          "depth": 0.778
+        },
+        {
+          "t": 6.4,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.114,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 20
+        },
+        {
+          "t": 6.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 60
+        },
+        {
+          "t": 6.6,
+          "type": "message",
+          "text": "Well done",
+          "duration": 2,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 8.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "name": "Choose",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          12,
+          -14
+        ],
+        "heading": 180
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shoot a sign to choose your way",
+          "duration": 8,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Left: train again. Right: finish",
+          "duration": 8,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.8,
+          "type": "choice",
+          "id": "training-end",
+          "targets": [
+            {
+              "id": "again",
+              "at": [
+                0.35,
+                0.5107
+              ],
+              "depth": 0.407,
+              "sprite": {
+                "sheet": "signs-sheet",
+                "animation": "left"
+              },
+              "goto": "basics"
+            },
+            {
+              "id": "finish",
+              "at": [
+                0.65,
+                0.5107
+              ],
+              "depth": 0.407,
+              "sprite": {
+                "sheet": "signs-sheet",
+                "animation": "right"
+              },
+              "goto": "end"
+            }
+          ],
+          "timeout": 20,
+          "default": "finish"
+        }
+      ]
+    }
+  ]
+}
