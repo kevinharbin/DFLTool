@@ -29,7 +29,7 @@ function load(id: string): Pack {
 const planOf = (l: Level) => buildWorld(l).userData.plan as WorldPlan;
 
 describe('scene check', () => {
-  for (const [pack, ids] of [['hangar-demo', ['canyon-run', 'hangar-turns', 'city-blocks']], ['relay-station', ['relay-station']]] as const)
+  for (const [pack, ids] of [['hangar-demo', ['canyon-run', 'hangar-turns', 'city-blocks', 'training']], ['relay-station', ['relay-station']]] as const)
     for (const id of ids)
       it(`${pack} ${id}: no errors in any scene`, () => {
         const p = load(pack), level = p.levels.get(id)!, plan = planOf(level);

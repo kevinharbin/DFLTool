@@ -42,6 +42,19 @@ describe('messages', () => {
     expect(messageOn(m.blink, 0.3)).toBe(true);
   });
 
+  it('a new message takes the place of one still showing at the same spot', () => {
+    const g = new Game(load([
+      { t: 0, type: 'message', text: 'First', at: [0.5, 0.11], duration: 9 },
+      { t: 0, type: 'message', text: 'Other line', at: [0.5, 0.19], duration: 9 },
+      { t: 0, type: 'message', text: 'Middle', duration: 9 },
+      { t: 1, type: 'message', text: 'Second', at: [0.5, 0.11], duration: 4 },
+      { t: 1, type: 'message', text: 'Middle again', duration: 4 },
+    ]), 'arena');
+    // The arena holds for 5 s at the start: the second pair comes 1 s after that, while the first still shows.
+    for (let i = 0; i < 60 * 6.5; i++) g.update(1 / 60);
+    expect(g.messages.map((m) => m.text).sort()).toEqual(['Middle again', 'Other line', 'Second']);
+  });
+
   it('a blink shows for the first half of each cycle', () => {
     expect([0, 0.2, 0.3, 0.45, 0.5, 0.7].map((t) => messageOn(2, t))).toEqual([true, true, false, false, true, true]);
   });

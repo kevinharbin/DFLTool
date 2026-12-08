@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "practice-sheet",
+  "image": "assets/sheets/practice.png",
+  "grid": {
+    "cols": 6,
+    "rows": 2,
+    "frame_w": 256,
+    "frame_h": 256
+  },
+  "animations": {
+    "plate": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "plate-hit": {
+      "frames": [
+        1,
+        2,
+        0
+      ],
+      "fps": 14
+    },
+    "plate-fall": {
+      "frames": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "fps": 14
+    },
+    "board": {
+      "frames": [
+        7
+      ],
+      "fps": 1
+    },
+    "board-fall": {
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "fps": 14
+    }
+  }
+}
