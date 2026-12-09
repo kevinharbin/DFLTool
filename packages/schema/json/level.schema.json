@@ -1354,6 +1354,11 @@
                     "max_hold": {
                       "type": "number",
                       "exclusiveMinimum": 0
+                    },
+                    "linger": {
+                      "description": "Until clear: once the enemies are cleared, wait up to this many more seconds while pickups are still on screen, ending as soon as the last is collected or goes",
+                      "type": "number",
+                      "exclusiveMinimum": 0
                     }
                   },
                   "required": [

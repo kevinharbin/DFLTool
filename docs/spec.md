@@ -481,7 +481,7 @@ my-pack/
 
 - Choice events in two-player: the first valid strike on a choice target wins.
 - Magazine size: the pack's setting wins. The gun profile's value is used only when the pack sets none.
-- Hold-until-clear scenes: the camera pauses until every enemy in the scene is cleared. A scene may set an optional maximum hold time after which the camera moves on, so an idle player cannot stall the level (proposal).
+- Hold-until-clear scenes: the camera pauses until every enemy in the scene is cleared. A scene may set an optional maximum hold time after which the camera moves on, so an idle player cannot stall the level (proposal). A hold until clear may also set a linger: when enemies are cleared but pickups are still on screen, the scene waits up to that many seconds for them to be taken before moving on. It is per hold, so a designer uses it where they want it.
 - Animation in v1: sprite sheets plus simple particle effects defined in the pack, for example hit sparks and explosions.
 
 ### 6.11 Full JSON schema (v1 draft)
@@ -626,7 +626,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | pickup | pickup (ref, req), at, depth, lifetime |
 | checkpoint | id (req); the players restart at the latest checkpoint when all of them are down |
 | choice | targets (list of {id, at, depth, sprite {sheet, animation}, goto, sets\_flag}), timeout (time), default (a target id used on timeout) |
-| hold | until (clear or time; default clear), time (when until is time), max\_hold (time, optional; the camera and scene clock move on after this; while a hold is active the scene clock is paused) |
+| hold | until (clear or time; default clear), time (when until is time), max\_hold (time, optional; the camera and scene clock move on after this; while a hold is active the scene clock is paused), linger (time, optional, until clear only: once the enemies are cleared, wait up to this long more while pickups are still on screen, ending as soon as the last is taken or goes) |
 | sound | sfx (ref, req), volume |
 | message | text (req), duration (default 2), position (top, center or bottom), at ([x, y] screen point 0 to 1 for the middle of the text; overrides position), blink (blinks per second, default 0 = steady), font (sans, serif, mono, condensed or rounded), bold (default true), size (percent of screen height, default 5.5), color and outline (#rrggbb, default white on black; strong red or green warns, since the laser detector may read it) |
 | effect | particle (ref, req), at, depth |
