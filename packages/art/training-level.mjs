@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the Hangar Demo's Basic Training level: packs/hangar-demo/levels/training.json.
+// Builds the Basic Training pack's level: packs/basic-training/levels/training.json.
 //
 //     node packages/art/training-level.mjs
 //
@@ -12,7 +12,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sceneOfWorld, stationCam } from '../engine/src/index.ts';
 
-const OUT = fileURLToPath(new URL('../../packs/hangar-demo/levels/training.json', import.meta.url));
+const OUT = fileURLToPath(new URL('../../packs/basic-training/levels/training.json', import.meta.url));
 const WORLD = { kit: 'hangar', seed: 3, clutter: false, speed: 6, turn_rate: 120 };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const r4 = (v) => Math.round(v * 10000) / 10000;

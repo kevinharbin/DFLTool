@@ -1,4 +1,4 @@
-// The Hangar Demo's Basic Training: loads clean, and a player who does what each bay says gets through it.
+// The Basic Training pack: loads clean, and a player who does what each bay says gets through it.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { Game, type Sprite } from '../src/index.ts';
 
 function load() {
-  const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
+  const dir = fileURLToPath(new URL('../../../packs/basic-training', import.meta.url));
   const files = new Map<string, Uint8Array>();
   const walk = (d: string) => {
     for (const n of readdirSync(d)) {
@@ -27,9 +27,9 @@ const inside = (s: Sprite, [x, y]: [number, number]) => x >= s.box.left && x <= 
 describe('basic training', () => {
   const r = load();
 
-  it('validates with no errors or warnings, and has its own campaign', () => {
+  it('validates with no errors or warnings, as a pack of its own', () => {
     expect(r.messages).toEqual([]);
-    expect(r.pack!.strings.get('training')!.nodes.map((n) => n.level)).toEqual(['training']);
+    expect(r.pack!.strings.get('training-campaign')!.nodes.map((n) => n.level)).toEqual(['training']);
   });
 
   it('a player who follows each bay gets through it: reloads, pickups, grenades over cover, a barrel, the finish sign', () => {

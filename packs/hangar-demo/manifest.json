@@ -4,7 +4,7 @@
   "name": "Hangar Demo",
   "version": "0.1.0",
   "author": "Example Author",
-  "description": "A tiny pack: a few levels, two enemies, health, shotgun and grenade pickups, and a basic training level that teaches the game.",
+  "description": "A tiny pack: a few levels, two enemies, health, shotgun and grenade pickups.",
   "tags": [
     "sci-fi",
     "demo"
@@ -16,8 +16,7 @@
     "split"
   ],
   "strings": [
-    "hangar-campaign",
-    "training"
+    "hangar-campaign"
   ],
   "preview": "assets/images/preview.png",
   "assets": [
@@ -143,13 +142,6 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Drawn by packages/art/signs.py"
-    },
-    {
-      "file": "assets/sheets/practice.png",
-      "license": "CC0-1.0",
-      "author": "DFLTool",
-      "origin": "ai",
-      "attribution": "Drawn from code in packages/art/practice.py"
     }
   ]
 }

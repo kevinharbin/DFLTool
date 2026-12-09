@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Draws the Hangar Demo's training targets: a steel practice plate on a post, and a don't-shoot board.
+"""Draws the Basic Training pack's targets: a steel practice plate on a post, and a don't-shoot board.
 
     python3 packages/art/practice.py
 
-Writes packs/hangar-demo/assets/sheets/practice.png and practice-sheet.json. Each 256 x 256 cell is 2 m
+Writes packs/basic-training/assets/sheets/practice.png and practice-sheet.json. Each 256 x 256 cell is 2 m
 across and 2 m tall, standing on its bottom edge. The plate (amber, with a white centre) is 0.6 m across
 at 1.35 m; it rocks when hit and falls back off its post. The board is white with a slate-blue rim and
 "DON'T SHOOT" on it, 0.6 by 0.9 m at 1.2 m, and falls back when shot. No strong red or green, which the
 laser detector would see.
 
-The actors' hit zones (packs/hangar-demo/actors/plate.json, no-shoot.json) come from these sizes:
+The actors' hit zones (packs/basic-training/actors/plate.json, no-shoot.json) come from these sizes:
 plate centre (0.5, 0.325), radius 0.15 of the cell; its white centre radius 0.06; the board's middle
 (0.5, 0.4), 0.3 wide and 0.45 tall.
 """
@@ -18,7 +18,7 @@ import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/hangar-demo')
+PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/basic-training')
 F = 256
 SS = 4  # drawn this much larger, then scaled down for smooth edges
 S = F * SS

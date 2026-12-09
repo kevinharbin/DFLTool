@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "barrel-sheet",
+  "image": "assets/sheets/barrel.png",
+  "grid": {
+    "cols": 4,
+    "rows": 2,
+    "frame_w": 320,
+    "frame_h": 384
+  },
+  "animations": {
+    "idle": {
+      "frames": [0],
+      "fps": 1
+    },
+    "hit": {
+      "frames": [1, 0],
+      "fps": 12
+    },
+    "die": {
+      "frames": [2, 3, 4, 5, 6, 7],
+      "fps": 12
+    }
+  }
+}

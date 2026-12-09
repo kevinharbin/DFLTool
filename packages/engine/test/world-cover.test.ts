@@ -49,7 +49,7 @@ export function hiddenSpawns(pack: Pack, levelId: string): string[] {
 
 describe('world levels: enemies in the open', () => {
   const pack = demo();
-  for (const id of ['canyon-run', 'hangar-turns', 'city-blocks', 'training'])
+  for (const id of ['canyon-run', 'hangar-turns', 'city-blocks'])
     it(`${id}: no enemy starts fully behind a prop`, () => {
       expect(hiddenSpawns(pack, id)).toEqual([]);
     });

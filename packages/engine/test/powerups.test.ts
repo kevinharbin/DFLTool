@@ -178,9 +178,9 @@ describe('grenades', () => {
   });
 
   it('no button without grenades in the pack', () => {
-    // The pack's levels that use pickups are swapped for empty ones.
+    // The pack's level that uses pickups is swapped for an empty one.
     const empty = (id: string) => ({ schema: 1, id, name: 'x', scenes: [{ id: 's', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [] }] });
-    const p = loadSample({ ...arena([grunt([0.5, 0.65])]), 'weapons.json': { schema: 1, id: 'weapons', weapons: [] }, 'pickups.json': { schema: 1, id: 'pickups', pickups: [] }, 'levels/level-1.json': empty('level-1'), 'levels/training.json': empty('training') });
+    const p = loadSample({ ...arena([grunt([0.5, 0.65])]), 'weapons.json': { schema: 1, id: 'weapons', weapons: [] }, 'pickups.json': { schema: 1, id: 'pickups', pickups: [] }, 'levels/level-1.json': empty('level-1') });
     const g = new Game(p, 'arena');
     expect(g.hud().grenadeMax).toBe(0);
     expect(g.strike(...spot())).toBe('miss');
