@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "id": "training",
+  "id": "training-campaign",
   "name": "Basic Training",
   "start": "t1",
   "nodes": [

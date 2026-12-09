@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "drone",
+  "kind": "enemy",
+  "sprite": {
+    "sheet": "drone-sheet",
+    "height": 0.18
+  },
+  "animations": {
+    "idle": "idle",
+    "spawn": "spawn",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_left": "fly-left",
+    "move_right": "fly-right",
+    "move_toward": "fly-toward",
+    "move_away": "fly-away"
+  },
+  "health": 3,
+  "points": 150,
+  "zones": [
+    {
+      "name": "core",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.5,
+        0.35,
+        0.35
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "hull",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.5,
+        0.9,
+        0.6
+      ]
+    }
+  ],
+  "movement": {
+    "type": "fly",
+    "speed": 0.15
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 2.0,
+    "damage": 8,
+    "repeat": 3,
+    "projectile": {
+      "actor": "bolt",
+      "speed": 0.5
+    },
+    "accuracy": 0.7,
+    "moving_accuracy": 0.5
+  },
+  "sounds": {
+    "spawn": "drone-hum",
+    "hit": "hit",
+    "die": "explosion"
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  }
+}

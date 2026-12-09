@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "id": "basic-training",
+  "name": "Basic Training",
+  "version": "0.1.0",
+  "author": "DFLTool",
+  "description": "Start here: a walk round a training hangar, a bay for each skill. Shooting, reloading, head hits, enemies that shoot back, cover, don't-shoot boards, pickups, grenades, barrels and drones, then a timed drill.",
+  "tags": [
+    "training",
+    "tutorial"
+  ],
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "training-campaign"
+  ],
+  "preview": "assets/images/preview.png",
+  "assets": [
+    {
+      "file": "assets/images/preview.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Screenshot of the Basic Training level, the don't-shoot bay"
+    },
+    {
+      "file": "assets/images/spark.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/grunt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/barrel.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/drone.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bolt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/powerups.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/health-pack.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/grunt-aim.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hit.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/drone-hum.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/explosion.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/pickup.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/signs.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn by packages/art/signs.py"
+    },
+    {
+      "file": "assets/sheets/practice.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn from code in packages/art/practice.py"
+    }
+  ]
+}

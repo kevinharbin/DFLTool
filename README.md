@@ -14,7 +14,8 @@ A pnpm workspace in TypeScript (strict), built with Vite and tested with Vitest.
 
 - `packages/detector` (`@dfl/detector`): laser spot detection, strike tracking (debounce and pulse length) and screen mapping (homography), with unit tests and the clip replay command. The M0 page and the replay use this same code.
 - `packages/schema` (`@dfl/schema`): the level pack format (spec 6.8 to 6.11). Schemas for every pack file, the pack validator, rule defaults, the JSON Schema files for editors (`packages/schema/json`) and the `check-pack` command.
-- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds. Its campaign runs Hangar (4 scenes: two hangar bays and two docks), Canyon Run (6 wrecks up a canyon, each fought in three waves, with two side loops), Hangar Turns (8 stops, turning in place and crossing the hangar floor) and City Blocks (8 scenes: six blocks and two corners). A second campaign, **Basic Training**, is one level that teaches the game (see below).
+- `packs/basic-training`: Basic Training, one level that teaches the game, first on the game select screen (see below).
+- `packs/hangar-demo`: the sample pack from spec 6.12, with placeholder art and sounds. Its campaign runs Hangar (4 scenes: two hangar bays and two docks), Canyon Run (6 wrecks up a canyon, each fought in three waves, with two side loops), Hangar Turns (8 stops, turning in place and crossing the hangar floor) and City Blocks (8 scenes: six blocks and two corners).
 - `packs/range-day`: practical-shooting stage pieces on an outdoor bay (see below).
 - `packs/marsh-flight`: an arcade bird shoot over painted marshes (see below).
 - `packs/relay-station`: one world level in a relay station, with a status-bar HUD (see below).
@@ -167,9 +168,9 @@ Shots are ignored on the way, as in any scene change.
 
 Flat levels are unchanged.
 
-### Basic Training (`packs/hangar-demo`, level `training`)
+### Basic Training (`packs/basic-training`)
 
-A walk round a training hangar, picked as its own campaign on the Hangar Demo's menu. The camera follows a loop of shooting bays and turns to face each one; every bay teaches one thing with a line or two of instructions at the top, and waits until it is cleared (90 s at most, so an idle player cannot stall it):
+A pack of its own, the first tile on the game select screen (packs are listed by folder name), with one level: a walk round a training hangar. The camera follows a loop of shooting bays and turns to face each one; every bay teaches one thing with a line or two of instructions at the top, and waits until it is cleared (90 s at most, so an idle player cannot stall it):
 
 1. **Shooting:** practice plates, one at a time, then three: the white centre scores double.
 2. **Reloading:** twelve plates for a magazine of 10, so RELOAD (bottom right, or R) has to be shot.
@@ -184,7 +185,7 @@ A walk round a training hangar, picked as its own campaign on the Hangar Demo's 
 11. **Final drill:** a bit of everything, on a 40 s timer.
 12. **Choose:** the left sign goes round again, the right one finishes (after 20 s it finishes).
 
-The plate and board are drawn by `packages/art/practice.py` (`practice-sheet`); the actors are `plate` (kind `target`: each hit scores by zone, centre double), `no-shoot` (kind `friendly`) and `dummy` (the grunt's sprite and zones, kind `target`, no attack). The level is made by `node packages/art/training-level.mjs`, which places everything in meters from each station and turns it into scene positions with the engine's camera; edit and run that rather than the JSON. A test plays it through as a player would: it reloads, takes the pickups, clears the grenade bay with grenades alone, the barrel bay with one shot at each barrel, and never hits a board.
+Packs stand alone, so it carries its own copies of the Hangar Demo's grunt, drone, bolt, barrel, pickups, way signs, effects and sounds. The plate and board are drawn by `packages/art/practice.py` (`practice-sheet`); the actors are `plate` (kind `target`: each hit scores by zone, centre double), `no-shoot` (kind `friendly`) and `dummy` (the grunt's sprite and zones, kind `target`, no attack). The level is made by `node packages/art/training-level.mjs`, which places everything in meters from each station and turns it into scene positions with the engine's camera; edit and run that rather than the JSON. A test plays it through as a player would: it reloads, takes the pickups, clears the grenade bay with grenades alone, the barrel bay with one shot at each barrel, and never hits a board.
 
 A message where another still shows (the same `at`, or the same position without one) now takes its place, so instructions never print over each other when a bay is cleared quickly.
 

@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "signs-sheet",
+  "image": "assets/sheets/signs.png",
+  "grid": {
+    "cols": 3,
+    "rows": 1,
+    "frame_w": 256,
+    "frame_h": 256
+  },
+  "animations": {
+    "ahead": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    },
+    "left": {
+      "frames": [
+        1
+      ],
+      "fps": 1
+    },
+    "right": {
+      "frames": [
+        2
+      ],
+      "fps": 1
+    }
+  }
+}

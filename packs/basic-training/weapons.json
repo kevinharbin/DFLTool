@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "weapons",
+  "weapons": [
+    {
+      "id": "shotgun",
+      "name": "Shotgun",
+      "hit_radius": 0.02,
+      "damage_mult": 1,
+      "pellets": 6,
+      "pellet_spread": 0.045,
+      "duration_seconds": 20,
+      "duration_rounds": 8
+    }
+  ],
+  "grenade": {
+    "max_carried": 3,
+    "radius": 0.14,
+    "damage": 3,
+    "score_mult": 0.75,
+    "effect": "burst"
+  }
+}
