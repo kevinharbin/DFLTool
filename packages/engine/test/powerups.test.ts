@@ -328,3 +328,75 @@ describe('explosive barrels', () => {
     expect(o2.filter((x) => x.type === 'blast').length).toBe(2);
   });
 });
+
+describe('hold linger: time for pickups left once clear', () => {
+  /** A grunt and a health pack, a hold until clear (with its linger), then a second scene. */
+  const level = (hold: Record<string, unknown>, pickup = true) =>
+    loadSample({
+      'levels/arena.json': {
+        schema: 1,
+        id: 'arena',
+        name: 'Arena',
+        scenes: [
+          { id: 'a', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [grunt([0.5, 0.65]), ...(pickup ? [{ t: 0, type: 'pickup', pickup: 'health-pack', at: [0.2, 0.5], lifetime: 30 }] : []), { t: 0.5, type: 'hold', until: 'clear', max_hold: 60, ...hold }] },
+          { id: 'b', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 30 }] },
+        ],
+      },
+    });
+  /** Plays until the grunt is down, then on for some seconds: the scene it is in then. */
+  const clearThen = (g: Game, seconds: number) => {
+    run(g, 1);
+    while (enemies(g).length) {
+      g.strike(...body(enemies(g)[0]!));
+      run(g, 0.1);
+    }
+    run(g, seconds);
+    return g.scene.id;
+  };
+  const pack = () => g0.sprites().find((s) => s.kind === 'pickup');
+  let g0: Game;
+
+  it('without linger, the scene goes on at once, pickups or not', () => {
+    g0 = new Game(level({}), 'arena', { random: () => 0.99 });
+    expect(clearThen(g0, 1)).toBe('b');
+  });
+
+  it('with linger, it waits while a pickup is left, and goes on once it is taken', () => {
+    g0 = new Game(level({ linger: 4 }), 'arena', { random: () => 0.99 });
+    expect(clearThen(g0, 2)).toBe('a');
+    expect(g0.hud().holding).toBe(true);
+    const p = pack()!;
+    expect(g0.strike(p.box.left + p.box.w / 2, p.box.top + p.box.h / 2)).toBe('pickup');
+    run(g0, 0.5);
+    expect(g0.scene.id).toBe('b');
+  });
+
+  it('goes on after the linger when the pickup is left where it is', () => {
+    g0 = new Game(level({ linger: 4 }), 'arena', { random: () => 0.99 });
+    expect(clearThen(g0, 3.5)).toBe('a');
+    run(g0, 1);
+    expect(g0.scene.id).toBe('b');
+  });
+
+  it('does not wait when no pickup is left', () => {
+    g0 = new Game(level({ linger: 4 }, false), 'arena', { random: () => 0.99 });
+    expect(clearThen(g0, 0.5)).toBe('b');
+  });
+
+  it('the pack check warns about a linger on a hold until time', () => {
+    const files = new Map<string, Uint8Array>();
+    const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
+    const walk = (d: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p);
+        else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
+      }
+    };
+    walk(dir);
+    const lvl = JSON.parse(new TextDecoder().decode(files.get('levels/level-1.json')));
+    lvl.scenes[0].events.push({ t: 0.1, type: 'hold', until: 'time', time: 2, linger: 3 });
+    files.set('levels/level-1.json', new TextEncoder().encode(JSON.stringify(lvl)));
+    expect(validatePack(files).messages).toContainEqual(expect.objectContaining({ code: 'hold/linger-time', severity: 'warning' }));
+  });
+});

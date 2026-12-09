@@ -1132,7 +1132,7 @@ function label(e: Ev): string {
     case 'choice':
       return `choice${e.id ? ' ' + e.id : ''}`;
     case 'hold':
-      return `hold ${e.until ?? 'clear'}`;
+      return `hold ${e.until ?? 'clear'}${e.until !== 'time' && e.linger ? ` +${e.linger}s pickups` : ''}`;
     case 'sound':
       return `♪ ${e.sfx}`;
     case 'message':
@@ -1595,6 +1595,10 @@ function eventForm(e: Ev): Node[] {
       if (e.until === 'time') out.push(field('time (s)', num(() => e.time as number | undefined, (v) => put(e, 'time', v), { min: 0.1, optional: true })));
       out.push(field('max hold (s)', num(() => e.max_hold as number | undefined, (v) => put(e, 'max_hold', v), { min: 0.1, optional: true })));
       out.push(el('p', { className: 'hint' }, 'Stops the scene clock until the enemies are cleared (or for a time).'));
+      if (e.until !== 'time') {
+        out.push(field('linger for pickups (s)', num(() => e.linger as number | undefined, (v) => put(e, 'linger', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'none' })));
+        out.push(el('p', { className: 'hint' }, 'Once cleared, waits up to this long more while pickups are still on screen, so they can be shot; it goes on as soon as the last is taken or gone. Without it, the scene goes on at once.'));
+      }
       break;
     case 'sound':
       out.push(field('sound', pick(I.sfx, () => e.sfx as string, (v) => (e.sfx = v))));

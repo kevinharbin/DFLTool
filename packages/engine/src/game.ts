@@ -328,7 +328,8 @@ export class Game {
   private left: ActorInst[] = [];
   private nextEvent = 0;
   private events: LevelEvent[] = [];
-  private hold: { until: 'clear' | 'time'; endsAt: number | null } | null = null;
+  /** A hold: what it waits for, when it ends at the latest, and its linger (seconds for pickups left once clear; lingerUntil once it starts). */
+  private hold: { until: 'clear' | 'time'; endsAt: number | null; linger: number; lingerUntil: number | null } | null = null;
   private choice: { event: Extract<LevelEvent, { type: 'choice' }>; timeoutAt: number | null } | null = null;
   private triggers: TriggerInst[] = [];
   /** Where this scene goes when it ends, set by shooting a trigger. */
@@ -595,7 +596,14 @@ export class Game {
     // Holds and choices pause the scene clock.
     if (this.hold) {
       const clear = !this.actors.some((a) => (a.def.kind === 'enemy' || a.def.kind === 'boss' || a.def.kind === 'target') && !settled(a));
-      if ((this.hold.until === 'clear' && clear) || (this.hold.endsAt !== null && this.time >= this.hold.endsAt)) this.hold = null;
+      const h = this.hold;
+      if (h.lingerUntil !== null) {
+        // Cleared, with pickups left: it waits for them to be taken or to go, up to its linger.
+        if (!this.pickups.length || this.time >= h.lingerUntil) this.hold = null;
+      } else if (h.until === 'clear' && clear) {
+        if (h.linger > 0 && this.pickups.length) h.lingerUntil = this.time + h.linger;
+        else this.hold = null;
+      } else if (h.endsAt !== null && this.time >= h.endsAt) this.hold = null;
     }
     if (this.choice && this.choice.timeoutAt !== null && this.time >= this.choice.timeoutAt) {
       const c = this.choice.event;
@@ -703,7 +711,7 @@ export class Game {
         this.choice = { event: e, timeoutAt: e.timeout !== undefined ? this.time + e.timeout * this.diff.timer_mult : null };
         break;
       case 'hold':
-        this.hold = { until: e.until, endsAt: e.until === 'time' ? this.time + (e.time ?? 0) : e.max_hold !== undefined ? this.time + e.max_hold : null };
+        this.hold = { until: e.until, endsAt: e.until === 'time' ? this.time + (e.time ?? 0) : e.max_hold !== undefined ? this.time + e.max_hold : null, linger: e.until === 'clear' ? (e.linger ?? 0) : 0, lingerUntil: null };
         break;
       case 'sound':
         this.outbox.push({ type: 'sound', sfx: e.sfx, ...(e.volume !== undefined ? { volume: e.volume } : {}) });
