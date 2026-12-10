@@ -12,6 +12,7 @@ import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
+import { keepAwake, pageHost } from './wake.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -244,6 +245,8 @@ function unlockAudio() {
 }
 addEventListener('pointerdown', unlockAudio, { capture: true });
 addEventListener('keydown', unlockAudio, { capture: true });
+// Laser play goes minutes without a touch: keep the screen from dimming and locking.
+keepAwake(pageHost());
 
 async function startAudio() {
   unlockAudio();
