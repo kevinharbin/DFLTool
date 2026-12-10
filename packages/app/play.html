@@ -35,6 +35,7 @@ input[type=number] { width:70px; font:inherit; color:var(--ink); background:#232
 details summary { cursor:pointer; color:var(--muted); }
 #cam { position:fixed; left:0; top:0; width:2px; height:2px; opacity:0; pointer-events:none; }
 .wide { max-width:760px; }
+#dbest { font-size:clamp(18px, 3vh, 28px); font-weight:700; color:var(--accent); }
 .rank { font-size:44px; font-weight:800; color:var(--accent); float:right; line-height:1; }
 pre { white-space:pre-wrap; font-size:12px; background:#0006; padding:10px; border-radius:6px; }
 a { color:var(--accent); }
@@ -68,6 +69,12 @@ ul { margin:6px 0; padding-left:20px; }
 .menu .head { display:flex; gap:clamp(12px, 2vw, 28px); align-items:flex-start; }
 .menu .head img.preview { height:clamp(90px, 22vh, 260px); width:auto; flex:none; margin:0; }
 .menu .head p { font-size:clamp(13px, 2.1vh, 19px); display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+/* Stats: tables big enough to read from where the player stands, cut to what fits (a laser cannot scroll). */
+.stats { font-size:clamp(13px, 2.1vh, 20px); }
+.stats table { margin:0 0 clamp(6px, 1.6vh, 16px); }
+.stats td { padding:clamp(2px, .5vh, 6px) 8px clamp(2px, .5vh, 6px) 0; }
+.stats td.k { color:var(--muted); }
+.stats .best { color:var(--accent); font-weight:650; }
 .help { font-size:clamp(14px, 2.2vh, 19px); }
 /* Where a laser shot landed on a menu. */
 #menuHit { position:fixed; z-index:20; width:44px; height:44px; margin:-22px 0 0 -22px; border:3px solid #7fe0ff; border-radius:50%; pointer-events:none; opacity:0; }
@@ -89,9 +96,28 @@ ul { margin:6px 0; padding-left:20px; }
     <div class="tiles" id="packTiles"></div>
     <div class="bar">
       <button class="big" id="lsetup">Laser setup</button>
+      <button class="big" id="statsBtn">Stats</button>
       <div class="lasernote"><span>Laser: <b id="lstate">off</b></span> <span class="status" id="lgun"></span><div class="status" id="lnote">Without the laser, click or tap to shoot.</div></div>
       <a class="big" id="home" href="./index.html">Home</a>
     </div>
+  </section>
+  <section class="screen" id="mStats" hidden>
+    <h1>Stats</h1>
+    <p class="muted" id="stEmpty">Nothing yet: finish a level and it shows here. Stats stay on this device.</p>
+    <div class="pair stats" id="stBody">
+      <div><h3>All levels</h3><table id="stTotals"></table><h3>Latest</h3><table id="stRecent"></table></div>
+      <div><h3>By level</h3><table id="stLevels"></table></div>
+    </div>
+    <div class="bar">
+      <button class="big primary" id="stBack">Back</button>
+      <button class="big" id="stClear">Clear stats</button>
+    </div>
+  </section>
+  <section class="screen" id="mClear" hidden>
+    <h1>Clear all stats?</h1>
+    <p class="muted">Every level's record on this device goes. This cannot be undone.</p>
+    <button class="big primary start" id="clrCancel">Cancel</button>
+    <div class="bar"><button class="big" id="clrYes">Clear stats</button></div>
   </section>
   <section class="screen" id="mPack" hidden>
     <div class="head">
@@ -165,6 +191,7 @@ ul { margin:6px 0; padding-left:20px; }
 <div class="overlay" id="done" hidden>
   <div class="card"><div class="rank" id="rank"></div><h2 id="dtitle">Level complete</h2>
   <table id="sum"></table>
+  <p class="best" id="dbest" hidden></p>
   <p class="muted" id="par"></p>
   <div class="row"><button class="primary" id="next">Play again</button><button id="pickLevel">Choose level</button><button id="quit3">Menu</button></div></div>
 </div>

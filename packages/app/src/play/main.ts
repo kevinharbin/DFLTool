@@ -13,6 +13,7 @@ import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } fro
 import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
+import { addRun, byLevel, clearRuns, loadRuns, totals, versusBest, type Run } from './stats.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -92,9 +93,11 @@ async function packTiles() {
 }
 
 /** Which start menu shows: the packs, or the chosen pack's options. */
-function showMenu(which: 'packs' | 'pack') {
+function showMenu(which: 'packs' | 'pack' | 'stats' | 'clear') {
   $('mPacks').hidden = which !== 'packs';
   $('mPack').hidden = which !== 'pack';
+  $('mStats').hidden = which !== 'stats';
+  $('mClear').hidden = which !== 'clear';
 }
 
 /** A row of big buttons, one lit: for choices that would otherwise be drop-downs. */
@@ -1086,10 +1089,111 @@ function showSummary(g: Game) {
     $('rank').textContent = m.style === 'hit_factor' ? (m.hitFactor ?? 0).toFixed(2) : `${(m.final ?? 0).toFixed(1)}s`;
   }
   $('sum').innerHTML = rows.map(([a, b], i) => `<tr${i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('');
+  // Kept in the stats (not play-tests from the editor), and set against the best before it.
+  const best = $('dbest');
+  best.hidden = true;
+  if (!playtest) {
+    const run = runOf(g);
+    const runs = addRun(store(), run);
+    const { before, newBest } = versusBest(runs, run);
+    if (before) {
+      best.textContent = newBest ? `New best! Before: ${markText(before)}` : `Your best: ${markText(before)}`;
+      best.hidden = false;
+    }
+  }
   $('par').textContent = `Par ${s.par.toLocaleString()}${s.parEstimated ? ' (estimated; the level sets none)' : ''}.${s.restarts ? ` ${s.restarts} restart${s.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
   $('next').textContent = more ? 'Next level' : 'Play again';
   $('done').hidden = false;
 }
+
+// ---------- Stats ----------
+
+/** localStorage, or a store that keeps nothing where the browser blocks it. */
+function store(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  }
+}
+
+/** The finished level as a stats record. */
+function runOf(g: Game): Run {
+  const s = g.summary!, m = s.match;
+  const mark = m ? (m.style === 'hit_factor' ? (m.hitFactor ?? 0) : (m.final ?? NO_TIME)) : s.total;
+  return {
+    at: Date.now(),
+    pack: pack!.manifest.id,
+    packName: pack!.manifest.name,
+    level: g.level.id,
+    levelName: g.level.name,
+    difficulty: opts.difficulty,
+    total: s.total,
+    rank: m ? $('rank').textContent ?? '' : s.rank,
+    shots: s.shots,
+    hits: s.hits,
+    kills: s.kills,
+    reaction: s.reaction,
+    damageTaken: s.damageTaken,
+    restarts: s.restarts,
+    mark,
+    ...(m && m.style !== 'hit_factor' ? { lowerWins: true } : {}),
+  };
+}
+
+/** A match stage's final time with no shots: worse than any real one (Infinity does not survive JSON). */
+const NO_TIME = 1e9;
+/** A run's result in words: its score and rank, or a match stage's mark. */
+const markText = (r: Run) => (r.total || !r.mark ? `${r.total.toLocaleString()} (${r.rank})` : r.lowerWins ? (r.mark >= NO_TIME ? '-' : `${r.mark.toFixed(2)} s`) : `hit factor ${r.mark.toFixed(4)}`);
+const pct = (v: number | null) => (v === null ? '-' : `${Math.round(v * 100)}%`);
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const DIFF: Record<string, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+const ago = (at: number) => {
+  const d = Math.floor((Date.now() - at) / 86400000);
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : new Date(at).toLocaleDateString();
+};
+/** Lines shown in each table: the menus are not scrolled with a laser, so they are cut to fit. */
+const RECENT_ROWS = 5;
+const LEVEL_ROWS = 9;
+
+function showStats() {
+  const runs = loadRuns(store());
+  $('stEmpty').hidden = runs.length > 0;
+  $('stBody').hidden = runs.length === 0;
+  $<HTMLButtonElement>('stClear').disabled = runs.length === 0;
+  const t = totals(runs);
+  const row = (k: string, v: string) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`;
+  $('stTotals').innerHTML = [
+    row('Levels finished', `${t.plays}`),
+    row('Shots and hits', `${t.shots.toLocaleString()} / ${t.hits.toLocaleString()}`),
+    row('Accuracy', pct(t.accuracy)),
+    row('Kills', t.kills.toLocaleString()),
+    row('Average time to kill', t.reaction !== null ? `${t.reaction.toFixed(2)} s` : '-'),
+    row('Without damage', `${t.flawless}`),
+  ].join('');
+  $('stRecent').innerHTML = runs
+    .slice(-RECENT_ROWS)
+    .reverse()
+    .map((r) => `<tr><td>${esc(r.levelName)} <span class="muted">${DIFF[r.difficulty] ?? r.difficulty}, ${ago(r.at)}</span></td><td>${markText(r)}, ${pct(r.shots ? r.hits / r.shots : null)}</td></tr>`)
+    .join('');
+  const lines = byLevel(runs);
+  $('stLevels').innerHTML =
+    `<tr class="muted"><td>Level</td><td>Plays</td><td>Accuracy (latest 5)</td><td>Best</td></tr>` +
+    lines
+      .slice(0, LEVEL_ROWS)
+      .map((l) => `<tr><td>${esc(l.levelName)} <span class="muted">${esc(l.packName)}, ${DIFF[l.difficulty] ?? l.difficulty}</span></td><td>${l.plays}</td><td>${pct(l.accuracy)} (${pct(l.recentAccuracy)})</td><td class="best">${markText(l.best)}</td></tr>`)
+      .join('') +
+    (lines.length > LEVEL_ROWS ? `<tr class="muted"><td colspan="4">and ${lines.length - LEVEL_ROWS} more, played longer ago</td></tr>` : '');
+  showMenu('stats');
+}
+$('statsBtn').onclick = showStats;
+$('stBack').onclick = () => showMenu('packs');
+$('stClear').onclick = () => showMenu('clear');
+$('clrCancel').onclick = showStats;
+$('clrYes').onclick = () => {
+  clearRuns(store());
+  showStats();
+};
 
 // ---------- Shooting the menus ----------
 
