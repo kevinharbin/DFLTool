@@ -57,6 +57,18 @@ node packages/art/training-level.mjs        # packs/basic-training/levels/traini
   TypeScript directly, and places everything in meters from each station (right and ahead), turned
   into scene positions with the engine's own camera. Edit it and run it again rather than the JSON.
 
+## Outflow, the Relay Station's second level
+
+```bash
+node packages/art/outflow-level.mjs         # packs/relay-station/levels/outflow.json
+```
+
+- `outflow-level.mjs` writes Outflow, the same way: its walls, floors and props in world meters, and
+  each scene's actors and pickups placed in the world and turned into scene positions with the
+  engine's camera from that scene's station. Everything must stand 6.25 to 25 m ahead of its
+  station (depth 0 to 1); it stops with the scene and point when one does not. Edit it and run it
+  again rather than the JSON.
+
 ## Freedoom sprites and sounds (`freedoom.py`)
 
 Converts [Freedoom](https://github.com/freedoom/freedoom)'s own sprites and sounds (BSD-3-Clause)
