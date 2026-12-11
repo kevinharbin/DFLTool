@@ -2,9 +2,9 @@
   "schema": 1,
   "id": "relay-station",
   "name": "Relay Station",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "DFLTool",
-  "description": "One world level in a quiet relay station, with a status-bar HUD. Sprites and sounds from Freedoom (BSD-3-Clause), recoloured.",
+  "description": "Two world levels in Relay Station Kestrel, with a status-bar HUD: the relay itself, then Outflow on the processing deck above. Sprites and sounds from Freedoom (BSD-3-Clause), recoloured.",
   "tags": [
     "sci-fi",
     "world",

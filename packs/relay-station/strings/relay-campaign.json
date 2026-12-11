@@ -7,6 +7,15 @@
     {
       "id": "n1",
       "level": "relay-station",
+      "next": [
+        {
+          "to": "n2"
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "level": "outflow",
       "end": true
     }
   ]

@@ -1,0 +1,2134 @@
+{
+  "schema": 1,
+  "id": "outflow",
+  "name": "Outflow",
+  "about": {
+    "author": "DFLTool",
+    "description": "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift.",
+    "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
+  },
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 210,
+  "loadout": {
+    "grenades": 1
+  },
+  "world": {
+    "kit": "base",
+    "seed": 11,
+    "clutter": false,
+    "speed": 12,
+    "turn_rate": 300,
+    "textures": {
+      "wall": "assets/images/tex-wall.png",
+      "floor": "assets/images/tex-floor.png",
+      "carpet": "assets/images/tex-carpet.png",
+      "sludge": "assets/images/tex-sludge.png",
+      "catwalk": "assets/images/tex-catwalk.png",
+      "ceiling": "assets/images/tex-ceiling.png"
+    },
+    "walls": [
+      {
+        "pts": [
+          [
+            -2,
+            0
+          ],
+          [
+            -2,
+            -2.8
+          ],
+          [
+            2,
+            -2.8
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            6,
+            12
+          ],
+          [
+            4,
+            12
+          ],
+          [
+            4,
+            40
+          ],
+          [
+            8,
+            40
+          ],
+          [
+            8,
+            60
+          ],
+          [
+            -16,
+            60
+          ],
+          [
+            -16,
+            52
+          ],
+          [
+            -17,
+            52
+          ],
+          [
+            -17,
+            58
+          ],
+          [
+            -34,
+            58
+          ],
+          [
+            -34,
+            40
+          ],
+          [
+            -24,
+            40
+          ],
+          [
+            -24,
+            24
+          ],
+          [
+            -30,
+            24
+          ],
+          [
+            -30,
+            6
+          ],
+          [
+            -25,
+            6
+          ],
+          [
+            -25,
+            4
+          ],
+          [
+            -36,
+            4
+          ],
+          [
+            -36,
+            -20
+          ],
+          [
+            -32,
+            -20
+          ],
+          [
+            -32,
+            -23
+          ],
+          [
+            -29,
+            -23
+          ],
+          [
+            -29,
+            -20
+          ],
+          [
+            -20,
+            -20
+          ],
+          [
+            -20,
+            -24.2
+          ],
+          [
+            -16,
+            -24.2
+          ],
+          [
+            -16,
+            -20
+          ],
+          [
+            -14,
+            -20
+          ],
+          [
+            -14,
+            -23
+          ],
+          [
+            -11,
+            -23
+          ],
+          [
+            -11,
+            -20
+          ],
+          [
+            -10,
+            -20
+          ],
+          [
+            -10,
+            4
+          ],
+          [
+            -22,
+            4
+          ],
+          [
+            -22,
+            6
+          ],
+          [
+            -12,
+            6
+          ],
+          [
+            -12,
+            32
+          ],
+          [
+            -20,
+            32
+          ],
+          [
+            -20,
+            40
+          ],
+          [
+            -17,
+            40
+          ],
+          [
+            -17,
+            48
+          ],
+          [
+            -16,
+            48
+          ],
+          [
+            -16,
+            40
+          ],
+          [
+            -10,
+            40
+          ],
+          [
+            -10,
+            12
+          ],
+          [
+            -6,
+            12
+          ],
+          [
+            -6,
+            0
+          ]
+        ],
+        "closed": true
+      },
+      {
+        "pts": [
+          [
+            -20,
+            24
+          ],
+          [
+            -20,
+            28.5
+          ],
+          [
+            -15,
+            28.5
+          ],
+          [
+            -15,
+            24
+          ]
+        ],
+        "closed": true
+      },
+      {
+        "pts": [
+          [
+            -6,
+            11.7
+          ],
+          [
+            -0.5,
+            11.7
+          ],
+          [
+            -0.5,
+            12.3
+          ],
+          [
+            -6,
+            12.3
+          ]
+        ],
+        "closed": true
+      }
+    ],
+    "floors": [
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -8,
+            13
+          ],
+          [
+            -4,
+            13
+          ],
+          [
+            -4,
+            38
+          ],
+          [
+            -8,
+            38
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -14,
+            42
+          ],
+          [
+            6,
+            42
+          ],
+          [
+            6,
+            47
+          ],
+          [
+            -14,
+            47
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -14,
+            47
+          ],
+          [
+            -4,
+            47
+          ],
+          [
+            -4,
+            53
+          ],
+          [
+            -14,
+            53
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            4,
+            47
+          ],
+          [
+            6,
+            47
+          ],
+          [
+            6,
+            53
+          ],
+          [
+            4,
+            53
+          ]
+        ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            -14,
+            53
+          ],
+          [
+            6,
+            53
+          ],
+          [
+            6,
+            58
+          ],
+          [
+            -14,
+            58
+          ]
+        ]
+      },
+      {
+        "type": "catwalk",
+        "pts": [
+          [
+            -1.2,
+            41
+          ],
+          [
+            1.2,
+            41
+          ],
+          [
+            1.2,
+            47.2
+          ],
+          [
+            -1.2,
+            47.2
+          ]
+        ]
+      },
+      {
+        "type": "catwalk",
+        "pts": [
+          [
+            -17,
+            48.8
+          ],
+          [
+            -3.8,
+            48.8
+          ],
+          [
+            -3.8,
+            51.2
+          ],
+          [
+            -17,
+            51.2
+          ]
+        ]
+      },
+      {
+        "type": "carpet",
+        "pts": [
+          [
+            -33,
+            41
+          ],
+          [
+            -17,
+            41
+          ],
+          [
+            -17,
+            57
+          ],
+          [
+            -33,
+            57
+          ]
+        ]
+      }
+    ],
+    "props": [
+      {
+        "type": "elevator",
+        "at": [
+          0,
+          -1.4
+        ],
+        "heading": 0
+      },
+      {
+        "type": "pillar",
+        "at": [
+          -3.2,
+          6.2
+        ],
+        "scale": 0.8
+      },
+      {
+        "type": "pillar",
+        "at": [
+          3.2,
+          7.2
+        ],
+        "scale": 0.8
+      },
+      {
+        "type": "console",
+        "at": [
+          -4.6,
+          11.3
+        ],
+        "heading": 180
+      },
+      {
+        "type": "crate",
+        "at": [
+          5,
+          1.2
+        ],
+        "heading": 15
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          3.3,
+          20
+        ],
+        "heading": 270
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          3.3,
+          28
+        ],
+        "heading": 270
+      },
+      {
+        "type": "crate",
+        "at": [
+          -2.6,
+          33
+        ],
+        "heading": 20
+      },
+      {
+        "type": "crate",
+        "at": [
+          3.2,
+          34.4
+        ]
+      },
+      {
+        "type": "console",
+        "at": [
+          0,
+          51.6
+        ],
+        "heading": 180
+      },
+      {
+        "type": "console",
+        "at": [
+          2.6,
+          50.4
+        ],
+        "heading": 240
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -7,
+          59.2
+        ],
+        "heading": 180
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          4,
+          59.2
+        ],
+        "heading": 180
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -25,
+          44.5
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -25,
+          55.5
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -30,
+          46.2
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -30,
+          53.8
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -33.3,
+          50
+        ],
+        "heading": 90
+      },
+      {
+        "type": "console",
+        "at": [
+          -19,
+          57.2
+        ],
+        "heading": 180
+      },
+      {
+        "type": "crate",
+        "at": [
+          -23.3,
+          30.6
+        ],
+        "heading": 10
+      },
+      {
+        "type": "crate",
+        "at": [
+          -16,
+          31.2
+        ],
+        "heading": 30
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -29.3,
+          20
+        ],
+        "heading": 90
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -12.7,
+          18
+        ],
+        "heading": 270
+      },
+      {
+        "type": "console",
+        "at": [
+          -21,
+          6.8
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crate",
+        "at": [
+          -23.5,
+          -6
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -23.5,
+          -11
+        ],
+        "heading": 20
+      },
+      {
+        "type": "crate",
+        "at": [
+          -23.5,
+          -14.5
+        ]
+      },
+      {
+        "type": "crate",
+        "at": [
+          -32,
+          -9
+        ],
+        "heading": 10
+      },
+      {
+        "type": "crate",
+        "at": [
+          -14,
+          -12
+        ],
+        "heading": 340
+      },
+      {
+        "type": "elevator",
+        "at": [
+          -18,
+          -22.4
+        ],
+        "heading": 0
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "lobby",
+      "name": "Lift lobby",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          1.4
+        ],
+        "heading": 0
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Outflow",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 2.9,
+          "type": "message",
+          "text": "Kestrel processing deck",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.16,
+            0.7333
+          ],
+          "depth": 0.143,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.16,
+              "y": 0.7333,
+              "depth": 0.143
+            },
+            {
+              "t": 1.2,
+              "x": 0.33,
+              "y": 0.7333,
+              "depth": 0.143
+            }
+          ]
+        },
+        {
+          "t": 5.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.783,
+            0.6991
+          ],
+          "depth": 0.317,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.783,
+              "y": 0.6991,
+              "depth": 0.317
+            },
+            {
+              "t": 1.2,
+              "x": 0.645,
+              "y": 0.6991,
+              "depth": 0.317
+            }
+          ]
+        },
+        {
+          "t": 6.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6.6,
+          "type": "message",
+          "text": "The relay was a cover",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 6.7,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "pump-hall",
+      "name": "Pump hall",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          1,
+          14.5
+        ],
+        "heading": 0,
+        "via": [
+          [
+            2,
+            11
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Kestrel pumped the outflow up from the deep shaft",
+          "duration": 3.5,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.151,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.475,
+            0.5759
+          ],
+          "depth": 0.946,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.475,
+              "y": 0.5759,
+              "depth": 0.946
+            },
+            {
+              "t": 3,
+              "x": 0.453,
+              "y": 0.642,
+              "depth": 0.609,
+              "dwell": 6
+            }
+          ]
+        },
+        {
+          "t": 3,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.068,
+            0.6306
+          ],
+          "depth": 0.667
+        },
+        {
+          "t": 3.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.524,
+            0.5726
+          ],
+          "depth": 0.963,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.524,
+              "y": 0.5726,
+              "depth": 0.963
+            },
+            {
+              "t": 3,
+              "x": 0.522,
+              "y": 0.6126,
+              "depth": 0.759,
+              "dwell": 6
+            }
+          ]
+        },
+        {
+          "t": 5,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.433,
+            0.5778
+          ],
+          "depth": 0.937,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.433,
+              "y": 0.5778,
+              "depth": 0.937
+            },
+            {
+              "t": 2.5,
+              "x": 0.405,
+              "y": 0.6306,
+              "depth": 0.667
+            }
+          ]
+        },
+        {
+          "t": 5.5,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.329,
+            0.5809
+          ],
+          "depth": 0.456,
+          "lifetime": 12
+        },
+        {
+          "t": 5.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 5.8,
+          "type": "message",
+          "text": "Three days ago the pumps brought up something alive",
+          "duration": 3.5,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 5.9,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "bridges",
+      "name": "Pipe bridges",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          41.2
+        ],
+        "heading": 0,
+        "via": [
+          [
+            1,
+            38
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.454,
+            0.5817
+          ],
+          "depth": 0.447,
+          "lifetime": 14
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.114,
+            0.5912
+          ],
+          "depth": 0.868,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.114,
+              "y": 0.5912,
+              "depth": 0.868
+            },
+            {
+              "t": 1.2,
+              "x": 0.21,
+              "y": 0.5912,
+              "depth": 0.868
+            }
+          ]
+        },
+        {
+          "t": 3.3,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.033,
+            0.6855
+          ],
+          "depth": 0.386,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.033,
+              "y": 0.6855,
+              "depth": 0.386
+            },
+            {
+              "t": 2,
+              "x": 0.23,
+              "y": 0.6855,
+              "depth": 0.386
+            }
+          ]
+        },
+        {
+          "t": 4.5,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.726,
+            0.5923
+          ],
+          "depth": 0.863,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.726,
+              "y": 0.5923,
+              "depth": 0.863
+            },
+            {
+              "t": 0.8,
+              "x": 0.683,
+              "y": 0.5923,
+              "depth": 0.863
+            }
+          ]
+        },
+        {
+          "t": 4.9,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 5.1,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "gallery",
+      "name": "Control gallery",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -16.6,
+          50
+        ],
+        "heading": 270,
+        "via": [
+          [
+            0,
+            50
+          ],
+          [
+            -12,
+            50
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.279,
+            0.6855
+          ],
+          "depth": 0.386,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.279,
+              "y": 0.6855,
+              "depth": 0.386
+            },
+            {
+              "t": 0.9,
+              "x": 0.361,
+              "y": 0.7093,
+              "depth": 0.265
+            }
+          ]
+        },
+        {
+          "t": 1.9,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.808,
+            0.6432
+          ],
+          "depth": 0.602,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.808,
+              "y": 0.6432,
+              "depth": 0.602
+            },
+            {
+              "t": 2,
+              "x": 0.652,
+              "y": 0.6835,
+              "depth": 0.397
+            }
+          ]
+        },
+        {
+          "t": 3.1,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.57,
+            0.6183
+          ],
+          "depth": 0.729,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.57,
+              "y": 0.6183,
+              "depth": 0.729
+            },
+            {
+              "t": 1,
+              "x": 0.517,
+              "y": 0.6317,
+              "depth": 0.661
+            }
+          ]
+        },
+        {
+          "t": 4.3,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.736,
+            0.6096
+          ],
+          "depth": 0.774
+        },
+        {
+          "t": 4.6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 30
+        },
+        {
+          "t": 4.7,
+          "type": "message",
+          "text": "Crew locker: shoot the lock",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 4.7,
+          "type": "trigger",
+          "id": "locker-lock",
+          "sprite": {
+            "sheet": "switch-sheet",
+            "animation": "idle"
+          },
+          "at": [
+            0.5,
+            0.5274
+          ],
+          "depth": 0.806,
+          "height": 0.09,
+          "sfx": "switch",
+          "goto": "locker",
+          "now": true,
+          "points": 200,
+          "lifetime": 6
+        },
+        {
+          "t": 11,
+          "type": "end_scene",
+          "goto": "corridor"
+        }
+      ]
+    },
+    {
+      "id": "locker",
+      "name": "Crew locker",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -24,
+          50
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "pickup",
+          "pickup": "armor",
+          "at": [
+            0.526,
+            0.6054
+          ],
+          "depth": 0.317,
+          "lifetime": 12
+        },
+        {
+          "t": 0.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 12,
+          "linger": 10
+        },
+        {
+          "t": 0.6,
+          "type": "end_scene",
+          "goto": "corridor"
+        }
+      ]
+    },
+    {
+      "id": "corridor",
+      "name": "Service corridor",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -22,
+          40.4
+        ],
+        "heading": 180,
+        "via": [
+          [
+            -22,
+            50
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.515,
+            0.6134
+          ],
+          "depth": 0.755,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.515,
+              "y": 0.6134,
+              "depth": 0.755
+            },
+            {
+              "t": 3,
+              "x": 0.494,
+              "y": 0.6899,
+              "depth": 0.364,
+              "dwell": 6
+            }
+          ]
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.472,
+            0.606
+          ],
+          "depth": 0.792,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.472,
+              "y": 0.606,
+              "depth": 0.792
+            },
+            {
+              "t": 3.4,
+              "x": 0.447,
+              "y": 0.6458,
+              "depth": 0.589,
+              "dwell": 6
+            }
+          ]
+        },
+        {
+          "t": 2,
+          "type": "trigger",
+          "id": "side-switch",
+          "sprite": {
+            "sheet": "switch-sheet",
+            "animation": "idle"
+          },
+          "at": [
+            0.353,
+            0.5549
+          ],
+          "depth": 0.143,
+          "height": 0.09,
+          "sfx": "switch",
+          "goto": "passage",
+          "now": true,
+          "points": 500
+        },
+        {
+          "t": 2.3,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.5,
+          "type": "end_scene",
+          "goto": "valves"
+        }
+      ]
+    },
+    {
+      "id": "passage",
+      "name": "Side passage",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -23.6,
+          30.2
+        ],
+        "heading": 90,
+        "via": [
+          [
+            -22,
+            33
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Side passage",
+          "duration": 2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.4,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.558,
+            0.6038
+          ],
+          "depth": 0.207,
+          "lifetime": 14
+        },
+        {
+          "t": 0.4,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.438,
+            0.5985
+          ],
+          "depth": 0.265,
+          "lifetime": 14,
+          "count": 2
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.5,
+            0.6633
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.6633,
+              "depth": 0.5
+            },
+            {
+              "t": 3.4,
+              "x": 0.5,
+              "y": 0.7268,
+              "depth": 0.176,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 2.2,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 2.4,
+          "type": "end_scene",
+          "goto": "passage-end"
+        }
+      ]
+    },
+    {
+      "id": "passage-end",
+      "name": "Passage end",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -13.5,
+          25.5
+        ],
+        "heading": 180,
+        "via": [
+          [
+            -13.5,
+            30.2
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.654,
+            0.6555
+          ],
+          "depth": 0.54,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.654,
+              "y": 0.6555,
+              "depth": 0.54
+            },
+            {
+              "t": 2,
+              "x": 0.572,
+              "y": 0.7177,
+              "depth": 0.222
+            }
+          ]
+        },
+        {
+          "t": 0.8,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 20
+        },
+        {
+          "t": 1,
+          "type": "end_scene",
+          "goto": "valves"
+        }
+      ]
+    },
+    {
+      "id": "valves",
+      "name": "Valve room",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -21,
+          23.5
+        ],
+        "heading": 180,
+        "arrive_from": {
+          "corridor": {
+            "via": [
+              [
+                -20.5,
+                34
+              ],
+              [
+                -20.5,
+                26
+              ]
+            ]
+          },
+          "passage-end": {
+            "via": [
+              [
+                -14,
+                21.5
+              ]
+            ]
+          }
+        }
+      },
+      "timer": {
+        "time": 30,
+        "goto": "surge"
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Shut the three valve controls",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.6,
+          "type": "message",
+          "text": "before the outflow surges",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "valve",
+          "at": [
+            0.852,
+            0.5391
+          ],
+          "depth": 0.716
+        },
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "valve",
+          "at": [
+            0.375,
+            0.5305
+          ],
+          "depth": 0.852
+        },
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "valve",
+          "at": [
+            0.12,
+            0.5423
+          ],
+          "depth": 0.667
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.727,
+            0.6053
+          ],
+          "depth": 0.796,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.727,
+              "y": 0.6053,
+              "depth": 0.796
+            },
+            {
+              "t": 2.4,
+              "x": 0.654,
+              "y": 0.6555,
+              "depth": 0.54
+            }
+          ]
+        },
+        {
+          "t": 3.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.256,
+            0.6053
+          ],
+          "depth": 0.796,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.256,
+              "y": 0.6053,
+              "depth": 0.796
+            },
+            {
+              "t": 2.4,
+              "x": 0.338,
+              "y": 0.6633,
+              "depth": 0.5
+            }
+          ]
+        },
+        {
+          "t": 5.6,
+          "type": "spawn",
+          "actor": "gunner",
+          "at": [
+            0.574,
+            0.5892
+          ],
+          "depth": 0.878,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.574,
+              "y": 0.5892,
+              "depth": 0.878
+            },
+            {
+              "t": 1,
+              "x": 0.587,
+              "y": 0.6053,
+              "depth": 0.796
+            }
+          ]
+        },
+        {
+          "t": 8.6,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            1.004,
+            0.7177
+          ],
+          "depth": 0.222,
+          "path": [
+            {
+              "t": 0,
+              "x": 1.004,
+              "y": 0.7177,
+              "depth": 0.222
+            },
+            {
+              "t": 2,
+              "x": 0.788,
+              "y": 0.7177,
+              "depth": 0.222
+            }
+          ]
+        },
+        {
+          "t": 8.8,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 8.9,
+          "type": "message",
+          "text": "Valves shut",
+          "duration": 2.4,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 11.4,
+          "type": "end_scene",
+          "goto": "tank"
+        }
+      ]
+    },
+    {
+      "id": "surge",
+      "name": "Surge",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -21,
+          23.5
+        ],
+        "heading": 180
+      },
+      "events": [
+        {
+          "t": 0.1,
+          "type": "message",
+          "text": "Outflow surge!",
+          "duration": 2.4,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.709,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.291,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.571,
+            0.5859
+          ],
+          "depth": 0.895,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.571,
+              "y": 0.5859,
+              "depth": 0.895
+            },
+            {
+              "t": 3.5,
+              "x": 0.53,
+              "y": 0.6814,
+              "depth": 0.407,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.829,
+            0.642
+          ],
+          "depth": 0.609,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.829,
+              "y": 0.642,
+              "depth": 0.609
+            },
+            {
+              "t": 2,
+              "x": 0.706,
+              "y": 0.6555,
+              "depth": 0.54
+            }
+          ]
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.171,
+            0.642
+          ],
+          "depth": 0.609,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.171,
+              "y": 0.642,
+              "depth": 0.609
+            },
+            {
+              "t": 2,
+              "x": 0.294,
+              "y": 0.6555,
+              "depth": 0.54
+            }
+          ]
+        },
+        {
+          "t": 3.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 35
+        },
+        {
+          "t": 3.6,
+          "type": "message",
+          "text": "Emergency cut-off: valves shut",
+          "duration": 2.6,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 6.3,
+          "type": "end_scene",
+          "goto": "tank"
+        }
+      ]
+    },
+    {
+      "id": "tank",
+      "name": "Drained tank",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -23.5,
+          2.2
+        ],
+        "heading": 180,
+        "via": [
+          [
+            -23.5,
+            8
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "The tank is drained. Something was climbing the pipes",
+          "duration": 3.5,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.746,
+            0.6458
+          ],
+          "depth": 0.589
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.326,
+            0.6074
+          ],
+          "depth": 0.785
+        },
+        {
+          "t": 1.6,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.66,
+            0.5689
+          ],
+          "depth": 0.982
+        },
+        {
+          "t": 2.4,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.636,
+            0.5808
+          ],
+          "depth": 0.921,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.636,
+              "y": 0.5808,
+              "depth": 0.921
+            },
+            {
+              "t": 5,
+              "x": 0.907,
+              "y": 0.7512,
+              "depth": 0.051,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 3.8,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.249,
+            0.5689
+          ],
+          "depth": 0.982
+        },
+        {
+          "t": 6,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.372,
+            0.5789
+          ],
+          "depth": 0.931,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.372,
+              "y": 0.5789,
+              "depth": 0.931
+            },
+            {
+              "t": 5,
+              "x": 0.109,
+              "y": 0.7512,
+              "depth": 0.051,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 8,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.752,
+            0.5897
+          ],
+          "depth": 0.875,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.752,
+              "y": 0.5897,
+              "depth": 0.875
+            },
+            {
+              "t": 2.5,
+              "x": 0.844,
+              "y": 0.6601,
+              "depth": 0.516
+            }
+          ]
+        },
+        {
+          "t": 8.5,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.312,
+            0.6067
+          ],
+          "depth": 0.176,
+          "lifetime": 12
+        },
+        {
+          "t": 10,
+          "type": "spawn",
+          "actor": "barrel",
+          "at": [
+            0.67,
+            0.6008
+          ],
+          "depth": 0.819
+        },
+        {
+          "t": 10,
+          "type": "spawn",
+          "actor": "brute",
+          "at": [
+            0.633,
+            0.5789
+          ],
+          "depth": 0.931,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.633,
+              "y": 0.5789,
+              "depth": 0.931
+            },
+            {
+              "t": 5.5,
+              "x": 0.924,
+              "y": 0.7512,
+              "depth": 0.051,
+              "dwell": 8
+            }
+          ]
+        },
+        {
+          "t": 10.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 10.6,
+          "type": "message",
+          "text": "Get to the freight lift",
+          "duration": 3,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 11.7,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "freight-lift",
+      "name": "Freight lift",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -18,
+          -23.3
+        ],
+        "heading": 0,
+        "pitch": 6,
+        "via": [
+          [
+            -18,
+            -14
+          ]
+        ],
+        "speed": 22
+      },
+      "duration": 2,
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Going down",
+          "duration": 1.7,
+          "position": "center",
+          "color": "#ffd060"
+        }
+      ]
+    }
+  ]
+}
