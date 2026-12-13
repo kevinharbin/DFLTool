@@ -2,12 +2,12 @@
  * Play test page: loads a hosted pack, validates it, and plays its campaign with the engine, drawn in
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
-import { formatMessages, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
+import { formatMessages, packRoot, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
-import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
+import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, readFolder, unzip, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
@@ -75,6 +75,7 @@ async function packTiles() {
       };
       return b;
     }),
+    loadTile(),
   );
   // Names and pictures from each pack's manifest, without loading the whole pack.
   await Promise.all(
@@ -91,6 +92,62 @@ async function packTiles() {
     }),
   );
 }
+
+/** The last tile: Load pack, for a pack of the player's own, as a zip or a folder on this computer (or a zip dropped on the page). */
+function loadTile(): HTMLElement {
+  const t = document.createElement('div');
+  t.className = 'tile load';
+  t.innerHTML = '<b>Load pack</b><p>Your own pack from this computer: a zip of it, or its folder. You can also drop a zip here.</p><div class="choices"><button class="big">Zip file…</button><button class="big">Folder…</button></div>';
+  const [zipB, dirB] = t.querySelectorAll('button');
+  zipB!.onclick = () => $('zipInput').click();
+  dirB!.onclick = () => $('dirInput').click();
+  return t;
+}
+
+/** Opens a pack the player picked, in the pack menu like a hosted one. */
+async function loadOwn(read: () => Promise<{ files: PackFiles; name: string }>) {
+  showMenu('pack');
+  $('pname').textContent = 'Loading…';
+  $('pdesc').textContent = '';
+  $('msgs').hidden = true;
+  $<HTMLImageElement>('pimg').hidden = true;
+  $<HTMLButtonElement>('go').disabled = true;
+  try {
+    const { files, name } = await read();
+    const root = packRoot(files);
+    if (!root.has('manifest.json')) throw new Error('it has no manifest.json. Pick the pack folder itself, or a zip of it');
+    await loadFiles(root, name);
+  } catch (e) {
+    $('pname').textContent = `Could not load the pack: ${e instanceof Error ? e.message : String(e)}`;
+  }
+}
+
+const loadZip = (f: File) => loadOwn(async () => ({ files: await unzip(new Uint8Array(await f.arrayBuffer())), name: f.name.replace(/\.zip$/i, '') }));
+$<HTMLInputElement>('zipInput').onchange = (e) => {
+  const i = e.target as HTMLInputElement;
+  const f = i.files?.[0];
+  i.value = '';
+  if (f) void loadZip(f);
+};
+$<HTMLInputElement>('dirInput').onchange = (e) => {
+  const i = e.target as HTMLInputElement;
+  const l = [...(i.files ?? [])];
+  i.value = '';
+  if (l.length) void loadOwn(async () => {
+    const { files, folder } = await readFolder(l);
+    return { files, name: folder };
+  });
+};
+// A zip dropped anywhere on the pack menu.
+$('mPacks').addEventListener('dragover', (e) => {
+  if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+});
+$('mPacks').addEventListener('drop', (e) => {
+  const f = e.dataTransfer?.files[0];
+  if (!f) return;
+  e.preventDefault();
+  void loadZip(f);
+});
 
 /** Which start menu shows: the packs, or the chosen pack's options. */
 function showMenu(which: 'packs' | 'pack' | 'stats' | 'clear') {

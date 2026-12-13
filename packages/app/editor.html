@@ -152,7 +152,7 @@ a { color:var(--accent); }
     <h1>Open a pack</h1>
     <p>Pick a pack from this site, or a pack folder on your computer (the folder with manifest.json). In Chrome and Edge, a folder can be saved back to directly; elsewhere, download the level or the pack as a zip.</p>
     <div class="row"><select id="hosted"></select><button id="openHosted" class="primary">Open</button></div>
-    <div class="row"><button id="openDir">Open folder…</button><input type="file" id="dirInput" webkitdirectory multiple hidden><button id="closeOpen" hidden>Cancel</button></div>
+    <div class="row"><button id="openDir">Open folder…</button><button id="openZip">Open zip…</button><input type="file" id="zipInput" accept=".zip,application/zip" hidden><input type="file" id="dirInput" webkitdirectory multiple hidden><button id="closeOpen" hidden>Cancel</button></div>
     <p id="openMsg" class="warn"></p>
   </div>
 </div>
