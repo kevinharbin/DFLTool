@@ -245,8 +245,9 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
   - **Exit hall:** two brutes charge down two lanes between the pillars, each past a barrel that stops the charge when shot, with a wisp in an alcove on each side. Clearing the hall shows the exit switch; shooting it sends the camera out through a door in the end wall at 22 m/s and into an elevator at the end of the corridor.
   - **Elevator:** the camera turns round inside the car to face its open doors, which slide shut; the floor display's up arrow lights, "Going up" shows, and the level ends 5 s after arriving.
   - The magazine holds 8, so reloads come often, and the gunner (husk gunner) fires 0.9 s after its warning. Its actors have their own names (husk trooper, husk gunner, wisp throwing embers, brute).
-- **Outflow**, the campaign's second level, made by `node packages/art/outflow-level.mjs` (edit and run that rather than the JSON): the processing deck one floor up, where the pumps brought up the outflow from the deep shaft. Twelve scenes, three of them off the main route:
-  - **Lift lobby:** out of the lift we came up in; two troopers step out from behind the pillars.
+- **Outflow**, the campaign's second level, made by `node packages/art/outflow-level.mjs` (edit and run that rather than the JSON): the processing deck one floor up, where the pumps brought up the outflow from the deep shaft. Thirteen scenes, three of them off the main route:
+  - **Lift:** the level starts inside the lift that came up from the relay (an arriving elevator: doors shut, up arrow lit, "Outflow" over it); the doors open and the camera walks out.
+  - **Lift lobby:** two troopers step out from behind the pillars.
   - **Pump hall:** a coolant channel down the left with a ledge beyond it; wisps throw embers from the ledge while troopers come down the walkway.
   - **Pipe bridges:** a catwalk bridge over the coolant pool to a pump island with the shotgun on it; gunners step out on the far bank and a trooper comes along the west bridge.
   - **Control gallery:** gunners from behind two banks of mainframes. Once it is clear, the crew locker's lock shows on the far wall for 6 s; shooting it goes to the **crew locker** for the armour (a hold with `linger`, so it waits until the armour is taken).

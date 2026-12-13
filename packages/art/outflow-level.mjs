@@ -69,7 +69,7 @@ const floors = [
 
 const props = [
   // Lobby: the lift we came up in, pillars to hide behind, a console.
-  { type: 'elevator', at: [0, -1.4], heading: 0 },
+  { type: 'elevator', at: [0, -1.4], heading: 0, arrive: true },
   { type: 'pillar', at: [-3.2, 6.2], scale: 0.8 },
   { type: 'pillar', at: [3.2, 7.2], scale: 0.8 },
   { type: 'console', at: [-4.6, 11.3], heading: 180 },
@@ -180,11 +180,14 @@ function scene(id, name, station, extra = {}) {
   return api;
 }
 
+// 0. Inside the lift that came up from the relay: its doors shut and its up arrow lit, then they open.
+scene('lift', 'Lift', { at: [0, -2.3], heading: 0 }, { enter: { type: 'fade', time: 1 }, duration: 3.2 })
+  .at(0.3).say('Outflow', 2.6, 'center');
+
 // 1. Lift lobby: out of the lift into a silent deck. Two troopers step out from behind the pillars.
-scene('lobby', 'Lift lobby', { at: [0, 1.4], heading: 0 }, { enter: { type: 'fade', time: 1 } })
-  .at(0.2).say('Outflow', 2.6, 'center')
-  .at(2.9).say('Kestrel processing deck', 3)
-  .at(4).spawn('trooper', -4.4, 8.4, { path: [[0, -4.4, 8.4], [1.2, -2.2, 8.4]] })
+scene('lobby', 'Lift lobby', { at: [0, 1.4], heading: 0 })
+  .at(0.3).say('Kestrel processing deck', 3)
+  .at(1.6).spawn('trooper', -4.4, 8.4, { path: [[0, -4.4, 8.4], [1.2, -2.2, 8.4]] })
   .wait(1.6).spawn('trooper', 4.3, 9.6, { path: [[0, 4.3, 9.6], [1.2, 2.2, 9.6]] })
   .wait(0.6).hold(25)
   .wait(0.3).say('The relay was a cover', 3)

@@ -61,20 +61,20 @@ describe('outflow', () => {
   it('the main route: lobby to the freight lift, the valves shut in time', () => {
     const { g, seen } = play();
     expect(g.phase).toBe('complete');
-    expect(seen).toEqual(['lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'tank', 'freight-lift']);
   });
 
   it('shooting the locker lock and the hidden switch takes the locker and the side passage', () => {
     const { g, seen, shotTriggers, armor } = play({ triggers: true });
     expect(g.phase).toBe('complete');
     expect(shotTriggers).toBe(2);
-    expect(seen).toEqual(['lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'freight-lift']);
     expect(armor).toBe(50);
   });
 
   it('leaving the valves until the timer runs out brings the surge, then the tank', () => {
     const { g, seen } = play({ valves: false });
     expect(g.phase).toBe('complete');
-    expect(seen).toEqual(['lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'surge', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'surge', 'tank', 'freight-lift']);
   });
 });

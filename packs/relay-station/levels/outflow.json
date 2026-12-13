@@ -464,7 +464,8 @@
           0,
           -1.4
         ],
-        "heading": 0
+        "heading": 0,
+        "arrive": true
       },
       {
         "type": "pillar",
@@ -700,6 +701,39 @@
   },
   "scenes": [
     {
+      "id": "lift",
+      "name": "Lift",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          -2.3
+        ],
+        "heading": 0
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "duration": 3.2,
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Outflow",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        }
+      ]
+    },
+    {
       "id": "lobby",
       "name": "Lift lobby",
       "camera": [
@@ -716,21 +750,9 @@
         ],
         "heading": 0
       },
-      "enter": {
-        "type": "fade",
-        "time": 1
-      },
       "events": [
         {
-          "t": 0.2,
-          "type": "message",
-          "text": "Outflow",
-          "duration": 2.6,
-          "position": "center",
-          "color": "#ffd060"
-        },
-        {
-          "t": 2.9,
+          "t": 0.3,
           "type": "message",
           "text": "Kestrel processing deck",
           "duration": 3,
@@ -738,7 +760,7 @@
           "color": "#ffd060"
         },
         {
-          "t": 4,
+          "t": 1.6,
           "type": "spawn",
           "actor": "trooper",
           "at": [
@@ -762,7 +784,7 @@
           ]
         },
         {
-          "t": 5.6,
+          "t": 3.2,
           "type": "spawn",
           "actor": "trooper",
           "at": [
@@ -786,13 +808,13 @@
           ]
         },
         {
-          "t": 6.2,
+          "t": 3.8,
           "type": "hold",
           "until": "clear",
           "max_hold": 25
         },
         {
-          "t": 6.6,
+          "t": 4.2,
           "type": "message",
           "text": "The relay was a cover",
           "duration": 3,
@@ -800,7 +822,7 @@
           "color": "#ffd060"
         },
         {
-          "t": 6.7,
+          "t": 4.3,
           "type": "end_scene"
         }
       ]
