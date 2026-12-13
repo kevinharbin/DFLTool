@@ -105,6 +105,8 @@ interface ActorInst {
   hitsTaken: number;
   tag?: string;
   health: number;
+  /** Its health when it appeared (after difficulty): a boss's health bar is health over this. */
+  healthMax?: number;
   /** Game time it can be shot from. */
   shootable: number;
   nextAttack: number;
@@ -659,6 +661,7 @@ export class Game {
           depth: e.depth,
           born: this.time,
           health: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
+          healthMax: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
           shootable: this.time + spawnAnim,
           nextAttack: Infinity,
           attacked: false,
@@ -1579,7 +1582,15 @@ export class Game {
        * waiting for the beep. The rounds and pickups are shown muted. The reload and grenade spots still work.
        */
       holdFire: this.phase === 'playing' && (this.trans !== null || this.standby),
+      /** A boss in the scene: its name and the share of its health left, shown as a bar; it stays a moment at empty after it falls. */
+      boss: this.bossBar(),
     };
+  }
+
+  private bossBar(): { name: string; left: number } | null {
+    const b = this.actors.find((a) => a.def.kind === 'boss' && a.fled === null && (a.dying === null || this.time - a.dying < 1.2));
+    if (!b) return null;
+    return { name: b.def.name ?? b.def.id, left: b.dying !== null ? 0 : Math.max(0, Math.min(1, b.health / (b.healthMax ?? b.def.health))) };
   }
 }
 

@@ -781,6 +781,36 @@ function drawFace(sheetId: string, want: string[], r: { x: number; y: number; w:
   return true;
 }
 
+/** The boss bar's trail: the share it showed a moment ago, falling behind the bar to show the last hits. */
+let bossTrail = 1;
+
+/** A boss's health: its name over a wide bar, top centre (under a timer when there is one). Amber, not red: the laser detector looks for red. */
+function drawBossBar(b: { name: string; left: number }, X: (x: number) => number, Y: (y: number) => number, u: number, low: boolean) {
+  bossTrail = Math.max(b.left, bossTrail - 0.01);
+  const w = X(0.62) - X(0.38) + 18 * u, x = X(0.5) - w / 2, y = Y(0.02) + (low ? 7.5 : 1) * u, hh = 2.6 * u;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.font = `800 ${2.4 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#000';
+  ctx.fillText(b.name.toUpperCase(), X(0.5) + 2, y + 2.9 * u + 2);
+  ctx.fillStyle = '#ffe9b0';
+  ctx.fillText(b.name.toUpperCase(), X(0.5), y + 2.9 * u);
+  const by = y + 3.5 * u;
+  ctx.fillStyle = '#000b';
+  ctx.fillRect(x - 0.4 * u, by - 0.4 * u, w + 0.8 * u, hh + 0.8 * u);
+  ctx.fillStyle = '#3a3226';
+  ctx.fillRect(x, by, w, hh);
+  ctx.fillStyle = '#fff1c8';
+  ctx.fillRect(x, by, w * bossTrail, hh);
+  ctx.fillStyle = '#f0a630';
+  ctx.fillRect(x, by, w * b.left, hh);
+  // Quarter marks.
+  ctx.fillStyle = '#0008';
+  for (const q of [0.25, 0.5, 0.75]) ctx.fillRect(x + w * q - 1, by, 2, hh);
+  ctx.restore();
+}
+
 function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
   const h = g.hud();
   const u = P.h / 100; // 1% of picture height
@@ -851,6 +881,8 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.fillText(h.timeLeft.toFixed(1), X(0.5), Y(0.02));
     ctx.textAlign = 'right';
   }
+  if (h.boss) drawBossBar(h.boss, X, Y, u, h.timeLeft !== null || h.stageTime !== null);
+  else bossTrail = 1;
   // No combo on a match stage: every hit scores the same.
   if (h.combo > 0 && h.stageTime === null && !h.standby) {
     ctx.font = `700 ${2.6 * u}px system-ui, sans-serif`;

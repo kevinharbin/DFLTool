@@ -2103,7 +2103,143 @@
           "max_hold": 40
         },
         {
-          "t": 10.6,
+          "t": 10.7,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "crawler",
+      "name": "Shaft crawler",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -23.5,
+          2.2
+        ],
+        "heading": 180
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "It came up the pipes",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "crawler",
+          "at": [
+            0.372,
+            0.5789
+          ],
+          "depth": 0.931,
+          "loop": "cycle",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.372,
+              "y": 0.5789,
+              "depth": 0.931
+            },
+            {
+              "t": 3,
+              "x": 0.283,
+              "y": 0.6338,
+              "depth": 0.65,
+              "dwell": 3
+            },
+            {
+              "t": 6,
+              "x": 0.362,
+              "y": 0.585,
+              "depth": 0.899
+            },
+            {
+              "t": 9,
+              "x": 0.644,
+              "y": 0.585,
+              "depth": 0.899
+            },
+            {
+              "t": 12,
+              "x": 0.726,
+              "y": 0.6338,
+              "depth": 0.65,
+              "dwell": 3
+            },
+            {
+              "t": 15,
+              "x": 0.644,
+              "y": 0.585,
+              "depth": 0.899
+            },
+            {
+              "t": 18,
+              "x": 0.362,
+              "y": 0.585,
+              "depth": 0.899
+            }
+          ]
+        },
+        {
+          "t": 7.2,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.66,
+            0.5689
+          ],
+          "depth": 0.982
+        },
+        {
+          "t": 11.2,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.325,
+            0.5998
+          ],
+          "depth": 0.251,
+          "lifetime": 12
+        },
+        {
+          "t": 15.2,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.249,
+            0.5689
+          ],
+          "depth": 0.982
+        },
+        {
+          "t": 21.2,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.66,
+            0.5689
+          ],
+          "depth": 0.982
+        },
+        {
+          "t": 21.7,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 21.8,
           "type": "message",
           "text": "Get to the freight lift",
           "duration": 3,
@@ -2111,7 +2247,7 @@
           "color": "#ffd060"
         },
         {
-          "t": 11.7,
+          "t": 22.9,
           "type": "end_scene"
         }
       ]

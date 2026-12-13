@@ -225,6 +225,11 @@ def main():
         attack={'type': 'telegraph', 'delay': 1.4, 'damage': 25, 'telegraph_sfx': 'brute-bite', 'accuracy': 0.9, 'moving_accuracy': 0.5, 'repeat': 3},
         sounds={'spawn': 'brute-sight', 'hit': 'brute-pain', 'die': 'brute-die'})
     # The brute's weak spot is its mouth, at the top.
+    # The shaft crawler: Outflow's boss, a walking launcher. Its bar shows at the top of the picture.
+    actors['crawler'] = enemy('crawler', 'Shaft crawler', 'cybr', 'crawler', 3.4, {'pain': 'G', 'die': 'HIJKLMNOP'}, 'CYBR A-P',
+        kind='boss', health=40, points=2000, movement={'type': 'walk'},
+        attack={'type': 'projectile', 'delay': 1.6, 'damage': 15, 'repeat': 2.2, 'projectile': {'actor': 'ember', 'speed': 0.5}, 'accuracy': 0.75, 'moving_accuracy': 0.5, 'telegraph_sfx': 'crawler-fire'},
+        sounds={'spawn': 'crawler-sight', 'hit': 'brute-pain', 'die': 'crawler-die'})
 
     # Ember: the wisp's fireball, cyan.
     ball = {'idle': [frame('bal1', c, 0) for c in 'AB'], 'die': [frame('bal1', c, 0) for c in 'CDE']}
@@ -283,6 +288,7 @@ def main():
         'trooper-sight': 'dsposit1', 'trooper-aim': 'dsposact', 'trooper-pain': 'dspopain', 'trooper-die': 'dspodth1',
         'gunner-aim': 'dssgcock', 'wisp-sight': 'dsbgsit1', 'wisp-throw': 'dsfirsht', 'wisp-die': 'dsbgdth1', 'ember-burst': 'dsfirxpl',
         'brute-sight': 'dssgtsit', 'brute-bite': 'dssgtatk', 'brute-pain': 'dsdmpain', 'brute-die': 'dssgtdth',
+        'crawler-sight': 'dscybsit', 'crawler-fire': 'dsrlaunc', 'crawler-die': 'dscybdth',
         'explosion': 'dsbarexp', 'pickup': 'dsitemup', 'weapon-up': 'dswpnup', 'switch': 'dsswtchn',
     }
     os.makedirs(os.path.join(PACK, 'assets/audio'), exist_ok=True)

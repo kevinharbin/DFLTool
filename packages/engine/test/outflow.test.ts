@@ -31,16 +31,19 @@ function play(opts: { triggers?: boolean; valves?: boolean } = {}) {
   const r = load();
   const g = new Game(r.pack!, 'outflow', { random: () => 0.5 });
   const seen: string[] = [];
+  const bars: { scene: string; name: string; left: number }[] = [];
   let shotTriggers = 0, armor = 0;
   for (let i = 0; i < 60 * 600 && g.phase === 'playing'; i++) {
     g.health = g.rules.player.health;
     armor = Math.max(armor, g.armor);
     if (seen[seen.length - 1] !== g.scene.id) seen.push(g.scene.id);
+    const bar = g.hud().boss;
+    if (bar) bars.push({ scene: g.scene.id, ...bar });
     if (i % 6 === 0) {
       const all = g.sprites().filter((s) => !s.animation.startsWith('die') && s.alpha > 0.5);
       const trigger = opts.triggers ? all.find((s) => s.kind === 'trigger') : undefined;
       const pickup = all.find((s) => s.kind === 'pickup');
-      const live = all.filter((s) => s.kind === 'enemy' || s.kind === 'projectile' || s.kind === 'object' || (s.kind === 'target' && opts.valves !== false));
+      const live = all.filter((s) => s.kind === 'enemy' || s.kind === 'boss' || s.kind === 'projectile' || s.kind === 'object' || (s.kind === 'target' && opts.valves !== false));
       const t = trigger ?? pickup ?? live[(i / 6) % Math.max(1, live.length) | 0];
       if (g.ammo === 0) g.press('reload', 0.95, 0.95);
       else if (t && g.strike(...mid(t)) === 'trigger') shotTriggers++;
@@ -48,7 +51,7 @@ function play(opts: { triggers?: boolean; valves?: boolean } = {}) {
     g.update(1 / 60);
     g.drain();
   }
-  return { g, seen, shotTriggers, armor };
+  return { g, seen, shotTriggers, armor, bars };
 }
 
 describe('outflow', () => {
@@ -61,20 +64,29 @@ describe('outflow', () => {
   it('the main route: lobby to the freight lift, the valves shut in time', () => {
     const { g, seen } = play();
     expect(g.phase).toBe('complete');
-    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'tank', 'crawler', 'freight-lift']);
   });
 
   it('shooting the locker lock and the hidden switch takes the locker and the side passage', () => {
     const { g, seen, shotTriggers, armor } = play({ triggers: true });
     expect(g.phase).toBe('complete');
     expect(shotTriggers).toBe(2);
-    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'crawler', 'freight-lift']);
     expect(armor).toBe(50);
   });
 
   it('leaving the valves until the timer runs out brings the surge, then the tank', () => {
     const { g, seen } = play({ valves: false });
     expect(g.phase).toBe('complete');
-    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'surge', 'tank', 'freight-lift']);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'surge', 'tank', 'crawler', 'freight-lift']);
+  });
+
+  it("the crawler is a boss: its bar shows its name and falls as it is hit, to empty, until it is killed", () => {
+    const { bars, g } = play();
+    expect(g.phase).toBe('complete');
+    expect(new Set(bars.map((b) => b.scene))).toEqual(new Set(['crawler']));
+    expect(bars[0]).toMatchObject({ name: 'Shaft crawler', left: 1 });
+    for (let i = 1; i < bars.length; i++) expect(bars[i]!.left).toBeLessThanOrEqual(bars[i - 1]!.left);
+    expect(bars[bars.length - 1]!.left).toBe(0);
   });
 });
