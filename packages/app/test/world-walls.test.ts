@@ -165,6 +165,21 @@ describe('world walls', () => {
       expect(doors!(10 + ELEVATOR_WAIT + 2, inCar)).toBe('1.000^');
       expect(doors!(20, outside)).toBe('0.000');
     });
+
+    it("an elevator going down has its floor arrow pointing down; up when not given", () => {
+      /** World height of the arrow's tip less its middle's: above for up, below for down. */
+      const tip = (going?: 'down') => {
+        const level = relay();
+        if (going) for (const p of level.world!.props) if (p.type === 'elevator') p.going = going;
+        const g = buildWorld(level);
+        g.updateMatrixWorld(true);
+        const cone = meshes(g).find((m) => m.geometry.type === 'ConeGeometry')!;
+        const h = (cone.geometry as THREE.ConeGeometry).parameters.height;
+        return cone.localToWorld(new THREE.Vector3(0, h / 2, 0)).y - cone.getWorldPosition(new THREE.Vector3()).y;
+      };
+      expect(tip()).toBeGreaterThan(0.05);
+      expect(tip('down')).toBeLessThan(-0.05);
+    });
   });
 
   it('rocks are closed shells: every edge is shared by two faces', () => {

@@ -1831,7 +1831,7 @@ function worldForm(l: LevelJ): Node[] {
   const props = w.props ?? [];
   out.push(el('h3', {}, 'Props'));
   if (props.length) {
-    const t = el('table', { className: 'pts' }, el('tr', {}, ...['type', 'x', 'z', 'heading', 'scale', ''].map((h) => el('th', {}, h))));
+    const t = el('table', { className: 'pts' }, el('tr', {}, ...['type', 'x', 'z', 'heading', 'scale', 'lift', ''].map((h) => el('th', {}, h))));
     if (mapView.selectedProp === null) scrolledProp = null;
     props.forEach((p, i) => {
       const row = el(
@@ -1842,6 +1842,8 @@ function worldForm(l: LevelJ): Node[] {
           el('td', {}, num(() => p.at[1], (v) => (p.at = [p.at[0], v ?? 0]), { step: 1 })),
           el('td', {}, num(() => p.heading, (v) => put(p, 'heading', v || undefined), { step: 15, optional: true, placeholder: '0' })),
           el('td', {}, num(() => p.scale, (v) => put(p, 'scale', v), { step: 0.1, min: 0.1, optional: true, placeholder: '1' })),
+          // An elevator's floor arrow: up or down.
+          el('td', {}, p.type === 'elevator' ? pick(['up', 'down'], () => p.going ?? 'up', (v) => put(p, 'going', v === 'down' ? 'down' : undefined)) : ''),
           el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; mapView.selectedProp = null; }), 'Remove prop')),
         );
       // Working in a row selects its prop on the map.

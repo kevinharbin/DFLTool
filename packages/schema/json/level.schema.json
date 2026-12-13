@@ -468,6 +468,14 @@
                 "default": 1,
                 "type": "number",
                 "exclusiveMinimum": 0
+              },
+              "going": {
+                "description": "An elevator: which way its floor arrow points when it lights (up when not given); other props ignore it",
+                "type": "string",
+                "enum": [
+                  "up",
+                  "down"
+                ]
               }
             },
             "required": [

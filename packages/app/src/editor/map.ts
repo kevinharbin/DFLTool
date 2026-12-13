@@ -24,7 +24,7 @@ export type StationJ = {
   speed?: number;
   arrive_from?: Record<string, { via?: [number, number][]; speed?: number }>;
 };
-export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number };
+export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number; going?: 'up' | 'down' };
 export type FloorJ = { type: string; pts: [number, number][] };
 export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[]; floors?: FloorJ[] } & Record<string, unknown>;
 type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown; events?: unknown[]; timer?: unknown }[] };

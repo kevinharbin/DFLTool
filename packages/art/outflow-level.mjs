@@ -105,7 +105,7 @@ const props = [
   { type: 'crate', at: [-23.5, -14.5] },
   { type: 'crate', at: [-32, -9], heading: 10 },
   { type: 'crate', at: [-14, -12], heading: 340 },
-  { type: 'elevator', at: [-18, -22.4], heading: 0 },
+  { type: 'elevator', at: [-18, -22.4], heading: 0, going: 'down' },
 ];
 
 // ---------- Scenes ----------
@@ -298,9 +298,9 @@ scene('tank', 'Drained tank', { at: [-23.5, 2.2], heading: 180, via: [[-23.5, 8]
   .end();
 
 // 12. The freight lift: in, the doors shut, going down.
-scene('freight-lift', 'Freight lift', { at: [-18, -23.3], heading: 0, pitch: 6, via: [[-18, -14]], speed: 22 }, { duration: 2.0 })
-  // The lift's arrow can only point up: the level ends as the doors shut, before it lights.
-  .at(0.3).say('Going down', 1.7, 'center');
+scene('freight-lift', 'Freight lift', { at: [-18, -23.3], heading: 0, pitch: 6, via: [[-18, -14]], speed: 22 }, { duration: 4.4 })
+  // The doors shut, the lift's down arrow lights, and the level ends.
+  .at(1.8).say('Going down', 2.6, 'center');
 
 const level = {
   schema: 1,
