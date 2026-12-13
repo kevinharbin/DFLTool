@@ -374,7 +374,7 @@ function mainframe(r: () => number) {
  * behind a 4 m front wall (to close off a corridor) with two sliding doors in it. The doors face its front
  * (-z). They stand open; userData.animate closes them once the camera has been inside a moment (WorldView).
  */
-function elevator(going: 'up' | 'down' = 'up') {
+function elevator(going: 'up' | 'down' = 'up', arrive = false) {
   const g = new THREE.Group();
   const W = 2.8, D = 2.4, H = 2.9, FRONT = 4, TALL = 4, DW = 1.8, DH = 2.4;
   const steel = paint(64, 128, (x, w, h) => {
@@ -456,16 +456,28 @@ function elevator(going: 'up' | 'down' = 'up') {
   if (going === 'down') arrow.rotation.x = Math.PI;
   g.add(arrow);
   let inside: number | null = null;
+  /** An arriving car: when the camera was first inside. */
+  let arrivedAt: number | null = null;
   g.userData.animate = (time: number, cam: THREE.Vector3): string => {
     const p = g.worldToLocal(cam.clone());
     const isIn = Math.abs(p.x) < W / 2 && p.z > -D / 2 && p.z < D / 2;
     if (!isIn) inside = null;
     else inside ??= time;
-    // The doors start to close a moment after the camera comes in, and take 1.5 s.
-    const k = inside === null ? 0 : Math.min(1, Math.max(0, (time - inside - ELEVATOR_WAIT) / 1.5));
-    const c = k * k * (3 - 2 * k);
+    let c: number, lit: boolean;
+    if (arrive) {
+      // Arriving: shut with the arrow lit until a moment after the camera is first inside, then open
+      // over 1.5 s and stay open.
+      arrivedAt ??= inside;
+      const k = arrivedAt === null ? 0 : Math.min(1, Math.max(0, (time - arrivedAt - ELEVATOR_WAIT) / 1.5));
+      c = 1 - k * k * (3 - 2 * k);
+      lit = k === 0;
+    } else {
+      // The doors start to close a moment after the camera comes in, and take 1.5 s.
+      const k = inside === null ? 0 : Math.min(1, Math.max(0, (time - inside - ELEVATOR_WAIT) / 1.5));
+      c = k * k * (3 - 2 * k);
+      lit = c >= 1 && time - inside! > ELEVATOR_WAIT + 1.8;
+    }
     leaves.forEach((l, i) => (l.position.x = (i ? 1 : -1) * DW * (0.75 - 0.5 * c)));
-    const lit = c >= 1 && time - inside! > ELEVATOR_WAIT + 1.8;
     arrow.material = lit ? arrowOn : arrowOff;
     return `${c.toFixed(3)}${lit ? '^' : ''}`;
   };
@@ -477,7 +489,7 @@ export const ELEVATOR_WAIT = 1.2;
 
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
-    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator(p.going) : tree(r);
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator(p.going, p.arrive) : tree(r);
   o.scale.setScalar(p.scale);
   o.userData.prop = true;
   return put(o, p.at[0], p.at[1], p.heading);

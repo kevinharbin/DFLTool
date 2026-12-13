@@ -157,13 +157,30 @@ describe('world walls', () => {
     it("the elevator's doors close once the camera has been inside a moment, and open again when it leaves", () => {
       const g = buildWorld(relay());
       g.updateMatrixWorld(true);
-      const [doors] = g.userData.animate as ((time: number, cam: THREE.Vector3) => string)[];
+      // The exit elevator: the second, after the car the level starts in.
+      const [, doors] = g.userData.animate as ((time: number, cam: THREE.Vector3) => string)[];
       const inCar = new THREE.Vector3(-5, 1.7, -68.9), outside = new THREE.Vector3(-5, 1.7, -60);
       expect(doors!(0, outside)).toBe('0.000');
       expect(doors!(10, inCar)).toBe('0.000');
       expect(doors!(10 + ELEVATOR_WAIT + 0.75, inCar)).toBe('0.500');
       expect(doors!(10 + ELEVATOR_WAIT + 2, inCar)).toBe('1.000^');
       expect(doors!(20, outside)).toBe('0.000');
+    });
+
+    it('an arriving elevator starts shut with its arrow lit, opens a moment after the camera is inside, and stays open', () => {
+      const level = relay();
+      const g = buildWorld(level);
+      g.updateMatrixWorld(true);
+      // The relay starts in an arriving car; the exit elevator is the other.
+      const [arriving, exit] = g.userData.animate as ((time: number, cam: THREE.Vector3) => string)[];
+      const inCar = new THREE.Vector3(0, 1.7, 6.3), out = new THREE.Vector3(0, 1.7, 0);
+      // Shut ('1.000') with the arrow lit ('^'), then opening, open, and still open once the camera has left.
+      expect(arriving!(0, inCar)).toBe('1.000^');
+      expect(arriving!(ELEVATOR_WAIT, inCar)).toBe('1.000^');
+      expect(arriving!(ELEVATOR_WAIT + 0.75, inCar)).toBe('0.500');
+      expect(arriving!(ELEVATOR_WAIT + 2, inCar)).toBe('0.000');
+      expect(arriving!(30, out)).toBe('0.000');
+      expect(exit!(0, out)).toBe('0.000');
     });
 
     it("an elevator going down has its floor arrow pointing down; up when not given", () => {

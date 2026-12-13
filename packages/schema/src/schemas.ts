@@ -498,6 +498,7 @@ function build(strict: boolean) {
             heading: z.number().default(0),
             scale: positive.default(1),
             going: z.enum(['up', 'down']).optional().describe('An elevator: which way its floor arrow points when it lights (up when not given); other props ignore it'),
+            arrive: z.boolean().optional().describe('An elevator the camera arrives in: its doors start shut with the arrow lit, and open a moment after the camera is first inside; other props ignore it'),
           }),
         )
         .default([])

@@ -476,6 +476,10 @@
                   "up",
                   "down"
                 ]
+              },
+              "arrive": {
+                "description": "An elevator the camera arrives in: its doors start shut with the arrow lit, and open a moment after the camera is first inside; other props ignore it",
+                "type": "boolean"
               }
             },
             "required": [
