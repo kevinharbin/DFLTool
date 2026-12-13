@@ -491,7 +491,15 @@ function build(strict: boolean) {
       eye: z.number().min(0.2).max(50).default(1.7).describe('Camera height in meters'),
       fov: z.number().min(20).max(110).default(55).describe('Vertical field of view in degrees'),
       props: z
-        .array(obj({ type: z.enum(WORLD_PROPS), at: z.tuple([z.number(), z.number()]), heading: z.number().default(0), scale: positive.default(1) }))
+        .array(
+          obj({
+            type: z.enum(WORLD_PROPS),
+            at: z.tuple([z.number(), z.number()]),
+            heading: z.number().default(0),
+            scale: positive.default(1),
+            going: z.enum(['up', 'down']).optional().describe('An elevator: which way its floor arrow points when it lights (up when not given); other props ignore it'),
+          }),
+        )
         .default([])
         .describe('Set pieces placed in the world: a wrecked ship, rocks, crates, cars...'),
       walls: z

@@ -374,7 +374,7 @@ function mainframe(r: () => number) {
  * behind a 4 m front wall (to close off a corridor) with two sliding doors in it. The doors face its front
  * (-z). They stand open; userData.animate closes them once the camera has been inside a moment (WorldView).
  */
-function elevator() {
+function elevator(going: 'up' | 'down' = 'up') {
   const g = new THREE.Group();
   const W = 2.8, D = 2.4, H = 2.9, FRONT = 4, TALL = 4, DW = 1.8, DH = 2.4;
   const steel = paint(64, 128, (x, w, h) => {
@@ -450,9 +450,10 @@ function elevator() {
   });
   box(0.6, 0.3, 0.03, mat(0xffffff, { map: digits, emissive: 0x403020 }), 0.22, DH + 0.3, -D / 2 + 0.03);
   const arrowOff = mat(0x24272b), arrowOn = mat(0xffd060, { emissive: 0xc08a20 });
-  // Upright, a three-sided cone shows the camera a triangle pointing up.
+  // Upright, a three-sided cone shows the camera a triangle pointing up; turned over, down.
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.18, 3), arrowOff);
   arrow.position.set(-0.28, DH + 0.3, -D / 2 + 0.05);
+  if (going === 'down') arrow.rotation.x = Math.PI;
   g.add(arrow);
   let inside: number | null = null;
   g.userData.animate = (time: number, cam: THREE.Vector3): string => {
@@ -476,7 +477,7 @@ export const ELEVATOR_WAIT = 1.2;
 
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
-    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator() : tree(r);
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator(p.going) : tree(r);
   o.scale.setScalar(p.scale);
   o.userData.prop = true;
   return put(o, p.at[0], p.at[1], p.heading);
