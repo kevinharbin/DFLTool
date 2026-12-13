@@ -11,7 +11,7 @@ import { MapView, type StationJ, type WorldJ } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
-import { decodeImages, download, fetchIndex, fetchPack, isImage, savePlaytest, zip, type IndexEntry, type PackFiles } from '../packio.ts';
+import { decodeImages, download, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
   clamp,
@@ -106,7 +106,7 @@ function ids(): Ids {
 // ---------- Opening ----------
 
 async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHandle | null) {
-  if (!f.has('manifest.json')) throw new Error('This folder has no manifest.json. Pick the pack folder itself.');
+  if (!f.has('manifest.json')) throw new Error('No manifest.json here: pick the pack folder itself, or a zip of it.');
   files = f;
   dir = handle;
   history.clear();
@@ -190,13 +190,15 @@ async function openDir() {
 
 /** The fallback folder picker: read-only, so saving downloads instead. */
 async function openDirInput(list: FileList) {
-  const f: PackFiles = new Map();
-  for (const file of list) {
-    const parts = file.webkitRelativePath.split('/').slice(1);
-    if (parts.some((p) => p.startsWith('.'))) continue;
-    f.set(parts.join('/'), new Uint8Array(await file.arrayBuffer()));
-  }
-  await openFiles(packRoot(f), list[0]?.webkitRelativePath.split('/')[0] ?? 'pack', null);
+  const { files: f, folder } = await readFolder(list);
+  await openFiles(packRoot(f), folder, null);
+}
+
+/** A pack zip: read-only like the fallback folder, so saving downloads. */
+async function openZip(file: File) {
+  $('openMsg').textContent = `Opening ${file.name}…`;
+  await openFiles(packRoot(await unzip(new Uint8Array(await file.arrayBuffer()))), file.name.replace(/\.zip$/i, ''), null);
+  $('openMsg').textContent = '';
 }
 
 let index: IndexEntry[] = [];
@@ -230,6 +232,13 @@ $('openBtn').onclick = () => ($('open').hidden = false);
 $('closeOpen').onclick = () => ($('open').hidden = true);
 $('openHosted').onclick = () => openHosted().catch(openErr);
 $('openDir').onclick = () => openDir().catch(openErr);
+$('openZip').onclick = () => $('zipInput').click();
+$<HTMLInputElement>('zipInput').onchange = (e) => {
+  const i = e.target as HTMLInputElement;
+  const f = i.files?.[0];
+  i.value = '';
+  if (f) openZip(f).catch(openErr);
+};
 $<HTMLInputElement>('dirInput').onchange = (e) => {
   const l = (e.target as HTMLInputElement).files;
   if (l?.length) openDirInput(l).catch(openErr);

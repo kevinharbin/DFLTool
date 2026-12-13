@@ -54,6 +54,10 @@ ul { margin:6px 0; padding-left:20px; }
 .big { font-size:clamp(18px, 3.4vh, 32px); font-weight:650; min-height:clamp(56px, 10vh, 110px); min-width:clamp(140px, 18vw, 260px); padding:0 clamp(16px, 2vw, 32px); border-radius:14px; border:2px solid var(--line); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; color:var(--ink); background:#232a33; }
 .big.on { border-color:var(--accent); color:var(--accent); background:#e8b04a1f; }
 .big.primary { color:#1a1407; }
+.tile.load { border-style:dashed; justify-content:center; gap:clamp(8px, 1.6vh, 14px); padding:clamp(12px, 2.4vh, 22px) 16px; }
+.tile.load b { padding:0; }
+.tile.load p { margin:0; color:var(--muted); font-size:clamp(14px, 2.2vh, 20px); }
+.tile.load .choices .big { min-height:clamp(48px, 8vh, 80px); }
 .tile:hover, .big:hover, .tile:focus-visible, .big:focus-visible { border-color:var(--accent); outline:none; }
 .choices { display:flex; flex-wrap:wrap; gap:clamp(8px, 1.6vh, 16px); }
 .choices .big { flex:1 1 0; }
@@ -94,6 +98,8 @@ ul { margin:6px 0; padding-left:20px; }
   <section class="screen" id="mPacks">
     <h1>Choose a game</h1>
     <div class="tiles" id="packTiles"></div>
+    <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
+    <input type="file" id="dirInput" webkitdirectory multiple hidden>
     <div class="bar">
       <button class="big" id="lsetup">Laser setup</button>
       <button class="big" id="statsBtn">Stats</button>

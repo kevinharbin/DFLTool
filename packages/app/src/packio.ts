@@ -1,7 +1,7 @@
 /**
  * Pack files in and out of the browser: the hosted pack index, fetching a pack, decoding its images,
  * handing an edited pack from the editor to the play page (IndexedDB, shared by pages of this site),
- * and a zip download.
+ * a zip download, and reading a pack from a zip or folder the player picks (Load pack on the play page).
  */
 
 export interface IndexEntry {
@@ -159,4 +159,60 @@ export function download(blob: Blob, name: string) {
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/** A name in a zip or folder to skip: a folder, hidden files and folders, and macOS's __MACOSX copies. */
+const skipName = (name: string) => name.endsWith('/') || name.split('/').some((p) => p.startsWith('.') || p === '__MACOSX');
+
+/**
+ * The files in a zip: stored or deflated entries (what the editor's download and the usual zip tools
+ * write), read from the central directory. Hidden files and __MACOSX are left out. It throws on a file
+ * that is not a zip, or is encrypted or packed some other way.
+ */
+export async function unzip(bytes: Uint8Array): Promise<PackFiles> {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
+    if (v.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) throw new Error('This is not a zip file.');
+  const count = v.getUint16(end + 10, true);
+  let at = v.getUint32(end + 16, true);
+  if (count === 0xffff || at === 0xffffffff) throw new Error('This zip is too big (zip64) to open here.');
+  const dec = new TextDecoder();
+  const files: PackFiles = new Map();
+  for (let k = 0; k < count; k++) {
+    if (at + 46 > bytes.length || v.getUint32(at, true) !== 0x02014b50) throw new Error('This zip is damaged.');
+    const flags = v.getUint16(at + 8, true), method = v.getUint16(at + 10, true);
+    const size = v.getUint32(at + 20, true), nameLen = v.getUint16(at + 28, true);
+    const extraLen = v.getUint16(at + 30, true), commentLen = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+    const name = dec.decode(bytes.subarray(at + 46, at + 46 + nameLen)).replace(/\\/g, '/');
+    at += 46 + nameLen + extraLen + commentLen;
+    if (skipName(name)) continue;
+    if (flags & 1) throw new Error(`${name} is encrypted.`);
+    if (v.getUint32(local, true) !== 0x04034b50) throw new Error('This zip is damaged.');
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const data = bytes.subarray(start, start + size);
+    if (method === 0) files.set(name, data.slice());
+    else if (method === 8) files.set(name, new Uint8Array(await new Response(new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+    else throw new Error(`${name} is packed in a way this page cannot read (method ${method}).`);
+  }
+  return files;
+}
+
+/** The files from a folder input (webkitdirectory), named inside the folder picked; hidden files left out. */
+export async function readFolder(list: Iterable<File>): Promise<{ files: PackFiles; folder: string }> {
+  const files: PackFiles = new Map();
+  let folder = 'pack';
+  for (const file of list) {
+    const parts = file.webkitRelativePath.split('/');
+    folder = parts[0] || folder;
+    const name = parts.slice(1).join('/');
+    if (!name || skipName(name)) continue;
+    files.set(name, new Uint8Array(await file.arrayBuffer()));
+  }
+  return { files, folder };
 }
