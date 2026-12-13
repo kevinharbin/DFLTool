@@ -24,6 +24,15 @@
     "turn_rate": 300,
     "props": [
       {
+        "type": "elevator",
+        "at": [
+          0,
+          -5.4
+        ],
+        "heading": 0,
+        "arrive": true
+      },
+      {
         "type": "container",
         "at": [
           7.5,
@@ -170,6 +179,22 @@
         "pts": [
           [
             -10,
+            -4
+          ],
+          [
+            -2,
+            -4
+          ],
+          [
+            -2,
+            -6.8
+          ],
+          [
+            2,
+            -6.8
+          ],
+          [
+            2,
             -4
           ],
           [
@@ -436,6 +461,35 @@
   },
   "scenes": [
     {
+      "id": "lift",
+      "name": "Lift",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          -6.3
+        ],
+        "heading": 0
+      },
+      "duration": 3.2,
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Relay Station Kestrel",
+          "duration": 3,
+          "position": "center",
+          "color": "#ffd060"
+        }
+      ]
+    },
+    {
       "id": "atrium",
       "name": "Atrium",
       "camera": [
@@ -453,14 +507,6 @@
         "heading": 0
       },
       "events": [
-        {
-          "t": 0.2,
-          "type": "message",
-          "text": "Relay Station Kestrel",
-          "duration": 3,
-          "position": "top",
-          "color": "#ffd060"
-        },
         {
           "t": 0.8,
           "type": "spawn",

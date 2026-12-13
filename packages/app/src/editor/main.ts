@@ -1842,8 +1842,11 @@ function worldForm(l: LevelJ): Node[] {
           el('td', {}, num(() => p.at[1], (v) => (p.at = [p.at[0], v ?? 0]), { step: 1 })),
           el('td', {}, num(() => p.heading, (v) => put(p, 'heading', v || undefined), { step: 15, optional: true, placeholder: '0' })),
           el('td', {}, num(() => p.scale, (v) => put(p, 'scale', v), { step: 0.1, min: 0.1, optional: true, placeholder: '1' })),
-          // An elevator's floor arrow: up or down.
-          el('td', {}, p.type === 'elevator' ? pick(['up', 'down'], () => p.going ?? 'up', (v) => put(p, 'going', v === 'down' ? 'down' : undefined)) : ''),
+          // An elevator's floor arrow, up or down, and whether the camera leaves it (arrives) or goes into it.
+          el('td', {}, p.type === 'elevator' ? pick(['up', 'down', 'arrive up', 'arrive down'], () => `${p.arrive ? 'arrive ' : ''}${p.going ?? 'up'}`, (v) => {
+            put(p, 'going', v?.endsWith('down') ? 'down' : undefined);
+            put(p, 'arrive', v?.startsWith('arrive') ? true : undefined);
+          }) : ''),
           el('td', {}, btn('✕', () => edit(() => { props.splice(i, 1); if (!props.length) delete w.props; mapView.selectedProp = null; }), 'Remove prop')),
         );
       // Working in a row selects its prop on the map.
