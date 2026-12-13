@@ -160,7 +160,9 @@ Design principle: reload is a pluggable input source. The game consumes a single
 - The spot's rectangle is excluded from game hit-testing.
 - **Status bar (proposal):** a pack with `hud: status_bar` in its manifest draws the HUD as a panelled bar under the picture instead (grenades, health, arms, a face, armor, ammo: grenades bottom left and ammo bottom right, as with the spots), and the picture shrinks to leave room for it. Its ammo panel is the reload spot and its grenade panel the grenade button, so the picture has no spots in it; the rest of the bar does nothing when shot. Score, timers, messages and EMPTY stay over the picture.
 
-**Phase 2 - Physical reload card (after MVP)**
+**Phase 2 - Physical reload card (dropped)**
+
+Not planned: the on-screen reload spot (and the status bar's ammo panel) stays the only reload. The idea is kept below for reference.
 
 - A printed card (provided as a downloadable PDF with a high-contrast border and ID pattern) placed anywhere in the camera's view but outside the game screen, for example beside the TV. This mirrors the off-screen reload used by many arcade light-gun games.
 - Setup step: the app finds the card in the camera frame (automatic border detection, with manual corner drag as fallback) and stores its region in camera coordinates.
@@ -1009,6 +1011,8 @@ Spawns are authored in both halves, so mirror\_spawns stays off. The drones fly 
 
 ### 6.13 Tutorial level
 
+**Done:** the Basic Training pack is the tutorial.
+
 **Decided**
 
 - The tutorial runs only when the player chooses it: from Help, or by picking the built-in Training pack in the Play pack picker. It is not part of the first-run flow.
@@ -1424,7 +1428,7 @@ Non-functional (proposed targets, to be validated):
 | M2 - Game core | JSON level loader and validator, layered 2D renderer (PixiJS compared with plain Canvas 2D), one level, enemies, health, ammo, on-screen reload spot, scoring, HUD (single player first). |
 | M3 - Android phone path | Mirrored-display workflow, PWA, wake lock, camera constraints, performance tuning, HDMI setup guide. |
 | M4 - Campaign and polish | Three levels, checkpoints, pickups, bosses, two-player, difficulty presets, zero check mode, stats, sound effects, setup wizard hardening. |
-| M5 - Reload card | Printable card, card detection and region setup, off-screen strike handling. |
+| ~~M5 - Reload card~~ | Dropped: the on-screen reload spot stays the only reload (6.4). |
 | M6 - Beta | Pack loading from a hosted index and user files, test matrix, bug fixes, documentation, feedback loop. |
 | Later | Two-distance zero, lens correction, trigger/audio gate, extra modes, visual level editor with the two-player balance score, music and voice, other animation formats, larger hosted pack library. |
 
@@ -1505,7 +1509,7 @@ Ideas not yet scheduled, such as a level built on Freedoom's open graphics and s
 4. Which 2D renderer: PixiJS or plain Canvas 2D? A short comparison during M2 would settle it.
 5. Should the camera phone also be the device running the game (as assumed here), or do you want the option of a separate controller device?
 6. Hosting and distribution: free static hosting versus a branded site; any plan to monetize?
-7. Do you want the physical reload card on day one if the on-screen spot proves awkward in practice?
+7. ~~Do you want the physical reload card on day one if the on-screen spot proves awkward in practice?~~ Decided: no reload card.
 8. Should the Help screen link back to the safety checklist for anyone who wants to read it again?
 
 Added in v0.2:
@@ -1520,7 +1524,7 @@ Added in v0.2:
 
 - Balance score: confirm the metric weights and band thresholds with playtests, and decide whether to add handicap options for players of different skill.
 
-* Screens still to design: the tutorial level. Pack search and the default sort order also need a decision.
+* The tutorial is Basic Training (6.13). Pack search and the default sort order also need a decision.
 * Should the split-screen divider line stay visible during play (the wireframe shows a thin dashed line), or not be drawn at all?
 
 ## 15. Sources reviewed
