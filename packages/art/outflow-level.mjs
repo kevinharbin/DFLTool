@@ -296,11 +296,26 @@ scene('tank', 'Drained tank', { at: [-23.5, 2.2], heading: 180, via: [[-23.5, 8]
   .wait(0.5).pickup('medkit', -21, -5, { lifetime: 12 })
   .wait(1.5).spawn('barrel', -28.6, -14).spawn('brute', -28.6, -18.5, { path: [[0, -28.6, -18.5], [5.5, -28.6, -4.3, { dwell: 8 }]] })
   .wait(0.5).hold(40)
+  .end();
+
+// 12. The crawler: what was climbing the pipes climbs out of the shaft at the back of the tank. It
+// walks the back wall, stopping to fire; its bar shows its health. Wisps join it from the alcoves.
+scene('crawler', 'Shaft crawler', { at: [-23.5, 2.2], heading: 180 })
+  .at(0.3).say('It came up the pipes', 2.6, 'center')
+  .at(1.2).spawn('crawler', -18.6, -18.5, {
+    path: [[0, -18.6, -18.5], [3, -18.6, -10, { dwell: 3 }], [6, -18.6, -17], [9, -28.6, -17], [12, -28.6, -10, { dwell: 3 }], [15, -28.6, -17], [18, -18.6, -17]],
+    loop: 'cycle',
+  })
+  .wait(6).spawn('wisp', -30.5, -21.5)
+  .wait(4).pickup('medkit', -21, -5.5, { lifetime: 12 })
+  .wait(4).spawn('wisp', -12.5, -21.5)
+  .wait(6).spawn('wisp', -30.5, -21.5)
+  .wait(0.5).hold(90)
   .say('Get to the freight lift', 3)
   .wait(1)
   .end();
 
-// 12. The freight lift: in, the doors shut, going down.
+// 13. The freight lift: in, the doors shut, going down.
 scene('freight-lift', 'Freight lift', { at: [-18, -23.3], heading: 0, pitch: 6, via: [[-18, -14]], speed: 22 }, { duration: 4.4 })
   // The doors shut, the lift's down arrow lights, and the level ends.
   .at(1.8).say('Going down', 2.6, 'center');

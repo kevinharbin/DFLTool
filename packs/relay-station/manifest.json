@@ -291,6 +291,38 @@
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
       "origin": "human"
+    },
+    {
+      "file": "assets/sheets/crawler.png",
+      "attribution": "Freedoom sprites CYBR A-P, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-sight.ogg",
+      "attribution": "Freedoom sound DSCYBSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-fire.ogg",
+      "attribution": "Freedoom sound DSRLAUNC",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-die.ogg",
+      "attribution": "Freedoom sound DSCYBDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
     }
   ],
   "status_bar": {

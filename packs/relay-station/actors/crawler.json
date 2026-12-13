@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "crawler",
+  "kind": "boss",
+  "name": "Shaft crawler",
+  "sprite": {
+    "sheet": "crawler-sheet",
+    "height": 0.349,
+    "anchor": [
+      0.4957,
+      0.9908
+    ]
+  },
+  "animations": {
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_toward": "move_toward",
+    "move_away": "move_away",
+    "move_left": "move_left",
+    "move_right": "move_right"
+  },
+  "zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.149,
+        0.31,
+        0.187
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.617,
+        0.464,
+        0.749
+      ]
+    }
+  ],
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  },
+  "health": 40,
+  "points": 2000,
+  "movement": {
+    "type": "walk"
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 1.6,
+    "damage": 15,
+    "repeat": 2.2,
+    "projectile": {
+      "actor": "ember",
+      "speed": 0.5
+    },
+    "accuracy": 0.75,
+    "moving_accuracy": 0.5,
+    "telegraph_sfx": "crawler-fire"
+  },
+  "sounds": {
+    "spawn": "crawler-sight",
+    "hit": "brute-pain",
+    "die": "crawler-die"
+  }
+}

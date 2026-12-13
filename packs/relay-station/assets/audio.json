@@ -41,6 +41,15 @@
     "brute-die": {
       "file": "assets/audio/brute-die.ogg"
     },
+    "crawler-sight": {
+      "file": "assets/audio/crawler-sight.ogg"
+    },
+    "crawler-fire": {
+      "file": "assets/audio/crawler-fire.ogg"
+    },
+    "crawler-die": {
+      "file": "assets/audio/crawler-die.ogg"
+    },
     "explosion": {
       "file": "assets/audio/explosion.ogg"
     },
