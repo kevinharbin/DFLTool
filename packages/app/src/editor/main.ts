@@ -1313,6 +1313,8 @@ function field(name: string, ...controls: (Node | string)[]) {
 }
 function num(get: () => number | undefined, set: (v: number | undefined) => void, o: { step?: number; min?: number; max?: number; optional?: boolean; placeholder?: string } = {}) {
   const i = el('input', { type: 'number', step: String(o.step ?? 0.1), placeholder: o.placeholder ?? '' });
+  // Wide enough to read a long placeholder ("until clear", "the magazine"); 72 px otherwise.
+  if ((o.placeholder ?? '').length > 4) i.style.width = `max(72px, calc(${o.placeholder!.length}ch + 30px))`;
   if (o.min !== undefined) i.min = String(o.min);
   if (o.max !== undefined) i.max = String(o.max);
   const v = get();
