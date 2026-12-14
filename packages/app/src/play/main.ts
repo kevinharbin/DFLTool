@@ -9,7 +9,7 @@ import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, readFolder, unzip, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
-import { drawScreen, gun, initLaser, laser, mask, masked, screen, zeroShot } from './laser-ui.ts';
+import { checkShot, drawScreen, gun, initLaser, laser, mask, masked, screen, startCheck, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
@@ -429,6 +429,10 @@ cv.addEventListener('pointerdown', (e) => {
   if (screen === 'zero') {
     const p = picture();
     return zeroShot((e.clientX - p.x) / p.w, (e.clientY - p.y) / p.h);
+  }
+  if (screen === 'check') {
+    const p = picture();
+    return checkShot((e.clientX - p.x) / p.w, (e.clientY - p.y) / p.h);
   }
   if (!game || paused || game.phase !== 'playing') return;
   e.preventDefault();
@@ -1321,7 +1325,7 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot, stats };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
 
 initLaser({
   picture,

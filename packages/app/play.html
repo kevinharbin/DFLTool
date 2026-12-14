@@ -87,6 +87,9 @@ ul { margin:6px 0; padding-left:20px; }
 /* The in-game cards are shot with the laser too. */
 #paused button, #down button, #done button, #zres button { font-size:clamp(20px, 3.6vh, 32px); min-height:clamp(64px, 11vh, 110px); padding:0 clamp(16px, 2vw, 30px); border-radius:14px; flex:1 1 auto; }
 #paused .card, #down .card, #done .card, #zres .card { max-width:820px; }
+/* Zero check: the target is drawn on the canvas; only its button row sits over the picture, at the bottom. */
+#zcheck { background:none; align-items:flex-end; pointer-events:none; padding-bottom:clamp(10px, 3vh, 28px); }
+#zcheck .choices { pointer-events:auto; width:min(100%, 1100px); }
 </style>
 </head>
 <body>
@@ -103,6 +106,7 @@ ul { margin:6px 0; padding-left:20px; }
     <div class="bar">
       <button class="big" id="lsetup">Laser setup</button>
       <button class="big" id="statsBtn">Stats</button>
+      <button class="big" id="checkBtn">Zero check</button>
       <div class="lasernote"><span>Laser: <b id="lstate">off</b></span> <span class="status" id="lgun"></span><div class="status" id="lnote">Without the laser, click or tap to shoot.</div></div>
       <a class="big" id="home" href="./index.html">Home</a>
     </div>
@@ -170,7 +174,7 @@ ul { margin:6px 0; padding-left:20px; }
       <label>Gun <select id="lguns"></select></label><button id="lnew">New gun</button>
       <label>Magazine <input type="number" id="lmag" min="1" max="30" placeholder="pack"></label>
     </div>
-    <div class="row"><button id="lzero">Zero this gun</button><span class="status" id="lzst"></span></div>
+    <div class="row"><button id="lzero">Zero this gun</button><button id="lcheck">Zero check</button><span class="status" id="lzst"></span></div>
     <details><summary>Detector settings</summary>
       <div class="row"><label>Laser <select id="lsig"><option value="red">Red</option><option value="green">Green</option><option value="luma">Other (brightness)</option></select></label>
       <label>Threshold <span id="lthv"></span> <input type="range" id="lthr" min="5" max="80"></label></div>
@@ -180,6 +184,9 @@ ul { margin:6px 0; padding-left:20px; }
   </div>
 </div>
 
+<div class="overlay" id="zcheck" hidden>
+  <div class="choices"><button class="big" id="zcClear">Clear shots</button><button class="big" id="zcRezero">Re-zero</button><button class="big" id="zcBack">Back</button></div>
+</div>
 <div class="overlay" id="zres" hidden>
   <div class="card"><h2 id="zrt">Zero</h2><p id="zrx"></p>
   <div class="row"><button class="primary" id="zok">Use this zero</button><button id="zagain">Shoot again</button><button id="zcancel">Cancel</button></div></div>

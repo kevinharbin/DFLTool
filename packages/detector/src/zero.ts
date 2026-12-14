@@ -63,3 +63,39 @@ export function computeZero(shots: readonly Point[], target: Point = [0.5, 0.5],
 export function applyZero(z: Pick<Zero, 'dx' | 'dy'> | null | undefined, x: number, y: number): [number, number] {
   return z ? [x - z.dx, y - z.dy] : [x, y];
 }
+
+/** Zero check: a group centred within this (picture heights) of the target is on zero. The target's centre dot is 0.02 across. */
+export const CHECK_TOLERANCE = 0.02;
+/** Fewest shots before a zero check gives a verdict. */
+export const CHECK_MIN_SHOTS = 3;
+
+export interface ZeroCheck {
+  shots: number;
+  /** The group's centre less the target, in picture shares (x across, y down); null under CHECK_MIN_SHOTS. */
+  dx: number | null;
+  dy: number | null;
+  /** How far the group's centre is from the target, in picture heights. */
+  offset: number | null;
+  /** RMS distance of the shots from their centre, in picture heights. */
+  spread: number | null;
+  /**
+   * few: not enough shots yet; ok: centred within CHECK_TOLERANCE; off: the group is off the target,
+   * so re-zero; loose: too scattered (over MAX_SPREAD) to tell.
+   */
+  status: 'few' | 'ok' | 'off' | 'loose';
+}
+
+/**
+ * Zero check mode (spec 10.2, wireframe 8): shots already corrected by the gun's zero, at a target in
+ * the middle of the picture. Every shot counts (no fliers dropped): it shows the group as it is.
+ */
+export function checkZero(shots: readonly Point[], target: Point = [0.5, 0.5], aspect = 16 / 9): ZeroCheck {
+  const n = shots.length;
+  if (n < CHECK_MIN_SHOTS) return { shots: n, dx: null, dy: null, offset: null, spread: null, status: 'few' };
+  const cx = shots.reduce((a, s) => a + s[0], 0) / n, cy = shots.reduce((a, s) => a + s[1], 0) / n;
+  const spread = Math.sqrt(shots.reduce((a, s) => a + ((s[0] - cx) * aspect) ** 2 + (s[1] - cy) ** 2, 0) / n);
+  const dx = cx - target[0], dy = cy - target[1];
+  const offset = Math.hypot(dx * aspect, dy);
+  const status = spread > MAX_SPREAD ? 'loose' : offset <= CHECK_TOLERANCE ? 'ok' : 'off';
+  return { shots: n, dx, dy, offset, spread, status };
+}

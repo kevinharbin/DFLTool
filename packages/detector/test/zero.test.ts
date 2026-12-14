@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyZero, computeZero } from '../src/index.ts';
+import { applyZero, checkZero, computeZero } from '../src/index.ts';
 
 describe('computeZero', () => {
   it('finds the mean offset of the group and its spread', () => {
@@ -25,5 +25,32 @@ describe('computeZero', () => {
     const far = computeZero([[0.85, 0.5], [0.851, 0.5], [0.849, 0.5]]);
     expect(far.ok).toBe(false);
     expect(far.reason).toMatch(/corners/);
+  });
+});
+
+describe('checkZero', () => {
+  const around = (x: number, y: number, r = 0.004): [number, number][] => [[x + r, y], [x - r, y], [x, y + r], [x, y - r]];
+
+  it('gives no verdict under three shots', () => {
+    expect(checkZero([[0.5, 0.5], [0.5, 0.5]])).toMatchObject({ shots: 2, status: 'few', offset: null });
+  });
+
+  it('a tight group on the centre dot is on zero', () => {
+    const c = checkZero(around(0.505, 0.51));
+    expect(c.status).toBe('ok');
+    expect(c.dx).toBeCloseTo(0.005);
+    expect(c.dy).toBeCloseTo(0.01);
+    expect(c.offset).toBeCloseTo(Math.hypot(0.005 * 16 / 9, 0.01));
+  });
+
+  it('a tight group off the dot says re-zero; offset across counts in picture heights', () => {
+    expect(checkZero(around(0.515, 0.5)).status).toBe('off'); // 0.015 across is 0.027 picture heights
+    expect(checkZero(around(0.5, 0.53)).status).toBe('off');
+  });
+
+  it('a scattered group is too loose to tell, even centred', () => {
+    const c = checkZero(around(0.5, 0.5, 0.08));
+    expect(c.status).toBe('loose');
+    expect(c.spread).toBeGreaterThan(0.06);
   });
 });
