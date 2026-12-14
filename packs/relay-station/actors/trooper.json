@@ -64,5 +64,11 @@
     "spawn": "trooper-sight",
     "hit": "trooper-pain",
     "die": "trooper-die"
-  }
+  },
+  "drops": [
+    {
+      "pickup": "grenade",
+      "chance": 0.15
+    }
+  ]
 }

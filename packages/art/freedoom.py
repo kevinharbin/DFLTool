@@ -211,11 +211,13 @@ def main():
     actors['trooper'] = enemy('trooper', 'Husk trooper', 'poss', 'trooper', 1.8, {}, 'POSS A-H, I-L',
         health=2, points=100,
         attack={'type': 'telegraph', 'delay': 1.6, 'damage': 8, 'telegraph_sfx': 'trooper-aim', 'accuracy': 0.8, 'moving_accuracy': 0.5},
-        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
+        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'},
+        drops=[{'pickup': 'grenade', 'chance': 0.15}])
     actors['gunner'] = enemy('gunner', 'Husk gunner', 'spos', 'gunner', 1.8, {}, 'SPOS A-L',
         health=3, points=150,
         attack={'type': 'telegraph', 'delay': 0.9, 'damage': 18, 'telegraph_sfx': 'gunner-aim', 'accuracy': 0.85, 'moving_accuracy': 0.5, 'repeat': 2.6},
-        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'})
+        sounds={'spawn': 'trooper-sight', 'hit': 'trooper-pain', 'die': 'trooper-die'},
+        drops=[{'pickup': 'shotgun', 'chance': 0.3}])
     actors['wisp'] = enemy('wisp', 'Wisp', 'troo', 'wisp', 1.9, {'attack': 'EFG', 'pain': 'H', 'die': 'IJKLM'}, 'TROO A-M',
         health=3, points=150, movement={'type': 'walk'},
         attack={'type': 'projectile', 'delay': 2.0, 'damage': 10, 'repeat': 3, 'projectile': {'actor': 'ember', 'speed': 0.45}, 'accuracy': 0.7, 'moving_accuracy': 0.5, 'telegraph_sfx': 'wisp-throw'},
@@ -223,7 +225,8 @@ def main():
     actors['brute'] = enemy('brute', 'Brute', 'sarg', 'brute', 1.7, {'attack': 'EFG', 'pain': 'H', 'die': 'IJKLMN'}, 'SARG A-N',
         health=8, points=300,
         attack={'type': 'telegraph', 'delay': 1.4, 'damage': 25, 'telegraph_sfx': 'brute-bite', 'accuracy': 0.9, 'moving_accuracy': 0.5, 'repeat': 3},
-        sounds={'spawn': 'brute-sight', 'hit': 'brute-pain', 'die': 'brute-die'})
+        sounds={'spawn': 'brute-sight', 'hit': 'brute-pain', 'die': 'brute-die'},
+        drops=[{'pickup': 'medkit', 'chance': 0.25}])
     # The brute's weak spot is its mouth, at the top.
     # The shaft crawler: Outflow's boss, a walking launcher. Its bar shows at the top of the picture.
     actors['crawler'] = enemy('crawler', 'Shaft crawler', 'cybr', 'crawler', 3.4, {'pain': 'G', 'die': 'HIJKLMNOP'}, 'CYBR A-P',

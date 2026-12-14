@@ -65,5 +65,11 @@
     "spawn": "trooper-sight",
     "hit": "trooper-pain",
     "die": "trooper-die"
-  }
+  },
+  "drops": [
+    {
+      "pickup": "shotgun",
+      "chance": 0.3
+    }
+  ]
 }

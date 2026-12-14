@@ -1556,6 +1556,11 @@ function eventForm(e: Ev): Node[] {
       out.push(field('tag', idTxt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
       out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
       out.push(el('p', { className: 'hint' }, "If not killed by then it flies up and away, and counts as escaped. It also goes when the scene's shots run out."));
+      {
+        const own = pack?.actors.get(e.actor as string)?.drops;
+        out.push(field('drops', pick(I.pickups, () => e.drop as string | undefined, (v) => put(e, 'drop', v), { optional: true })));
+        out.push(el('p', { className: 'hint' }, `A pickup it always leaves where it dies. ${own?.length ? `(none): its actor's drops, ${own.map((d) => `${d.pickup} ${Math.round(d.chance * 100)}%`).join(', then ')}.` : '(none): nothing; its actor has no drops.'}`));
+      }
       if (e.path) {
         out.push(el('h3', {}, 'Path'), pathTable(e), el('div', { className: 'row' }, btn('Remove path', () => edit(() => delete e.path))));
       } else {

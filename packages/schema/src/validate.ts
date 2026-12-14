@@ -413,6 +413,8 @@ export function validatePack(input: PackFiles): PackResult {
         if (a.attack.type === 'telegraph') warn(file, '/attack/projectile', 'actor/unused-projectile', 'the projectile block is ignored for a telegraph attack');
       }
     }
+    a.drops?.forEach((d, i) => need(file, `/drops/${i}/pickup`, 'pickup', d.pickup, pickups, 'pickups.json'));
+    if (a.drops?.length && a.kind === 'friendly') warn(file, '/drops', 'actor/unused-drops', `a ${a.kind} never dies as a kill, so its drops never fall`);
     if (a.kind === 'friendly' && a.attack) warn(file, '/attack', 'actor/friendly-attack', 'friendly actors do not attack; the attack is ignored');
   }
 
@@ -522,6 +524,7 @@ export function validatePack(input: PackFiles): PackResult {
         switch (e.type) {
           case 'spawn':
             need(file, `${ep}/actor`, 'actor', e.actor, actors, 'actors/', 'actor');
+            if (e.drop) need(file, `${ep}/drop`, 'pickup', e.drop, pickups, 'pickups.json');
             if (e.path) pathOk(e.path, `${ep}/path`);
             if (e.tag) {
               if (tags.has(e.tag)) err(file, `${ep}/tag`, 'id/duplicate', `tag "${e.tag}" is used twice in this scene`);

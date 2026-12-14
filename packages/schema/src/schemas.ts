@@ -237,6 +237,19 @@ function build(strict: boolean) {
       .optional()
       .describe('When killed it stops, hangs a moment, then drops down off the picture (birds, clays)'),
     effects: obj({ hit: ref.optional(), die: ref.optional() }).optional(),
+    drops: z
+      .array(
+        obj({
+          pickup: ref,
+          chance: unit.default(1).describe('Chance it drops this, 0 to 1'),
+          lifetime: positive.optional().describe("Seconds it stays; the pickup's own lifetime when not given"),
+          count: z.number().int().min(0).optional().describe('Grenades given (grenade pickups), or rounds the weapon lasts (weapon pickups)'),
+          time: z.number().min(0).optional().describe('Seconds the weapon lasts (weapon pickups)'),
+        }),
+      )
+      .max(8)
+      .optional()
+      .describe('Pickups it may leave on the ground where it dies (killed, not escaped). Each has its chance in turn and the first that comes up drops: at most one drop. A spawn\'s drop overrides these'),
     explode: obj({
       radius: positive.describe("How far the blast reaches from the middle of the actor, in the actor's own heights on screen"),
       damage: positive.describe('Damage to every actor it reaches, cover or not; another actor that explodes goes off too'),
@@ -354,7 +367,7 @@ function build(strict: boolean) {
   const fireMoving = z.boolean().optional().describe('Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped');
   const t = { t: time };
   const event = z.discriminatedUnion('type', [
-    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), escape: positive.optional().describe('Seconds after it appears that it escapes if not killed: a flyer (movement fly) flies up and away, anything else runs off sideways out of the nearer side of the picture. It also goes when the scene\'s shots run out. Counted as escaped') }),
+    obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), drop: ref.optional().describe("A pickup this one always leaves where it dies, in place of its actor's drops"), escape: positive.optional().describe('Seconds after it appears that it escapes if not killed: a flyer (movement fly) flies up and away, anything else runs off sideways out of the nearer side of the picture. It also goes when the scene\'s shots run out. Counted as escaped') }),
     obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
     obj({
       ...t,

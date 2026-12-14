@@ -65,5 +65,11 @@
     "spawn": "brute-sight",
     "hit": "brute-pain",
     "die": "brute-die"
-  }
+  },
+  "drops": [
+    {
+      "pickup": "medkit",
+      "chance": 0.25
+    }
+  ]
 }
