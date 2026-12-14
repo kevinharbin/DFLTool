@@ -2088,7 +2088,7 @@ function drawBarPreview(c: CanvasRenderingContext2D, P: { x: number; y: number; 
   const hud = {
     health: 75, healthMax: 100, armor: 40, ammo: Math.ceil(mag * 0.7), magazine: mag, reloading: false, reloadProgress: 0, low: false, empty: false,
     score: 12450, combo: 0, comboMult: 1, holding: false, choosing: false, scene: '', timeLeft: 42, grenades: g ? Math.min(2, g.max_carried) : 0,
-    grenadeMax: g?.max_carried ?? 0, grenadeArmed: false, weapon: null, standby: false, stageTime: null, tally: null, showHealth: true, shotsOnly: false, holdFire: false, boss: null,
+    grenadeMax: g?.max_carried ?? 0, grenadeArmed: false, weapon: null, standby: false, stageTime: null, tally: null, showHealth: true, shotsOnly: false, holdFire: false, boss: null, player: 0, players: 1, down: false,
   };
   drawStatusBar(c, hud, P, {
     armorMax: pack?.rules?.player?.armor_max ?? 100,
