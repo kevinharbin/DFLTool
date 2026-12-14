@@ -51,6 +51,45 @@ export const RELOAD_SPOT: Box = { left: 0.905, top: 0.9, w: 0.085, h: 0.09 };
 export const GRENADE_SPOT: Box = { left: 0.01, top: 0.9, w: 0.085, h: 0.09 };
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
+
+/**
+ * The reload and grenade spots of a player (picture shares). One player: reload bottom right, grenade
+ * bottom left. Two players (spec 6.4, 6.7.1): each has both in their own bottom corner, player 1 on the
+ * left and player 2 on the right, the grenade beside the reload towards the middle.
+ */
+export function spotsFor(player: number, players: number): { reload: Box; grenade: Box } {
+  if (players < 2) return { reload: RELOAD_SPOT, grenade: GRENADE_SPOT };
+  const { w, h, top } = RELOAD_SPOT;
+  return player === 0
+    ? { reload: { left: 0.01, top, w, h }, grenade: { left: 0.01 + w + 0.01, top, w, h } }
+    : { reload: { left: 0.99 - w, top, w, h }, grenade: { left: 0.99 - 2 * w - 0.01, top, w, h } };
+}
+
+/** One player's own state (spec 6.7.1: each has their own magazine, reload, health, score, combo and weapon). */
+export interface Player {
+  /** 0 for player 1, 1 for player 2. */
+  index: number;
+  health: number;
+  armor: number;
+  ammo: number;
+  reloadingUntil: number;
+  score: number;
+  combo: number;
+  shots: number;
+  hits: number;
+  kills: number;
+  damageTaken: boolean;
+  emptyUntil: number;
+  grenades: number;
+  grenadeArmed: boolean;
+  /** The weapon from a pickup or the loadout, while it lasts. */
+  weapon: { def: Weapon; until: number | null; seconds: number | null; rounds: number | null; roundsMax: number | null; free: number } | null;
+  /** Seconds from an enemy showing to its kill, for the summary. */
+  reactions: number[];
+  friendliesShot: number;
+  /** Two players: at zero health while the other plays on (spec 6.7.2). Never set with one player: the game goes down instead. */
+  down: boolean;
+}
 /** Match mode: seconds of "Shooter ready" before "Standby". */
 const READY_TIME = 1.4;
 /** Movement direction is taken over this many seconds of path. */
@@ -75,9 +114,12 @@ export type Outgoing =
   | { type: 'sound'; sfx: string; volume?: number }
   | { type: 'tone'; name: 'shot' | 'empty' | 'reload' | 'reloaded' | 'hurt' | 'collect' | 'arm' | 'disarm' | 'toss' | 'explode' | 'whiz' | 'beep' }
   | { type: 'effect'; particle: string; x: number; y: number }
-  | { type: 'points'; x: number; y: number; points: number; label?: string }
-  | { type: 'marker'; x: number; y: number; result: StrikeResult }
-  | { type: 'damage'; amount: number }
+  | { type: 'points'; x: number; y: number; points: number; label?: string; player?: number }
+  | { type: 'marker'; x: number; y: number; result: StrikeResult; player?: number }
+  | { type: 'damage'; amount: number; player?: number }
+  /** Two players: one is down (waits for the other to clear the wave), or back in. */
+  | { type: 'down'; player: number }
+  | { type: 'back'; player: number }
   /** A grenade going off: centre and radius (share of picture height). */
   | { type: 'blast'; x: number; y: number; r: number }
   /** An enemy's shot missed the player; where the shooter is. */
@@ -192,7 +234,8 @@ interface Checkpoint {
   scene: number;
   event: number;
   clock: number;
-  score: number;
+  /** Each player's score by then. */
+  score: number[];
   /** Tally marks made by then. */
   tally: number;
 }
@@ -247,6 +290,8 @@ export interface Summary {
   match: MatchSummary | null;
   /** A level with a quota: targets killed, how many there were, and how many were needed. */
   tally: { hits: number; total: number; quota: number } | null;
+  /** Whose this is: 0 for player 1. */
+  player: number;
 }
 
 export interface MatchSummary {
@@ -281,6 +326,11 @@ export interface GameOptions {
   /** Scene to begin at (index), for play-testing from the editor; a restart before any checkpoint returns here. */
   startScene?: number;
   /**
+   * Two players share the scene (spec 6.7.1), each with their own health, magazine, score and weapon; strike()
+   * and press() say whose shot it is. The default is one. Not for match stages.
+   */
+  players?: 1 | 2;
+  /**
    * Where the reload and grenade buttons are: 'picture' (the default) puts them in the bottom corners of the
    * picture (RELOAD_SPOT, GRENADE_SPOT); 'bar' leaves the picture clear, for a HUD that draws them outside it
    * (a status bar) and calls press().
@@ -300,27 +350,17 @@ export class Game {
   time = 0;
   sceneIndex = 0;
   sceneClock = 0;
-  health: number;
-  armor = 0;
-  ammo: number;
-  reloadingUntil = 0;
-  score = 0;
-  combo = 0;
-  shots = 0;
-  hits = 0;
-  kills = 0;
+  /** One or two (GameOptions.players); the one-player fields below (health, score and so on) are player 1's. */
+  readonly players: Player[];
   restarts = 0;
-  damageTaken = false;
   flags = new Set<string>();
   /** Choice id to the target shot, for string conditions. */
   choices = new Map<string, string>();
   messages: Banner[] = [];
+  /** Player 1's level summary once complete (the one player's, with one). */
   summary: Summary | null = null;
-  emptyUntil = 0;
-  grenades = 0;
-  grenadeArmed = false;
-  /** The weapon from a pickup or the loadout, while it lasts. */
-  weapon: { def: Weapon; until: number | null; seconds: number | null; rounds: number | null; roundsMax: number | null; free: number } | null = null;
+  /** Each player's level summary once complete. */
+  summaries: Summary[] = [];
 
   private pack: Pack;
   private uid = 0;
@@ -344,13 +384,11 @@ export class Game {
   private sceneStart = 0;
   private trans: { kind: Transition['kind']; start: number; time: number; from: Scene; fromView: View; route?: Route; fromCam?: Cam3 } | null = null;
   private checkpoint: Checkpoint;
-  private reactions: number[] = [];
-  private friendliesShot = 0;
   private friendliesSpawned = 0;
   private outbox: Outgoing[] = [];
   private random: () => number;
   /** Blasts to come: grenades thrown, and actors that explode when they die (a radius and damage of their own). */
-  private blasts: { x: number; y: number; at: number; own?: { r: number; depth: number; def: NonNullable<Actor['explode']> } }[] = [];
+  private blasts: { x: number; y: number; at: number; by: Player; own?: { r: number; depth: number; def: NonNullable<Actor['explode']> } }[] = [];
   /** Targets killed (hit) or escaped (miss), in order, for a level with a quota. */
   private tally: ('hit' | 'miss')[] = [];
   private tallyTotal = 0;
@@ -368,17 +406,23 @@ export class Game {
     this.random = opts.random ?? Math.random;
     this.spots = opts.spots ?? 'picture';
     this.rules = resolveRules(pack.rules, level, opts.gunMagazine);
-    this.health = this.rules.player.health;
-    this.ammo = this.rules.player.magazine;
+    const n = opts.players ?? 1;
+    this.players = Array.from({ length: n }, (_, index) => ({
+      index, health: this.rules.player.health, armor: 0, ammo: this.rules.player.magazine, reloadingUntil: 0, score: 0, combo: 0, shots: 0, hits: 0, kills: 0,
+      damageTaken: false, emptyUntil: 0, grenades: 0, grenadeArmed: false, weapon: null, reactions: [], friendliesShot: 0, down: false,
+    }));
     const m = this.rules.match;
+    if (m && n > 1) throw new Error('A match stage is for one player');
     if (m) {
       const [lo, hi] = m.start_delay;
       this.match = { beepAt: READY_TIME + lo + this.random() * Math.max(0, hi - lo), beeped: false, shots: [], points: 0, down: 0, zones: {}, targets: [] };
       this.messages.push({ text: 'Shooter ready', position: 'center', until: READY_TIME - 0.2 }, { text: 'Standby', position: 'center', until: this.match.beepAt });
     }
     const lo = level.loadout;
-    if (lo?.grenades && pack.weapons?.grenade) this.grenades = Math.min(pack.weapons.grenade.max_carried, lo.grenades);
-    if (lo?.weapon) this.equip(lo.weapon, lo.weapon_rounds, lo.weapon_time);
+    for (const p of this.players) {
+      if (lo?.grenades && pack.weapons?.grenade) p.grenades = Math.min(pack.weapons.grenade.max_carried, lo.grenades);
+      if (lo?.weapon) this.equip(p, lo.weapon, lo.weapon_rounds, lo.weapon_time);
+    }
     const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
     for (const s of level.scenes) {
       for (const e of s.events) {
@@ -389,27 +433,136 @@ export class Game {
       }
     }
     this.startScene(first);
-    this.checkpoint = { scene: first, event: 0, clock: 0, score: 0, tally: 0 };
+    this.checkpoint = { scene: first, event: 0, clock: 0, score: this.players.map(() => 0), tally: 0 };
+  }
+
+  // Player 1's state, for one-player code (the app, tests): the same as players[0].
+  get health(): number {
+    return this.players[0]!.health;
+  }
+  set health(v: number) {
+    this.players[0]!.health = v;
+  }
+  get armor(): number {
+    return this.players[0]!.armor;
+  }
+  set armor(v: number) {
+    this.players[0]!.armor = v;
+  }
+  get ammo(): number {
+    return this.players[0]!.ammo;
+  }
+  set ammo(v: number) {
+    this.players[0]!.ammo = v;
+  }
+  get reloadingUntil(): number {
+    return this.players[0]!.reloadingUntil;
+  }
+  set reloadingUntil(v: number) {
+    this.players[0]!.reloadingUntil = v;
+  }
+  get score(): number {
+    return this.players[0]!.score;
+  }
+  set score(v: number) {
+    this.players[0]!.score = v;
+  }
+  get combo(): number {
+    return this.players[0]!.combo;
+  }
+  set combo(v: number) {
+    this.players[0]!.combo = v;
+  }
+  get shots(): number {
+    return this.players[0]!.shots;
+  }
+  set shots(v: number) {
+    this.players[0]!.shots = v;
+  }
+  get hits(): number {
+    return this.players[0]!.hits;
+  }
+  set hits(v: number) {
+    this.players[0]!.hits = v;
+  }
+  get kills(): number {
+    return this.players[0]!.kills;
+  }
+  set kills(v: number) {
+    this.players[0]!.kills = v;
+  }
+  get damageTaken(): boolean {
+    return this.players[0]!.damageTaken;
+  }
+  set damageTaken(v: boolean) {
+    this.players[0]!.damageTaken = v;
+  }
+  get emptyUntil(): number {
+    return this.players[0]!.emptyUntil;
+  }
+  set emptyUntil(v: number) {
+    this.players[0]!.emptyUntil = v;
+  }
+  get grenades(): number {
+    return this.players[0]!.grenades;
+  }
+  set grenades(v: number) {
+    this.players[0]!.grenades = v;
+  }
+  get grenadeArmed(): boolean {
+    return this.players[0]!.grenadeArmed;
+  }
+  set grenadeArmed(v: boolean) {
+    this.players[0]!.grenadeArmed = v;
+  }
+  get weapon(): Player['weapon'] {
+    return this.players[0]!.weapon;
+  }
+  set weapon(v: Player['weapon']) {
+    this.players[0]!.weapon = v;
   }
 
   get scene(): Scene {
     return this.level.scenes[this.sceneIndex]!;
   }
   get reloading() {
-    return this.time < this.reloadingUntil;
+    return this.reloadingOf(this.players[0]!);
+  }
+  private reloadingOf(p: Player) {
+    return this.time < p.reloadingUntil;
   }
   /** Rounds the magazine holds now: the gun's, plus a weapon's bonus while it lasts. */
   get magazine() {
-    return this.scene.shots ?? this.rules.player.magazine + (this.weapon?.def.magazine_bonus ?? 0);
+    return this.magOf(this.players[0]!);
+  }
+  private magOf(p: Player) {
+    return this.scene.shots ?? this.rules.player.magazine + (p.weapon?.def.magazine_bonus ?? 0);
   }
   /** Match mode: waiting for the start beep. */
   get standby() {
     return !!this.match && !this.match.beeped;
   }
   get comboMult(): number {
+    return this.multOf(this.players[0]!);
+  }
+  private multOf(p: Player): number {
     let m = 1;
-    for (const s of this.rules.combo_steps) if (this.combo >= s.at) m = s.mult;
+    for (const s of this.rules.combo_steps) if (p.combo >= s.at) m = s.mult;
     return m;
+  }
+  /** The players still in: both, or the one left standing. */
+  private get living(): Player[] {
+    return this.players.filter((p) => !p.down);
+  }
+  /**
+   * Who an enemy's attack lands on: with two players, the one whose half of the picture holds it (spec
+   * 6.7.1, used for both two-player modes), or the other when that one is down.
+   */
+  private targetOf(box: Box | null): Player {
+    const living = this.living;
+    if (living.length === 1 || !box) return living[0]!;
+    const half = box.left + box.w / 2 < 0.5 ? 0 : 1;
+    return living.find((p) => p.index === half) ?? living[0]!;
   }
   private get diff() {
     return this.rules.difficulty[this.difficulty];
@@ -504,8 +657,10 @@ export class Game {
     this.sceneIndex = i;
     // A scene with its own shots starts with exactly that many; after one, the gun is full again.
     if (this.scene.shots !== undefined || (from.shots !== undefined && from !== this.scene)) {
-      this.ammo = this.magazine;
-      this.reloadingUntil = 0;
+      for (const p of this.players) {
+        p.ammo = this.magOf(p);
+        p.reloadingUntil = 0;
+      }
     }
     this.sceneStart = this.time;
     this.triggers = [];
@@ -564,18 +719,19 @@ export class Game {
     if (this.phase !== 'playing') return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
-    if (this.reloadingUntil && this.time >= this.reloadingUntil) {
-      this.reloadingUntil = 0;
-      this.ammo = this.magazine;
-      this.outbox.push({ type: 'tone', name: 'reloaded' });
+    for (const p of this.players) {
+      if (p.reloadingUntil && this.time >= p.reloadingUntil) {
+        p.reloadingUntil = 0;
+        p.ammo = this.magOf(p);
+        this.outbox.push({ type: 'tone', name: 'reloaded' });
+      }
+      if (p.weapon && p.weapon.until !== null && this.time >= p.weapon.until) this.unequip(p);
     }
-    if (this.weapon?.until !== null && this.weapon && this.time >= this.weapon.until) this.unequip();
     this.messages = this.messages.filter((m) => m.until > this.time);
     // One at a time: a blast can set off more (an explosive caught in it).
     for (let i = this.blasts.findIndex((b) => this.time >= b.at); i >= 0; i = this.blasts.findIndex((b) => this.time >= b.at)) {
       const b = this.blasts.splice(i, 1)[0]!;
-      if (b.own) this.explode(b.x, b.y, b.own);
-      else this.explode(b.x, b.y);
+      this.explode(b.by, b.x, b.y, b.own);
     }
     // Match mode: the scene's opening events show (targets stand ready) but nothing runs until the beep.
     if (this.match && !this.match.beeped) {
@@ -607,6 +763,8 @@ export class Game {
         // Cleared, with pickups left: it waits for them to be taken or to go, up to its linger.
         if (!this.pickups.length || this.time >= h.lingerUntil) this.hold = null;
       } else if (h.until === 'clear' && clear) {
+        // The wave is cleared: a player who was down is back in (spec 6.7.2).
+        this.revive();
         if (h.linger > 0 && this.pickups.length) h.lingerUntil = this.time + h.linger;
         else this.hold = null;
       } else if (h.endsAt !== null && this.time >= h.endsAt) this.hold = null;
@@ -713,7 +871,8 @@ export class Game {
         break;
       }
       case 'checkpoint':
-        this.checkpoint = { scene: this.sceneIndex, event: this.nextEvent, clock: e.t, score: this.score, tally: this.tally.length };
+        this.revive();
+        this.checkpoint = { scene: this.sceneIndex, event: this.nextEvent, clock: e.t, score: this.players.map((p) => p.score), tally: this.tally.length };
         break;
       case 'choice':
         this.choice = { event: e, timeoutAt: e.timeout !== undefined ? this.time + e.timeout * this.diff.timer_mult : null };
@@ -839,7 +998,7 @@ export class Game {
   }
 
   private updateActors(dt: number) {
-    const spent = this.scene.shots !== undefined && this.ammo <= 0;
+    const spent = this.scene.shots !== undefined && this.living.every((p) => p.ammo <= 0);
     for (const a of this.actors) {
       if (gone(a)) continue;
       // Objects stay where they are and never attack.
@@ -853,7 +1012,7 @@ export class Game {
         if (a.depth <= 0) {
           a.dying = this.time;
           a.health = 0;
-          if (this.random() < a.impact.chance) this.hurt(a.impact.damage);
+          if (this.random() < a.impact.chance) this.hurt(a.impact.damage, this.targetOf(this.boxOf(a)));
           else this.nearMiss(a);
         }
         continue;
@@ -877,7 +1036,7 @@ export class Game {
         const stance = this.moving(a) ? atk.moving_accuracy : this.actorPos(a).crouch ? atk.crouch_accuracy : 1;
         const chance = Math.min(1, atk.accuracy * a.accuracyMult * stance);
         if (atk.type !== 'projectile') {
-          if (this.random() < chance) this.hurt(atk.damage * a.damageMult);
+          if (this.random() < chance) this.hurt(atk.damage * a.damageMult, this.targetOf(this.boxOf(a)));
           else this.nearMiss(a);
         }
         if (atk.type !== 'telegraph' && atk.projectile) this.fire(a, atk.projectile.actor, atk.projectile.speed, atk.damage * a.damageMult, chance);
@@ -976,15 +1135,34 @@ export class Game {
     });
   }
 
-  private hurt(amount: number) {
-    if (this.phase !== 'playing' || amount <= 0) return;
-    const fromArmor = Math.min(this.armor, amount);
-    this.armor -= fromArmor;
-    this.health = Math.max(0, this.health - (amount - fromArmor));
-    this.damageTaken = true;
-    this.combo = 0;
-    this.outbox.push({ type: 'damage', amount }, { type: 'tone', name: 'hurt' });
-    if (this.health <= 0) this.phase = 'down';
+  private hurt(amount: number, p: Player) {
+    if (this.phase !== 'playing' || amount <= 0 || p.down) return;
+    const fromArmor = Math.min(p.armor, amount);
+    p.armor -= fromArmor;
+    p.health = Math.max(0, p.health - (amount - fromArmor));
+    p.damageTaken = true;
+    p.combo = 0;
+    this.outbox.push({ type: 'damage', amount, player: p.index }, { type: 'tone', name: 'hurt' });
+    if (p.health > 0) return;
+    // With a partner still in, a player at zero waits (spec 6.7.2); the last one down ends it.
+    if (this.living.length > 1) {
+      p.down = true;
+      p.grenadeArmed = false;
+      p.reloadingUntil = 0;
+      this.outbox.push({ type: 'down', player: p.index });
+    } else this.phase = 'down';
+  }
+
+  /** Players who were down are back, with full health and a full magazine (spec 6.7.2). */
+  private revive() {
+    for (const p of this.players) {
+      if (!p.down) continue;
+      p.down = false;
+      p.health = this.rules.player.health;
+      p.ammo = this.magOf(p);
+      p.reloadingUntil = 0;
+      this.outbox.push({ type: 'back', player: p.index });
+    }
   }
 
   private boxOf(a: ActorInst, p = this.actorPos(a)): Box & { dist?: number } {
@@ -1084,9 +1262,11 @@ export class Game {
   /**
    * A laser strike or test click at a screen point (0 to 1 across and down the picture). Returns what it did.
    */
-  strike(x: number, y: number): StrikeResult {
-    const r = this.resolveStrike(x, y);
-    this.outbox.push({ type: 'marker', x, y, result: r });
+  /** A shot at the picture (shares across and down) by a player (0 for player 1, the default). */
+  strike(x: number, y: number, player = 0): StrikeResult {
+    const p = this.players[player];
+    const r = !p || p.down ? 'ignored' : this.resolveStrike(p, x, y);
+    this.outbox.push({ type: 'marker', x, y, result: r, player });
     return r;
   }
 
@@ -1095,54 +1275,56 @@ export class Game {
    * or arms and disarms a grenade, as the matching spot in the picture would. x and y are where it landed, for
    * the marker (picture shares; below 1 down is under the picture).
    */
-  press(button: 'reload' | 'grenade', x: number, y: number): StrikeResult {
-    const r = this.phase !== 'playing' ? 'ignored' : button === 'reload' ? this.reload() : this.armGrenade();
-    this.outbox.push({ type: 'marker', x, y, result: r });
+  press(button: 'reload' | 'grenade', x: number, y: number, player = 0): StrikeResult {
+    const p = this.players[player];
+    const r = this.phase !== 'playing' || !p || p.down ? 'ignored' : button === 'reload' ? this.reload(p) : this.armGrenade(p);
+    this.outbox.push({ type: 'marker', x, y, result: r, player });
     return r;
   }
 
-  private reload(): StrikeResult {
-    if (this.reloading || this.ammo >= this.magazine || this.scene.shots !== undefined) return 'ignored';
-    this.reloadingUntil = this.time + this.rules.player.reload_time;
+  private reload(p: Player): StrikeResult {
+    if (this.reloadingOf(p) || p.ammo >= this.magOf(p) || this.scene.shots !== undefined) return 'ignored';
+    p.reloadingUntil = this.time + this.rules.player.reload_time;
     this.outbox.push({ type: 'tone', name: 'reload' });
     return 'reload';
   }
 
-  private armGrenade(): StrikeResult {
+  private armGrenade(p: Player): StrikeResult {
     const gren = this.pack.weapons?.grenade;
-    if (!gren || (!this.grenades && !this.grenadeArmed)) return 'ignored';
-    this.grenadeArmed = !this.grenadeArmed;
-    this.outbox.push({ type: 'tone', name: this.grenadeArmed ? 'arm' : 'disarm' });
-    if (this.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
+    if (!gren || (!p.grenades && !p.grenadeArmed)) return 'ignored';
+    p.grenadeArmed = !p.grenadeArmed;
+    this.outbox.push({ type: 'tone', name: p.grenadeArmed ? 'arm' : 'disarm' });
+    if (p.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
     return 'arm';
   }
 
-  private resolveStrike(x: number, y: number): StrikeResult {
+  private resolveStrike(p: Player, x: number, y: number): StrikeResult {
     if (this.phase !== 'playing') return 'ignored';
     const gren = this.pack.weapons?.grenade;
     if (this.spots === 'picture') {
-      if (inBox(RELOAD_SPOT, x, y)) return this.reload();
-      if (gren && inBox(GRENADE_SPOT, x, y)) return this.armGrenade();
+      const spot = spotsFor(p.index, this.players.length);
+      if (inBox(spot.reload, x, y)) return this.reload(p);
+      if (gren && inBox(spot.grenade, x, y)) return this.armGrenade(p);
     }
-    if (this.reloading || this.trans || this.standby) return 'ignored';
-    if (this.grenadeArmed && gren) {
+    if (this.reloadingOf(p) || this.trans || this.standby) return 'ignored';
+    if (p.grenadeArmed && gren) {
       // Thrown, not fired: it uses no round and lands where the shot was.
-      this.grenadeArmed = false;
-      this.grenades--;
-      this.blasts.push({ x, y, at: this.time + GRENADE_FUSE });
+      p.grenadeArmed = false;
+      p.grenades--;
+      this.blasts.push({ x, y, at: this.time + GRENADE_FUSE, by: p });
       this.outbox.push({ type: 'tone', name: 'toss' });
       return 'grenade';
     }
-    const w = this.weapon;
+    const w = p.weapon;
     const free = !!w && w.free > 0;
-    if (this.ammo <= 0 && !free) {
-      this.emptyUntil = this.time + 0.6;
+    if (p.ammo <= 0 && !free) {
+      p.emptyUntil = this.time + 0.6;
       this.outbox.push({ type: 'tone', name: 'empty' });
       return 'empty';
     }
     if (free) w.free--;
-    else this.ammo--;
-    this.shots++;
+    else p.ammo--;
+    p.shots++;
     this.match?.shots.push(this.time);
     this.outbox.push({ type: 'tone', name: 'shot' });
     if (w?.def.fire_sfx) this.outbox.push({ type: 'sound', sfx: w.def.fire_sfx });
@@ -1154,38 +1336,38 @@ export class Game {
       const a = (2 * Math.PI * (k - 1)) / (n - 1) + this.random() * 0.5, r = spread * (0.55 + 0.45 * this.random());
       pellets.push([x + (Math.cos(a) * r) / ASPECT, y + Math.sin(a) * r]);
     }
-    const hitsBefore = this.hits, comboBefore = this.combo, sceneBefore = this.sceneIndex;
+    const hitsBefore = p.hits, comboBefore = p.combo, sceneBefore = this.sceneIndex;
     let best: StrikeResult = 'miss';
     for (const [px, py] of pellets) {
-      const r = this.resolvePellet(px, py, w?.def.hit_radius ?? 0, w?.def.damage_mult ?? 1);
+      const r = this.resolvePellet(p, px, py, w?.def.hit_radius ?? 0, w?.def.damage_mult ?? 1);
       if (RANK.indexOf(r) > RANK.indexOf(best)) best = r;
       if (r !== 'miss' && r !== 'cover' && w?.def.hit_effect) this.outbox.push({ type: 'effect', particle: w.def.hit_effect, x: px, y: py });
       // A choice or trigger may have moved the level on: the other pellets land in nothing.
       if (this.phase !== 'playing' || this.sceneIndex !== sceneBefore || best === 'choice') break;
     }
     if (pellets.length > 1) {
-      this.hits = hitsBefore + (this.hits > hitsBefore ? 1 : 0);
-      if (this.combo > comboBefore) this.combo = comboBefore + 1;
+      p.hits = hitsBefore + (p.hits > hitsBefore ? 1 : 0);
+      if (p.combo > comboBefore) p.combo = comboBefore + 1;
     }
-    if (best === 'miss' || best === 'cover') this.combo = 0;
-    if (w && w.rounds !== null && --w.rounds <= 0) this.unequip();
+    if (best === 'miss' || best === 'cover') p.combo = 0;
+    if (w && w.rounds !== null && --w.rounds <= 0) this.unequip(p);
     return best;
   }
 
   /** One pellet (or the one bullet) at a point; with a hit radius, a near miss within it still counts. */
-  private resolvePellet(x: number, y: number, radius: number, damage: number): StrikeResult {
-    const r = this.resolvePoint(x, y, damage);
+  private resolvePellet(p: Player, x: number, y: number, radius: number, damage: number): StrikeResult {
+    const r = this.resolvePoint(p, x, y, damage);
     if (r !== 'miss' || radius <= 0) return r;
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 4;
-      const r2 = this.resolvePoint(x + (Math.cos(a) * radius) / ASPECT, y + Math.sin(a) * radius, damage, true);
+      const r2 = this.resolvePoint(p, x + (Math.cos(a) * radius) / ASPECT, y + Math.sin(a) * radius, damage, true);
       if (r2 !== 'miss') return r2;
     }
     return 'miss';
   }
 
   /** What is at a point, nearest first; near: a hit-radius probe, which cover does not stop. */
-  private resolvePoint(x: number, y: number, damage: number, near = false): StrikeResult {
+  private resolvePoint(p: Player, x: number, y: number, damage: number, near = false): StrikeResult {
     // Nearest first: sprites() is far to near.
     const sprites = this.sprites().reverse();
     // In a world level a prop in the line of fire stops the shot before anything behind it.
@@ -1196,18 +1378,18 @@ export class Game {
       if (s.kind === 'choice' && inBox(s.box, x, y)) {
         if (!this.choice) continue;
         const c = this.choice.event;
-        this.hits++;
+        p.hits++;
         this.choose(c.targets.find((t) => t.id === s.id)!, c);
         return 'choice';
       }
       if (s.kind === 'pickup' && inBox(s.box, x, y)) {
         if (!this.pickups.some((p) => p.uid === s.uid)) continue;
-        this.collect(s.uid, x, y);
+        this.collect(p, s.uid, x, y);
         return 'pickup';
       }
       if (s.kind === 'trigger' && inBox(s.box, x, y)) {
         if (!this.triggers.some((t) => t.uid === s.uid)) continue;
-        return this.hitTrigger(s.uid, x, y);
+        return this.hitTrigger(p, s.uid, x, y);
       }
       if (s.kind === 'barrier') {
         if (near) continue;
@@ -1223,7 +1405,7 @@ export class Game {
       const zones = zonesFor(a.def, s);
       const zi = zoneAt(zones, s.box, x, y);
       if (zi < 0) continue;
-      return this.hitActor(a, zones[zi]!, x, y, damage);
+      return this.hitActor(p, a, zones[zi]!, x, y, damage);
     }
     return cover < Infinity ? 'cover' : 'miss';
   }
@@ -1232,7 +1414,7 @@ export class Game {
    * A blast: a grenade (own unset), or an actor that explodes as it dies. Everything within its radius takes
    * its damage, cover or not; an actor's blast reaches only actors about as far from the camera as it was.
    */
-  private explode(x: number, y: number, own?: { r: number; depth: number; def: NonNullable<Actor['explode']> }) {
+  private explode(p: Player, x: number, y: number, own?: { r: number; depth: number; def: NonNullable<Actor['explode']> }) {
     const g = this.pack.weapons?.grenade;
     if (this.phase !== 'playing' || (!own && !g)) return;
     const radius = own ? own.r : g!.radius, damage = own ? own.def.damage : g!.damage, scoreMult = own ? own.def.score_mult : g!.score_mult;
@@ -1250,7 +1432,7 @@ export class Game {
       if (own && Math.abs(this.actorPos(a).depth - own.depth) > BLAST_DEPTH) continue;
       const cx = s.box.left + s.box.w / 2, cy = s.box.top + s.box.h / 2;
       if (a.def.kind === 'friendly') {
-        this.hitActor(a, a.def.zones[0]!, cx, cy, 1);
+        this.hitActor(p, a, a.def.zones[0]!, cx, cy, 1);
         continue;
       }
       if (a.def.kind !== 'object') any = true;
@@ -1259,27 +1441,27 @@ export class Game {
       a.hitsTaken++;
       if (a.health > 0) continue;
       a.dying = this.time;
-      this.died(a);
+      this.died(a, p);
       if (a.def.effects?.die) this.outbox.push({ type: 'effect', particle: a.def.effects.die, x: cx, y: cy });
       if (a.def.sounds?.die) this.outbox.push({ type: 'sound', sfx: a.def.sounds.die });
       if (a.impact) continue;
-      const pts = Math.round(a.def.points * scoreMult * this.comboMult * this.diff.score_mult);
+      const pts = Math.round(a.def.points * scoreMult * this.multOf(p) * this.diff.score_mult);
       if (a.def.kind !== 'object') {
-        this.kills++;
-        this.reactions.push(this.time - a.shootable);
+        p.kills++;
+        p.reactions.push(this.time - a.shootable);
         if (a.def.kind === 'target') this.tally.push('hit');
       }
       if (!pts) continue;
-      this.score += pts;
+      p.score += pts;
       if (this.match) this.match.points += a.def.points;
-      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: own ? 'blast' : 'grenade' });
+      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: own ? 'blast' : 'grenade', player: p.index });
     }
     // One combo step for the blast, not one per enemy (spec 6.5.1).
-    if (any) this.combo++;
+    if (any) p.combo++;
   }
 
-  /** An actor has just died: one that explodes goes off a moment later, where it was. */
-  private died(a: ActorInst) {
+  /** An actor has just died at a player's hand: one that explodes goes off a moment later, where it was, its blast theirs too. */
+  private died(a: ActorInst, by: Player) {
     this.dropFrom(a);
     const ex = a.def.explode;
     if (!ex) return;
@@ -1287,7 +1469,7 @@ export class Game {
     if (!b) return;
     // From the middle of its first hit zone (the barrel itself, not the room its sheet leaves for the blast).
     const z = a.def.zones[0]!, c = z.box ? [z.box[0], z.box[1]] : [0.5, 0.5];
-    this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, own: { r: ex.radius * b.h, depth: this.actorPos(a).depth, def: ex } });
+    this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, by, own: { r: ex.radius * b.h, depth: this.actorPos(a).depth, def: ex } });
   }
 
   /** A killed actor's drop, on the ground where it fell: its spawn's drop, else the first of its drops whose chance comes up. */
@@ -1303,12 +1485,12 @@ export class Game {
    * A weapon from the loadout or a pickup; it replaces any weapon in hand. rounds and seconds, when
    * given, are this one's limits instead of the weapon's own (0: no limit of that kind).
    */
-  private equip(id: string, rounds?: number, seconds?: number) {
+  private equip(p: Player, id: string, rounds?: number, seconds?: number) {
     const def = this.pack.weapons?.weapons.find((w) => w.id === id);
     if (!def) return;
-    if (this.weapon) this.unequip();
+    if (p.weapon) this.unequip(p);
     const r = rounds ?? def.duration_rounds, sec = seconds ?? def.duration_seconds;
-    this.weapon = {
+    p.weapon = {
       def,
       until: sec ? this.time + sec : null,
       seconds: sec || null,
@@ -1316,12 +1498,12 @@ export class Game {
       roundsMax: r || null,
       free: def.free_rounds,
     };
-    this.ammo += def.magazine_bonus;
+    p.ammo += def.magazine_bonus;
   }
 
-  private unequip() {
-    this.weapon = null;
-    this.ammo = Math.min(this.ammo, this.magazine);
+  private unequip(p: Player) {
+    p.weapon = null;
+    p.ammo = Math.min(p.ammo, this.magOf(p));
   }
 
   private choose(t: { id: string; goto: string; sets_flag?: string | undefined }, c: Extract<LevelEvent, { type: 'choice' }>) {
@@ -1331,16 +1513,16 @@ export class Game {
     this.goto(t.goto);
   }
 
-  private hitTrigger(uid: number, x: number, y: number): StrikeResult {
+  private hitTrigger(p: Player, uid: number, x: number, y: number): StrikeResult {
     const i = this.triggers.findIndex((t) => t.uid === uid);
     const e = this.triggers[i]!.e;
     this.triggers.splice(i, 1);
-    this.hits++;
-    this.combo++;
+    p.hits++;
+    p.combo++;
     if (e.points) {
       const pts = Math.round(e.points * this.diff.score_mult);
-      this.score += pts;
-      this.outbox.push({ type: 'points', x, y, points: pts });
+      p.score += pts;
+      this.outbox.push({ type: 'points', x, y, points: pts, player: p.index });
     }
     if (e.sets_flag) this.flags.add(e.sets_flag);
     if (e.sfx) this.outbox.push({ type: 'sound', sfx: e.sfx });
@@ -1352,40 +1534,41 @@ export class Game {
     return 'trigger';
   }
 
-  private collect(uid: number, x: number, y: number) {
+  /** A pickup shot: it goes to the player who shot it (spec 6.7.1). */
+  private collect(pl: Player, uid: number, x: number, y: number) {
     const i = this.pickups.findIndex((p) => p.uid === uid);
     const p = this.pickups[i]!;
     this.pickups.splice(i, 1);
     const def = this.pack.pickups!.pickups.find((d) => d.id === p.id)!;
-    this.hits++;
-    this.combo++;
+    pl.hits++;
+    pl.combo++;
     const v = def.value ?? 0;
-    if (def.type === 'health') this.health = Math.min(this.rules.player.health, this.health + v);
-    if (def.type === 'armor') this.armor = Math.min(this.rules.player.armor_max, this.armor + v);
-    if (def.type === 'weapon' && def.weapon) this.equip(def.weapon, p.count, p.seconds);
+    if (def.type === 'health') pl.health = Math.min(this.rules.player.health, pl.health + v);
+    if (def.type === 'armor') pl.armor = Math.min(this.rules.player.armor_max, pl.armor + v);
+    if (def.type === 'weapon' && def.weapon) this.equip(pl, def.weapon, p.count, p.seconds);
     const gren = this.pack.weapons?.grenade;
     const given = p.count ?? Math.max(1, Math.round(v));
-    if (def.type === 'grenade' && gren) this.grenades = Math.min(gren.max_carried, this.grenades + given);
+    if (def.type === 'grenade' && gren) pl.grenades = Math.min(gren.max_carried, pl.grenades + given);
     const pts = Math.round((def.points + (def.type === 'score' ? v : 0)) * this.diff.score_mult);
-    this.score += pts;
-    this.outbox.push({ type: 'points', x, y, points: pts, label: def.type === 'health' ? `+${v} health` : def.type === 'weapon' ? (this.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${given} grenade${given === 1 ? '' : 's'}` : def.type }, { type: 'tone', name: 'collect' });
+    pl.score += pts;
+    this.outbox.push({ type: 'points', x, y, points: pts, player: pl.index, label: def.type === 'health' ? `+${v} health` : def.type === 'weapon' ? (pl.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${given} grenade${given === 1 ? '' : 's'}` : def.type }, { type: 'tone', name: 'collect' });
     if (def.collect_sfx) this.outbox.push({ type: 'sound', sfx: def.collect_sfx });
     if (def.effect) this.outbox.push({ type: 'effect', particle: def.effect, x, y });
   }
 
-  private hitActor(a: ActorInst, zone: Actor['zones'][number], x: number, y: number, damage = 1): StrikeResult {
+  private hitActor(p: Player, a: ActorInst, zone: Actor['zones'][number], x: number, y: number, damage = 1): StrikeResult {
     const def = a.def;
     if (def.kind === 'friendly') {
       a.dying = this.time;
-      this.friendliesShot++;
-      this.score = Math.max(0, this.score - this.rules.score.friendly_penalty);
-      this.outbox.push({ type: 'points', x, y, points: -this.rules.score.friendly_penalty, label: this.match ? 'no-shoot' : 'friendly' });
+      p.friendliesShot++;
+      p.score = Math.max(0, p.score - this.rules.score.friendly_penalty);
+      this.outbox.push({ type: 'points', x, y, points: -this.rules.score.friendly_penalty, label: this.match ? 'no-shoot' : 'friendly', player: p.index });
       // On a match stage a no-shoot is a penalty on the score sheet, not a wound.
-      if (!this.match) this.hurt(FRIENDLY_HIT_DAMAGE * this.diff.damage_mult);
+      if (!this.match) this.hurt(FRIENDLY_HIT_DAMAGE * this.diff.damage_mult, p);
       return 'friendly';
     }
-    this.hits++;
-    this.combo++;
+    p.hits++;
+    p.combo++;
     a.health -= zone.damage_mult * damage;
     a.hitsTaken++;
     a.hitAt = this.time;
@@ -1395,21 +1578,21 @@ export class Game {
     if (def.kind === 'object') {
       if (a.health > 0) return 'hit';
       a.dying = this.time;
-      this.died(a);
+      this.died(a, p);
       if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
       if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
       if (def.points) {
-        const pts = Math.round(def.points * zone.score_mult * this.comboMult * this.diff.score_mult);
-        this.score += pts;
-        this.outbox.push({ type: 'points', x, y, points: pts });
+        const pts = Math.round(def.points * zone.score_mult * this.multOf(p) * this.diff.score_mult);
+        p.score += pts;
+        this.outbox.push({ type: 'points', x, y, points: pts, player: p.index });
       }
       return 'kill';
     }
     // A target scores every hit by the zone it lands in (practical shooting: two hits on paper, A/C/D).
     if (def.kind === 'target') {
-      const pts = Math.round(def.points * zone.score_mult * this.comboMult * this.diff.score_mult);
-      this.score += pts;
-      this.outbox.push({ type: 'points', x, y, points: pts, label: zone.name });
+      const pts = Math.round(def.points * zone.score_mult * this.multOf(p) * this.diff.score_mult);
+      p.score += pts;
+      this.outbox.push({ type: 'points', x, y, points: pts, label: zone.name, player: p.index });
       if (this.match) {
         this.match.points += Math.round(def.points * zone.score_mult);
         this.match.down += zone.points_down ?? 0;
@@ -1417,10 +1600,10 @@ export class Game {
       }
       if (a.health > 0) return 'hit';
       a.dying = this.time;
-      this.died(a);
-      this.kills++;
+      this.died(a, p);
+      p.kills++;
       this.tally.push('hit');
-      this.reactions.push(this.time - a.shootable);
+      p.reactions.push(this.time - a.shootable);
       if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
       if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
       return 'kill';
@@ -1428,19 +1611,19 @@ export class Game {
     if (a.health > 0) return 'hit';
 
     a.dying = this.time;
-    this.died(a);
+    this.died(a, p);
     if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
     if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
-    const mult = this.comboMult * this.diff.score_mult;
+    const mult = this.multOf(p) * this.diff.score_mult;
     if (a.impact) {
       const pts = Math.round((def.points || this.rules.score.projectile_points) * mult);
-      this.score += pts;
-      this.outbox.push({ type: 'points', x, y, points: pts });
+      p.score += pts;
+      this.outbox.push({ type: 'points', x, y, points: pts, player: p.index });
       return 'projectile';
     }
-    this.kills++;
+    p.kills++;
     const killTime = this.time - a.shootable;
-    this.reactions.push(killTime);
+    p.reactions.push(killTime);
     let pts = def.points * zone.score_mult;
     let label = zone.score_mult > 1 ? zone.name : undefined;
     if (def.attack && !a.attacked) {
@@ -1450,8 +1633,8 @@ export class Game {
       pts += bonus;
     }
     const total = Math.round(pts * mult);
-    this.score += total;
-    this.outbox.push({ type: 'points', x, y, points: total, ...(label ? { label } : {}) });
+    p.score += total;
+    this.outbox.push({ type: 'points', x, y, points: total, player: p.index, ...(label ? { label } : {}) });
     return 'kill';
   }
 
@@ -1461,14 +1644,17 @@ export class Game {
     const cp = this.checkpoint;
     this.restarts++;
     this.phase = 'playing';
-    this.health = this.rules.player.health;
-    this.armor = 0;
-    this.ammo = this.magazine;
-    this.reloadingUntil = 0;
-    this.grenadeArmed = false;
+    for (const p of this.players) {
+      p.down = false;
+      p.health = this.rules.player.health;
+      p.armor = 0;
+      p.ammo = this.magOf(p);
+      p.reloadingUntil = 0;
+      p.grenadeArmed = false;
+      p.combo = 0;
+      p.score = cp.score[p.index] ?? 0;
+    }
     this.blasts = [];
-    this.combo = 0;
-    this.score = cp.score;
     this.tally.length = cp.tally;
     this.failed = null;
     this.startScene(cp.scene);
@@ -1487,44 +1673,55 @@ export class Game {
       return;
     }
     this.phase = 'complete';
+    this.summaries = this.players.map((p) => this.summaryOf(p, got, q));
+    this.summary = this.summaries[0]!;
+  }
+
+  /**
+   * A player's summary. Shared bonuses (clear time, friendlies saved) go to each player in full (spec 10.2);
+   * with two players each is ranked against half the level's par.
+   */
+  private summaryOf(p: Player, got: number, q: number | undefined): Summary {
     const sc = this.rules.score;
     const d = this.diff.score_mult;
-    const accuracy = this.shots ? this.hits / this.shots : 0;
+    const accuracy = p.shots ? p.hits / p.shots : 0;
     const cut = Math.max(0, 1 - this.restarts * sc.restart_bonus_cut);
     const bonuses: { name: string; points: number }[] = [];
-    const add = (name: string, p: number) => {
-      const v = Math.round(p * cut * d);
+    const add = (name: string, v0: number) => {
+      const v = Math.round(v0 * cut * d);
       if (v > 0) bonuses.push({ name, points: v });
     };
     add(`Accuracy ${(accuracy * 100).toFixed(0)}%`, sc.accuracy_bonus * accuracy ** sc.accuracy_power);
     const holds = this.level.scenes.some((s) => s.events.some((e) => e.type === 'hold' && e.until === 'clear'));
     if (holds && this.level.par_time) add('Clear time', sc.clear_time_bonus * Math.max(0, 1 - this.time / this.level.par_time));
-    if (!this.damageTaken) add('Flawless', sc.flawless_bonus);
-    add(`Health ${Math.round(this.health)}`, sc.health_bonus_per_point * this.health);
-    add('Friendlies saved', sc.friendlies_saved * Math.max(0, this.friendliesSpawned - this.friendliesShot));
-    const total = this.score + bonuses.reduce((a, b) => a + b.points, 0);
+    if (!p.damageTaken) add('Flawless', sc.flawless_bonus);
+    add(`Health ${Math.round(p.health)}`, sc.health_bonus_per_point * p.health);
+    const shot = this.players.reduce((n, x) => n + x.friendliesShot, 0);
+    add('Friendlies saved', sc.friendlies_saved * Math.max(0, this.friendliesSpawned - shot));
+    const total = p.score + bonuses.reduce((a, b) => a + b.points, 0);
     const par = this.level.par_score ?? estimatePar(this.pack, this.level, this.rules);
-    const ratio = par ? total / (par * d) : 0;
+    const ratio = par ? total / ((par * d) / this.players.length) : 0;
     const r = this.rules.ranks;
     const rank = ratio >= r.S ? 'S' : ratio >= r.A ? 'A' : ratio >= r.B ? 'B' : ratio >= r.C ? 'C' : 'D';
-    this.summary = {
+    return {
       level: this.level.id,
-      kills: this.kills,
-      shots: this.shots,
-      hits: this.hits,
+      kills: p.kills,
+      shots: p.shots,
+      hits: p.hits,
       accuracy,
-      reaction: this.reactions.length ? this.reactions.reduce((a, b) => a + b, 0) / this.reactions.length : null,
-      score: this.score,
+      reaction: p.reactions.length ? p.reactions.reduce((a, b) => a + b, 0) / p.reactions.length : null,
+      score: p.score,
       bonuses,
       total,
       par,
       parEstimated: this.level.par_score === undefined,
       rank,
       restarts: this.restarts,
-      damageTaken: this.damageTaken,
-      health: this.health,
+      damageTaken: p.damageTaken,
+      health: p.health,
       match: this.matchSummary(),
       tally: q !== undefined ? { hits: got, total: this.tallyTotal, quota: q } : null,
+      player: p.index,
     };
   }
 
@@ -1536,7 +1733,7 @@ export class Game {
     const time = shots.length ? shots[shots.length - 1]! - m.beepAt : 0;
     // Each target needs as many hits as its health; what is left is misses (steel left standing too).
     const misses = m.targets.reduce((n, a) => n + Math.max(0, Math.ceil(a.def.health - a.hitsTaken)), 0);
-    const noShoots = this.friendliesShot;
+    const noShoots = this.players[0]!.friendliesShot;
     const hf = r.style === 'hit_factor';
     const penalties = hf ? (misses * r.miss_penalty + noShoots * r.no_shoot_penalty) : 0;
     const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
@@ -1556,31 +1753,39 @@ export class Game {
     };
   }
 
-  hud() {
-    const max = this.magazine;
-    const w = this.weapon;
+  /** What a player's HUD shows (player 1's by default), with what the players share. */
+  hud(player = 0) {
+    const p = this.players[player] ?? this.players[0]!;
+    const max = this.magOf(p);
+    const w = p.weapon;
+    const reloading = this.reloadingOf(p);
     return {
-      health: this.health,
+      /** Whose HUD this is (0 for player 1), and how many play. */
+      player: p.index,
+      players: this.players.length,
+      /** Two players: this one is down, waiting for the other to clear the wave. */
+      down: p.down,
+      health: p.health,
       healthMax: this.rules.player.health,
-      armor: this.armor,
-      ammo: this.ammo,
+      armor: p.armor,
+      ammo: p.ammo,
       magazine: max,
-      reloading: this.reloading,
-      reloadProgress: this.reloading ? 1 - (this.reloadingUntil - this.time) / this.rules.player.reload_time : 0,
-      low: this.ammo <= Math.max(1, Math.floor(max / 4)),
-      empty: this.time < this.emptyUntil,
-      score: this.score,
-      combo: this.combo,
-      comboMult: this.comboMult,
+      reloading,
+      reloadProgress: reloading ? 1 - (p.reloadingUntil - this.time) / this.rules.player.reload_time : 0,
+      low: p.ammo <= Math.max(1, Math.floor(max / 4)),
+      empty: this.time < p.emptyUntil,
+      score: p.score,
+      combo: p.combo,
+      comboMult: this.multOf(p),
       holding: !!this.hold,
       choosing: !!this.choice,
       scene: this.scene.name ?? this.scene.id,
       /** Seconds left on the scene timer when it is shown; null otherwise. */
       timeLeft: this.scene.timer?.show && !this.trans && !this.standby ? Math.max(0, this.scene.timer.time * this.diff.timer_mult - (this.time - this.sceneStart)) : null,
       /** Grenades carried, and how many can be; max 0 when the pack has none (no grenade button). */
-      grenades: this.grenades,
+      grenades: p.grenades,
       grenadeMax: this.pack.weapons?.grenade?.max_carried ?? 0,
-      grenadeArmed: this.grenadeArmed,
+      grenadeArmed: p.grenadeArmed,
       /** The weapon in hand: its name and the share of it left (by time or rounds); null for the plain gun. */
       weapon: w ? { name: w.def.name, left: Math.min(w.until !== null ? Math.max(0, (w.until - this.time) / w.seconds!) : 1, w.rounds !== null ? w.rounds / w.roundsMax! : 1), rounds: w.rounds, free: w.free } : null,
       /** Match mode: waiting for the beep, and the stage clock since it. */

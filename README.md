@@ -261,6 +261,18 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
 - World props `pillar`, `console` and `mainframe` join the others (in the map editor's prop buttons too), with cover boxes like the rest.
 - World prop `elevator`: a lift car seen from inside, with steel walls, a handrail, a lit ceiling, a button panel and a floor display, behind a 4 m front wall (to close off a corridor) with a 1.8 m doorway facing its heading. Its doors stand open, and close by themselves 1.2 s after the camera comes inside (in the game; the editor shows them open), then the display's arrow lights: up, or down with `"going": "down"` on the prop (the map editor's prop table has a lift column for it). With `"arrive": true` it is the car a level starts in: its doors start shut with the arrow lit and open a moment after the camera is first inside, and stay open (the lift column's `arrive up` and `arrive down`). Its walls are cover; the doorway is not. The 3D view redraws while they move, and stays still otherwise.
 
+### Two players in the engine
+
+The engine can run two players in one game (spec 6.7.1 and 6.7.2). The play page does not offer it yet: picking a mode, telling whose strike is whose (by laser colour or by screen half), a second zero and the two-player HUD come next.
+
+- `new Game(pack, level, { players: 2 })`. `game.players` holds each player's own health, armour, magazine and reload, score, combo, shots and hits, kills, grenades and weapon. The one-player fields (`game.health`, `game.score` and so on) are player 1's, so one-player code is unchanged.
+- `strike(x, y, player)` and `press(button, x, y, player)` say whose shot it is (0 for player 1, the default). Points, kills, pickups, choices and triggers go to the player who shot; a grenade's and a barrel's blast kills go to the player who threw it or set it off. Markers, points and damage events carry `player`.
+- Spots: with two players each has a reload spot and a grenade spot in their own bottom corner, player 1 on the left and player 2 on the right (`spotsFor(player, players)`).
+- Enemy fire: an attack lands on the player whose half of the picture the enemy is in (for both two-player modes; the spec gives this rule for split-screen, and it is used for colour mode too until play says otherwise).
+- Down: a player at zero health is down while the other plays on. Their strikes and buttons are ignored, every attack goes to the survivor, and a `down` event goes out. When the survivor clears a hold-until-clear or reaches a checkpoint, the downed player is back with full health and a full magazine (a `back` event). When both are down the level is down as usual; a restart brings both back, each with their score at the checkpoint.
+- `hud(player)` gives that player's HUD, with `player`, `players` and `down`. At the end, `summaries` has one summary per player (`summary` is player 1's): shared bonuses (clear time, friendlies saved) go to both in full, and each is ranked against half the level's par.
+- A match stage is one player only (the constructor throws).
+
 ### Boss bar
 
 Spec 10.2's boss bar (top centre rather than under the score plate): while an actor of kind `boss` is alive (and for a moment as it dies), the game's `hud().boss` gives its name and the share of its health left, and the play page draws it at the top centre of the picture, under the stage timer when there is one: the name over a wide amber bar with quarter marks, and a light trail behind the bar that falls more slowly, so the last hits show. It is amber, not red, like everything on screen, and the same in both HUD styles. Its full health is the actor's health times the spawn's `health_mult`.
