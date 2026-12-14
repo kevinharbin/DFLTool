@@ -105,6 +105,8 @@ interface ActorInst {
   hitsTaken: number;
   tag?: string;
   health: number;
+  /** The spawn's drop: a pickup it always leaves, in place of its actor's drops. */
+  drop?: string;
   /** Its health when it appeared (after difficulty): a boss's health bar is health over this. */
   healthMax?: number;
   /** Game time it can be shot from. */
@@ -164,6 +166,8 @@ interface PickupInst {
   seconds?: number | undefined;
   /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
   frame?: Cam3;
+  /** Dropped by an actor: it stands on the ground where the actor died (anchor at its bottom), rather than centred on its point. */
+  dropped?: boolean;
 }
 
 type TriggerEvent = Extract<LevelEvent, { type: 'trigger' }>;
@@ -683,6 +687,7 @@ export class Game {
         }
         if (def.kind === 'target') this.match?.targets.push(a);
         if (e.tag) a.tag = e.tag;
+        if (e.drop) a.drop = e.drop;
         if (def.attack && def.kind !== 'object') a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
         if (def.kind === 'friendly') this.friendliesSpawned++;
         this.actors.push(a);
@@ -812,7 +817,7 @@ export class Game {
   private pickupBox(p: PickupInst): (Box & { dist?: number }) | null {
     const def = this.pack.pickups?.pickups.find((d) => d.id === p.id);
     const sheet = def?.sprite && this.pack.sheets.get(def.sprite.sheet);
-    return def && sheet ? this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1, p.frame) : null;
+    return def && sheet ? this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame) : null;
   }
 
   /** Actors left by ended scenes: the living fade out; each goes when its dying or fleeing is done, or out of view. */
@@ -1055,7 +1060,7 @@ export class Game {
       if (!def.sprite) continue;
       const sheet = this.pack.sheets.get(def.sprite.sheet)!;
       const left = p.until - this.time;
-      const box = this.sbox(sheet, p.x, p.y, p.depth, def.height, [0.5, 0.5], 1, p.frame);
+      const box = this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame);
       out.push({ uid: p.uid, sheet: def.sprite.sheet, animation: def.sprite.animation, time: this.time, box, ...(box.dist !== undefined ? { dist: box.dist } : {}), depth: p.depth, alpha: left < 2 ? 0.4 + 0.6 * (Math.floor(left * 6) % 2) : 1, flash: false, threat: null, kind: 'pickup', id: p.id });
     }
     for (const t of this.triggers) {
@@ -1275,6 +1280,7 @@ export class Game {
 
   /** An actor has just died: one that explodes goes off a moment later, where it was. */
   private died(a: ActorInst) {
+    this.dropFrom(a);
     const ex = a.def.explode;
     if (!ex) return;
     const b = this.boxOf(a);
@@ -1282,6 +1288,15 @@ export class Game {
     // From the middle of its first hit zone (the barrel itself, not the room its sheet leaves for the blast).
     const z = a.def.zones[0]!, c = z.box ? [z.box[0], z.box[1]] : [0.5, 0.5];
     this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, own: { r: ex.radius * b.h, depth: this.actorPos(a).depth, def: ex } });
+  }
+
+  /** A killed actor's drop, on the ground where it fell: its spawn's drop, else the first of its drops whose chance comes up. */
+  private dropFrom(a: ActorInst) {
+    const d = a.drop ? { pickup: a.drop, lifetime: undefined, count: undefined, time: undefined } : a.def.drops?.find((x) => this.random() < x.chance);
+    const def = d && this.pack.pickups?.pickups.find((p) => p.id === d.pickup);
+    if (!d || !def) return;
+    const p = this.actorPos(a);
+    this.pickups.push({ uid: ++this.uid, id: def.id, x: p.x, y: p.y, depth: p.depth, until: this.time + (d.lifetime ?? def.lifetime), count: d.count, seconds: d.time, dropped: true, ...(a.frame ? { frame: a.frame } : {}) });
   }
 
   /**

@@ -763,6 +763,47 @@
       },
       "additionalProperties": false
     },
+    "drops": {
+      "description": "Pickups it may leave on the ground where it dies (killed, not escaped). Each has its chance in turn and the first that comes up drops: at most one drop. A spawn's drop overrides these",
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pickup": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,48}$"
+          },
+          "chance": {
+            "default": 1,
+            "description": "Chance it drops this, 0 to 1",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "lifetime": {
+            "description": "Seconds it stays; the pickup's own lifetime when not given",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "count": {
+            "description": "Grenades given (grenade pickups), or rounds the weapon lasts (weapon pickups)",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "time": {
+            "description": "Seconds the weapon lasts (weapon pickups)",
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "pickup"
+        ],
+        "additionalProperties": false
+      }
+    },
     "explode": {
       "description": "It explodes when it dies (shot, or caught in another blast), hurting the actors near it",
       "type": "object",

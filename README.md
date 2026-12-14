@@ -244,7 +244,7 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
   - **Maze**, **maze bend** and **maze corner:** short stations between mainframe banks and two wall fins; gunners step out close from behind the banks or round the corners, and a trooper pops up behind a bank.
   - **Exit hall:** two brutes charge down two lanes between the pillars, each past a barrel that stops the charge when shot, with a wisp in an alcove on each side. Clearing the hall shows the exit switch; shooting it sends the camera out through a door in the end wall at 22 m/s and into an elevator at the end of the corridor.
   - **Elevator:** the camera turns round inside the car to face its open doors, which slide shut; the floor display's up arrow lights, "Going up" shows, and the level ends 5 s after arriving.
-  - The magazine holds 8, so reloads come often, and the gunner (husk gunner) fires 0.9 s after its warning. Its actors have their own names (husk trooper, husk gunner, wisp throwing embers, brute).
+  - The magazine holds 8, so reloads come often, and the gunner (husk gunner) fires 0.9 s after its warning. Its actors have their own names (husk trooper, husk gunner, wisp throwing embers, brute). Drops: a trooper leaves a grenade one time in seven or so (chance 0.15), a gunner the shotgun (0.3), a brute a medkit (0.25).
 - **Outflow**, the campaign's second level, made by `node packages/art/outflow-level.mjs` (edit and run that rather than the JSON): the processing deck one floor up, where the pumps brought up the outflow from the deep shaft. Fourteen scenes, three of them off the main route:
   - **Lift:** the level starts inside the lift that came up from the relay (an arriving elevator: doors shut, up arrow lit, "Outflow" over it); the doors open and the camera walks out.
   - **Lift lobby:** two troopers step out from behind the pillars.
@@ -282,6 +282,7 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
   - The weapon lasts `duration_seconds` or `duration_rounds`, whichever runs out first.
   - A spread of pellets counts as one shot and at most one hit for accuracy.
   - The demo pack's shotgun fires 6 pellets and lasts 8 rounds or 20 seconds.
+- **Drops:** an enemy can leave a pickup where it dies (killed by a shot, a grenade or a blast, not escaped). The actor's `drops` lists pickups with a `chance` each (default 1, and optional `lifetime`, `count` and `time` as on a pickup event). They are tried in order and the first that comes up drops, so an enemy drops at most one. A spawn's `drop` names a pickup that one always leaves, in place of its actor's drops. A drop stands on the ground at the enemy's feet, and is collected and timed out like any pickup, so a hold's `linger` waits for it too. The pack check finds drops that name no pickup. In the editor, a spawn has a **drops** field for its own drop, with a hint listing its actor's drops.
 - **Grenades:**
   - When weapons.json has a `grenade` block, a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
   - A thrown grenade uses no round. It goes off after half a second, over any cover. Everything within `radius` (a share of the picture height) takes `damage`, and kills score `points × score_mult`.
