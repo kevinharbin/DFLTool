@@ -1,9 +1,9 @@
 /**
  * The play page's laser setup: camera, corners (found automatically or dragged), detector settings,
- * gun profiles and the 5-shot zero. Laser strikes go to the game through onShot, corrected by the
+ * gun profiles, the 5-shot zero and zero check mode. Laser strikes go to the game through onShot, corrected by the
  * current gun's zero and mapped into the game picture.
  */
-import { applyZero, computeZero, ZERO_SHOTS, type Quad, type Zero } from '@dfl/detector';
+import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, ZERO_SHOTS, type Quad, type Zero } from '@dfl/detector';
 import { LaserInput } from '../laser/input.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, saveGuns } from '../laser/guns.ts';
@@ -22,10 +22,16 @@ const MASK_FACTOR = 4;
 export const masked: { x: number; y: number; peak: number }[] = [];
 
 /** What the play canvas shows instead of the game, while setting up. */
-export let screen: 'none' | 'dark' | 'light' | 'zero' = 'none';
+export let screen: 'none' | 'dark' | 'light' | 'zero' | 'check' = 'none';
 /** Zero shots so far, in game picture shares. */
 export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
+/** Zero check shots, corrected by the gun's zero, in game picture shares; they stay until cleared. */
+export let checkShots: [number, number][] = [];
+/** Where Back goes from the zero check, and when it opened (strikes just after are ones carried over). */
+let checkFrom: 'menu' | 'setup' = 'setup';
+let checkOpened = 0;
+const CHECK_GUARD = 600;
 
 let hooks: {
   picture: () => Picture;
@@ -55,10 +61,50 @@ export function zeroShot(x: number, y: number) {
   if (zeroShots.length === ZERO_SHOTS) setTimeout(showZeroResult, 400);
 }
 
+/** A shot at the zero check target, in picture shares (already corrected by the zero). */
+export function checkShot(x: number, y: number) {
+  if (screen !== 'check' || performance.now() - checkOpened < CHECK_GUARD) return;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  checkShots.push([x, y]);
+  if (checkShots.length > 100) checkShots.shift();
+}
+
+/** Zero check mode: the zero target, where shots stay until cleared, with the group's centre and spread. */
+export async function startCheck(from: 'menu' | 'setup') {
+  checkFrom = from;
+  $('setup').hidden = true;
+  $('start').hidden = true;
+  await fullscreen();
+  checkShots = [];
+  screen = 'check';
+  checkOpened = performance.now();
+  $('zcheck').hidden = false;
+  laser.resetBackground();
+}
+
+function endCheck(to: 'menu' | 'setup' | 'zero') {
+  $('zcheck').hidden = true;
+  checkShots = [];
+  screen = 'none';
+  if (to === 'zero') return void startZero();
+  if (to === 'setup') {
+    $('setup').hidden = false;
+    refresh();
+  } else hooks.menu();
+}
+
 export function initLaser(h: typeof hooks) {
   hooks = h;
   laser.onStrike = (u, v, s) => {
     const [x, y] = toPicture(u, v);
+    if (screen === 'check') {
+      // A strike on the button row presses it; anywhere else on the picture is a shot at the target.
+      const [zx, zy] = applyZero(gun().zero, x, y);
+      const P = hooks.picture();
+      const px = P.x + zx * P.w, py = P.y + zy * P.h;
+      if (document.elementFromPoint(px, py)?.closest('#zcheck button')) return hooks.menuShot(px, py);
+      return checkShot(zx, zy);
+    }
     // Zeroing takes its shots; once they are in, its result card is shot like any menu.
     if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) return zeroShot(x, y);
     if (!hooks.playing()) {
@@ -141,6 +187,11 @@ export function initLaser(h: typeof hooks) {
     zeroShots = [];
   };
   $('zcancel').onclick = endZero;
+  $('lcheck').onclick = () => void startCheck('setup');
+  $('checkBtn').onclick = () => void startCheck('menu');
+  $('zcClear').onclick = () => (checkShots = []);
+  $('zcRezero').onclick = () => endCheck('zero');
+  $('zcBack').onclick = () => endCheck(checkFrom);
   setupPreview();
   setInterval(refresh, 500);
   refresh();
@@ -169,6 +220,9 @@ function refresh() {
   $('lzst').textContent = g.zero ? `Zeroed ${new Date(g.zero.at).toLocaleDateString()}: ${describeZero(g.zero)}` : 'Not zeroed yet.';
   $<HTMLButtonElement>('lcorners').disabled = !laser.running;
   $<HTMLButtonElement>('lzero').disabled = !laser.running;
+  $<HTMLButtonElement>('lcheck').disabled = !laser.running;
+  // On the first menu only with the laser on: without it there is nothing to check.
+  $('checkBtn').hidden = !laser.running;
 }
 
 const escape = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -271,7 +325,24 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     return true;
   }
-  // Zero target: rings in the middle of the picture on a dark gray field like the game's.
+  drawTarget(ctx, P);
+  const cx = P.x + P.w / 2, u = P.h / 100;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  if (screen === 'check') {
+    drawCheck(ctx, P);
+    return true;
+  }
+  ctx.font = `700 ${4 * u}px system-ui, sans-serif`;
+  ctx.fillText(`Aim at the red centre and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
+  ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
+  ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
+  drawMarks(ctx, P, zeroShots);
+  return true;
+}
+
+/** The zero target: rings in the middle of the picture on a dark gray field like the game's. */
+function drawTarget(ctx: CanvasRenderingContext2D, P: Picture) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
   ctx.fillStyle = '#3a4048';
@@ -283,21 +354,58 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     ctx.arc(cx, cy, r * u, 0, 7);
     ctx.fill();
   }
-  ctx.fillStyle = '#fff';
-  ctx.textAlign = 'center';
-  ctx.font = `700 ${4 * u}px system-ui, sans-serif`;
-  ctx.fillText(`Aim at the red centre and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
-  ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
-  ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
-  // Shot marks in cyan: the detector looks for red, and a red or yellow mark would read as a lit laser.
-  for (const [x, y] of zeroShots) {
-    ctx.strokeStyle = '#4fd6e8';
-    ctx.lineWidth = Math.max(2, 0.5 * u);
+}
+
+/** Shot marks in cyan: the detector looks for red, and a red or yellow mark would read as a lit laser. */
+function drawMarks(ctx: CanvasRenderingContext2D, P: Picture, shots: [number, number][]) {
+  const u = P.h / 100;
+  ctx.strokeStyle = '#4fd6e8';
+  ctx.lineWidth = Math.max(2, 0.5 * u);
+  for (const [x, y] of shots) {
     ctx.beginPath();
     ctx.arc(P.x + x * P.w, P.y + y * P.h, 1.4 * u, 0, 7);
     ctx.stroke();
   }
-  return true;
+}
+
+/** Zero check: the shots, the group's centre, and its numbers and verdict at the top. */
+function drawCheck(ctx: CanvasRenderingContext2D, P: Picture) {
+  const u = P.h / 100, cx = P.x + P.w / 2;
+  drawMarks(ctx, P, checkShots);
+  const c = checkZero(checkShots, [0.5, 0.5], P.w / P.h);
+  if (c.dx !== null && c.dy !== null) {
+    // The group's centre: a white cross. On zero means it is on the red dot (CHECK_TOLERANCE, the dot's radius).
+    const gx = cx + c.dx * P.w, gy = P.y + P.h / 2 + c.dy * P.h, k = 2.2 * u;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(2, 0.45 * u);
+    ctx.beginPath();
+    ctx.moveTo(gx - k, gy);
+    ctx.lineTo(gx + k, gy);
+    ctx.moveTo(gx, gy - k);
+    ctx.lineTo(gx, gy + k);
+    ctx.stroke();
+  }
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+  const g = gun();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.font = `700 ${3.6 * u}px system-ui, sans-serif`;
+  ctx.fillText(`Zero check: ${g.name}${g.zero ? '' : ' (not zeroed)'}`, cx, P.y + 7 * u);
+  ctx.font = `600 ${2.8 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#c9d1da';
+  const side = (v: number, pos: string, neg: string) => (Math.abs(v) < 0.0005 ? '' : `${pct(Math.abs(v))} ${v > 0 ? pos : neg}`);
+  const off = c.dx === null || c.dy === null ? null : [side(c.dx * P.w / P.h, 'right', 'left'), side(c.dy, 'low', 'high')].filter(Boolean);
+  const where = !off ? '' : off.length ? ` · centre ${off.join(', ')}` : ' · centre on the target';
+  ctx.fillText(`${c.shots} shot${c.shots === 1 ? '' : 's'}${c.spread === null ? '' : ` · group ${pct(c.spread)}`}${where} (of the picture height)`, cx, P.y + 11.5 * u);
+  const verdict = {
+    few: [`Aim at the centre and fire at least ${CHECK_MIN_SHOTS} shots, slowly.`, '#fff'],
+    ok: ['On zero: the group is centred on the target.', '#4fd6e8'],
+    off: [`Off zero by ${pct(c.offset ?? 0)}: re-zero this gun.`, '#f0a630'],
+    loose: ['Too scattered to tell: rest the gun, clear the shots and try again.', '#f0a630'],
+  }[c.status];
+  ctx.font = `800 ${3.4 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = verdict[1];
+  ctx.fillText(verdict[0], cx, P.y + 17 * u);
 }
 
 // ---------- Setup preview: the camera image with the corner outline; drag a corner to move it. ----------
