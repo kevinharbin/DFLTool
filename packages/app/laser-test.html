@@ -14,7 +14,8 @@ h1{margin:0;font-size:20px;font-weight:650}
 .safe{margin:4px 0 0;color:var(--mute);font-size:13px}
 .warn{color:var(--warn);font-size:13px;margin:6px 0 0}
 main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:14px;padding:12px 16px 24px}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+/* Narrow: the stage, then the test run controls, then everything else. */
+@media(max-width:860px){main{display:flex;flex-direction:column;gap:0}main>div{display:contents}main>div>*{order:2}#stage,#stage+p{order:0}#quick{order:1}}
 .stage{position:relative;width:100%;background:#000;aspect-ratio:16/9;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage canvas{touch-action:none}
@@ -64,22 +65,32 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <p class="safe">Press Find corners, or drag the four corner handles onto the corners of the picture as the camera sees it, in this order: top left, top right, bottom right, bottom left.</p>
 <section><h2>Strike log</h2>
 <div class="scroll"><table><thead><tr><th>#</th><th>Run</th><th>Screen x, y</th><th>Conf</th><th>Area</th><th>Peak</th><th>Color</th><th>Pulse frames</th><th>Pulse ms</th></tr></thead><tbody id="log"></tbody></table></div>
-<div class="row"><button id="exp">Export JSON</button><button id="clr">Clear log and runs</button></div></section>
+<div class="row"><button id="clr">Clear log and runs</button></div></section>
 <section><h2>Runs</h2>
 <div class="scroll"><table><thead><tr><th>#</th><th>Test</th><th>Label</th><th>Screen</th><th>Time</th><th>Strikes</th><th>Shots fired</th><th>Detected</th><th>False per 5 min</th><th>Pulse</th><th>Spread mm (x, y)</th><th>Offset mm</th></tr></thead><tbody id="runs"></tbody></table></div>
 <p class="safe">Type the number of shots fired after a run to get its detection rate. False detections per 5 minutes are shown for E6 runs, where no laser is fired. Spread and offset are shown for runs on the target dots: each strike counts toward the nearest dot.</p></section>
 </div>
 <div>
-<section><h2>Camera</h2>
-<div class="row"><button class="p" id="go">Start camera</button><button id="cal" disabled>Find corners</button><button id="calundo" hidden>Undo corners</button><button id="rec" disabled>Record clip</button></div>
-<p class="safe">Find corners shows the screen black, then light gray, for about 5 seconds and finds the picture's corners in the camera image. Keep the camera still. You can still drag the corners afterwards.</p>
+<section id="quick"><h2>Test run</h2>
+<div class="row"><button class="p" id="go">Start camera</button><button id="cal" disabled>Find corners</button><button id="calundo" hidden>Undo corners</button></div>
 <div class="row"><span id="calst" class="status"></span></div>
-<div class="row"><label>Camera<select id="cam"></select></label><label>Mode<select id="mode"><option value="1280x720x30">720p, 30 fps</option><option value="1280x720x60">720p, 60 fps</option><option value="1920x1080x30">1080p, 30 fps</option></select></label><label>Detector width<select id="wres"><option value="320">320 px</option><option value="640">640 px</option><option value="960">960 px</option><option value="1280" selected>1280 px</option></select></label></div>
-<div class="kv"><span>Actual</span><span id="act">-</span></div></section>
+<div class="row"><label>Test<select id="exn"><option value="E2">E2 Pulse capture</option><option value="E3">E3 Detection rate</option><option value="E4">E4 Fast strings</option><option value="E5">E5 Position repeatability</option><option value="E6">E6 False positives</option><option value="E8">E8 Sustained load</option><option value="E9">E9 Webcam path</option><option value="E10">E10 Screen surface</option><option value="other">Other</option></select></label><label>Screen during the run<select id="scrm"><option value="none">Keep this page</option><option value="target">Target dots</option><option value="gray">Mid gray</option><option value="game">Game-like content</option></select></label></div>
+<div class="row"><label>Mode<select id="mode"><option value="1280x720x30">720p, 30 fps</option><option value="1280x720x60">720p, 60 fps</option><option value="1920x1080x30">1080p, 30 fps</option></select></label><label>Stop after (s, 0 = manual)<input type="number" id="dur" min="0" max="7200" value="0"></label></div>
+<div class="row"><label>Label (laser, distance, fps, exposure)<input type="text" id="lab" placeholder="Blackbeard, 10 ft, 60 fps, exposure 5 ms"></label></div>
+<div class="row"><button class="p" id="runb" disabled>Start run</button><button id="exp">Export JSON</button><span id="runst"></span></div>
+<details><summary>Notes</summary>
+<p class="safe">Find corners shows the screen black, then light gray, for about 5 seconds and finds the picture's corners in the camera image. Keep the camera still. You can still drag the corners afterwards.</p>
+<p class="safe">A full-screen test screen ends the run when you tap it or press Escape. Set a stop time to avoid touching a phone that is also the camera. The test screens show no hit markers, because the camera could detect them as strikes.</p>
+</details></section>
 <section id="expo" hidden><h2>Exposure</h2>
 <div class="row"><button id="ea">Auto</button><button id="em">Manual</button></div>
 <label>Exposure value <input type="range" id="es"></label>
 <div class="kv"><span>Value</span><span id="ev">-</span></div></section>
+<section><h2>Camera</h2>
+<div class="row"><button id="rec" disabled>Record clip</button></div>
+<div class="row"><label>Camera<select id="cam"></select></label><label>Detector width<select id="wres"><option value="320">320 px</option><option value="640">640 px</option><option value="960">960 px</option><option value="1280" selected>1280 px</option></select></label></div>
+<div class="row"><label>Picture width on the screen (mm)<input type="number" id="pw" min="1" value="1218"></label><label>Picture height (mm)<input type="number" id="ph" min="1" value="685"></label></div>
+<div class="kv"><span>Actual</span><span id="act">-</span></div></section>
 <section><h2>Detector</h2>
 <div class="row"><label>Signal<select id="sig"><option value="red" selected>Red rise (red lasers)</option><option value="green">Green rise (green lasers)</option><option value="luma">Brightness rise</option></select></label></div>
 <div class="row"><label>Threshold <span id="tv">18</span><input type="range" id="thr" min="5" max="150" value="18"></label><label>Debounce ms <span id="dv">80</span><input type="range" id="deb" min="0" max="300" value="80"></label></div>
@@ -96,12 +107,6 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <div class="row"><span id="suitest"></span></div>
 <div class="scroll"><table><thead><tr><th>#</th><th>Suite</th><th>Clip</th><th>Screens</th><th>Live: targets found</th><th>Live: extra strikes</th></tr></thead><tbody id="suites"></tbody></table></div>
 <p class="safe">The live columns score this page's own detector. Replay the clip to score other settings.</p></section>
-<section><h2>Test run</h2>
-<div class="row"><label>Test<select id="exn"><option value="E2">E2 Pulse capture</option><option value="E3">E3 Detection rate</option><option value="E4">E4 Fast strings</option><option value="E5">E5 Position repeatability</option><option value="E6">E6 False positives</option><option value="E8">E8 Sustained load</option><option value="E9">E9 Webcam path</option><option value="E10">E10 Screen surface</option><option value="other">Other</option></select></label><label>Screen during the run<select id="scrm"><option value="none">Keep this page</option><option value="target">Target dots</option><option value="gray">Mid gray</option><option value="game">Game-like content</option></select></label><label>Stop after (s, 0 = manual)<input type="number" id="dur" min="0" max="7200" value="0"></label></div>
-<div class="row"><label>Label (laser, distance, fps, exposure)<input type="text" id="lab" placeholder="Blackbeard, 10 ft, 60 fps, exposure 5 ms"></label></div>
-<div class="row"><label>Picture width on the screen (mm)<input type="number" id="pw" min="1" value="1218"></label><label>Picture height (mm)<input type="number" id="ph" min="1" value="685"></label></div>
-<div class="row"><button class="p" id="runb" disabled>Start run</button><span id="runst"></span></div>
-<p class="safe">A full-screen test screen ends the run when you tap it or press Escape. Set a stop time to avoid touching a phone that is also the camera. The test screens show no hit markers, because the camera could detect them as strikes.</p></section>
 <section><h2>Live stats</h2>
 <div class="kv"><span>Detector path</span><span id="s0">-</span><span>Frame rate</span><span id="s1">-</span><span>Jitter</span><span id="s7">-</span><span>Longest gap</span><span id="s2">-</span><span>Dropped frames</span><span id="s8">0</span><span>Detector time</span><span id="s3">-</span><span>Strikes</span><span id="s4">0</span><span>Flash frames</span><span id="s5">0</span><span>Last pulse</span><span id="s6">-</span><span>Session time</span><span id="s9">-</span></div>
 <p class="safe">Targets from the M0 plan: detector time 8 ms or less per frame on the Pixel 8 at 720p, and no frame rate drop over 20 minutes.</p></section>
