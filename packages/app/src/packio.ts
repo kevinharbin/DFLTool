@@ -1,7 +1,8 @@
 /**
  * Pack files in and out of the browser: the hosted pack index, fetching a pack, decoding its images,
  * handing an edited pack from the editor to the play page (IndexedDB, shared by pages of this site),
- * a zip download, and reading a pack from a zip or folder the player picks (Load pack on the play page).
+ * a zip download, reading a pack from a zip or folder the player picks (Load pack on the play page),
+ * and keeping those packs on the device so they open again offline (My packs).
  */
 
 export interface IndexEntry {
@@ -89,6 +90,79 @@ export async function loadPlaytest(): Promise<Playtest | null> {
   });
   d.close();
   return p;
+}
+
+// ---------- My packs: packs the player loaded, kept on this device ----------
+
+/** A kept pack as the pack menu lists it; its files are stored apart, read only when it is opened. */
+export interface SavedPack {
+  /** The pack's name from its manifest: loading a pack of the same name again replaces it. */
+  key: string;
+  version: string;
+  savedAt: number;
+  bytes: number;
+  preview: Uint8Array | null;
+}
+
+function packsDb(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open('dfl-packs', 1);
+    q.onupgradeneeded = () => {
+      q.result.createObjectStore('meta', { keyPath: 'key' });
+      q.result.createObjectStore('files');
+    };
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  });
+}
+
+/** Runs one transaction over both stores and resolves with what fn returns once it has committed. */
+async function packsTx<T>(mode: IDBTransactionMode, fn: (meta: IDBObjectStore, files: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const d = await packsDb();
+  try {
+    return await new Promise<T | undefined>((res, rej) => {
+      const tx = d.transaction(['meta', 'files'], mode);
+      const r = fn(tx.objectStore('meta'), tx.objectStore('files'));
+      tx.oncomplete = () => res(r ? r.result : undefined);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
+  } finally {
+    d.close();
+  }
+}
+
+/** Keeps a pack on this device, and asks the browser not to clear it when space runs low. */
+export async function savePack(files: PackFiles, m: { name: string; version: string; preview?: string }): Promise<void> {
+  const rec: SavedPack = {
+    key: m.name,
+    version: m.version,
+    savedAt: Date.now(),
+    bytes: [...files.values()].reduce((n, b) => n + b.length, 0),
+    preview: (m.preview && files.get(m.preview)) || null,
+  };
+  await packsTx('readwrite', (meta, store) => {
+    meta.put(rec);
+    store.put([...files], rec.key);
+  });
+  await navigator.storage?.persist?.().catch(() => false);
+}
+
+export async function listSaved(): Promise<SavedPack[]> {
+  const all = (await packsTx('readonly', (meta) => meta.getAll() as IDBRequest<SavedPack[]>)) ?? [];
+  return all.sort((a, b) => a.key.localeCompare(b.key));
+}
+
+export async function loadSaved(key: string): Promise<PackFiles | null> {
+  const f = await packsTx('readonly', (_, files) => files.get(key) as IDBRequest<[string, Uint8Array][] | undefined>);
+  return f ? new Map(f) : null;
+}
+
+export async function removeSaved(key: string): Promise<void> {
+  await packsTx('readwrite', (meta, files) => {
+    meta.delete(key);
+    files.delete(key);
+  });
 }
 
 // ---------- Zip (stored, no compression: the images are compressed already) ----------
