@@ -1267,7 +1267,7 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 **Menus** ([wireframe 2](https://claude.ai/artifact/ATK66i8jKKCzZeu7JwiUgm))
 
 - Main menu: Play, Level packs, Calibration, Settings, Help. Before a zero is accepted, Play is locked and marked Needs calibration, and Calibration is the main button.
-- Play setup: 1 player, 2 players (color) or 2 players (split screen); Easy, Normal or Hard; a pack picker; Start. The pack picker shows a page of small pack cards at a time (as many as fit across, up to 4) between two tall left and right arrows that wrap around, with a page count under them: a laser cannot scroll.
+- Play setup: 1 player, 2 players (color) or 2 players (split screen); Easy, Normal or Hard; a pack picker; Start. The pack picker shows a page of small pack cards at a time (as many as fit across, up to 4) between two tall left and right arrows that wrap around, with a page count under them: a laser cannot scroll. Each card has one line under its name: how many levels, and the player's best score in the pack (or Not played yet). The pack's own screen shows an info panel for the lit level: its about text, its facts (scenes, targets, people not to shoot, a boss, magazine, reload time, par time, quota) and the player's best at the chosen difficulty, with how often and how recently it was played.
 - Calibration: Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - Manual nudge: tall up and down arrows, left and right arrows, and a step size in millimeters.
 - Settings are whole-number steppers: sensitivity and debounce (ms).
