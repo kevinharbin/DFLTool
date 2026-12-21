@@ -153,7 +153,7 @@ Design principle: reload is a pluggable input source. The game consumes a single
 
 **Phase 1 - On-screen reload spot (MVP)**
 
-- One persistent HUD target per player, labeled RELOAD, tucked into the corner so it covers little of the picture: 9% of screen height and 8.5% of screen width (half the post-zero shootable-control size in 10.1, since the player aims for it deliberately; size and corner are settings). The grenade button, when the pack has grenades, is the same size in the bottom-left corner. In two-player color mode, player 1 (red) defaults to the bottom-left corner and player 2 (green) to the bottom-right, and each spot responds only to its own laser color. In split-screen mode the spots sit in the bottom corner of each player's half, and a strike counts for the player who owns that half. In one-player mode a single spot sits bottom-right.
+- One persistent HUD target per player, labeled RELOAD, tucked into the corner so it covers little of the picture: 9% of screen height and 8.5% of screen width (half the post-zero shootable-control size in 10.1, since the player aims for it deliberately; size and corner are fixed). The grenade button, when the pack has grenades, is the same size in the bottom-left corner. In two-player color mode, player 1 (red) defaults to the bottom-left corner and player 2 (green) to the bottom-right, and each spot responds only to its own laser color. In split-screen mode the spots sit in the bottom corner of each player's half, and a strike counts for the player who owns that half. In one-player mode a single spot sits bottom-right.
 - A strike inside the spot starts a reload animation and sound (default 0.6 s, setting 0.2-2.0 s). Enemies keep attacking during reload, so reload timing matters.
 - Strikes in the reload spot never count as misses and never consume ammo.
 - The spot pulses when the magazine is empty or low.
@@ -1235,7 +1235,7 @@ Proposals for the build. Items marked undecided need your input; items marked ve
 - **Start:** Play (one or two players, choose pack and string), Level Packs (hosted packs and your own), Calibration, Settings, Help/Setup guide. Play stays locked, marked Needs calibration, until a zero has been accepted. Level Packs, Profiles, Help and Settings work without calibration.
 - **First run flow:** safety acknowledgment, choose hardware profile (Android phone + HDMI, or Computer + webcam), enter screen size and shooter distance, camera selection and setup wizard, automatic screen mapping, 5-shot zeroing, and verification. The tutorial is not part of first run; the player chooses it from Help or Play.
 - **Calibration menu:** Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
-- **Settings:** magazine size, reload spot position/size, reload time, tactical reload on/off, sound volume, detection sensitivity, detection resolution, debounce time, audio gate, left/right-handed layout, units (inches or mm), difficulty preset (Easy, Normal, Hard).
+- **Settings:** magazine size, reload time, tactical reload on/off, detection sensitivity, detection resolution, debounce time, audio gate, units (inches or mm), difficulty preset (Easy, Normal, Hard).
 - **HUD:** per player: health bar, armor, ammo count, score, combo, grenade icon and reload spot. No shot markers are shown during play. In two-player the elements are compacted and spread to the screen edges (see the two-player HUD wireframe).
 - **Pause/safety:** a pause control reachable without shooting (keyboard or touch on the phone).
 
@@ -1268,7 +1268,7 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 - Play setup: 1 player, 2 players (color) or 2 players (split screen); Easy, Normal or Hard; a pack picker with up and down arrows; Start.
 - Calibration: Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - Manual nudge: tall up and down arrows, left and right arrows, and a step size in millimeters.
-- Settings are whole-number steppers: volume, sensitivity, reload spot size (percent of height), debounce (ms) and reload time (tenths of a second).
+- Settings are whole-number steppers: sensitivity, debounce (ms) and reload time (tenths of a second).
 - Pause: Resume, Restart checkpoint, Settings, Quit to menu. It is opened by touch or keyboard, not by shooting.
 
 **Single-player HUD** ([wireframe 3](https://claude.ai/artifact/TUjqcwPGiL3sTKH9iwgaPs)), approved for the beta
@@ -1385,7 +1385,7 @@ Functional (selection):
 - FR-1 Detect laser strikes from the camera and report screen coordinates with confidence.
 - FR-2 Automatic screen mapping with manual fallback.
 - FR-3 5-shot zeroing flow as first-run step and menu item; persistent per-profile offset in physical units.
-- FR-4 On-screen reload spot per player with tunable size, position and timing; RELOAD\_REQUESTED abstraction for later sources.
+- FR-4 On-screen reload spot per player in a fixed size and corner, with tunable timing; RELOAD\_REQUESTED abstraction for later sources.
 - FR-5 Arcade campaign (3 levels), zero check mode, scoring and stats.
 - FR-6 Profiles for gun/laser, camera and display.
 - FR-7 Setup wizard and debug overlay.

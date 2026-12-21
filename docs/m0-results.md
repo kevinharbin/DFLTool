@@ -20,7 +20,7 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 ## How to run each test on the page
 
 1. Open the test page, press **Start camera**, and press **Find corners** (or drag the four corner handles onto the corners of the picture). Check the outline on the preview.
-2. Enter the picture size in mm under **Test run**. Spread and offset are reported in mm from it.
+2. Enter the picture size in mm under **Camera**. Spread and offset are reported in mm from it.
 3. Pick the test, check the screen and stop time it suggests, and type a label (laser, distance, frame rate, exposure).
 4. Press **Start run**. A full-screen test screen ends the run when you tap it or press Escape, or when the stop time runs out.
 5. After the run, type the number of shots fired in the **Runs** table.
