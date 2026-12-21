@@ -66,6 +66,24 @@ export function zeroShot(x: number, y: number) {
 }
 
 /**
+ * At the session's first play: turns the camera back on if it was set up before (a camera was picked and
+ * started on this device). True when the laser is on.
+ */
+export async function resumeCamera(): Promise<boolean> {
+  if (laser.running) return true;
+  if (!laser.settings.deviceId) return false;
+  try {
+    await laser.start();
+    laser.save();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    refresh();
+  }
+}
+
+/**
  * The zero screen before the session's first play (spec 7.2): resolves once the new zero is used, or the
  * player skips and keeps the one they have.
  */

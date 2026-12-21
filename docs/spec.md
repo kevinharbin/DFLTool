@@ -1055,7 +1055,7 @@ Because zeroing depends on a working mapping, mapping runs automatically right b
 
 ### 7.2 Zeroing flow (first interaction and menu setting)
 
-Entry points: before the first play of every session while the laser is on (pressing Start opens the zero screen first; a Skip bar along the bottom, shootable, keeps the current zero; later plays in the session start straight away); any time from Menu > Calibration; and prompted when the app detects a likely shift (new distance, camera moved, new profile).
+Entry points: before the first play of every session (pressing Start turns the camera back on if one was set up on this device, then opens the zero screen; without a camera, play is by touch or mouse with no zero; a Skip bar along the bottom, shootable, keeps the current zero; later plays in the session start straight away); any time from Menu > Calibration; and prompted when the app detects a likely shift (new distance, camera moved, new profile).
 
 Steps:
 
@@ -1199,7 +1199,7 @@ Content modules: a level loader and validator (JSON schema), a layered 2D render
 - **Backup:** not planned for profiles or settings (a zero belongs to a physical setup, and the session starts with a zero anyway). An export of stats is a possible later addition.
 - **Browser caveat:** some browsers, Safari in particular, can clear a site's stored data after a period of non-use. Verify when Safari support is added, and rely on export for safety.
 - **Camera permission:** remembered by the browser, not by the app.
-- **Offline:** a service worker (built from `packages/app/src/sw.js`) keeps the app itself, so the installed app opens with no network. A new version installs in the background and takes over the next time the app opens. Built-in packs are not kept and need a connection. A pack the player loads from a zip or folder is kept in IndexedDB (My packs): it is listed with the built-in packs, opens offline, and has Remove (pressed twice). Loading a pack with the same name replaces it.
+- **Offline:** a service worker (built from `packages/app/src/sw.js`) keeps the app itself, so the installed app opens with no network. A new version installs in the background and takes over the next time the app opens, or at once with the start menu's Update ready: restart button, which shows when one is waiting. The app checks for a new version each time it opens or comes back to the front. The installed app runs in a normal window (manifest `display: standalone`), so Android's bars and Back stay usable in the menus; play itself goes full screen. Built-in packs are not kept and need a connection. A pack the player loads from a zip or folder is kept in IndexedDB (My packs): it is listed with the built-in packs, opens offline, and has Remove (pressed twice). Loading a pack with the same name replaces it.
 - **Privacy and consent:** nothing leaves the device and there are no analytics or advertising cookies. If analytics, accounts or any cookie is ever added, revisit the consent rules for your audience (for example the EU and UK). Check the requirements before launch; this spec is not legal advice.
 
 ### 9.2 Technical decisions (proposed)
@@ -1238,7 +1238,7 @@ Proposals for the build. Items marked undecided need your input; items marked ve
 - **Calibration menu:** Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - **Settings:** tactical reload on/off, detection sensitivity, detection resolution, debounce time, audio gate, units (inches or mm), difficulty preset (Easy, Normal, Hard).
 - **HUD:** per player: health bar, armor, ammo count, score, combo, grenade icon and reload spot. No shot markers are shown during play. In two-player the elements are compacted and spread to the screen edges (see the two-player HUD wireframe).
-- **Pause/safety:** a pause control reachable without shooting (keyboard or touch on the phone).
+- **Pause/safety:** a pause control reachable without shooting (keyboard or touch on the phone). Leaving full screen during play (on Android: swipe from the top, then Back) pauses the game, so Quit is one tap away.
 
 ### 10.1 Shootable controls and number fields
 

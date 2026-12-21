@@ -3,7 +3,8 @@
  * The build (vite.config.ts, offlinePlugin) fills in VERSION and ASSETS; this file is not bundled.
  * Built-in packs under packs/ are never cached here: they always come from the network. Packs the
  * player loads are kept by the page itself (packio.ts, "My packs").
- * A new version installs in the background and takes over the next time the app is opened.
+ * A new version installs in the background and takes over the next time the app is opened, or at once
+ * when the page asks (the play page's Update ready button posts 'skipWaiting').
  */
 const VERSION = '__VERSION__';
 const ASSETS = /* ASSETS */ [];
@@ -11,6 +12,10 @@ const CACHE = `dfl-app-${VERSION}`;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data === 'skipWaiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
