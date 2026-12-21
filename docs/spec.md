@@ -1238,6 +1238,7 @@ Proposals for the build. Items marked undecided need your input; items marked ve
 - **Calibration menu:** Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - **Settings:** tactical reload on/off, detection sensitivity, detection resolution, debounce time, audio gate, units (inches or mm), difficulty preset (Easy, Normal, Hard).
 - **HUD:** per player: health bar, armor, ammo count, score, combo, grenade icon and reload spot. No shot markers are shown during play. In two-player the elements are compacted and spread to the screen edges (see the two-player HUD wireframe).
+- **Full screen:** the start menu has a Full screen button (Exit full screen while full screen). Laser setup, the zero screen and play go full screen by themselves, and returning to the menu keeps full screen. On the laser test page, Start camera makes the page full screen, and each test screen is full screen on its own on top of it.
 - **Pause/safety:** a pause control reachable without shooting (keyboard or touch on the phone). Leaving full screen during play (on Android: swipe from the top, then Back) pauses the game, so Quit is one tap away.
 
 ### 10.1 Shootable controls and number fields
