@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -99,10 +100,36 @@ function offlinePlugin(): Plugin {
   };
 }
 
+/** The commit the site is built from, as "abc1234, 21 Dec 2026 22:40 UTC", plus "(dev)" on the dev server. */
+function versionText(dev: boolean): string {
+  let v = 'unknown version';
+  try {
+    const [sha, iso] = execSync('git log -1 --format=%h%n%cI', { encoding: 'utf8' }).trim().split('\n');
+    const d = new Date(iso!);
+    const date = d.toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '');
+    v = `${sha}, ${date} UTC`;
+  } catch {
+    /* not a git checkout */
+  }
+  return dev ? `${v} (dev)` : v;
+}
+
+/** Fills %DFL_VERSION% in the pages, so each device shows which build it has loaded. */
+function versionPlugin(): Plugin {
+  let text = '';
+  return {
+    name: 'dfl-version',
+    configResolved(c) {
+      text = versionText(c.command === 'serve');
+    },
+    transformIndexHtml: (html) => html.replaceAll('%DFL_VERSION%', text),
+  };
+}
+
 // Relative base so the build works under the GitHub Pages project path.
 export default defineConfig({
   base: './',
-  plugins: [packsPlugin(), offlinePlugin()],
+  plugins: [packsPlugin(), offlinePlugin(), versionPlugin()],
   build: {
     rollupOptions: {
       input: {
