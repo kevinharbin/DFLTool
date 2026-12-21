@@ -9,7 +9,7 @@ import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
-import { checkShot, drawScreen, gun, initLaser, laser, mask, masked, screen, startCheck, zeroShot } from './laser-ui.ts';
+import { checkShot, drawScreen, initLaser, laser, mask, masked, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
@@ -87,6 +87,7 @@ async function packTiles() {
     ...(offline ? [offlineTile()] : []),
     loadTile(),
   );
+  pagePacks();
   // Names and pictures from each pack's manifest, without loading the whole pack.
   await Promise.all(
     index.map(async (p, i) => {
@@ -102,6 +103,31 @@ async function packTiles() {
     }),
   );
 }
+
+/** Which page of pack cards shows, and how many fit across (spec 10.1: big arrows, no scrolling). */
+let packPage = 0;
+function pagePacks() {
+  const box = $('packTiles');
+  if (!box.clientWidth) return; // not showing: laid out when it is
+  const tiles = [...box.children] as HTMLElement[];
+  const per = Math.max(1, Math.min(4, Math.floor(box.clientWidth / 300) || 1));
+  const pages = Math.max(1, Math.ceil(tiles.length / per));
+  packPage = ((packPage % pages) + pages) % pages;
+  box.style.setProperty('--per', String(per));
+  tiles.forEach((t, i) => (t.hidden = Math.floor(i / per) !== packPage));
+  $<HTMLButtonElement>('pPrev').disabled = $<HTMLButtonElement>('pNext').disabled = pages < 2;
+  $('pPage').textContent = pages > 1 ? `${packPage + 1} of ${pages}` : '';
+}
+// The arrows wrap around, so either one reaches every page.
+$('pPrev').onclick = () => {
+  packPage--;
+  pagePacks();
+};
+$('pNext').onclick = () => {
+  packPage++;
+  pagePacks();
+};
+addEventListener('resize', pagePacks);
 
 /** The player's own packs kept on this device, or none where the browser offers no storage. */
 async function savedPacks(): Promise<SavedPack[]> {
@@ -223,6 +249,7 @@ function showMenu(which: 'packs' | 'pack' | 'stats' | 'clear') {
   $('mPack').hidden = which !== 'pack';
   $('mStats').hidden = which !== 'stats';
   $('mClear').hidden = which !== 'clear';
+  if (which === 'packs') pagePacks();
 }
 
 /** A row of big buttons, one lit: for choices that would otherwise be drop-downs. */
@@ -404,7 +431,7 @@ function startCampaign() {
 
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
-  game = new Game(pack!, level, { difficulty: opts.difficulty, gunMagazine: gun().magazine, startScene: playtest?.scene, spots: statusBar() ? 'bar' : 'picture' });
+  game = new Game(pack!, level, { difficulty: opts.difficulty, startScene: playtest?.scene, spots: statusBar() ? 'bar' : 'picture' });
   if (!game.level.world) {
     world?.dispose();
     world = null;
@@ -434,10 +461,17 @@ function toMenu() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
+/** Set once the zero screen has been shown this session, so later plays start straight away. */
+let zeroOffered = false;
 $('go').onclick = async () => {
   showZones = dev && opts.zones;
   if (opts.fullScreen) await document.documentElement.requestFullscreen?.().catch(() => {});
   await startAudio();
+  // The session's first play with the laser starts with the zero screen (spec 7.2).
+  if (laser.running && !zeroOffered) {
+    zeroOffered = true;
+    await zeroBeforePlay();
+  }
   startCampaign();
 };
 // The safety notice covers the menu at the start of every session (spec 10.2).
@@ -1406,6 +1440,7 @@ initLaser({
   playing: () => !!game && !paused && game.phase === 'playing',
   menu: () => ($('start').hidden = false),
   menuShot,
+  fullScreen: () => opts.fullScreen,
 });
 requestAnimationFrame(frame);
 loadIndex().catch((e) => {

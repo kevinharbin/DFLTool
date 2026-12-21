@@ -321,8 +321,6 @@ export interface GameOptions {
   difficulty?: Difficulty;
   /** Random numbers in [0, 1); Math.random by default. Tests pass their own. */
   random?: () => number;
-  /** Gun profile's magazine, used when the pack sets none. */
-  gunMagazine?: number;
   /** Scene to begin at (index), for play-testing from the editor; a restart before any checkpoint returns here. */
   startScene?: number;
   /**
@@ -405,7 +403,7 @@ export class Game {
     this.difficulty = opts.difficulty ?? 'normal';
     this.random = opts.random ?? Math.random;
     this.spots = opts.spots ?? 'picture';
-    this.rules = resolveRules(pack.rules, level, opts.gunMagazine);
+    this.rules = resolveRules(pack.rules, level);
     const n = opts.players ?? 1;
     this.players = Array.from({ length: n }, (_, index) => ({
       index, health: this.rules.player.health, armor: 0, ammo: this.rules.player.magazine, reloadingUntil: 0, score: 0, combo: 0, shots: 0, hits: 0, kills: 0,

@@ -26,6 +26,8 @@ export let screen: 'none' | 'dark' | 'light' | 'zero' | 'check' = 'none';
 /** Zero shots so far, in game picture shares. */
 export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
+/** Set while zeroing before the session's first play: called when the zero is used or skipped, instead of reopening setup. */
+let zeroThen: (() => void) | null = null;
 /** Zero check shots, corrected by the gun's zero, in game picture shares; they stay until cleared. */
 export let checkShots: [number, number][] = [];
 /** Where Back goes from the zero check, and when it opened (strikes just after are ones carried over). */
@@ -42,6 +44,8 @@ let hooks: {
   menu: () => void;
   /** A strike while a menu or card shows, in CSS pixels on the page: it presses what it lands on. */
   menuShot: (x: number, y: number) => void;
+  /** The start menu's Full screen option: play goes full screen, where the corners were found. */
+  fullScreen: () => boolean;
 };
 
 export function gun() {
@@ -59,6 +63,20 @@ export function zeroShot(x: number, y: number) {
   if (screen !== 'zero' || zeroShots.length >= ZERO_SHOTS) return;
   zeroShots.push([x, y]);
   if (zeroShots.length === ZERO_SHOTS) setTimeout(showZeroResult, 400);
+}
+
+/**
+ * The zero screen before the session's first play (spec 7.2): resolves once the new zero is used, or the
+ * player skips and keeps the one they have.
+ */
+export function zeroBeforePlay(): Promise<void> {
+  return new Promise((res) => {
+    zeroThen = res;
+    $('start').hidden = true;
+    $('zskipB').textContent = gun().zero ? 'Skip: keep the current zero' : 'Skip: play without a zero';
+    $('zskip').hidden = false;
+    void startZero();
+  });
 }
 
 /** A shot at the zero check target, in picture shares (already corrected by the zero). */
@@ -106,7 +124,16 @@ export function initLaser(h: typeof hooks) {
       return checkShot(zx, zy);
     }
     // Zeroing takes its shots; once they are in, its result card is shot like any menu.
-    if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) return zeroShot(x, y);
+    if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) {
+      // Before the first play, the Skip bar along the bottom is shot like a menu (through the current zero).
+      if (zeroThen) {
+        const [zx, zy] = applyZero(gun().zero, x, y);
+        const P = hooks.picture();
+        const px = P.x + zx * P.w, py = P.y + zy * P.h;
+        if (document.elementFromPoint(px, py)?.closest('#zskip button')) return hooks.menuShot(px, py);
+      }
+      return zeroShot(x, y);
+    }
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
       if (!$('setup').hidden || screen === 'dark' || screen === 'light') return;
@@ -167,13 +194,6 @@ export function initLaser(h: typeof hooks) {
     saveGuns(guns);
     refresh();
   };
-  $<HTMLInputElement>('lmag').onchange = () => {
-    const v = Math.round(+$<HTMLInputElement>('lmag').value);
-    const g = gun();
-    if (v >= 1 && v <= 30) g.magazine = v;
-    else delete g.magazine;
-    saveGuns(guns);
-  };
   $('lzero').onclick = startZero;
   $('zok').onclick = () => {
     if (zeroResult?.zero) {
@@ -184,9 +204,11 @@ export function initLaser(h: typeof hooks) {
   };
   $('zagain').onclick = () => {
     $('zres').hidden = true;
+    if (zeroThen) $('zskip').hidden = false;
     zeroShots = [];
   };
   $('zcancel').onclick = endZero;
+  $('zskipB').onclick = endZero;
   $('lcheck').onclick = () => void startCheck('setup');
   $('checkBtn').onclick = () => void startCheck('menu');
   $('zcClear').onclick = () => (checkShots = []);
@@ -206,17 +228,15 @@ function refresh() {
   $('lnote').textContent = !laser.running
     ? 'Without the laser, click or tap to shoot.'
     : !g.zero
-      ? 'Zero this gun in Laser setup before playing.'
-      : document.fullscreenElement || $<HTMLInputElement>('fs').checked
+      ? 'Not zeroed yet: the zero screen comes before the first play.'
+      : document.fullscreenElement || hooks.fullScreen()
         ? 'Laser strikes and clicks both count.'
         : 'Turn on Full screen: the corners were found on the whole display.';
-  $('lnote').className = 'status' + (laser.running && (!g.zero || !$<HTMLInputElement>('fs').checked) ? ' warn' : '');
+  $('lnote').className = 'status' + (laser.running && (!g.zero || !hooks.fullScreen()) ? ' warn' : '');
   const sel = $<HTMLSelectElement>('lguns');
   const opts = guns.guns.map((x) => `<option value="${x.id}">${escape(x.name)}</option>`).join('');
   if (sel.innerHTML !== opts) sel.innerHTML = opts;
   sel.value = g.id;
-  const mag = $<HTMLInputElement>('lmag');
-  if (document.activeElement !== mag) mag.value = g.magazine ? String(g.magazine) : '';
   $('lzst').textContent = g.zero ? `Zeroed ${new Date(g.zero.at).toLocaleDateString()}: ${describeZero(g.zero)}` : 'Not zeroed yet.';
   $<HTMLButtonElement>('lcorners').disabled = !laser.running;
   $<HTMLButtonElement>('lzero').disabled = !laser.running;
@@ -305,15 +325,21 @@ function showZeroResult() {
     ? `Your shots ${describeZero(zeroResult.zero!)}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.`
     : (zeroResult.reason ?? 'Try again.');
   $<HTMLButtonElement>('zok').hidden = !ok;
+  $('zcancel').textContent = zeroThen ? 'Skip' : 'Cancel';
+  $('zskip').hidden = true;
   $('zres').hidden = false;
 }
 
 function endZero() {
   $('zres').hidden = true;
+  $('zskip').hidden = true;
   screen = 'none';
   zeroShots = [];
   zeroResult = null;
-  $('setup').hidden = false;
+  const then = zeroThen;
+  zeroThen = null;
+  if (then) then();
+  else $('setup').hidden = false;
   refresh();
 }
 
@@ -334,7 +360,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     return true;
   }
   ctx.font = `700 ${4 * u}px system-ui, sans-serif`;
-  ctx.fillText(`Aim at the red centre and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
+  ctx.fillText(`Aim at the black centre dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
   ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
   ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
   drawMarks(ctx, P, zeroShots);
@@ -348,7 +374,7 @@ function drawTarget(ctx: CanvasRenderingContext2D, P: Picture) {
   ctx.fillStyle = '#3a4048';
   ctx.fillRect(P.x, P.y, P.w, P.h);
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2, u = P.h / 100;
-  for (const [r, c] of [[12, '#f4f4f4'], [8, '#3a4048'], [5, '#f4f4f4'], [2, '#d62828']] as const) {
+  for (const [r, c] of [[12, '#f4f4f4'], [8, '#3a4048'], [5, '#f4f4f4'], [2, '#111418']] as const) {
     ctx.fillStyle = c;
     ctx.beginPath();
     ctx.arc(cx, cy, r * u, 0, 7);
@@ -374,7 +400,7 @@ function drawCheck(ctx: CanvasRenderingContext2D, P: Picture) {
   drawMarks(ctx, P, checkShots);
   const c = checkZero(checkShots, [0.5, 0.5], P.w / P.h);
   if (c.dx !== null && c.dy !== null) {
-    // The group's centre: a white cross. On zero means it is on the red dot (CHECK_TOLERANCE, the dot's radius).
+    // The group's centre: a white cross. On zero means it is on the centre dot (CHECK_TOLERANCE, the dot's radius).
     const gx = cx + c.dx * P.w, gy = P.y + P.h / 2 + c.dy * P.h, k = 2.2 * u;
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(2, 0.45 * u);
