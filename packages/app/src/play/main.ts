@@ -440,6 +440,8 @@ $('go').onclick = async () => {
   await startAudio();
   startCampaign();
 };
+// The safety notice covers the menu at the start of every session (spec 10.2).
+$('safeOk').onclick = () => ($('safety').hidden = true);
 $('resume').onclick = () => setPaused(false);
 $('cont').onclick = () => {
   game?.restart();
