@@ -1199,6 +1199,7 @@ Content modules: a level loader and validator (JSON schema), a layered 2D render
 - **Backup:** export and import of profiles, settings and high scores as a JSON file, which also moves them between a phone and a computer. An imported zero prompts a re-check, because a zero belongs to a physical setup.
 - **Browser caveat:** some browsers, Safari in particular, can clear a site's stored data after a period of non-use. Verify when Safari support is added, and rely on export for safety.
 - **Camera permission:** remembered by the browser, not by the app.
+- **Offline:** a service worker (built from `packages/app/src/sw.js`) keeps the app itself, so the installed app opens with no network. A new version installs in the background and takes over the next time the app opens. Built-in packs are not kept and need a connection. A pack the player loads from a zip or folder is kept in IndexedDB (My packs): it is listed with the built-in packs, opens offline, and has Remove (pressed twice). Loading a pack with the same name replaces it.
 - **Privacy and consent:** nothing leaves the device and there are no analytics or advertising cookies. If analytics, accounts or any cookie is ever added, revisit the consent rules for your audience (for example the EU and UK). Check the requirements before launch; this spec is not legal advice.
 
 ### 9.2 Technical decisions (proposed)

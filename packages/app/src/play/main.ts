@@ -7,7 +7,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
-import { decodeImages, fetchIndex, fetchPack, isAudio, loadPlaytest, readFolder, unzip, type IndexEntry, type PackFiles, type Playtest } from '../packio.ts';
+import { decodeImages, fetchIndex, fetchPack, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, drawScreen, gun, initLaser, laser, mask, masked, screen, startCheck, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
@@ -20,6 +20,8 @@ const cv = $<HTMLCanvasElement>('cv');
 const ctx = cv.getContext('2d')!;
 
 let index: IndexEntry[] = [];
+/** Set when the built-in pack list could not be fetched (no network): the player's own packs still show. */
+let offline = false;
 /** Set when the editor opened this page to play-test a level from a scene (play.html?playtest). */
 let playtest: Playtest | null = null;
 let pack: Pack | null = null;
@@ -56,13 +58,19 @@ async function loadIndex() {
     await loadFiles(new Map(playtest.files), playtest.label);
     return;
   }
-  index = await fetchIndex();
+  try {
+    index = await fetchIndex();
+  } catch {
+    index = [];
+    offline = true;
+  }
   await packTiles();
 }
 
 /** The first menu: a big tile for each pack, with its name and preview picture. */
 async function packTiles() {
   const box = $('packTiles');
+  for (const i of box.querySelectorAll<HTMLImageElement>('.own img')) URL.revokeObjectURL(i.src);
   box.replaceChildren(
     ...index.map((p) => {
       const b = document.createElement('button');
@@ -75,6 +83,8 @@ async function packTiles() {
       };
       return b;
     }),
+    ...(await savedPacks()).map(savedTile),
+    ...(offline ? [offlineTile()] : []),
     loadTile(),
   );
   // Names and pictures from each pack's manifest, without loading the whole pack.
@@ -93,11 +103,61 @@ async function packTiles() {
   );
 }
 
+/** The player's own packs kept on this device, or none where the browser offers no storage. */
+async function savedPacks(): Promise<SavedPack[]> {
+  try {
+    return await listSaved();
+  } catch {
+    return [];
+  }
+}
+
+const sizeText = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
+
+/** A tile for a pack the player loaded before: Open, or Remove (pressed twice, so a stray shot cannot remove it). */
+function savedTile(s: SavedPack): HTMLElement {
+  const t = document.createElement('div');
+  t.className = 'tile own';
+  t.innerHTML = '<img alt=""><b></b><p></p><div class="choices"><button class="big">Open</button><button class="big">Remove</button></div>';
+  const img = t.querySelector('img')!;
+  if (s.preview) img.src = URL.createObjectURL(new Blob([s.preview as BlobPart]));
+  else img.remove();
+  t.querySelector('b')!.textContent = s.key;
+  t.querySelector('p')!.textContent = `On this device: version ${s.version}, ${sizeText(s.bytes)}`;
+  const [openB, removeB] = t.querySelectorAll('button');
+  openB!.onclick = () => {
+    showMenu('pack');
+    $('pname').textContent = `Loading ${s.key}…`;
+    $('pdesc').textContent = '';
+    $<HTMLButtonElement>('go').disabled = true;
+    loadSaved(s.key)
+      .then((f) => (f ? loadFiles(f, s.key) : Promise.reject(new Error('it is no longer on this device'))))
+      .catch((e) => ($('pname').textContent = `Could not open ${s.key}: ${e instanceof Error ? e.message : String(e)}`));
+  };
+  removeB!.onclick = () => {
+    if (removeB!.textContent === 'Remove') {
+      removeB!.textContent = 'Press again to remove';
+      setTimeout(() => (removeB!.textContent = 'Remove'), 4000);
+      return;
+    }
+    void removeSaved(s.key).then(packTiles);
+  };
+  return t;
+}
+
+/** Shown in place of the built-in packs when they could not be fetched. */
+function offlineTile(): HTMLElement {
+  const t = document.createElement('div');
+  t.className = 'tile load';
+  t.innerHTML = '<b>No connection</b><p>The built-in packs need a connection. Your own packs on this device, and a pack loaded from a zip, still work.</p>';
+  return t;
+}
+
 /** The last tile: Load pack, for a pack of the player's own, as a zip or a folder on this computer (or a zip dropped on the page). */
 function loadTile(): HTMLElement {
   const t = document.createElement('div');
   t.className = 'tile load';
-  t.innerHTML = '<b>Load pack</b><p>Your own pack from this computer: a zip of it, or its folder. You can also drop a zip here.</p><div class="choices"><button class="big">Zip file…</button><button class="big">Folder…</button></div>';
+  t.innerHTML = '<b>Load pack</b><p>Your own pack from this device: a zip of it, or its folder. You can also drop a zip here. It is kept here, so it opens again without the file, also offline.</p><div class="choices"><button class="big">Zip file…</button><button class="big">Folder…</button></div>';
   const [zipB, dirB] = t.querySelectorAll('button');
   zipB!.onclick = () => $('zipInput').click();
   dirB!.onclick = () => $('dirInput').click();
@@ -116,7 +176,15 @@ async function loadOwn(read: () => Promise<{ files: PackFiles; name: string }>) 
     const { files, name } = await read();
     const root = packRoot(files);
     if (!root.has('manifest.json')) throw new Error('it has no manifest.json. Pick the pack folder itself, or a zip of it');
-    await loadFiles(root, name);
+    if (!(await loadFiles(root, name))) return;
+    const m = pack!.manifest;
+    try {
+      await savePack(root, m);
+      $('pdesc').textContent += ' Kept on this device: it is in the pack list from now on, also offline.';
+      void packTiles();
+    } catch {
+      $('pdesc').textContent += ' This browser could not keep it, so load it again next time.';
+    }
   } catch (e) {
     $('pname').textContent = `Could not load the pack: ${e instanceof Error ? e.message : String(e)}`;
   }
@@ -208,7 +276,8 @@ async function loadPack(id: string) {
   await loadFiles(await fetchPack(entry), id);
 }
 
-async function loadFiles(files: PackFiles, id: string) {
+/** Validates and opens a pack in the pack menu; false when it has errors and cannot be played. */
+async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
   $<HTMLButtonElement>('go').disabled = true;
   const r = validatePack(files);
   const msgs = $('msgs');
@@ -217,7 +286,7 @@ async function loadFiles(files: PackFiles, id: string) {
   msgs.textContent = r.messages.length ? `Pack check: ${r.ok ? 'loads' : 'does not load'}\n${formatMessages(r.messages)}` : '';
   if (!r.pack) {
     $('pname').textContent = `${id} has errors`;
-    return;
+    return false;
   }
   pack = r.pack;
   images.clear();
@@ -249,6 +318,7 @@ async function loadFiles(files: PackFiles, id: string) {
   opts.node = '';
   levelButtons();
   $<HTMLButtonElement>('go').disabled = false;
+  return true;
 }
 
 /** A button per campaign of the pack; picking one starts it from its first level again. */

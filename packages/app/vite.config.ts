@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
@@ -55,10 +56,53 @@ function packsPlugin(): Plugin {
   };
 }
 
+/** Pages that keep working offline; the renderer comparison loads PixiJS from a CDN, so it is left out. */
+const OFFLINE_PAGES = ['index.html', 'play.html', 'editor.html', 'laser-test.html'];
+
+/**
+ * Offline support for the build: writes sw.js (from src/sw.js) with every built file except packs/
+ * and the renderer page, and registers it from the offline pages. Not used by the dev server.
+ */
+function offlinePlugin(): Plugin {
+  let outDir = '';
+  return {
+    name: 'dfl-offline',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir.startsWith('/') ? c.build.outDir : resolve(c.root, c.build.outDir);
+    },
+    transformIndexHtml(html, ctx) {
+      if (!OFFLINE_PAGES.some((p) => ctx.filename.endsWith(p))) return html;
+      return [{ tag: 'script', children: "if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});", injectTo: 'body' }];
+    },
+    closeBundle() {
+      const assets: string[] = [];
+      const hash = createHash('sha256');
+      const walk = (d: string) => {
+        for (const n of readdirSync(d).sort()) {
+          const p = join(d, n);
+          const url = relative(outDir, p).split(sep).join('/');
+          if (url === 'packs' || url === 'sw.js' || url === 'renderer.html') continue;
+          if (statSync(p).isDirectory()) walk(p);
+          else {
+            assets.push(url);
+            hash.update(url).update(readFileSync(p));
+          }
+        }
+      };
+      walk(outDir);
+      const src = readFileSync(resolve(import.meta.dirname, 'src/sw.js'), 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('/* ASSETS */ []', JSON.stringify(assets));
+      writeFileSync(join(outDir, 'sw.js'), src);
+    },
+  };
+}
+
 // Relative base so the build works under the GitHub Pages project path.
 export default defineConfig({
   base: './',
-  plugins: [packsPlugin()],
+  plugins: [packsPlugin(), offlinePlugin()],
   build: {
     rollupOptions: {
       input: {
