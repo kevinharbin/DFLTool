@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { BAR_PANELS, DEFAULT_RULES, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -1991,6 +1991,19 @@ function sceneForm(): Node[] {
   out.push(field('quota', num(() => l.quota as number | undefined, (v) => put(l, 'quota', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: 'none' })));
   out.push(el('p', { className: 'hint' }, 'Targets to kill to pass the level; a tally of hits and escapes shows along the bottom.'));
   out.push(field('par score', num(() => l.par_score as number | undefined, (v) => put(l, 'par_score', v === undefined ? undefined : Math.round(v)), { min: 0, step: 100, optional: true })));
+  // The level's own magazine and reload time, over the pack's rules.json.
+  const pl = () => ((l.rules as { player?: Record<string, unknown> } | undefined)?.player ?? {}) as Record<string, unknown>;
+  const setPl = (k: string, v: unknown) => {
+    const p = { ...pl() };
+    put(p, k, v);
+    const r = { ...((l.rules ?? {}) as Record<string, unknown>) };
+    put(r, 'player', Object.keys(p).length ? p : undefined);
+    put(l, 'rules', Object.keys(r).length ? r : undefined);
+  };
+  const packPl = pack?.rules?.player;
+  out.push(field('magazine (rounds)', num(() => pl().magazine as number | undefined, (v) => setPl('magazine', v === undefined ? undefined : Math.round(v)), { min: 1, max: 30, step: 1, optional: true, placeholder: String(packPl?.magazine ?? DEFAULT_RULES.player.magazine) })));
+  out.push(field('reload time (s)', num(() => pl().reload_time as number | undefined, (v) => setPl('reload_time', v), { min: 0.1, max: 5, step: 0.1, optional: true, placeholder: String(packPl?.reload_time ?? DEFAULT_RULES.player.reload_time) })));
+  out.push(el('p', { className: 'hint' }, 'Empty uses the pack\'s rules.'));
   out.push(...worldForm(l));
   // What the player starts with.
   const I = ids();

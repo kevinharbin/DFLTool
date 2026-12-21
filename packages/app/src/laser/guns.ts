@@ -1,11 +1,9 @@
-/** Gun profiles (spec 4 and M1): a name, an optional magazine size and the zero, kept on this device. */
+/** Gun profiles (spec 4 and M1): a name and the zero, kept on this device. */
 import type { Zero } from '@dfl/detector';
 
 export interface Gun {
   id: string;
   name: string;
-  /** Used only when the pack sets no magazine size. */
-  magazine?: number;
   zero: Zero | null;
 }
 

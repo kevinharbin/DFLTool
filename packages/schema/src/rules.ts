@@ -47,17 +47,12 @@ function merge<T>(base: T, over: unknown): T {
 }
 
 /**
- * Rules for a level: engine defaults, then the pack's rules.json, then the level's rules block. When the
- * pack sets no magazine size, the gun profile's (if given) is used instead of the engine default.
+ * Rules for a level: engine defaults, then the pack's rules.json, then the level's rules block (where a
+ * level sets its own magazine size and reload time).
  */
-export function resolveRules(pack?: RulesPart | null, level?: Level['rules'] | Level | null, gunMagazine?: number): ResolvedRules {
+export function resolveRules(pack?: RulesPart | null, level?: Level['rules'] | Level | null): ResolvedRules {
   const lv = level && 'scenes' in level ? level.rules : level;
-  let r = merge(DEFAULT_RULES, pick(pack));
-  r = merge(r, pick(lv));
-  if (pack?.player?.magazine === undefined && (lv as RulesPart | undefined)?.player?.magazine === undefined && gunMagazine) {
-    r = { ...r, player: { ...r.player, magazine: gunMagazine } };
-  }
-  return r;
+  return merge(merge(DEFAULT_RULES, pick(pack)), pick(lv));
 }
 
 function pick(r?: RulesPart | null) {
