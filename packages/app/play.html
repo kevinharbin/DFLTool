@@ -80,6 +80,8 @@ ul { margin:6px 0; padding-left:20px; }
 .choices.levels .big { flex:1 1 clamp(150px, 22vw, 300px); min-height:clamp(48px, 8vh, 90px); font-size:clamp(16px, 2.8vh, 26px); }
 .bar { display:flex; gap:clamp(8px, 2vw, 20px); align-items:center; flex-wrap:wrap; margin-top:auto; }
 .bar .start { flex:1 1 auto; font-size:clamp(26px, 5.5vh, 52px); min-height:clamp(64px, 13vh, 140px); }
+.menu .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.ver { color:var(--muted); font-size:clamp(12px, 1.8vh, 16px); font-variant-numeric:tabular-nums; }
 .lasernote { flex:1 1 200px; font-size:clamp(14px, 2.2vh, 20px); }
 .menu .head { display:flex; gap:clamp(12px, 2vw, 28px); align-items:flex-start; }
 .menu .head img.preview { height:clamp(90px, 22vh, 260px); width:auto; flex:none; margin:0; }
@@ -113,7 +115,7 @@ ul { margin:6px 0; padding-left:20px; }
 <div class="overlay menu" id="start">
   <!-- Big buttons and no drop-downs: the menus are shot with the laser, which is less precise than a mouse. -->
   <section class="screen" id="mPacks">
-    <h1>Choose a game</h1>
+    <div class="head"><h1>Choose a game</h1><span class="ver" id="ver">Version %DFL_VERSION%</span></div>
     <!-- A page of pack cards at a time, with big arrows either side: a laser cannot scroll. -->
     <div class="carousel">
       <button class="big arrow" id="pPrev" aria-label="Previous packs"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 1 1 8l7 7"/></svg></button>
