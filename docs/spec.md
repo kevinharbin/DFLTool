@@ -114,7 +114,7 @@ Design consequences:
 
 ## 5. Safety and legal
 
-- First-run acknowledgment, shown once at the very beginning: firearm must be unloaded, no live ammunition in the room, laser trainer in use, muzzle direction safe. Wording is plain and blocking (must tick to continue). ShootOFF uses a similar first-launch prompt.
+- A light safety notice at the start of every session, over the start menu: "Dry fire only. Unload the firearm and keep all live ammunition out of the room. Use a laser trainer only. You are responsible for safe handling of your firearm and equipment." One button, I understand, closes it; no tick boxes. Safety is the user's responsibility and depends on their own hardware. The same text is in How to play, and the home page keeps a one-line reminder.
 - Laser safety note: do not aim at people, pets or mirror-like surfaces; keep the laser class in mind: the Laser Ammo cartridges are listed as Class 1, and the Blackbeard unit's label should be checked for its class.
 - Dry-fire note: check the firearm manufacturer's guidance (some rimfire guns need snap caps).
 - Camera privacy: frames are processed on device and never uploaded. State this in the UI.
@@ -1055,7 +1055,7 @@ Because zeroing depends on a working mapping, mapping runs automatically right b
 
 ### 7.2 Zeroing flow (first interaction and menu setting)
 
-Entry points: automatically on first launch after safety acknowledgment, hardware profile and camera check; any time from Menu > Calibration; and prompted when the app detects a likely shift (new distance, camera moved, new profile).
+Entry points: automatically on first launch after the safety notice, hardware profile and camera check; any time from Menu > Calibration; and prompted when the app detects a likely shift (new distance, camera moved, new profile).
 
 Steps:
 
@@ -1234,7 +1234,7 @@ Proposals for the build. Items marked undecided need your input; items marked ve
 ## 10. UI and menu structure
 
 - **Start:** Play (one or two players, choose pack and string), Level Packs (hosted packs and your own), Calibration, Settings, Help/Setup guide. Play stays locked, marked Needs calibration, until a zero has been accepted. Level Packs, Profiles, Help and Settings work without calibration.
-- **First run flow:** safety acknowledgment, choose hardware profile (Android phone + HDMI, or Computer + webcam), enter screen size and shooter distance, camera selection and setup wizard, automatic screen mapping, 5-shot zeroing, and verification. The tutorial is not part of first run; the player chooses it from Help or Play.
+- **First run flow:** the safety notice (shown at every session, see 5), choose hardware profile (Android phone + HDMI, or Computer + webcam), enter screen size and shooter distance, camera selection and setup wizard, automatic screen mapping, 5-shot zeroing, and verification. The tutorial is not part of first run; the player chooses it from Help or Play.
 - **Calibration menu:** Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - **Settings:** magazine size, reload time, tactical reload on/off, detection sensitivity, detection resolution, debounce time, audio gate, units (inches or mm), difficulty preset (Easy, Normal, Hard).
 - **HUD:** per player: health bar, armor, ammo count, score, combo, grenade icon and reload spot. No shot markers are shown during play. In two-player the elements are compacted and spread to the screen edges (see the two-player HUD wireframe).
@@ -1257,8 +1257,8 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 
 **First-run flow** ([wireframe 1](https://claude.ai/artifact/JM1cTxeR1pjtAQVokWabqz))
 
-- Six steps: safety check, setup (hardware, screen size, distance, gun), camera check, screen mapping, zero (5 shots), and the zero result with verify.
-- The safety check appears only once, at the very beginning. Continue stays disabled until every box is ticked. After it, a Set up later button on the setup screen skips the rest of setup and opens the main menu with Play locked until a zero is accepted. Level packs, Profiles, Help and Settings stay usable, and Calibration is the next step.
+- Six steps: safety notice, setup (hardware, screen size, distance, gun), camera check, screen mapping, zero (5 shots), and the zero result with verify.
+- The safety notice appears at the start of every session, with a single I understand button and no tick boxes (see 5). After it, a Set up later button on the setup screen skips the rest of setup and opens the main menu with Play locked until a zero is accepted. Level packs, Profiles, Help and Settings stay usable, and Calibration is the next step.
 - Number entries use large up and down arrows that change the value by one whole number.
 - Steps before the zero is accepted use the largest buttons (76 by 160 px). The camera preview shows on the phone only and is hidden during play.
 - The zero result shows the group, the offset and the saved profile, with Accept, Retry, Replace shot and Verify.
@@ -1347,9 +1347,9 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 
 **Help and credits** ([wireframe 13](https://claude.ai/artifact/5vtfMLiGFKm5oA9NMb5ydf))
 
-- Help topics: Setup guide, Camera and lighting, Zeroing tips, Troubleshooting, Safety checklist, and Credits and about. Help is reached from the main menu and from error screens.
+- Help topics: Setup guide, Camera and lighting, Zeroing tips, Troubleshooting, Safety, and Credits and about. Help is reached from the main menu and from error screens.
 - Setup guide: a diagram and three steps for the phone and TV, then the computer and webcam version, with Previous and Next. Troubleshooting for undetected shots has four steps and buttons that jump to Run camera check and Re-map screen.
-- The Safety checklist topic shows the first-run checklist again without tick boxes.
+- The Safety topic shows the safety notice again.
 - Credits: pack credits from the manifest (file, author, license, notes, with AI-generated assets flagged) and app credits (name and version, author, libraries and licenses generated at build time, and a trademark note for DryFireMag and Mantis). The author name and library list are placeholders.
 
 **Camera setup** ([wireframe 14](https://claude.ai/artifact/T5AXBbC6QN1Jc6E1Eks8VP))
@@ -1390,7 +1390,7 @@ Functional (selection):
 - FR-5 Arcade campaign (3 levels), zero check mode, scoring and stats.
 - FR-6 Profiles for gun/laser, camera and display.
 - FR-7 Setup wizard and debug overlay.
-- FR-8 Safety acknowledgments and privacy statement.
+- FR-8 Safety notice at the start of every session, and a privacy statement.
 
 * FR-9 Load and validate JSON levels, strings and packs, with readable errors.
 * FR-10 Two-player color mode (red and green lasers) and split-screen mode (matching lasers, one half each), with separate magazine, reload, health, score and zero per player.
@@ -1511,7 +1511,7 @@ Ideas not yet scheduled, such as a level built on Freedoom's open graphics and s
 5. Should the camera phone also be the device running the game (as assumed here), or do you want the option of a separate controller device?
 6. Hosting and distribution: free static hosting versus a branded site; any plan to monetize?
 7. ~~Do you want the physical reload card on day one if the on-screen spot proves awkward in practice?~~ Decided: no reload card.
-8. Should the Help screen link back to the safety checklist for anyone who wants to read it again?
+8. ~~Should the Help screen link back to the safety checklist for anyone who wants to read it again?~~ Decided: How to play repeats the safety notice.
 
 Added in v0.2:
 
