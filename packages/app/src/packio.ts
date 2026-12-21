@@ -98,6 +98,9 @@ export async function loadPlaytest(): Promise<Playtest | null> {
 export interface SavedPack {
   /** The pack's name from its manifest: loading a pack of the same name again replaces it. */
   key: string;
+  /** The manifest id (stats are kept by it) and the number of levels; missing on packs kept before these were added. */
+  id?: string;
+  levels?: number;
   version: string;
   savedAt: number;
   bytes: number;
@@ -133,9 +136,11 @@ async function packsTx<T>(mode: IDBTransactionMode, fn: (meta: IDBObjectStore, f
 }
 
 /** Keeps a pack on this device, and asks the browser not to clear it when space runs low. */
-export async function savePack(files: PackFiles, m: { name: string; version: string; preview?: string }): Promise<void> {
+export async function savePack(files: PackFiles, m: { id: string; name: string; version: string; preview?: string }): Promise<void> {
   const rec: SavedPack = {
     key: m.name,
+    id: m.id,
+    levels: [...files.keys()].filter((f) => /^levels\/[^/]+\.json$/.test(f)).length,
     version: m.version,
     savedAt: Date.now(),
     bytes: [...files.values()].reduce((n, b) => n + b.length, 0),

@@ -53,6 +53,8 @@ ul { margin:6px 0; padding-left:20px; }
 .tile { display:flex; flex-direction:column; padding:0; overflow:hidden; border-radius:14px; text-align:left; border:2px solid var(--line); background:#1b2028; }
 .tile img { width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; display:block; }
 .tile b { display:block; padding:clamp(8px, 1.6vh, 14px) 14px; font-size:clamp(18px, 3.2vh, 30px); }
+.tile p.rec { margin:0; padding:0 14px clamp(8px, 1.6vh, 14px); color:var(--accent); font-size:clamp(14px, 2.2vh, 20px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile b + p.rec { margin-top:-4px; }
 .carousel { flex:1; min-height:0; display:flex; gap:clamp(8px, 1.6vw, 20px); align-items:stretch; }
 .carousel .tiles { grid-template-columns:repeat(var(--per, 3), minmax(0, 1fr)); align-content:center; }
 .carousel .arrow { min-width:clamp(64px, 8vw, 130px); padding:0; flex:0 0 auto; }
@@ -80,12 +82,28 @@ ul { margin:6px 0; padding-left:20px; }
 .choices.levels .big { flex:1 1 clamp(150px, 22vw, 300px); min-height:clamp(48px, 8vh, 90px); font-size:clamp(16px, 2.8vh, 26px); }
 .bar { display:flex; gap:clamp(8px, 2vw, 20px); align-items:center; flex-wrap:wrap; margin-top:auto; }
 .bar .start { flex:1 1 auto; font-size:clamp(26px, 5.5vh, 52px); min-height:clamp(64px, 13vh, 140px); }
-.menu .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.menu .titlebar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .ver { color:var(--muted); font-size:clamp(12px, 1.8vh, 16px); font-variant-numeric:tabular-nums; }
 /* The start menu's bottom row stays one row, so the pack cards keep their height on a phone held sideways. */
 #mPacks > .bar { flex-wrap:nowrap; }
 #mPacks > .bar .big { min-width:0; flex:0 1 auto; padding:0 clamp(10px, 1.6vw, 32px); }
 #mPacks > .bar .lasernote { flex:1 1 0; min-width:0; }
+.lvlinfo { border:2px solid var(--line); border-radius:14px; padding:clamp(8px, 1.6vh, 16px) 16px; background:#161a20; }
+.lvlinfo p { margin:0; font-size:clamp(15px, 2.4vh, 22px); }
+.lvlinfo p + p { margin-top:4px; }
+.lvlinfo p:empty { display:none; }
+#lvlBest { color:var(--accent); font-weight:650; }
+/* A short screen (a phone held sideways): a smaller header and one line of level about, so START stays on screen. */
+@media (max-height: 520px) {
+  #mPack .head img.preview { height:56px; }
+  #mPack .head h1 { font-size:22px; }
+  #mPack .head p { -webkit-line-clamp:1; font-size:13px; }
+  #mPack .big { min-height:42px; font-size:17px; }
+  #mPack h3 { margin-bottom:2px; font-size:12px; }
+  #mPack .lvlinfo p { font-size:13px; }
+  #mPack .lvlinfo { padding:4px 12px; }
+  #lvlAbout { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+}
 .lasernote { flex:1 1 200px; font-size:clamp(14px, 2.2vh, 20px); }
 .menu .head { display:flex; gap:clamp(12px, 2vw, 28px); align-items:flex-start; }
 .menu .head img.preview { height:clamp(90px, 22vh, 260px); width:auto; flex:none; margin:0; }
@@ -119,7 +137,7 @@ ul { margin:6px 0; padding-left:20px; }
 <div class="overlay menu" id="start">
   <!-- Big buttons and no drop-downs: the menus are shot with the laser, which is less precise than a mouse. -->
   <section class="screen" id="mPacks">
-    <div class="head"><h1>Choose a game</h1><span class="ver" id="ver">Version %DFL_VERSION%</span></div>
+    <div class="titlebar"><h1>Choose a game</h1><span class="ver" id="ver">Version %DFL_VERSION%</span></div>
     <!-- A page of pack cards at a time, with big arrows either side: a laser cannot scroll. -->
     <div class="carousel">
       <button class="big arrow" id="pPrev" aria-label="Previous packs"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 1 1 8l7 7"/></svg></button>
@@ -164,7 +182,11 @@ ul { margin:6px 0; padding-left:20px; }
     </div>
     <div class="group" id="campGroup" hidden><h3>Campaign</h3><div class="choices" id="campTiles"></div></div>
     <div class="group" id="lvlGroup" hidden><h3>Level</h3><div class="choices levels" id="lvlTiles"></div></div>
-    <p class="muted" id="lvlAbout" hidden></p>
+    <div class="lvlinfo" id="lvlInfo" hidden>
+      <p class="muted" id="lvlAbout"></p>
+      <p id="lvlFacts"></p>
+      <p id="lvlBest"></p>
+    </div>
     <div class="pair">
       <div class="group"><h3>Difficulty</h3><div class="choices" id="diffTiles"></div></div>
       <div class="group"><h3>Options</h3><div class="choices"><button class="big" id="fsBtn"></button><button class="big dev" id="zonesBtn" hidden></button><button class="big" id="helpBtn">How to play</button></div></div>

@@ -14,6 +14,7 @@ import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
 import { addRun, byLevel, clearRuns, loadRuns, totals, versusBest, type Run } from './stats.ts';
+import { levelCount, levelFacts, levelRecord, packLine } from './levelinfo.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const cv = $<HTMLCanvasElement>('cv');
@@ -75,8 +76,9 @@ async function packTiles() {
     ...index.map((p) => {
       const b = document.createElement('button');
       b.className = 'tile';
-      b.innerHTML = '<img alt=""><b></b>';
+      b.innerHTML = '<img alt=""><b></b><p class="rec"></p>';
       b.querySelector('b')!.textContent = p.id;
+      Object.assign(b.dataset, { pack: p.id, levels: String(levelCount(p.files)) });
       b.onclick = () => {
         showMenu('pack');
         loadPack(p.id).catch((e) => ($('pname').textContent = `Could not load ${p.id}: ${e}`));
@@ -87,6 +89,7 @@ async function packTiles() {
     ...(offline ? [offlineTile()] : []),
     loadTile(),
   );
+  packRecords();
   pagePacks();
   // Names and pictures from each pack's manifest, without loading the whole pack.
   await Promise.all(
@@ -102,6 +105,15 @@ async function packTiles() {
       }
     }),
   );
+}
+
+/** Each pack card's line: its levels and the player's best, from the stats (again after each level played). */
+function packRecords() {
+  const runs = loadRuns(store());
+  for (const t of $('packTiles').querySelectorAll<HTMLElement>('[data-pack], [data-levels]')) {
+    const p = t.querySelector('p.rec');
+    if (p) p.textContent = packLine(t.dataset.levels ? +t.dataset.levels : null, runs, t.dataset.pack ?? null, markText);
+  }
 }
 
 /** Which page of pack cards shows, and how many fit across (spec 10.1: big arrows, no scrolling). */
@@ -144,12 +156,14 @@ const sizeText = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Ma
 function savedTile(s: SavedPack): HTMLElement {
   const t = document.createElement('div');
   t.className = 'tile own';
-  t.innerHTML = '<img alt=""><b></b><p></p><div class="choices"><button class="big">Open</button><button class="big">Remove</button></div>';
+  t.innerHTML = '<img alt=""><b></b><p class="rec"></p><p></p><div class="choices"><button class="big">Open</button><button class="big">Remove</button></div>';
   const img = t.querySelector('img')!;
   if (s.preview) img.src = URL.createObjectURL(new Blob([s.preview as BlobPart]));
   else img.remove();
   t.querySelector('b')!.textContent = s.key;
-  t.querySelector('p')!.textContent = `On this device: version ${s.version}, ${sizeText(s.bytes)}`;
+  if (s.id) t.dataset.pack = s.id;
+  if (s.levels) t.dataset.levels = String(s.levels);
+  t.querySelector('p:not(.rec)')!.textContent = `On this device: version ${s.version}, ${sizeText(s.bytes)}`;
   const [openB, removeB] = t.querySelectorAll('button');
   openB!.onclick = () => {
     showMenu('pack');
@@ -249,7 +263,10 @@ function showMenu(which: 'packs' | 'pack' | 'stats' | 'clear') {
   $('mPack').hidden = which !== 'pack';
   $('mStats').hidden = which !== 'stats';
   $('mClear').hidden = which !== 'clear';
-  if (which === 'packs') pagePacks();
+  if (which === 'packs') {
+    packRecords();
+    pagePacks();
+  }
 }
 
 /** A row of big buttons, one lit: for choices that would otherwise be drop-downs. */
@@ -272,7 +289,10 @@ function choiceRow(box: HTMLElement, items: [string, string][], get: () => strin
 }
 
 function optionButtons() {
-  choiceRow($('diffTiles'), [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], () => opts.difficulty, (v) => (opts.difficulty = v as Difficulty));
+  choiceRow($('diffTiles'), [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], () => opts.difficulty, (v) => {
+    opts.difficulty = v as Difficulty;
+    levelAbout();
+  });
   const toggle = (id: string, label: string, get: () => boolean, set: (v: boolean) => void) => {
     const b = $(id);
     const draw = () => {
@@ -376,13 +396,21 @@ function levelButtons() {
     : 'Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.';
 }
 
-/** The lit level's about line: what it is and who made it (level about). */
+/** The lit level's info: what it is and who made it, what is in it, and the player's best at this difficulty. */
 function levelAbout() {
+  if (!pack || playtest) return void ($('lvlInfo').hidden = true);
   const c = chosenCampaign();
-  const a = pack!.levels.get(c.nodes.find((n) => n.id === opts.node)?.level ?? '')?.about;
-  const line = [a?.description, a?.author && `By ${a.author}.`].filter(Boolean).join(' ');
-  $('lvlAbout').textContent = line;
-  $('lvlAbout').hidden = !line;
+  const level = pack.levels.get(c.nodes.find((n) => n.id === opts.node)?.level ?? '');
+  if (!level) return void ($('lvlInfo').hidden = true);
+  const a = level.about;
+  $('lvlAbout').textContent = [a?.description, a?.author && `By ${a.author}.`].filter(Boolean).join(' ');
+  $('lvlFacts').textContent = `${level.name}: ${levelFacts(pack, level).join(', ')}.`;
+  const rec = levelRecord(loadRuns(store()), pack.manifest.id, level.id, opts.difficulty);
+  const diff = DIFF[opts.difficulty] ?? opts.difficulty;
+  $('lvlBest').textContent = rec
+    ? `Your best on ${diff}: ${markText(rec.best)}, ${rec.best.shots ? Math.round((100 * rec.best.hits) / rec.best.shots) : 0}% hits. Played ${rec.plays === 1 ? 'once' : `${rec.plays} times`}, most recently ${ago(rec.last.at)}.`
+    : `Not played on ${diff} yet.`;
+  $('lvlInfo').hidden = false;
 }
 
 /** The campaign picked on the start card, or the pack's first. */
@@ -458,6 +486,7 @@ function toMenu() {
   game = null;
   for (const id of ['down', 'done', 'paused']) $(id).hidden = true;
   $('start').hidden = false;
+  levelAbout();
 }
 
 /** Set once the zero screen has been shown this session, so later plays start straight away. */
