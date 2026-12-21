@@ -9,7 +9,7 @@ import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
-import { checkShot, drawScreen, initLaser, laser, mask, masked, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
+import { checkShot, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
@@ -467,8 +467,9 @@ $('go').onclick = async () => {
   showZones = dev && opts.zones;
   if (opts.fullScreen) await document.documentElement.requestFullscreen?.().catch(() => {});
   await startAudio();
-  // The session's first play with the laser starts with the zero screen (spec 7.2).
-  if (laser.running && !zeroOffered) {
+  // The session's first play starts with the zero screen (spec 7.2), with the camera turned back on if it
+  // was set up before. Without a camera, play is by touch or mouse and needs no zero.
+  if (!zeroOffered && (await resumeCamera())) {
     zeroOffered = true;
     await zeroBeforePlay();
   }
@@ -476,7 +477,37 @@ $('go').onclick = async () => {
 };
 // The safety notice covers the menu at the start of every session (spec 10.2).
 $('safeOk').onclick = () => ($('safety').hidden = true);
-$('resume').onclick = () => setPaused(false);
+$('resume').onclick = async () => {
+  if (opts.fullScreen && !document.fullscreenElement) await document.documentElement.requestFullscreen?.().catch(() => {});
+  setPaused(false);
+};
+// Leaving full screen during play (on a phone: swipe from the top, then Back) pauses, so the player can quit.
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && game?.phase === 'playing' && !paused) setPaused(true);
+});
+
+// ---------- Updates: a new version installs in the background; Update ready restarts into it ----------
+
+async function watchUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.ready;
+  const show = () => {
+    // Only for an update: on the first install there is no controller yet and nothing to restart.
+    if (reg.waiting && navigator.serviceWorker.controller) $('updBtn').hidden = false;
+  };
+  show();
+  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', show));
+  // An app left open for a long time checks again whenever it comes back to the front.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reg.update().catch(() => {});
+  });
+  $('updBtn').onclick = () => {
+    if (!reg.waiting) return;
+    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+    reg.waiting.postMessage('skipWaiting');
+  };
+}
+void watchUpdates();
 $('cont').onclick = () => {
   game?.restart();
   $('down').hidden = true;

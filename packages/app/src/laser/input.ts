@@ -125,7 +125,15 @@ export class LaserInput {
     if (this.settings.deviceId) video.deviceId = { exact: this.settings.deviceId };
     else video.facingMode = { ideal: 'environment' };
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      } catch (e) {
+        // The browser can give a camera a new id (a new session, or permission given again): then the rear camera.
+        if (!video.deviceId || !['OverconstrainedError', 'NotFoundError'].includes((e as DOMException).name)) throw e;
+        delete video.deviceId;
+        video.facingMode = { ideal: 'environment' };
+        this.stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      }
     } catch (e) {
       const err = e as DOMException;
       this.error = `Camera error (${err.name}): ${err.message}${hint(err)}`;
