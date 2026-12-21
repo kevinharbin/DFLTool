@@ -79,7 +79,8 @@ if('MediaStreamTrackProcessor' in window){try{const pr=new MediaStreamTrackProce
 if(!ok){path='Worker, video frame callback';pump()}
 $('s0').textContent=path+', '+work[0]+'x'+work[1];$('rec').disabled=false;$('runb').disabled=false;$('cal').disabled=false}
 function stop(){running=false;if(worker){worker.terminate();worker=null}if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
-$('go').onclick=start;$('cam').onchange=start;$('mode').onchange=()=>{if(stream)start()};$('wres').onchange=()=>{if(stream)start()};
+// Start camera also makes the page full screen, so the camera sees the picture as it will during play.
+$('go').onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});start()};$('cam').onchange=start;$('mode').onchange=()=>{if(stream)start()};$('wres').onchange=()=>{if(stream)start()};
 const expText=()=>$('ev').textContent=$('es').value+' (raw units; if 100 microsecond units, '+($('es').value/10).toFixed(1)+' ms)';
 $('ea').onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous'}]}).catch(e=>$('ev').textContent=e.message);
 $('em').onclick=()=>setExp();$('es').oninput=()=>{expText();setExp()};
@@ -97,10 +98,11 @@ function save(b,n){const a=document.createElement('a');a.href=URL.createObjectUR
 DOTS.forEach(([x,y])=>{const i=document.createElement('i');i.style.left=x*100+'%';i.style.top=y*100+'%';scr.appendChild(i)});
 let game=null;
 function openScreen(mode){scr.dataset.mode=mode;scr.style.display='block';if(mode=='game')game=startGame();if(scr.requestFullscreen)scr.requestFullscreen().catch(()=>{})}
-function closeScreen(){if(scr.style.display=='none')return;scr.style.display='none';if(game){game();game=null}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+function closeScreen(){if(scr.style.display=='none')return;scr.style.display='none';if(game){game();game=null}if(document.fullscreenElement===scr)document.exitFullscreen().catch(()=>{})}
 function leaveScreen(){if(suiteRun){suiteRun.aborted=true;return}if(curRun&&curRun.screen!='none')endRun();else closeScreen()}
 scr.onclick=leaveScreen;addEventListener('keydown',e=>{if(e.key=='Escape'&&scr.style.display!='none')leaveScreen()});
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&scr.style.display!='none')leaveScreen()});
+// A test screen is full screen on its own; leaving it (Back, Escape) ends it, and the page stays full screen if it was.
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement!==scr&&scr.style.display!='none')leaveScreen()});
 $('tgb').onclick=()=>openScreen('target');
 function startGame(){const c=$('gc'),x=c.getContext('2d'),g=makeGame();let raf=0;
 function f(ms){if(c.width!=innerWidth||c.height!=innerHeight){c.width=innerWidth;c.height=innerHeight}g(x,c.width,c.height,ms/1000);raf=requestAnimationFrame(f)}

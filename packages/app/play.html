@@ -82,6 +82,10 @@ ul { margin:6px 0; padding-left:20px; }
 .bar .start { flex:1 1 auto; font-size:clamp(26px, 5.5vh, 52px); min-height:clamp(64px, 13vh, 140px); }
 .menu .head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .ver { color:var(--muted); font-size:clamp(12px, 1.8vh, 16px); font-variant-numeric:tabular-nums; }
+/* The start menu's bottom row stays one row, so the pack cards keep their height on a phone held sideways. */
+#mPacks > .bar { flex-wrap:nowrap; }
+#mPacks > .bar .big { min-width:0; flex:0 1 auto; padding:0 clamp(10px, 1.6vw, 32px); }
+#mPacks > .bar .lasernote { flex:1 1 0; min-width:0; }
 .lasernote { flex:1 1 200px; font-size:clamp(14px, 2.2vh, 20px); }
 .menu .head { display:flex; gap:clamp(12px, 2vw, 28px); align-items:flex-start; }
 .menu .head img.preview { height:clamp(90px, 22vh, 260px); width:auto; flex:none; margin:0; }
@@ -129,6 +133,7 @@ ul { margin:6px 0; padding-left:20px; }
       <button class="big" id="lsetup">Laser setup</button>
       <button class="big" id="statsBtn">Stats</button>
       <button class="big" id="checkBtn">Zero check</button>
+      <button class="big" id="fsGo">Full screen</button>
       <div class="lasernote"><span>Laser: <b id="lstate">off</b></span> <span class="status" id="lgun"></span><div class="status" id="lnote">Without the laser, click or tap to shoot.</div></div>
       <button class="big primary" id="updBtn" hidden>Update ready: restart</button>
       <a class="big" id="home" href="./index.html">Home</a>

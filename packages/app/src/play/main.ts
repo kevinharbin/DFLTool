@@ -458,7 +458,6 @@ function toMenu() {
   game = null;
   for (const id of ['down', 'done', 'paused']) $(id).hidden = true;
   $('start').hidden = false;
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
 /** Set once the zero screen has been shown this session, so later plays start straight away. */
@@ -481,6 +480,15 @@ $('resume').onclick = async () => {
   if (opts.fullScreen && !document.fullscreenElement) await document.documentElement.requestFullscreen?.().catch(() => {});
   setPaused(false);
 };
+// The start menu's own Full screen button; it reads Exit full screen while the page is full screen.
+$('fsGo').onclick = () => {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else void document.documentElement.requestFullscreen?.().catch(() => {});
+};
+const fsLabel = () => ($('fsGo').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen');
+document.addEventListener('fullscreenchange', fsLabel);
+fsLabel();
+$('fsGo').hidden = !document.fullscreenEnabled;
 // Leaving full screen during play (on a phone: swipe from the top, then Back) pauses, so the player can quit.
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && game?.phase === 'playing' && !paused) setPaused(true);

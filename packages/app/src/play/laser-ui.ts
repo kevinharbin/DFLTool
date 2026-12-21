@@ -273,6 +273,8 @@ function describeZero(z: Zero) {
 }
 
 async function openSetup() {
+  // Setup is full screen, like play, so the corners are found on the picture the game will draw on.
+  void fullscreen();
   $('start').hidden = true;
   $('setup').hidden = false;
   try {
