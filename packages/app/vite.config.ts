@@ -57,6 +57,20 @@ function packsPlugin(): Plugin {
   };
 }
 
+/**
+ * A safety net run before the page's scripts: if one fails to load while the service worker serves the page
+ * (a saved page asking for files a newer deploy removed), clear the saved app once and reload from the network.
+ */
+const HEAL = `addEventListener('error', function (e) {
+  var t = e.target, sw = navigator.serviceWorker;
+  if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK') || !sw || !sw.controller) return;
+  try { if (sessionStorage.getItem('dfl-heal')) return; sessionStorage.setItem('dfl-heal', '1'); } catch (_) { return; }
+  Promise.all([
+    caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }),
+    sw.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }),
+  ]).then(function () { location.reload(); });
+}, true);`;
+
 /** Pages that keep working offline; the renderer comparison loads PixiJS from a CDN, so it is left out. */
 const OFFLINE_PAGES = ['index.html', 'play.html', 'editor.html', 'laser-test.html'];
 
@@ -74,7 +88,10 @@ function offlinePlugin(): Plugin {
     },
     transformIndexHtml(html, ctx) {
       if (!OFFLINE_PAGES.some((p) => ctx.filename.endsWith(p))) return html;
-      return [{ tag: 'script', children: "if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});", injectTo: 'body' }];
+      return [
+        { tag: 'script', children: HEAL, injectTo: 'head-prepend' },
+        { tag: 'script', children: "if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});", injectTo: 'body' },
+      ];
     },
     closeBundle() {
       const assets: string[] = [];
