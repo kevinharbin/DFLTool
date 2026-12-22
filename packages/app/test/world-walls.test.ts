@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { schemas, type Level } from '@dfl/schema';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildWorld, ELEVATOR_WAIT, simplify, type WorldPlan } from '../src/world/build.ts';
+import { buildWorld, ELEVATOR_WAIT, lightLevel, simplify, type WorldPlan } from '../src/world/build.ts';
 
 // The set paints its textures on canvases: a canvas that draws nothing is enough here.
 beforeAll(() => {
@@ -218,5 +218,26 @@ describe('world walls', () => {
         }
       expect([...edges.values()].every((n) => n === 2)).toBe(true);
     }
+  });
+});
+
+describe('moving lights', () => {
+  it('never go above steady brightness and change at most about twice a second', () => {
+    for (const effect of ['flicker', 'glow'] as const)
+      for (const seed of [1, 7, 49]) {
+        let changes = 0, prev = lightLevel(effect, 0, seed), min = 1;
+        for (let t = 0; t < 120; t += 1 / 60) {
+          const k = lightLevel(effect, t, seed);
+          expect(k).toBeLessThanOrEqual(1);
+          expect(k).toBeGreaterThanOrEqual(0.2);
+          min = Math.min(min, k);
+          if (effect === 'flicker' && k !== prev) changes++;
+          prev = k;
+        }
+        if (effect === 'flicker') {
+          expect(changes).toBeGreaterThan(20); // it does flicker
+          expect(changes / 120).toBeLessThanOrEqual(2); // dips on and off, at most twice a second on average
+        } else expect(min).toBeLessThan(0.6);
+      }
   });
 });

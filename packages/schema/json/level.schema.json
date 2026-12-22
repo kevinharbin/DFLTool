@@ -569,6 +569,47 @@
             "additionalProperties": false
           }
         },
+        "lights": {
+          "description": "Areas where the base kit's lights move by themselves: its ceiling panels and wall strips there, and the room's light with them. They only ever dim from their steady brightness, never flash brighter",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "flicker",
+                  "glow"
+                ],
+                "description": "flicker: a failing light that dips dark now and then; glow: a slow swell between dim and full"
+              },
+              "pts": {
+                "minItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "description": "Corners of the area, [x, z] m, in order"
+              }
+            },
+            "required": [
+              "effect",
+              "pts"
+            ],
+            "additionalProperties": false
+          }
+        },
         "textures": {
           "description": "Pack images for the base kit's surfaces instead of its own painted ones, at 32 pixels a meter: wall (its height is 4 m, 128 pixels), floor, carpet, sludge, catwalk and ceiling",
           "type": "object",
