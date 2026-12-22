@@ -1267,7 +1267,7 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 **Menus** ([wireframe 2](https://claude.ai/artifact/ATK66i8jKKCzZeu7JwiUgm))
 
 - Main menu: Play, Level packs, Calibration, Settings, Help. Before a zero is accepted, Play is locked and marked Needs calibration, and Calibration is the main button.
-- Play setup: 1 player, 2 players (color) or 2 players (split screen); Easy, Normal or Hard; a pack picker; Start. The pack picker shows a page of small pack cards at a time (as many as fit across, up to 4) between two tall left and right arrows that wrap around, with a page count under them: a laser cannot scroll. Each card has one line under its name: how many levels, and the player's best score in the pack (or Not played yet). The pack's own screen shows an info panel for the lit level: its about text, its facts (scenes, targets, people not to shoot, a boss, magazine, reload time, par time, quota) and the player's best at the chosen difficulty, with how often and how recently it was played.
+- Play setup: 1 player, 2 players (color) or 2 players (split screen); Easy, Normal or Hard; a pack picker; Start. The pack picker shows a page of small pack cards at a time (as many as fit across, up to 4) between two tall left and right arrows that wrap around, with a page count under them: a laser cannot scroll. A pack tagged `tutorial` (Basic Training) comes first until a run of it has been played on this device, then moves to the end; the device remembers this even if the stats are cleared. Each card has one line under its name: how many levels, and the player's best score in the pack (or Not played yet). The pack's own screen shows an info panel for the lit level: its about text, its facts (scenes, targets, people not to shoot, a boss, magazine, reload time, par time, quota) and the player's best at the chosen difficulty, with how often and how recently it was played.
 - Calibration: Re-zero (5 shots), Screen mapping, Camera setup, Manual nudge, Zero check, Profiles. Reset sits inside Profiles, away from the main actions.
 - Manual nudge: tall up and down arrows, left and right arrows, and a step size in millimeters.
 - Settings are whole-number steppers: sensitivity and debounce (ms).
@@ -1506,8 +1506,8 @@ Ideas not yet scheduled, such as a level built on Freedoom's open graphics and s
 ## 14. Open questions
 
 1. Both owned lasers are red. The Blackbeard pulse is 60 ms; the DryFireMag pulse still needs to be measured (M0).
-2. Display: TV, monitor, or projector? Glossy versus matte changes the glare risk.
-3. Pistols (DryFireMag) and rifles (Blackbeard) are both in scope: ship both in the MVP, or one first?
+2. ~~Display: TV, monitor, or projector? Glossy versus matte changes the glare risk.~~ Decided: a TV to start.
+3. ~~Pistols (DryFireMag) and rifles (Blackbeard) are both in scope: ship both in the MVP, or one first?~~ Decided: both, the DryFireMag and the Blackbeard lasers.
 4. Which 2D renderer: PixiJS or plain Canvas 2D? A short comparison during M2 would settle it.
 5. Should the camera phone also be the device running the game (as assumed here), or do you want the option of a separate controller device?
 6. Hosting and distribution: free static hosting versus a branded site; any plan to monetize?
@@ -1526,7 +1526,7 @@ Added in v0.2:
 
 - Balance score: confirm the metric weights and band thresholds with playtests, and decide whether to add handicap options for players of different skill.
 
-* The tutorial is Basic Training (6.13). Pack search and the default sort order also need a decision.
+* The tutorial is Basic Training (6.13). Decided: a pack tagged `tutorial` is listed first until it has been played on the device, then last (kept per device). Pack search still needs a decision.
 * Should the split-screen divider line stay visible during play (the wireframe shows a thin dashed line), or not be drawn at all?
 
 ## 15. Sources reviewed

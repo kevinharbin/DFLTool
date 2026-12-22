@@ -9,6 +9,14 @@ export interface IndexEntry {
   id: string;
   path: string;
   files: string[];
+  /** Tagged tutorial in its manifest: listed first until it has been played on this device. */
+  tutorial?: boolean;
+}
+
+/** The packs in the order the menu shows them: a tutorial first until one has been played, then last. */
+export function orderPacks(index: IndexEntry[], tutorialPlayed: boolean): IndexEntry[] {
+  const t = index.filter((p) => p.tutorial), rest = index.filter((p) => !p.tutorial);
+  return tutorialPlayed ? [...rest, ...t] : [...t, ...rest];
 }
 
 export type PackFiles = Map<string, Uint8Array>;
