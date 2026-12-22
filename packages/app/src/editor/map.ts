@@ -11,6 +11,8 @@
  * An actor that explodes (a barrel) shows where its blast reaches, dashed in orange.
  * The base kit's floor areas (world.floors) are filled by type: click one to select it, then drag it or its
  * corners; double-click its edge to add a corner and a corner to remove it.
+ * Its light areas (world.lights), where the lights flicker or glow, are dashed outlines worked the same way:
+ * click one by its outline (or inside it, off any floor area) to select it.
  */
 import type { WallLine, WorldPlan } from '../world/build.ts';
 import { ASPECT, levelLegs, levelPaths, PROP_COVER, smoothPath, type Cam3, type Leg } from '@dfl/engine';
@@ -26,7 +28,11 @@ export type StationJ = {
 };
 export type PropJ = { type: string; at: [number, number]; heading?: number; scale?: number; going?: 'up' | 'down'; arrive?: boolean };
 export type FloorJ = { type: string; pts: [number, number][] };
-export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[]; floors?: FloorJ[] } & Record<string, unknown>;
+export type LightJ = { effect: string; pts: [number, number][] };
+export type WorldJ = { kit: string; fov?: number; props?: PropJ[]; walls?: WallLine[]; floors?: FloorJ[]; lights?: LightJ[] } & Record<string, unknown>;
+/** The two kinds of area drawn on the map: floor areas by type, light areas by effect. */
+export type AreaLayer = 'floors' | 'lights';
+type AreaJ = { pts: [number, number][]; type?: string; effect?: string };
 type LevelLike = { world?: unknown; scenes: { id: string; station?: unknown; events?: unknown[]; timer?: unknown }[] };
 
 /** A marker for something placed in the current scene (an actor's spawn point), seen from above. */
@@ -85,6 +91,8 @@ const BLAST = '#ffb347';
 const WALL = '#d6c7a1';
 /** The base kit's floor areas on the map, by type. */
 const FLOOR_COLORS: Record<string, string> = { tech: '#7d8794', carpet: '#5a6bc0', sludge: '#3fb8ad', catwalk: '#c9a940' };
+/** Light areas on the map. */
+const LIGHT_COLOR = '#f2d36b';
 
 type Pt = [number, number];
 type Drag =
@@ -96,8 +104,8 @@ type Drag =
   | { kind: 'turn'; i: number; before: string }
   | { kind: 'wallPt'; w: number; j: number; from: Pt; o: Pt; before: string }
   | { kind: 'wall'; w: number; from: Pt; o: Pt[]; before: string }
-  | { kind: 'floorPt'; f: number; j: number; from: Pt; o: Pt; before: string }
-  | { kind: 'floor'; f: number; from: Pt; o: Pt[]; before: string }
+  | { kind: 'floorPt'; layer: AreaLayer; f: number; j: number; from: Pt; o: Pt; before: string }
+  | { kind: 'floor'; layer: AreaLayer; f: number; from: Pt; o: Pt[]; before: string }
   | { kind: 'mark'; m: MapMark; from: Pt; o: Pt; before: string }
   | { kind: 'markPt'; m: MapMark; j: number; from: Pt; o: Pt; before: string };
 
@@ -161,12 +169,16 @@ export class MapView {
   selectedWall: number | null = null;
   /** Drawing a wall: each click adds its next point, until stopped. The wall's index, or null. */
   drawingWall: number | null = null;
-  /** Index of the selected floor area in the world's floors, or null. */
+  /** Which areas selectedFloor and drawingFloor are in: the world's floors or its lights. */
+  areaLayer: AreaLayer = 'floors';
+  /** Index of the selected area in the world's floors or lights (areaLayer), or null. */
   selectedFloor: number | null = null;
-  /** Drawing a floor area: each click adds its next corner, until stopped. Its index, or null. */
+  /** Drawing an area: each click adds its next corner, until stopped. Its index in areaLayer, or null. */
   drawingFloor: number | null = null;
   /** The type a new floor area gets. */
   floorType = 'tech';
+  /** The effect a new light area gets. */
+  lightEffect = 'flicker';
   private cx = 0;
   private cz = 0;
   /** Pixels per meter. */
@@ -304,10 +316,29 @@ export class MapView {
 
   // ---------- Floors ----------
 
-  /** Starts drawing a new floor area of floorType: clicks add its corners. */
-  drawFloor() {
+  /** The areas of a layer (the current one when not given). */
+  private areas(layer: AreaLayer = this.areaLayer): AreaJ[] | undefined {
+    return this.world()?.[layer];
+  }
+  /** Drops a layer's list when it is empty, as the level file leaves it out. */
+  private tidyAreas(layer: AreaLayer) {
+    const w = this.world();
+    if (w && !w[layer]?.length) delete w[layer];
+  }
+  /** The selected light area, or undefined. */
+  selectedLight(): LightJ | undefined {
+    return this.areaLayer === 'lights' && this.selectedFloor !== null ? this.world()?.lights?.[this.selectedFloor] : undefined;
+  }
+  /** The selected floor area, or undefined. */
+  selectedFloorArea(): FloorJ | undefined {
+    return this.areaLayer === 'floors' && this.selectedFloor !== null ? this.world()?.floors?.[this.selectedFloor] : undefined;
+  }
+
+  /** Starts drawing a new floor area of floorType, or a light area of lightEffect: clicks add its corners. */
+  drawFloor(layer: AreaLayer = 'floors') {
     if (!this.world()) return;
-    this.drawingFloor = this.world()!.floors?.length ?? 0;
+    this.areaLayer = layer;
+    this.drawingFloor = this.areas()?.length ?? 0;
     this.selectedFloor = this.selectedWall = this.selectedProp = null;
     this.drawingWall = null;
     this.placing = null;
@@ -316,13 +347,13 @@ export class MapView {
   }
   /** Stops drawing a floor area; one with fewer than three corners is dropped. */
   stopFloor() {
-    const w = this.world(), i = this.drawingFloor;
+    const i = this.drawingFloor, list = this.areas();
     this.drawingFloor = null;
-    const f = i !== null ? w?.floors?.[i] : undefined;
+    const f = i !== null ? list?.[i] : undefined;
     if (f && f.pts.length < 3) {
       const before = this.host.snapshot();
-      w!.floors!.splice(i!, 1);
-      if (!w!.floors!.length) delete w!.floors;
+      list!.splice(i!, 1);
+      this.tidyAreas(this.areaLayer);
       this.host.commit(before);
     } else if (f) this.selectedFloor = i;
     this.host.refresh();
@@ -330,16 +361,33 @@ export class MapView {
   /** Sets the type for new floor areas, and of the selected one. */
   setFloorType(t: string) {
     this.floorType = t;
-    const f = this.selectedFloor !== null ? this.world()?.floors?.[this.selectedFloor] : undefined;
+    if (this.areaLayer !== 'floors') {
+      this.areaLayer = 'floors';
+      this.selectedFloor = null;
+    }
+    const f = this.selectedFloorArea();
     if (!f || f.type === t) return this.host.refresh();
     const before = this.host.snapshot();
     f.type = t;
     this.host.commit(before);
   }
-  /** The nearest floor edge to a point: the floor, the edge's first corner, and the distance. */
-  private nearestFloorEdge(p: Pt, only?: number): { f: number; j: number; d: number } | null {
+  /** Sets the effect for new light areas, and of the selected one. */
+  setLightEffect(e: string) {
+    this.lightEffect = e;
+    if (this.areaLayer !== 'lights') {
+      this.areaLayer = 'lights';
+      this.selectedFloor = null;
+    }
+    const l = this.selectedLight();
+    if (!l || l.effect === e) return this.host.refresh();
+    const before = this.host.snapshot();
+    l.effect = e;
+    this.host.commit(before);
+  }
+  /** The nearest area edge to a point in a layer: the area, the edge's first corner, and the distance. */
+  private nearestFloorEdge(p: Pt, only?: number, layer: AreaLayer = this.areaLayer): { f: number; j: number; d: number } | null {
     let best: { f: number; j: number; d: number } | null = null;
-    (this.world()?.floors ?? []).forEach((fl, f) => {
+    (this.areas(layer) ?? []).forEach((fl, f) => {
       if (only !== undefined && f !== only) return;
       for (let j = 0; j < fl.pts.length; j++) {
         const d = segDist(p, fl.pts[j]!, fl.pts[(j + 1) % fl.pts.length]!).d;
@@ -419,7 +467,7 @@ export class MapView {
     if (plan) this.drawPlan(plan, w.kit);
     // The base kit's floor areas, in order, under everything else.
     (w.floors ?? []).forEach((f, i) => {
-      const sel = i === this.selectedFloor || i === this.drawingFloor, col = FLOOR_COLORS[f.type] ?? '#888';
+      const sel = this.areaLayer === 'floors' && (i === this.selectedFloor || i === this.drawingFloor), col = FLOOR_COLORS[f.type] ?? '#888';
       x.beginPath();
       f.pts.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
       x.closePath();
@@ -437,6 +485,27 @@ export class MapView {
         this.text(f.type, this.sx(cx), this.sy(cz) + 4, sel ? ACCENT : col, 10);
       }
       if (sel) for (const q of f.pts) this.handle(q, ACCENT);
+    });
+    // Light areas, over the floors: dashed outlines named by effect.
+    (w.lights ?? []).forEach((l, i) => {
+      const sel = this.areaLayer === 'lights' && (i === this.selectedFloor || i === this.drawingFloor);
+      x.beginPath();
+      l.pts.forEach((q, n) => (n ? x.lineTo(this.sx(q[0]), this.sy(q[1])) : x.moveTo(this.sx(q[0]), this.sy(q[1]))));
+      x.closePath();
+      x.fillStyle = LIGHT_COLOR;
+      x.globalAlpha = 0.08;
+      x.fill();
+      x.globalAlpha = 1;
+      x.strokeStyle = sel ? ACCENT : LIGHT_COLOR;
+      x.lineWidth = sel ? 2.5 : 1.5;
+      x.setLineDash(l.effect === 'flicker' ? [2, 4] : [9, 5]);
+      x.stroke();
+      x.setLineDash([]);
+      if (l.pts.length) {
+        const cx = l.pts.reduce((a, q) => a + q[0], 0) / l.pts.length, cz = l.pts.reduce((a, q) => a + q[1], 0) / l.pts.length;
+        this.text(`✦ ${l.effect}`, this.sx(cx), this.sy(cz) - 8, sel ? ACCENT : LIGHT_COLOR, 10);
+      }
+      if (sel) for (const q of l.pts) this.handle(q, ACCENT);
     });
     // The roads the camera takes, smoothed as the game smooths them: one per way, forks and rejoins included.
     const ways = levelPaths(this.scenesForWays());
@@ -639,7 +708,7 @@ export class MapView {
     x.stroke();
     this.text(`${m} m`, 14 + (m * this.k) / 2, H - 20, '#9aa4b1', 11);
     if (this.placing) this.banner(`Click to place a ${this.placing}. Esc stops.`);
-    if (this.drawingFloor !== null) this.banner(`Click to add the corners of the ${this.floorType} area, in order. Esc or Enter stops.`);
+    if (this.drawingFloor !== null) this.banner(`Click to add the corners of the ${this.areaLayer === 'lights' ? `${this.lightEffect} light` : this.floorType} area, in order. Esc or Enter stops.`);
     if (this.drawingWall !== null) this.banner('Click to add the points of the wall, in order: the solid side is on the right. Esc or Enter stops.');
     const pv = this.placingVia;
     if (pv) {
@@ -827,8 +896,8 @@ export class MapView {
     // A point of an actor's path: the selected actor's first.
     const pp = this.pathPointAt(p);
     if (pp) return { kind: 'markPt', m: pp.m, j: pp.j, from: p, o: [pp.m.path![pp.j]!.x, pp.m.path![pp.j]!.z], before };
-    const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
-    if (sf) for (let j = 0; j < sf.pts.length; j++) if (d(sf.pts[j]!) < this.near(7)) return { kind: 'floorPt', f: this.selectedFloor!, j, from: p, o: [...sf.pts[j]!], before };
+    const layer = this.areaLayer, sf = this.selectedFloor !== null ? this.areas()?.[this.selectedFloor] : undefined;
+    if (sf) for (let j = 0; j < sf.pts.length; j++) if (d(sf.pts[j]!) < this.near(7)) return { kind: 'floorPt', layer, f: this.selectedFloor!, j, from: p, o: [...sf.pts[j]!], before };
     const walls = w.walls ?? [];
     for (let i = walls.length - 1; i >= 0; i--) {
       const pts = walls[i]!.pts;
@@ -839,11 +908,29 @@ export class MapView {
       const pr = props[i]!;
       if (propFootprint(pr).some((poly) => inPoly(poly, p[0], p[1])) || d(pr.at) < this.near(8)) return { kind: 'prop', i, from: p, o: [...pr.at], before };
     }
+    // Working with lights (one picked or drawn, or an effect chosen): light areas come before walls and floors,
+    // as they often trace a room's walls over its floor areas.
+    const lit = this.areaLayer === 'lights' ? this.lightAt(p, before) : null;
+    if (lit) return lit;
     const nw = this.nearestWall(p);
     if (nw && nw.d < this.near(5)) return { kind: 'wall', w: nw.w, from: p, o: walls[nw.w]!.pts.map((q) => [...q] as Pt), before };
-    // Inside a floor area: the last drawn on top.
+    // A light area by its outline; then inside a floor area, the last drawn on top; then inside a light area.
+    const edge = this.nearestFloorEdge(p, undefined, 'lights');
+    if (edge && edge.d < this.near(5)) return this.areaDrag('lights', edge.f, p, before);
     const fls = w.floors ?? [];
-    for (let i = fls.length - 1; i >= 0; i--) if (inPoly(fls[i]!.pts, p[0], p[1])) return { kind: 'floor', f: i, from: p, o: fls[i]!.pts.map((q) => [...q] as Pt), before };
+    for (let i = fls.length - 1; i >= 0; i--) if (inPoly(fls[i]!.pts, p[0], p[1])) return this.areaDrag('floors', i, p, before);
+    return this.lightAt(p, before);
+  }
+
+  private areaDrag(layer: AreaLayer, f: number, p: Pt, before: string) {
+    return { kind: 'floor' as const, layer, f, from: p, o: this.world()![layer]![f]!.pts.map((q) => [...q] as Pt), before };
+  }
+  /** The light area under a point: by its outline, or inside it, the last drawn on top. */
+  private lightAt(p: Pt, before: string) {
+    const edge = this.nearestFloorEdge(p, undefined, 'lights');
+    if (edge && edge.d < this.near(5)) return this.areaDrag('lights', edge.f, p, before);
+    const lts = this.world()?.lights ?? [];
+    for (let i = lts.length - 1; i >= 0; i--) if (inPoly(lts[i]!.pts, p[0], p[1])) return this.areaDrag('lights', i, p, before);
     return null;
   }
 
@@ -874,10 +961,10 @@ export class MapView {
     }
     if (this.drawingFloor !== null && e.button === 0) {
       const before = this.host.snapshot();
-      const fls = (w.floors ??= []);
       const q: Pt = [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)];
+      const fls: AreaJ[] = this.areaLayer === 'lights' ? (w.lights ??= []) : (w.floors ??= []);
       if (fls[this.drawingFloor]) fls[this.drawingFloor]!.pts.push(q);
-      else this.drawingFloor = fls.push({ type: this.floorType, pts: [q] }) - 1;
+      else this.drawingFloor = fls.push(this.areaLayer === 'lights' ? { effect: this.lightEffect, pts: [q] } : { type: this.floorType, pts: [q] }) - 1;
       this.host.commit(before);
       return;
     }
@@ -911,11 +998,14 @@ export class MapView {
       if (h.kind === 'mark' ? !h.m.move : !h.m.movePoint) return;
       h.before = this.host.snapshot();
       this.drag = h;
-    } else if (h.kind === 'floor' && this.selectedFloor !== h.f) {
-      // A first click on a floor area selects it; the map pans as usual.
+    } else if (h.kind === 'floor' && (this.selectedFloor !== h.f || this.areaLayer !== h.layer)) {
+      // A first click on an area selects it; the map pans as usual.
+      this.areaLayer = h.layer;
       this.selectedFloor = h.f;
       this.selectedProp = this.selectedWall = null;
-      this.floorType = (this.world()?.floors?.[h.f]?.type as string) ?? this.floorType;
+      const a = this.areas()?.[h.f];
+      if (h.layer === 'lights') this.lightEffect = a?.effect ?? this.lightEffect;
+      else this.floorType = a?.type ?? this.floorType;
       this.host.refresh();
       this.drag = { kind: 'pan', cx: this.cx, cz: this.cz, px: e.clientX, py: e.clientY };
     } else {
@@ -984,7 +1074,7 @@ export class MapView {
         break;
       }
       case 'floorPt':
-        w.floors![g.f]!.pts[g.j] = moved(g);
+        w[g.layer]![g.f]!.pts[g.j] = moved(g);
         break;
       case 'mark': {
         // Where it cannot stand, it stays where it last could.
@@ -999,7 +1089,7 @@ export class MapView {
       }
       case 'floor': {
         const [dx, dz] = moved({ from: g.from, o: [0, 0] });
-        w.floors![g.f]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
+        w[g.layer]![g.f]!.pts = g.o.map((q) => [r2(q[0] + dx), r2(q[1] + dz)]);
         break;
       }
       case 'turn': {
@@ -1053,8 +1143,8 @@ export class MapView {
         return this.host.commit(before);
       }
     }
-    // A corner of the selected floor area goes (it keeps three); on its edge, a corner is added.
-    const sf = this.selectedFloor !== null ? w.floors?.[this.selectedFloor] : undefined;
+    // A corner of the selected area goes (it keeps three); on its edge, a corner is added.
+    const sf = this.selectedFloor !== null ? this.areas()?.[this.selectedFloor] : undefined;
     if (sf) {
       const j = sf.pts.findIndex((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < this.near(7));
       if (j >= 0) {
@@ -1114,13 +1204,13 @@ export class MapView {
     this.cz += before[1] - after[1];
   }
 
-  /** Remove the selected floor area, wall or prop; false when none is selected. */
+  /** Remove the selected area, wall or prop; false when none is selected. */
   deleteSelected(): boolean {
-    const w = this.world();
-    if (this.selectedFloor !== null && w?.floors?.[this.selectedFloor]) {
+    const w = this.world(), list = this.areas();
+    if (this.selectedFloor !== null && list?.[this.selectedFloor]) {
       const before = this.host.snapshot();
-      w.floors.splice(this.selectedFloor, 1);
-      if (!w.floors.length) delete w.floors;
+      list.splice(this.selectedFloor, 1);
+      this.tidyAreas(this.areaLayer);
       this.selectedFloor = null;
       this.host.commit(before);
       return true;
@@ -1154,6 +1244,7 @@ export class MapView {
     this.drawingWall = null;
     this.selectedFloor = null;
     this.drawingFloor = null;
+    this.areaLayer = 'floors';
     this.placing = null;
     this.placingVia = null;
   }
