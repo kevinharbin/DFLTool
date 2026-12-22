@@ -297,6 +297,15 @@ function build(strict: boolean) {
     duration_rounds: z.number().int().positive().optional(),
     fire_sfx: ref.optional(),
     hit_effect: ref.optional(),
+    blast: obj({
+      radius: positive.describe('How far the burst reaches from where the round lands, as a share of the picture height'),
+      damage: positive.describe('Damage to every actor it reaches, cover or not, besides what the round itself does'),
+      score_mult: z.number().min(0).default(1).describe('Points for what the burst kills, times their own points'),
+      effect: ref.optional().describe('Particle effect of the burst'),
+      sfx: ref.optional().describe('Sound of the burst'),
+    })
+      .optional()
+      .describe('Each round bursts where it lands, a moment after the shot: a launcher. A round that lands on a pickup, a switch or a choice does not burst'),
   }).superRefine((w, ctx) => {
     if (w.duration_seconds === undefined && w.duration_rounds === undefined) ctx.addIssue({ code: 'custom', path: ['duration_seconds'], message: 'give duration_seconds, duration_rounds or both' });
   });

@@ -49,6 +49,10 @@ export function messageOn(blink: number | undefined, age: number): boolean {
 export const RELOAD_SPOT: Box = { left: 0.905, top: 0.9, w: 0.085, h: 0.09 };
 /** The grenade button, bottom left (spec 6.4): shoot it to arm a grenade, then shoot where it should land. Only there when the pack has grenades. */
 export const GRENADE_SPOT: Box = { left: 0.01, top: 0.9, w: 0.085, h: 0.09 };
+/** Seconds from firing a launcher's round to its burst. */
+const ROUND_FLIGHT = 0.12;
+/** A blast's reach, damage and look: a grenade's, a launcher round's, or an exploding actor's (only at about its depth). */
+type BlastSpec = { r: number; damage: number; scoreMult: number; effect?: string; sfx?: string; depth?: number; label: string };
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
 
@@ -386,7 +390,7 @@ export class Game {
   private outbox: Outgoing[] = [];
   private random: () => number;
   /** Blasts to come: grenades thrown, and actors that explode when they die (a radius and damage of their own). */
-  private blasts: { x: number; y: number; at: number; by: Player; own?: { r: number; depth: number; def: NonNullable<Actor['explode']> } }[] = [];
+  private blasts: { x: number; y: number; at: number; by: Player; spec?: BlastSpec }[] = [];
   /** Targets killed (hit) or escaped (miss), in order, for a level with a quota. */
   private tally: ('hit' | 'miss')[] = [];
   private tallyTotal = 0;
@@ -729,7 +733,7 @@ export class Game {
     // One at a time: a blast can set off more (an explosive caught in it).
     for (let i = this.blasts.findIndex((b) => this.time >= b.at); i >= 0; i = this.blasts.findIndex((b) => this.time >= b.at)) {
       const b = this.blasts.splice(i, 1)[0]!;
-      this.explode(b.by, b.x, b.y, b.own);
+      this.explode(b.by, b.x, b.y, b.spec);
     }
     // Match mode: the scene's opening events show (targets stand ready) but nothing runs until the beep.
     if (this.match && !this.match.beeped) {
@@ -1348,6 +1352,10 @@ export class Game {
       if (p.combo > comboBefore) p.combo = comboBefore + 1;
     }
     if (best === 'miss' || best === 'cover') p.combo = 0;
+    // A launcher's round bursts where it landed, unless it landed on a pickup, a switch or a choice.
+    const bl = w?.def.blast;
+    if (bl && this.phase === 'playing' && this.sceneIndex === sceneBefore && best !== 'pickup' && best !== 'trigger' && best !== 'choice')
+      this.blasts.push({ x, y, at: this.time + ROUND_FLIGHT, by: p, spec: { r: bl.radius, damage: bl.damage, scoreMult: bl.score_mult, effect: bl.effect, sfx: bl.sfx, label: 'blast' } });
     if (w && w.rounds !== null && --w.rounds <= 0) this.unequip(p);
     return best;
   }
@@ -1409,14 +1417,15 @@ export class Game {
   }
 
   /**
-   * A blast: a grenade (own unset), or an actor that explodes as it dies. Everything within its radius takes
-   * its damage, cover or not; an actor's blast reaches only actors about as far from the camera as it was.
+   * A blast: a grenade (spec unset), a launcher's round, or an actor that explodes as it dies. Everything within
+   * its radius takes its damage, cover or not; an actor's blast reaches only actors about as far from the
+   * camera as it was (spec.depth).
    */
-  private explode(p: Player, x: number, y: number, own?: { r: number; depth: number; def: NonNullable<Actor['explode']> }) {
+  private explode(p: Player, x: number, y: number, spec?: BlastSpec) {
     const g = this.pack.weapons?.grenade;
-    if (this.phase !== 'playing' || (!own && !g)) return;
-    const radius = own ? own.r : g!.radius, damage = own ? own.def.damage : g!.damage, scoreMult = own ? own.def.score_mult : g!.score_mult;
-    const effect = own ? own.def.effect : g!.effect, sfx = own ? own.def.sfx : g!.explode_sfx;
+    if (this.phase !== 'playing' || (!spec && !g)) return;
+    const own = spec ?? { r: g!.radius, damage: g!.damage, scoreMult: g!.score_mult, effect: g!.effect, sfx: g!.explode_sfx, label: 'grenade' };
+    const radius = own.r, damage = own.damage, scoreMult = own.scoreMult, effect = own.effect, sfx = own.sfx;
     this.outbox.push({ type: 'blast', x, y, r: radius }, { type: 'tone', name: 'explode' });
     if (sfx) this.outbox.push({ type: 'sound', sfx });
     if (effect) this.outbox.push({ type: 'effect', particle: effect, x, y });
@@ -1427,7 +1436,7 @@ export class Game {
       // Distance to the nearest point of its box, in picture heights.
       const nx = Math.max(s.box.left, Math.min(x, s.box.left + s.box.w)), ny = Math.max(s.box.top, Math.min(y, s.box.top + s.box.h));
       if (Math.hypot((nx - x) * ASPECT, ny - y) > radius) continue;
-      if (own && Math.abs(this.actorPos(a).depth - own.depth) > BLAST_DEPTH) continue;
+      if (own.depth !== undefined && Math.abs(this.actorPos(a).depth - own.depth) > BLAST_DEPTH) continue;
       const cx = s.box.left + s.box.w / 2, cy = s.box.top + s.box.h / 2;
       if (a.def.kind === 'friendly') {
         this.hitActor(p, a, a.def.zones[0]!, cx, cy, 1);
@@ -1452,7 +1461,7 @@ export class Game {
       if (!pts) continue;
       p.score += pts;
       if (this.match) this.match.points += a.def.points;
-      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: own ? 'blast' : 'grenade', player: p.index });
+      this.outbox.push({ type: 'points', x: cx, y: cy, points: pts, label: own.label, player: p.index });
     }
     // One combo step for the blast, not one per enemy (spec 6.5.1).
     if (any) p.combo++;
@@ -1467,7 +1476,7 @@ export class Game {
     if (!b) return;
     // From the middle of its first hit zone (the barrel itself, not the room its sheet leaves for the blast).
     const z = a.def.zones[0]!, c = z.box ? [z.box[0], z.box[1]] : [0.5, 0.5];
-    this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, by, own: { r: ex.radius * b.h, depth: this.actorPos(a).depth, def: ex } });
+    this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, by, spec: { r: ex.radius * b.h, damage: ex.damage, scoreMult: ex.score_mult, effect: ex.effect, sfx: ex.sfx, depth: this.actorPos(a).depth, label: 'blast' } });
   }
 
   /** A killed actor's drop, on the ground where it fell: its spawn's drop, else the first of its drops whose chance comes up. */

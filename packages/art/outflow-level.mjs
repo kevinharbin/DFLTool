@@ -6,7 +6,9 @@
 // The processing deck of Relay Station Kestrel, one floor above the first level's lift. A lift lobby,
 // a pump hall along a coolant channel, a coolant pool crossed on pipe bridges to a pump island, a control
 // gallery with a crew locker, a service corridor with a hidden switch to a side passage, the valve room
-// (three valve controls on a timer), the drained tank, and a freight lift going down.
+// (three valve controls on a timer), the drained tank, and a freight lift going down. A hidden hatch control
+// in the tank opens a maintenance tunnel (secret) to the Breacher and the sump below, where the sump hulk
+// waits, and back up to the tank for the crawler.
 //
 // Everything is placed in meters in the world, and turned into scene positions with the engine's own
 // camera from each scene's station, so it stands on the floor where it is meant to.
@@ -28,6 +30,9 @@ const AMBER = '#ffd060';
  * (x -24..-20) south to the valve room (x -30..-12, z 6..24); the drained tank (x -36..-10, z -20..4)
  * with alcoves and the freight lift's nook in its south wall; back up the valve room's east side into the
  * side passage (z 28.5..32, joining the corridor), and the pump hall's and lobby's west walls home.
+ * The tank's east alcove goes on south as the maintenance tunnel (x -14..-11, then east along z -33..-30)
+ * into the sump (x -6..12, z -42..-24); a service passage (x -6..-3) leads from the sump back up into the
+ * tank's east side.
  */
 const walls = [
   {
@@ -39,13 +44,16 @@ const walls = [
       [-30, 24], [-30, 6], [-25, 6], [-25, 4], [-36, 4], [-36, -20],
       [-32, -20], [-32, -23], [-29, -23], [-29, -20],
       [-20, -20], [-20, -24.2], [-16, -24.2], [-16, -20],
-      [-14, -20], [-14, -23], [-11, -23], [-11, -20],
-      [-10, -20], [-10, 4], [-22, 4], [-22, 6], [-12, 6], [-12, 32],
+      [-14, -20], [-14, -33], [-6, -33], [-6, -42], [12, -42], [12, -24], [-3, -24], [-3, -6], [-10, -6],
+      [-10, 4], [-22, 4], [-22, 6], [-12, 6], [-12, 32],
       [-20, 32], [-20, 40], [-17, 40], [-17, 48], [-16, 48], [-16, 40],
       [-10, 40], [-10, 12], [-6, 12], [-6, 0],
     ],
     closed: true,
   },
+  // Between the tank, the maintenance tunnel, the sump and the service passage back up (x -6..-3, then west
+  // along z -9..-6 into the tank's east wall).
+  { pts: [[-6, -30], [-11, -30], [-11, -20], [-10, -20], [-10, -9], [-6, -9]], closed: true },
   // Between the side passage and the valve room: the passage runs east along z 28.5..32, then down x -15..-12.
   { pts: [[-20, 24], [-20, 28.5], [-15, 28.5], [-15, 24]], closed: true },
   // The lobby's north wall west of its door (x -0.5..4) into the pump hall.
@@ -65,6 +73,9 @@ const floors = [
   { type: 'catwalk', pts: [[-17, 48.8], [-3.8, 48.8], [-3.8, 51.2], [-17, 51.2]] },
   // Crew carpet in the control gallery.
   { type: 'carpet', pts: [[-33, 41], [-17, 41], [-17, 57], [-33, 57]] },
+  // The sump: a moat of sludge across it, crossed on a catwalk to the hulk's ledge beyond.
+  { type: 'sludge', pts: [[0, -41], [5, -41], [5, -25], [0, -25]] },
+  { type: 'catwalk', pts: [[-6, -32.4], [5.5, -32.4], [5.5, -30.6], [-6, -30.6]] },
 ];
 
 const props = [
@@ -106,6 +117,11 @@ const props = [
   { type: 'crate', at: [-32, -9], heading: 10 },
   { type: 'crate', at: [-14, -12], heading: 340 },
   { type: 'elevator', at: [-18, -22.4], heading: 0, going: 'down' },
+  // Maintenance tunnel and sump: a crate at the bend, pumps along the sump's walls.
+  { type: 'crate', at: [-13.2, -32], heading: 15 },
+  { type: 'mainframe', at: [-4, -41.3], heading: 0 },
+  { type: 'mainframe', at: [6, -24.7], heading: 180 },
+  { type: 'console', at: [1, -24.8], heading: 180 },
 ];
 
 // ---------- Scenes ----------
@@ -170,6 +186,8 @@ function scene(id, name, station, extra = {}) {
     },
     end(goto) {
       events.push({ t: r3(t + 0.1), type: 'end_scene', ...(goto ? { goto } : {}) });
+      // In time order, as the level file keeps them (stable: events at one time keep their order).
+      events.sort((a, b) => a.t - b.t);
       return s;
     },
     raw(e) {
@@ -295,12 +313,41 @@ scene('tank', 'Drained tank', { at: [-23.5, 2.2], heading: 180, via: [[-23.5, 8]
   .wait(2).spawn('trooper', -32, -16, { path: [[0, -32, -16], [2.5, -30, -8]] })
   .wait(0.5).pickup('medkit', -21, -5, { lifetime: 12 })
   .wait(1.5).spawn('barrel', -28.6, -14).spawn('brute', -28.6, -18.5, { path: [[0, -28.6, -18.5], [5.5, -28.6, -4.3, { dwell: 8 }]] })
-  .wait(0.5).hold(40)
-  .end();
+  // The secret: a hatch control on the east wall, by the alcove, shot to take the maintenance tunnel.
+  .at(3).trigger('sump-hatch', -10.1, -15, 1.3, { goto: 'sump-tunnel', now: true, points: 500 })
+  .at(10.5).hold(40)
+  .end('crawler');
 
-// 12. The crawler: what was climbing the pipes climbs out of the shaft at the back of the tank. It
+// 12. The maintenance tunnel (secret): down the alcove past the tank. The Breacher lies at the bend, and
+// troopers come round it from the sump side.
+scene('sump-tunnel', 'Maintenance tunnel', { at: [-12.5, -21.6], heading: 180, via: [[-12, -4], [-12, -17]] })
+  .at(0.2).say('Maintenance tunnel', 2.4)
+  .at(0.4).pickup('breacher', -12.4, -29.5, { lifetime: 16, y: 0.5 })
+  .wait(1.4).spawn('trooper', -8.5, -31.8, { path: [[0, -8.5, -31.8], [1.6, -11.8, -31.6], [3, -12.6, -28.2, { dwell: 6 }]] })
+  .wait(1.6).spawn('trooper', -8.5, -31.2, { path: [[0, -8.5, -31.2], [1.6, -11.6, -31], [2.8, -12, -29.4]] })
+  .wait(0.4).hold(25, { linger: 8 })
+  .end('sump');
+
+// 13. The sump (secret): the hulk paces its ledge past the sludge, under fire from the wisps in the corners.
+// Its hide shrugs off bullets: its mouth, or the Breacher's bursts.
+scene('sump', 'The sump', { at: [-5, -31.5], heading: 90, via: [[-12.5, -31.5]] })
+  .at(0.2).say('The sump', 2.4, 'center')
+  .at(1).spawn('hulk', 8.5, -36, { path: [[0, 8.5, -36], [4, 8.5, -28, { dwell: 3 }], [8, 8.5, -36, { dwell: 3 }]], loop: 'cycle' })
+  .wait(1.4).say('Its hide stops bullets: hit its mouth, or burst it', 3.4)
+  .wait(3.5).spawn('wisp', 10.5, -40.5)
+  .wait(5).pickup('medkit', 1.8, -28.5, { lifetime: 12 })
+  .wait(4).spawn('wisp', 10.5, -25.5)
+  .wait(6).pickup('grenade', 1.8, -35, { lifetime: 12 })
+  .wait(4).spawn('wisp', 10.5, -40.5)
+  .wait(0.5).hold(90)
+  .say('Back up to the tank', 2.6)
+  .wait(1)
+  .end('crawler');
+
+// 14. The crawler: what was climbing the pipes climbs out of the shaft at the back of the tank. It
 // walks the back wall, stopping to fire; its bar shows its health. Wisps join it from the alcoves.
-scene('crawler', 'Shaft crawler', { at: [-23.5, 2.2], heading: 180 })
+// From the sump, back up the service passage into the tank; from the tank, it is where we stand.
+scene('crawler', 'Shaft crawler', { at: [-23.5, 2.2], heading: 180, via: [[-4.5, -31.5], [-4.5, -7.5], [-12, -7.5], [-19, -1]] })
   .at(0.3).say('It came up the pipes', 2.6, 'center')
   .at(1.2).spawn('crawler', -18.6, -18.5, {
     path: [[0, -18.6, -18.5], [3, -18.6, -10, { dwell: 3 }], [6, -18.6, -17], [9, -28.6, -17], [12, -28.6, -10, { dwell: 3 }], [15, -28.6, -17], [18, -18.6, -17]],
@@ -315,7 +362,7 @@ scene('crawler', 'Shaft crawler', { at: [-23.5, 2.2], heading: 180 })
   .wait(1)
   .end();
 
-// 13. The freight lift: in, the doors shut, going down.
+// 15. The freight lift: in, the doors shut, going down.
 scene('freight-lift', 'Freight lift', { at: [-18, -23.3], heading: 0, pitch: 6, via: [[-18, -14]], speed: 22 }, { duration: 4.4 })
   // The doors shut, the lift's down arrow lights, and the level ends.
   .at(1.8).say('Going down', 2.6, 'center');
@@ -326,7 +373,7 @@ const level = {
   name: 'Outflow',
   about: {
     author: 'DFLTool',
-    description: "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift.",
+    description: "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift. Somewhere in the tank, a hatch leads down to the sump.",
     credits: 'Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt.',
   },
   modes: ['one', 'color', 'split'],
@@ -351,6 +398,10 @@ const level = {
       { effect: 'glow', pts: [[-10, 13], [4, 13], [4, 40], [-10, 40]] },
       { effect: 'glow', pts: [[-16, 41], [8, 41], [8, 60], [-16, 60]] },
       { effect: 'flicker', pts: [[-26, 5], [-10, 5], [-10, 40], [-26, 40]] },
+      // Failing lights down the maintenance tunnel, and a slow glow over the sump.
+      { effect: 'flicker', pts: [[-14.5, -33.5], [-10.5, -33.5], [-10.5, -20.5], [-14.5, -20.5]] },
+      { effect: 'flicker', pts: [[-6, -24], [-3, -24], [-3, -6], [-6, -6]] },
+      { effect: 'glow', pts: [[-6, -42], [12, -42], [12, -24], [-6, -24]] },
     ],
     props,
   },

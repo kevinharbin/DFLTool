@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "hulk",
+  "kind": "boss",
+  "name": "Sump hulk",
+  "sprite": {
+    "sheet": "hulk-sheet",
+    "height": 0.3277,
+    "anchor": [
+      0.4952,
+      0.9359
+    ]
+  },
+  "animations": {
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_toward": "move_toward",
+    "move_away": "move_away",
+    "move_left": "move_left",
+    "move_right": "move_right"
+  },
+  "zones": [
+    {
+      "name": "mouth",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.624,
+        0.216,
+        0.279
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.608,
+        0.51,
+        0.656
+      ],
+      "damage_mult": 0.25
+    }
+  ],
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  },
+  "health": 30,
+  "points": 2500,
+  "movement": {
+    "type": "walk"
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 1.4,
+    "damage": 12,
+    "repeat": 2.0,
+    "projectile": {
+      "actor": "glob",
+      "speed": 0.42
+    },
+    "accuracy": 0.75,
+    "moving_accuracy": 0.5,
+    "telegraph_sfx": "hulk-fire"
+  },
+  "sounds": {
+    "spawn": "hulk-sight",
+    "hit": "hulk-pain",
+    "die": "hulk-die"
+  }
+}

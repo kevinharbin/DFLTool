@@ -78,7 +78,7 @@
     },
     {
       "file": "assets/sheets/items.png",
-      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, recoloured",
+      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recoloured",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -335,6 +335,70 @@
     {
       "file": "assets/music/flood-the-city.mid",
       "attribution": "Freedoom music \"Flood the City\" by Kevin \"Velvetic\" Martins and Jonathan \"julnen\" Martins",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/hulk.png",
+      "attribution": "Freedoom sprites FATT A-T, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/glob.png",
+      "attribution": "Freedoom sprites MANF A-B, MISL B-D, recoloured cyan",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-sight.ogg",
+      "attribution": "Freedoom sound DSMANSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-fire.ogg",
+      "attribution": "Freedoom sound DSMANATK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-pain.ogg",
+      "attribution": "Freedoom sound DSMNPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-die.ogg",
+      "attribution": "Freedoom sound DSMANDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/breacher-fire.ogg",
+      "attribution": "Freedoom sound DSRLAUNC",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/breacher-explosion.ogg",
+      "attribution": "Freedoom sound DSRXPLOD",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
