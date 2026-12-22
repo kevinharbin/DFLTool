@@ -28,7 +28,16 @@ function packIndex(files: Map<string, string>): string {
     const [, id, ...rest] = url.split('/');
     packs.set(id!, [...(packs.get(id!) ?? []), rest.join('/')]);
   }
-  return JSON.stringify({ packs: [...packs].map(([id, list]) => ({ id, path: `packs/${id}/`, files: list.sort() })) });
+  // A pack tagged tutorial is marked, so the game can list it first until it has been played.
+  const tutorial = (id: string) => {
+    const m = files.get(`packs/${id}/manifest.json`);
+    try {
+      return !!m && (JSON.parse(readFileSync(m, 'utf8')) as { tags?: string[] }).tags?.includes('tutorial') === true;
+    } catch {
+      return false;
+    }
+  };
+  return JSON.stringify({ packs: [...packs].map(([id, list]) => ({ id, path: `packs/${id}/`, files: list.sort(), ...(tutorial(id) ? { tutorial: true } : {}) })) });
 }
 
 /** Serves packs/ in dev and copies it into the build next to the pages. */

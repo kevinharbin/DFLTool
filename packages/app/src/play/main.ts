@@ -7,7 +7,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
-import { decodeImages, fetchIndex, fetchPack, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
+import { decodeImages, fetchIndex, fetchPack, orderPacks, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
@@ -60,7 +60,8 @@ async function loadIndex() {
     return;
   }
   try {
-    index = await fetchIndex();
+    const all = await fetchIndex();
+    index = orderPacks(all, tutorialPlayed(all));
   } catch {
     index = [];
     offline = true;
@@ -1362,6 +1363,12 @@ function showSummary(g: Game) {
   if (!playtest) {
     const run = runOf(g);
     const runs = addRun(store(), run);
+    if (index.find((p) => p.id === run.pack)?.tutorial && !tutorialPlayed()) {
+      // The tutorial has been played on this device: it moves to the end of the list from now on.
+      store().setItem(TUTORIAL_KEY, '1');
+      index = orderPacks(index, true);
+      void packTiles();
+    }
     const { before, newBest } = versusBest(runs, run);
     if (before) {
       best.textContent = newBest ? `New best! Before: ${markText(before)}` : `Your best: ${markText(before)}`;
@@ -1376,6 +1383,17 @@ function showSummary(g: Game) {
 // ---------- Stats ----------
 
 /** localStorage, or a store that keeps nothing where the browser blocks it. */
+/** Set once a tutorial pack has been played on this device (kept apart from the stats, which can be cleared). */
+const TUTORIAL_KEY = 'dfl-tutorial-played';
+function tutorialPlayed(list = index): boolean {
+  if (store().getItem(TUTORIAL_KEY)) return true;
+  // Played before this was kept: a run of a tutorial pack in the stats counts.
+  const t = new Set(list.filter((p) => p.tutorial).map((p) => p.id));
+  if (!loadRuns(store()).some((r) => t.has(r.pack))) return false;
+  store().setItem(TUTORIAL_KEY, '1');
+  return true;
+}
+
 function store(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   try {
     return localStorage;

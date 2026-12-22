@@ -1,7 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { packRoot } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { unzip, zip } from '../src/packio.ts';
+import { orderPacks, unzip, zip } from '../src/packio.ts';
 
 const enc = new TextEncoder();
 const text = (b: Uint8Array | undefined) => new TextDecoder().decode(b);
@@ -61,5 +61,14 @@ describe('unzip (Load pack)', () => {
 
   it('says so when the file is not a zip', async () => {
     await expect(unzip(enc.encode('not a zip at all, just some text that goes on for a while'))).rejects.toThrow('not a zip');
+  });
+});
+
+describe('orderPacks', () => {
+  const e = (id: string, tutorial?: boolean) => ({ id, path: `packs/${id}/`, files: [], ...(tutorial ? { tutorial } : {}) });
+  const idx = [e('alpha'), e('basic', true), e('zulu')];
+  it('lists a tutorial first until it has been played, then last', () => {
+    expect(orderPacks(idx, false).map((p) => p.id)).toEqual(['basic', 'alpha', 'zulu']);
+    expect(orderPacks(idx, true).map((p) => p.id)).toEqual(['alpha', 'zulu', 'basic']);
   });
 });
