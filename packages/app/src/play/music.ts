@@ -77,6 +77,8 @@ interface Voice {
   done: number;
   released: boolean;
   release: number;
+  /** Its nodes, taken off the graph once it is silent (sweep): Chrome keeps working on nodes left connected. */
+  parts: AudioNode[];
 }
 
 /** Most voices sounding at once; the oldest goes first. */
@@ -90,6 +92,8 @@ export class MusicPlayer {
   private readonly master: GainNode;
   private channels: Channel[] = [];
   private voices: Voice[] = [];
+  /** Every voice not yet taken off the graph, sounding or not. */
+  private wired: Voice[] = [];
   /** Drum hits handed to the audio clock: stopped on a pause or stop. */
   private hits: { src: AudioBufferSourceNode; end: number }[] = [];
   /** Drum samples by kind, and the shared velocity steps they play through. */
@@ -135,7 +139,18 @@ export class MusicPlayer {
     const m = new MusicPlayer(ctx, ctx.destination, 0.35 * volume);
     m.song = song;
     m.reset();
-    for (const e of song.events) if (e.t < seconds) m.apply(e, e.t);
+    // As the live player does: hand over the events a little ahead, and take finished notes off the graph.
+    let i = 0;
+    const feed = (until: number) => {
+      for (; i < song.events.length && song.events[i]!.t < Math.min(until, seconds); i++) m.apply(song.events[i]!, song.events[i]!.t);
+    };
+    feed(0.5);
+    for (let t = 0.25; t < seconds; t += 0.25)
+      void ctx.suspend(t).then(() => {
+        m.sweep(t);
+        feed(t + 0.5);
+        return ctx.resume();
+      });
     return ctx.startRendering();
   }
 
@@ -170,6 +185,7 @@ export class MusicPlayer {
   private halt(fade: number) {
     const now = this.ctx.currentTime;
     for (const v of this.voices) {
+      v.done = Math.min(v.done, now + fade * 2);
       hold(v.env.gain, now);
       v.env.gain.setTargetAtTime(0, now, fade / 3);
       for (const { o } of v.oscs) {
@@ -189,6 +205,15 @@ export class MusicPlayer {
       }
     }
     this.hits = [];
+  }
+
+  /** Takes voices silent since a moment before now off the graph. */
+  private sweep(now: number) {
+    this.wired = this.wired.filter((v) => {
+      if (v.done + 0.1 > now) return true;
+      for (const n of v.parts) n.disconnect();
+      return false;
+    });
   }
 
   private reset() {
@@ -250,6 +275,7 @@ export class MusicPlayer {
     }
     const now = this.ctx.currentTime;
     this.voices = this.voices.filter((v) => v.done > now);
+    this.sweep(now);
     this.hits = this.hits.filter((h) => h.end > now);
   }
 
@@ -290,15 +316,26 @@ export class MusicPlayer {
     }
   }
 
-  private room() {
+  /**
+   * Makes room for a note starting at t: voices silent by then are dropped, and past MAX_VOICES the one that
+   * goes quiet soonest (else the oldest) is cut at t. Everything is in audio-clock time, as notes are
+   * handed over ahead of time: a voice cut "now" would be one that has not started yet.
+   */
+  private room(t: number) {
+    this.voices = this.voices.filter((v) => v.done > t);
     if (this.voices.length < MAX_VOICES) return;
-    const v = this.voices.shift()!;
-    const now = this.ctx.currentTime;
-    hold(v.env.gain, now);
-    v.env.gain.setTargetAtTime(0, now, 0.01);
-    for (const { o } of v.oscs) {
+    let k = 0;
+    for (let i = 1; i < this.voices.length; i++) {
+      const a = this.voices[i]!, b = this.voices[k]!;
+      if (a.done < b.done || (a.done === b.done && a.start < b.start)) k = i;
+    }
+    const [v] = this.voices.splice(k, 1);
+    v!.done = t + 0.05;
+    hold(v!.env.gain, t);
+    v!.env.gain.setTargetAtTime(0, t, 0.01);
+    for (const { o } of v!.oscs) {
       try {
-        o.stop(now + 0.05);
+        o.stop(t + 0.05);
       } catch {
         /* already stopped */
       }
@@ -306,7 +343,7 @@ export class MusicPlayer {
   }
 
   private noteOn(ch: number, note: number, vel: number, t: number, c: Channel) {
-    this.room();
+    this.room(t);
     const p = patchFor(c.program);
     const ctx = this.ctx;
     const freq = 440 * 2 ** ((note - 69) / 12);
@@ -318,9 +355,8 @@ export class MusicPlayer {
     env.gain.linearRampToValueAtTime(peak, t + p.a);
     env.gain.setTargetAtTime(peak * p.s, t + p.a, p.d / 3);
     env.connect(c.input);
-    // Finished notes are taken off the graph: Chrome keeps working on nodes left connected.
-    let left = p.oscs.length;
     const bend = c.bend * c.range * 100;
+    const parts: AudioNode[] = [env];
     const oscs = p.oscs.map((s) => {
       const o = ctx.createOscillator();
       o.type = s.type;
@@ -334,16 +370,14 @@ export class MusicPlayer {
         o.connect(g).connect(env);
       }
       o.start(t);
-      o.onended = () => {
-        o.disconnect();
-        g?.disconnect();
-        if (--left === 0) env.disconnect();
-      };
+      parts.push(o);
+      if (g) parts.push(g);
       return { o, detune: s.detune ?? 0 };
     });
     // A sound that dies away by itself (no sustain) ends on its own after its decay.
     const selfEnd = p.s === 0 ? t + p.a + p.d * 1.5 : Infinity;
-    const v: Voice = { ch, note, oscs, env, start: t, done: selfEnd, released: false, release: p.r };
+    const v: Voice = { ch, note, oscs, env, start: t, done: selfEnd, released: false, release: p.r, parts };
+    this.wired.push(v);
     if (selfEnd !== Infinity) for (const { o } of oscs) o.stop(selfEnd + 0.05);
     this.voices.push(v);
   }
