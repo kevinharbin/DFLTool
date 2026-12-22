@@ -28,6 +28,74 @@ export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
 /** Set while zeroing before the session's first play: called when the zero is used or skipped, instead of reopening setup. */
 let zeroThen: (() => void) | null = null;
+
+/**
+ * Set when the phone may have moved since its camera found the screen's corners: a jolt, a quick turn, or a
+ * turn to portrait (and back). The next game starts by finding the corners again (cornersBeforePlay).
+ */
+let moved = false;
+/** A jolt: acceleration past this, gravity left out (m/s²). A tap on the screen stays well under it. */
+const JOLT = 2.5;
+/** A quick turn: rotation past this (°/s). */
+const SPIN = 90;
+
+function watchMotion() {
+  addEventListener('devicemotion', (e) => {
+    const a = e.acceleration, r = e.rotationRate;
+    const am = a ? Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) : 0;
+    const rm = r ? Math.hypot(r.alpha ?? 0, r.beta ?? 0, r.gamma ?? 0) : 0;
+    if (am > JOLT || rm > SPIN) moved = true;
+  });
+  const portrait = matchMedia('(orientation: portrait)');
+  portrait.addEventListener('change', () => {
+    if (portrait.matches) moved = true;
+  });
+}
+
+/**
+ * Before a game: when the phone moved since the corners were found, and the laser is on, finds them again.
+ * Resolves once they are found, or the player plays on with the old ones.
+ */
+export async function cornersBeforePlay(): Promise<void> {
+  if (!moved || !laser.running) return;
+  $('start').hidden = true;
+  await fullscreen();
+  for (;;) {
+    $('cmove').hidden = false;
+    $('cmt').textContent = 'The phone moved';
+    $('cmx').textContent = "Finding the screen's corners again: keep the camera still.";
+    $('cmrow').hidden = true;
+    await sleep(1500);
+    $('cmove').hidden = true;
+    let why = '';
+    try {
+      const r = await laser.findCorners((phase) => (screen = phase));
+      if (!r.ok) why = r.reason ?? '';
+    } catch (e) {
+      why = (e as Error).message;
+    } finally {
+      screen = 'none';
+    }
+    if (!why) {
+      moved = false;
+      return;
+    }
+    $('cmove').hidden = false;
+    $('cmt').textContent = 'Corners not found';
+    $('cmx').textContent = `${why} Point the camera at the whole screen and try again, or play with the corners found before.`;
+    $('cmrow').hidden = false;
+    const again = await new Promise<boolean>((res) => {
+      $('cmAgain').onclick = () => res(true);
+      $('cmPlay').onclick = () => res(false);
+    });
+    $('cmove').hidden = true;
+    if (!again) {
+      moved = false;
+      return;
+    }
+  }
+}
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Zero check shots, corrected by the gun's zero, in game picture shares; they stay until cleared. */
 export let checkShots: [number, number][] = [];
 /** Where Back goes from the zero check, and when it opened (strikes just after are ones carried over). */
@@ -131,6 +199,7 @@ function endCheck(to: 'menu' | 'setup' | 'zero') {
 
 export function initLaser(h: typeof hooks) {
   hooks = h;
+  watchMotion();
   laser.onStrike = (u, v, s) => {
     const [x, y] = toPicture(u, v);
     if (screen === 'check') {
@@ -318,6 +387,7 @@ async function findCorners() {
   await fullscreen();
   try {
     const r = await laser.findCorners((phase) => (screen = phase));
+    if (r.ok) moved = false;
     $('lcst').textContent = r.ok
       ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}`
       : `Corners not found: ${r.reason} The corners were not changed.`;

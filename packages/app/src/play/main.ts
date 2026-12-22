@@ -9,7 +9,7 @@ import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { decodeImages, fetchIndex, fetchPack, orderPacks, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
-import { checkShot, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
+import { checkShot, cornersBeforePlay, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { readMidi, type Song } from './midi.ts';
 import { MusicPlayer } from './music.ts';
@@ -521,6 +521,8 @@ $('go').onclick = async () => {
     zeroOffered = true;
     await zeroBeforePlay();
   }
+  // The phone moved since its camera found the screen: find the corners again first.
+  await cornersBeforePlay();
   startCampaign();
 };
 // The safety notice covers the menu at the start of every session (spec 10.2).
@@ -581,7 +583,8 @@ $('pickLevel').onclick = () => {
   toMenu();
   showMenu('pack');
 };
-$('next').onclick = () => {
+$('next').onclick = async () => {
+  await cornersBeforePlay();
   if (playtest) return startLevel();
   const g = game!;
   const n = nextNode(campaign!, nodeId, { score: g.summary!.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
