@@ -539,7 +539,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 **Audio (assets/audio.json)**
 
 - sfx: map from id to {file (req), volume (0 to 1, default 1), variations (list of file; one is picked at random)}.
-- music: map from id to {file (req, .mid), volume (0 to 1, default 1), title, author}. A level plays one with its music field.
+- music: map from id to {file (req, .mid), volume (0 to 1, default 1), start (s, default 0: where play starts and loops back to, to skip an intro), title, author}. A level plays one with its music field.
 
 **Particles (assets/particles.json)**
 

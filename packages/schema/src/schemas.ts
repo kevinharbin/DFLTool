@@ -150,6 +150,7 @@ function build(strict: boolean) {
         obj({
           file: file.describe('A Standard MIDI File (.mid), played by the game with its own General MIDI synth'),
           volume: unit.default(1),
+          start: time.default(0).describe('Where play starts, and starts again when the song loops (s): skips an intro'),
           title: z.string().max(200).optional(),
           author: z.string().max(200).optional(),
         }),
