@@ -100,6 +100,8 @@ export class MusicPlayer {
   private samples = new Map<string, AudioBuffer>();
   private steps: GainNode[] = [];
   private song: Song | null = null;
+  /** Where in the song play starts, and starts again when it loops (s): a song's intro can be skipped. */
+  private from = 0;
   private next = 0;
   /** Audio-clock time of the song's start, and where it was when paused. */
   private t0 = 0;
@@ -118,13 +120,14 @@ export class MusicPlayer {
   }
 
   /** Starts a song from its beginning at a volume (0 to 1, the song's own); it loops until stopped. */
-  play(song: Song, volume = 1) {
+  play(song: Song, volume = 1, from = 0) {
     this.stop();
     this.master.gain.setValueAtTime(this.base * volume, this.ctx.currentTime);
     this.song = song;
+    this.from = Math.min(Math.max(0, from), song.duration);
     this.reset();
-    this.t0 = this.ctx.currentTime + 0.1;
-    this.next = 0;
+    this.t0 = this.ctx.currentTime + 0.1 - this.from;
+    this.seek(this.t0 + this.from);
     this.pausedAt = null;
     this.timer = setInterval(() => this.pump(), TICK);
     this.pump();
@@ -134,11 +137,13 @@ export class MusicPlayer {
    * Renders the first seconds of a song into an offline context, all at once (for previews and checks):
    * the timer that feeds a live context does not run there.
    */
-  static async render(song: Song, seconds: number, volume = 1, rate = 44100): Promise<AudioBuffer> {
+  static async render(song: Song, seconds: number, volume = 1, from = 0, rate = 44100): Promise<AudioBuffer> {
     const ctx = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate);
     const m = new MusicPlayer(ctx, ctx.destination, 0.35 * volume);
     m.song = song;
     m.reset();
+    // Shifted so the start point plays at 0.
+    if (from) song = { duration: song.duration - from, events: song.events.filter((e) => e.t >= from || (e.kind !== 'on' && e.kind !== 'off')).map((e) => ({ ...e, t: Math.max(0, e.t - from) })) };
     // As the live player does: hand over the events a little ahead, and take finished notes off the graph.
     let i = 0;
     const feed = (until: number) => {
@@ -207,6 +212,20 @@ export class MusicPlayer {
     this.hits = [];
   }
 
+  /**
+   * Gets ready to play from the start point: the settings before it (instruments, volumes, pan, bend) are
+   * applied at time at, its notes skipped, and play goes on from the first event at or after it.
+   */
+  private seek(at: number) {
+    const s = this.song!;
+    let i = 0;
+    for (; i < s.events.length && s.events[i]!.t < this.from; i++) {
+      const e = s.events[i]!;
+      if (e.kind !== 'on' && e.kind !== 'off') this.apply(e, at);
+    }
+    this.next = i;
+  }
+
   /** Takes voices silent since a moment before now off the graph. */
   private sweep(now: number) {
     this.wired = this.wired.filter((v) => {
@@ -259,12 +278,12 @@ export class MusicPlayer {
     const horizon = this.ctx.currentTime + AHEAD;
     for (;;) {
       if (this.next >= s.events.length) {
-        // The end: start over after a short gap, with the channels as at the start.
+        // The end: start over from the start point after a short gap, with the channels as there.
         const end = this.t0 + s.duration + LOOP_GAP;
         if (end > horizon) break;
-        this.t0 = end;
-        this.next = 0;
+        this.t0 = end - this.from;
         for (const c of this.channels) Object.assign(c, { bend: 0, range: 2 });
+        this.seek(end);
         continue;
       }
       const e = s.events[this.next]!;

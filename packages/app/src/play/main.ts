@@ -619,7 +619,7 @@ function levelMusic(level: Level) {
     songs.set(m.file, s);
   }
   const s = songs.get(m.file);
-  if (s) music.play(s, m.volume);
+  if (s) music.play(s, m.volume, m.start);
 }
 
 addEventListener('keydown', (e) => {

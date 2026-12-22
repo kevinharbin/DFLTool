@@ -73,6 +73,7 @@
     "flood-the-city": {
       "file": "assets/music/flood-the-city.mid",
       "volume": 0.9,
+      "start": 12,
       "title": "Flood the City",
       "author": "Kevin \"Velvetic\" Martins and Jonathan \"julnen\" Martins"
     }
