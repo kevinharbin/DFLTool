@@ -209,6 +209,8 @@ export interface Ids {
   weapons: string[];
   grenades: boolean;
   sfx: string[];
+  /** Songs in assets/audio.json music. */
+  music: string[];
   particles: string[];
   sheets: { id: string; anims: string[] }[];
 }

@@ -83,6 +83,7 @@ describe('editor model', () => {
       weapons: pack.weapons?.weapons.map((w) => w.id) ?? [],
       grenades: !!pack.weapons?.grenade,
       sfx: Object.keys(pack.audio?.sfx ?? {}),
+      music: Object.keys(pack.audio?.music ?? {}),
       particles: Object.keys(pack.particles?.presets ?? {}),
       sheets: [...pack.sheets.values()].map((s) => ({ id: s.id, anims: Object.keys(s.animations) })),
     };

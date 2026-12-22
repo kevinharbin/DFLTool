@@ -92,6 +92,7 @@ function ids(): Ids {
     weapons: p?.weapons?.weapons.map((w) => w.id) ?? [],
     grenades: !!p?.weapons?.grenade,
     sfx: Object.keys(p?.audio?.sfx ?? {}),
+    music: Object.keys(p?.audio?.music ?? {}),
     particles: Object.keys(p?.particles?.presets ?? {}),
     // Projectile sheets last: they are red-hot shots, and red on screen can pass for the laser.
     sheets: p
@@ -1987,6 +1988,7 @@ function sceneForm(): Node[] {
   out.push(el('h3', {}, 'Level'));
   out.push(field('id', el('span', {}, l.id)));
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
+  out.push(field('music', pick(ids().music, () => l.music as string | undefined, (v) => put(l, 'music', v), { optional: true })));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
   out.push(field('quota', num(() => l.quota as number | undefined, (v) => put(l, 'quota', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: 'none' })));
   out.push(el('p', { className: 'hint' }, 'Targets to kill to pass the level; a tally of hits and escapes shows along the bottom.'));

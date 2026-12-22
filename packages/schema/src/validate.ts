@@ -10,6 +10,7 @@ import {
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,
   MEDIA_EXTENSIONS,
+  MUSIC_EXTENSIONS,
   schemas,
   strictSchemas,
   type Actor,
@@ -72,6 +73,7 @@ export const LIMITS = {
   imageBytes: [4 * MB, 16 * MB],
   imagePixels: 4096,
   audioBytes: [1 * MB, 5 * MB],
+  musicBytes: [256 * 1024, 1 * MB],
   jsonBytes: [1 * MB, 5 * MB],
   eventsPerScene: [1000, 2000],
   scenesPerLevel: [30, 50],
@@ -84,6 +86,7 @@ const ext = (f: string) => f.slice(f.lastIndexOf('.') + 1).toLowerCase();
 const isImage = (f: string) => (IMAGE_EXTENSIONS as readonly string[]).includes(ext(f));
 const isAudio = (f: string) => (AUDIO_EXTENSIONS as readonly string[]).includes(ext(f));
 const isMedia = (f: string) => (MEDIA_EXTENSIONS as readonly string[]).includes(ext(f));
+const isMusic = (f: string) => (MUSIC_EXTENSIONS as readonly string[]).includes(ext(f));
 const baseName = (f: string) => f.slice(f.lastIndexOf('/') + 1).replace(/\.json$/, '');
 const ptr = (path: readonly PropertyKey[]) => path.map((p) => '/' + String(p).replace(/~/g, '~0').replace(/\//g, '~1')).join('');
 
@@ -185,7 +188,7 @@ export function validatePack(input: PackFiles): PackResult {
     total += b.length;
     if (f.split('/').some((s) => s.startsWith('.'))) continue;
     const x = ext(f);
-    const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : null;
+    const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : isMusic(f) ? LIMITS.musicBytes : null;
     if (!lim) {
       // Licence texts that third-party assets require to travel with them.
       if (/^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i.test(f)) continue;
@@ -198,7 +201,7 @@ export function validatePack(input: PackFiles): PackResult {
       if (!looksLike(x, b)) {
         // Say what it is instead, so a wrong download (an error page, a re-encoded image) is easy to spot.
         const s = sniff(b);
-        const want = isImage(f) ? 'image' : 'audio';
+        const want = isImage(f) ? 'image' : isMusic(f) ? 'music' : 'audio';
         const first = [...b.subarray(0, 8)].map((v) => v.toString(16).padStart(2, '0')).join(' ');
         if (s && s.kind === want && s.format !== 'avif' && s.format !== 'gif') warn(f, '', 'media/format-mismatch', `the file is ${s.format} data with a .${x} name; browsers still show it, but rename it or convert it`);
         else err(f, '', 'media/format', `the file does not look like a .${x} file: ${s ? `it looks like ${s.format}` : `it starts with bytes ${first || '(empty file)'}`} (${b.length} bytes)`);
@@ -303,7 +306,7 @@ export function validatePack(input: PackFiles): PackResult {
     const hint = closest(anim, Object.keys(s.animations));
     err(file, path, 'ref/animation', `sprite sheet "${sheetId}" has no animation "${anim}"${hint ? `; did you mean "${hint}"?` : ''}`);
   };
-  const needFile = (file: string, path: string, f: string | undefined, want: 'image' | 'audio') => {
+  const needFile = (file: string, path: string, f: string | undefined, want: 'image' | 'audio' | 'music') => {
     if (f === undefined) return;
     if (!files.has(f)) {
       err(file, path, 'file/missing', `file ${f} is not in the pack`);
@@ -311,6 +314,7 @@ export function validatePack(input: PackFiles): PackResult {
     }
     if (want === 'image' && !isImage(f)) err(file, path, 'file/type', `${f} should be an image (png, webp or jpg)`);
     if (want === 'audio' && !isAudio(f)) err(file, path, 'file/type', `${f} should be audio (ogg, mp3 or wav)`);
+    if (want === 'music' && !isMusic(f)) err(file, path, 'file/type', `${f} should be a MIDI file (.mid)`);
   };
 
   // Manifest: licenses and entry strings.
@@ -386,6 +390,7 @@ export function validatePack(input: PackFiles): PackResult {
     needFile('assets/audio.json', `/sfx/${k}/file`, s.file, 'audio');
     s.variations?.forEach((f, i) => needFile('assets/audio.json', `/sfx/${k}/variations/${i}`, f, 'audio'));
   }
+  for (const [k, s] of Object.entries(audio?.music ?? {})) needFile('assets/audio.json', `/music/${k}/file`, s.file, 'music');
   for (const [k, p] of Object.entries(particles?.presets ?? {})) {
     needFile('assets/particles.json', `/presets/${k}/image`, p.image, 'image');
     needSheet('assets/particles.json', `/presets/${k}/sheet`, p.sheet);
@@ -460,6 +465,7 @@ export function validatePack(input: PackFiles): PackResult {
     }
     if (lv.scenes.length > LIMITS.scenesPerLevel[1]) err(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; the limit is ${LIMITS.scenesPerLevel[1]}`);
     else if (lv.scenes.length > LIMITS.scenesPerLevel[0]) warn(file, '/scenes', 'limit/scenes', `${lv.scenes.length} scenes; keep it to ${LIMITS.scenesPerLevel[0]} or fewer`);
+    need(file, '/music', 'song', lv.music, new Map(Object.entries(audio?.music ?? {})), 'assets/audio.json music');
     if (lv.loadout) {
       need(file, '/loadout/weapon', 'weapon', lv.loadout.weapon, weapons, 'weapons.json');
       if ((lv.loadout.weapon_rounds !== undefined || lv.loadout.weapon_time !== undefined) && !lv.loadout.weapon) warn(file, '/loadout', 'loadout/no-weapon', 'weapon_rounds and weapon_time need a weapon in the loadout');

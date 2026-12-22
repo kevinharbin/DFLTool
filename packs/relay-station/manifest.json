@@ -323,6 +323,22 @@
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
       "origin": "human"
+    },
+    {
+      "file": "assets/music/steel-and-brass.mid",
+      "attribution": "Freedoom music \"Steel and Brass\" by J.Astartes and Mr795",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/music/flood-the-city.mid",
+      "attribution": "Freedoom music \"Flood the City\" by Kevin \"Velvetic\" Martins and Jonathan \"julnen\" Martins",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
     }
   ],
   "status_bar": {

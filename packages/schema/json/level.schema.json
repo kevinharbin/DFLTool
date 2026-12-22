@@ -63,6 +63,11 @@
       "minimum": 0,
       "maximum": 9007199254740991
     },
+    "music": {
+      "description": "A song from assets/audio.json music, played through the level and looped",
+      "type": "string",
+      "pattern": "^[a-z0-9_-]{1,48}$"
+    },
     "quota": {
       "description": "Targets that must be killed to pass the level; a tally of hits and escapes shows along the bottom",
       "type": "integer",
@@ -626,7 +631,7 @@
           },
           "additionalProperties": {
             "type": "string",
-            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|json)$"
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$"
           }
         }
       },
@@ -657,7 +662,7 @@
               "properties": {
                 "image": {
                   "type": "string",
-                  "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|json)$"
+                  "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$"
                 },
                 "depth": {
                   "default": 1,
