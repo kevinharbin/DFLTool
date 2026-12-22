@@ -12,6 +12,8 @@ export const MODES = ['one', 'color', 'split'] as const;
 export const WORLD_KITS = ['canyon', 'hangar', 'street', 'base'] as const;
 /** What a floor area of the base kit is: plated tech floor, carpet, a sunken pit of glowing sludge, or a grated catwalk with rails. */
 export const FLOOR_TYPES = ['tech', 'carpet', 'sludge', 'catwalk'] as const;
+/** How the base kit's lights in an area change by themselves. */
+export const LIGHT_EFFECTS = ['flicker', 'glow'] as const;
 /** Surfaces of the base kit a pack image can cover: drawn at 32 pixels a meter, repeating. */
 export const WORLD_TEXTURES = ['wall', 'floor', 'carpet', 'sludge', 'catwalk', 'ceiling'] as const;
 /** What a status bar panel can show. */
@@ -534,6 +536,15 @@ function build(strict: boolean) {
         )
         .optional()
         .describe('Floor areas of the base kit, drawn over its tech floor in order: carpet, sludge pits and catwalks'),
+      lights: z
+        .array(
+          obj({
+            effect: z.enum(LIGHT_EFFECTS).describe('flicker: a failing light that dips dark now and then; glow: a slow swell between dim and full'),
+            pts: z.array(z.tuple([z.number(), z.number()])).min(3).describe('Corners of the area, [x, z] m, in order'),
+          }),
+        )
+        .optional()
+        .describe("Areas where the base kit's lights move by themselves: its ceiling panels and wall strips there, and the room's light with them. They only ever dim from their steady brightness, never flash brighter"),
       textures: z
         .partialRecord(z.enum(WORLD_TEXTURES), file)
         .optional()

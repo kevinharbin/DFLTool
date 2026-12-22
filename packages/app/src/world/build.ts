@@ -1013,10 +1013,13 @@ function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w
   const tileOf = (k: 'carpet' | 'sludge' | 'catwalk'): Tile => (tiles[k] ??= tile(k));
   const sideMat = mat(0x2c3035, { side: THREE.DoubleSide });
   const railMat = mat(0xc9a940);
+  const sludge: THREE.MeshLambertMaterial[] = [];
   floors.forEach((f, i) => {
     const pts = f.pts as P2[];
     if (f.type === 'sludge') {
-      g.add(area(pts, -PIT + 0.08, tileOf('sludge'), { emissive: 0x0f3a37 }));
+      const pool = area(pts, -PIT + 0.08, tileOf('sludge'), { emissive: 0x0f3a37 });
+      sludge.push(pool.material as THREE.MeshLambertMaterial);
+      g.add(pool);
       // The pit's sides.
       for (let j = 0; j < pts.length; j++) {
         const a = pts[j]!, b = pts[(j + 1) % pts.length]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -1083,8 +1086,93 @@ function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w
       p.position.copy(V(x, H - 0.03, z));
       g.add(p);
     }
-  return { sky, fog: [18, 70] as P2 };
+  return { sky, fog: [18, 70] as P2, lights: animateLights(g, w, H, panel, lite, sludge) };
 }
+
+/** Whether q is inside the polygon pts (even-odd). */
+function inArea(pts: P2[], q: P2): boolean {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [xi, zi] = pts[i]!, [xj, zj] = pts[j]!;
+    if (zi > q[1] !== zj > q[1] && q[0] < ((xj - xi) * (q[1] - zi)) / (zj - zi) + xi) c = !c;
+  }
+  return c;
+}
+
+/** A number in [0, 1) from two integers, the same each time. */
+function hash01(a: number, b: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+/**
+ * How bright a moving light is at a time (1 = its steady brightness): glow swells slowly between 0.55 and 1;
+ * flicker stays at 1 and every couple of seconds may dip dark once or twice, for a few frames. Neither goes
+ * above 1 or changes faster than about twice a second, so nothing flashes.
+ */
+export function lightLevel(effect: 'flicker' | 'glow', time: number, seed: number): number {
+  if (effect === 'glow') return 0.775 + 0.225 * Math.sin((2 * Math.PI * time) / 3.4 + seed * 1.7);
+  const WIN = 2.2, n = Math.floor(time / WIN), t = time - n * WIN;
+  if (hash01(n, seed) > 0.7) return 1;
+  const at = 0.3 + hash01(n, seed + 101) * 1.4;
+  const dip = (t >= at && t < at + 0.08) || (hash01(n, seed + 202) < 0.5 && t >= at + 0.2 && t < at + 0.26);
+  return dip ? 0.2 : 1;
+}
+
+/**
+ * The level's light areas (world.lights): the ceiling panels and wall strips inside each get a material of
+ * their own, and the area a point light over its middle, all dimmed together by lightLevel. The sludge pits
+ * swell slowly. Moves through the scene's animate hook, so the editor (no time) shows them steady.
+ */
+function animateLights(g: THREE.Group, w: World, H: number, panel: THREE.Material, lite: THREE.Material, sludge: THREE.MeshLambertMaterial[]): THREE.Object3D | null {
+  const areas = (w.lights ?? []) as { effect: 'flicker' | 'glow'; pts: P2[] }[];
+  const parts: { mats: THREE.MeshLambertMaterial[]; light: THREE.PointLight; effect: 'flicker' | 'glow'; seed: number }[] = areas.map((a, i) => {
+    const xs = a.pts.map((p) => p[0]), zs = a.pts.map((p) => p[1]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const reach = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2 + 3;
+    const light = new THREE.PointLight(a.effect === 'glow' ? 0x9fe8f0 : 0xfff2dc, LIGHT_POWER, reach, 1.2);
+    light.position.copy(V(cx, H - 0.8, cz));
+    g.add(light);
+    return { mats: [], light, effect: a.effect, seed: w.seed * 7 + i * 13 };
+  });
+  if (parts.length) {
+    g.updateMatrixWorld(true);
+    const own = new Map<string, THREE.MeshLambertMaterial>();
+    const at = new THREE.Vector3();
+    g.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || (o.material !== panel && o.material !== lite)) return;
+      o.getWorldPosition(at);
+      const i = areas.findIndex((a) => inArea(a.pts, [at.x, -at.z]));
+      if (i < 0) return;
+      const key = `${i}${o.material === panel ? 'p' : 's'}`;
+      let m = own.get(key);
+      if (!m) {
+        own.set(key, (m = (o.material as THREE.MeshLambertMaterial).clone()));
+        parts[i]!.mats.push(m);
+      }
+      o.material = m;
+    });
+  }
+  if (!parts.length && !sludge.length) return null;
+  const mover = new THREE.Object3D();
+  mover.userData.animate = (time: number): string => {
+    let shown = '';
+    for (const p of parts) {
+      const k = lightLevel(p.effect, time, p.seed);
+      for (const m of p.mats) m.emissiveIntensity = k;
+      p.light.intensity = LIGHT_POWER * k;
+      shown += Math.round(k * 40);
+    }
+    const s = 0.8 + 0.2 * Math.sin((2 * Math.PI * time) / 4.6);
+    for (const m of sludge) m.emissiveIntensity = s;
+    return `${shown}:${Math.round(s * 40)}`;
+  };
+  return mover;
+}
+
+/** A light area's point light at full brightness (candela). */
+const LIGHT_POWER = 22;
 
 /** The whole world of a level: its kit around the route, its props, lights, sky and fog. */
 export function buildWorld(level: Level, images?: ReadonlyMap<string, TexImage>): THREE.Scene {
@@ -1101,6 +1189,8 @@ export function buildWorld(level: Level, images?: ReadonlyMap<string, TexImage>)
   const look = w.kit === 'canyon' ? canyon(g, ways, r, own, w.clutter) : w.kit === 'hangar' ? hangar(g, ways, r, own, w.clutter) : w.kit === 'base' ? base(g, ways, own, w, images) : street(g, ways, r, own, w.clutter);
   if (own) plan.lines = own.map((l) => ({ pts: l.pts.map((p) => [...p] as P2), closed: l.closed }));
   w.props.forEach((p, i) => g.add(prop(p, rng(w.seed * 31 + i))));
+  // The moving lights after the props, so the props' own moving parts come first in the list.
+  if ('lights' in look && look.lights) g.add(look.lights as THREE.Object3D);
   scene.add(g);
   scene.background = new THREE.Color(look.sky);
   scene.fog = new THREE.Fog(look.sky, look.fog[0], look.fog[1]);

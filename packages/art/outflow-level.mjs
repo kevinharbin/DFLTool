@@ -344,6 +344,13 @@ const level = {
     },
     walls,
     floors,
+    // Moving lights: a slow glow over the sludge of the pump hall and the processing deck, and failing
+    // lights down the side passage.
+    lights: [
+      { effect: 'glow', pts: [[-10, 13], [4, 13], [4, 40], [-10, 40]] },
+      { effect: 'glow', pts: [[-16, 41], [8, 41], [8, 60], [-16, 60]] },
+      { effect: 'flicker', pts: [[-26, 5], [-10, 5], [-10, 40], [-26, 40]] },
+    ],
     props,
   },
   scenes,
