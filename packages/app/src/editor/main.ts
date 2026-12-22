@@ -3,11 +3,13 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, DEFAULT_RULES, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { BAR_PANELS, DEFAULT_RULES, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
-import { MapView, type StationJ, type WorldJ } from './map.ts';
+import { readMidi } from '../play/midi.ts';
+import { MusicPlayer } from '../play/music.ts';
+import { MapView, type StationJ, type WorldJ, type AreaLayer } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
@@ -1844,6 +1846,8 @@ function worldForm(l: LevelJ): Node[] {
     }, { optional: true })));
     const fl = w.floors ?? [];
     out.push(el('h3', {}, 'Floors'), el('p', { className: 'hint' }, fl.length ? fl.map((f) => `${f.type} (${f.pts.length} corners)`).join(', ') : 'None yet.'), el('p', { className: 'hint' }, 'Draw them on the map (M) with + floor: carpet, sunken sludge pits and catwalks with rails over the plated floor.'));
+    const lt = w.lights ?? [];
+    out.push(el('h3', {}, 'Lights'), el('p', { className: 'hint' }, lt.length ? lt.map((l) => `${l.effect} (${l.pts.length} corners)`).join(', ') : 'Steady everywhere.'), el('p', { className: 'hint' }, "Draw areas on the map with + lights where the lights flicker (a failing light dipping dark) or glow (a slow swell). They only ever dim, never flash, so the laser camera can't mistake them for a shot."));
   }
   const props = w.props ?? [];
   out.push(el('h3', {}, 'Props'));
@@ -1988,7 +1992,8 @@ function sceneForm(): Node[] {
   out.push(el('h3', {}, 'Level'));
   out.push(field('id', el('span', {}, l.id)));
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
-  out.push(field('music', pick(ids().music, () => l.music as string | undefined, (v) => put(l, 'music', v), { optional: true })));
+  out.push(field('music', pick(ids().music, () => l.music as string | undefined, (v) => put(l, 'music', v), { optional: true }), btn('+ song', () => $('songInput').click(), 'Add a MIDI song (.mid) to the pack, and play it in this level')));
+  out.push(...songForm(l.music as string | undefined));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
   out.push(field('quota', num(() => l.quota as number | undefined, (v) => put(l, 'quota', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: 'none' })));
   out.push(el('p', { className: 'hint' }, 'Targets to kill to pass the level; a tally of hits and escapes shows along the bottom.'));
@@ -2049,6 +2054,116 @@ let hudMode = false;
 let manifestJ: any = null;
 /** Undo for the manifest, apart from each level's. */
 const manifestHist = { undo: [] as string[], redo: [] as string[] };
+
+// ---------- Songs ----------
+// A pack's songs are MIDI files under assets/music, listed in assets/audio.json music. Their settings are
+// pack files of their own, saved with the pack but outside a level's undo.
+
+type SongJ = { file: string; volume?: number; start?: number; title?: string; author?: string };
+const AUDIO = 'assets/audio.json';
+let songCtx: AudioContext | null = null;
+let songPlayer: MusicPlayer | null = null;
+/** The song being previewed, or null. */
+let previewing: string | null = null;
+
+function readAudio(): { music?: Record<string, SongJ> } & Record<string, unknown> {
+  try {
+    return files.has(AUDIO) ? JSON.parse(new TextDecoder().decode(files.get(AUDIO))) : {};
+  } catch {
+    return {};
+  }
+}
+function writeJson(path: string, j: unknown) {
+  files.set(path, enc.encode(JSON.stringify(j, null, 2) + '\n'));
+  dirty.add(path);
+}
+/** Changes a song's settings in assets/audio.json, then checks the pack again. */
+function editSong(id: string, fn: (s: SongJ) => void) {
+  const a = readAudio(), s = a.music?.[id];
+  if (!s) return;
+  fn(s);
+  writeJson(AUDIO, a);
+  if (previewing === id) previewSong(id, true);
+  validateSoon();
+}
+/** Plays a song from its start point in the editor, or stops it. */
+function previewSong(id: string | null, restart = false) {
+  songPlayer?.stop();
+  if (!id || (previewing === id && !restart)) {
+    previewing = null;
+    return refresh();
+  }
+  const s = readAudio().music?.[id], bytes = s && files.get(s.file);
+  if (!bytes) return;
+  try {
+    songCtx ??= new AudioContext();
+    void songCtx.resume();
+    songPlayer ??= new MusicPlayer(songCtx, songCtx.destination);
+    songPlayer.play(readMidi(bytes), s.volume ?? 1, s.start ?? 0);
+    previewing = id;
+  } catch (e) {
+    setStatus(`Could not play ${s.file}: ${e instanceof Error ? e.message : e}`);
+  }
+  refresh();
+}
+/** The level's song: play it here, and its volume, start point, title and composer. */
+function songForm(id: string | undefined): Node[] {
+  const s = id ? readAudio().music?.[id] : undefined;
+  if (!id || !s) return [];
+  const play = btn(previewing === id ? '■ Stop' : '▶ Play', () => previewSong(id), 'Hear the song as the level plays it, from its start point');
+  if (previewing === id) play.classList.add('on');
+  return [
+    field('', play, el('span', { className: 'hint' }, s.file)),
+    field('song volume', num(() => s.volume, (v) => editSong(id, (x) => put(x, 'volume', v)), { min: 0, max: 1, step: 0.05, optional: true, placeholder: '1' })),
+    field('song start (s)', num(() => s.start, (v) => editSong(id, (x) => put(x, 'start', v || undefined)), { min: 0, step: 1, optional: true, placeholder: '0' })),
+    el('p', { className: 'hint' }, 'Where the song starts, and starts again when it loops: skips a quiet intro.'),
+    field('song title', txt(() => s.title, (v) => editSong(id, (x) => put(x, 'title', v)), { optional: true })),
+    field('composer', txt(() => s.author, (v) => editSong(id, (x) => put(x, 'author', v)), { optional: true })),
+  ];
+}
+/** Adds a MIDI file to the pack as a song: the file, its audio.json entry and its credit, and plays it in this level. */
+async function addSong(f: File) {
+  if (!level) return;
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  let len: number;
+  try {
+    len = readMidi(bytes).duration;
+  } catch (e) {
+    return alert(`${f.name} is not a MIDI file this game can play: ${e instanceof Error ? e.message : e}`);
+  }
+  const a = readAudio(), music = (a.music ??= {});
+  const base = toId(f.name.replace(/\.midi?$/i, '')) || 'song';
+  const typed = prompt('Id for the song (lowercase letters, digits, hyphens and underscores):', freeId(Object.keys(music), base));
+  if (typed === null) return;
+  const id = toId(typed.trim());
+  if (!ID_RE.test(id)) return alert('The id needs at least one character.');
+  if (music[id]) return alert(`The pack already has a song ${id}.`);
+  const author = prompt("Who made the song? (the pack's credits list it)", '');
+  if (author === null || !author.trim()) return;
+  const license = prompt('Its license: an SPDX identifier such as CC0-1.0, CC-BY-4.0 or BSD-3-Clause.', 'CC0-1.0');
+  if (license === null || !license.trim()) return;
+  const title = base.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const file = `assets/music/${id}.mid`;
+  files.set(file, bytes);
+  dirty.add(file);
+  music[id] = { file, volume: 1, title, author: author.trim() };
+  writeJson(AUDIO, a);
+  readManifest();
+  if (manifestJ) {
+    const list = (manifestJ.assets ??= []) as { file: string }[];
+    if (!list.some((x) => x.file === file)) list.push({ file, attribution: `Music "${title}" by ${author.trim()}`, license: license.trim(), author: author.trim(), origin: 'human' } as { file: string });
+    writeJson('manifest.json', manifestJ);
+  }
+  pack = validatePack(files).pack ?? pack;
+  edit(() => put(level!, 'music', id));
+  setStatus(`Added ${file} (${Math.round(len)} s). Set its volume and start point under Level.`);
+}
+$<HTMLInputElement>('songInput').onchange = (e) => {
+  const i = e.target as HTMLInputElement;
+  const f = i.files?.[0];
+  i.value = '';
+  if (f) addSong(f).catch((x) => setStatus(`Could not add the song: ${x}`));
+};
 
 function readManifest() {
   try {
@@ -2681,19 +2796,30 @@ function wallButtons(): HTMLElement[] {
   out.push(btn('Auto walls', () => mapView.autoWalls(), "Drop the level's own walls: the set builds its walls along the ways again"));
   return out;
 }
-/** The map's floor tools, for the base kit: the type for a new area (and of the selected one), draw one, delete it. */
+/**
+ * The map's area tools, for the base kit. Floors: the type for a new area (and of the selected one), draw
+ * one, delete it. Lights: the same with the effect, flicker or glow.
+ */
 function floorButtons(): HTMLElement[] {
   const w = level?.world as WorldJ | undefined;
   if (w?.kit !== 'base') return [];
-  const drawing = mapView.drawingFloor !== null;
+  const drawing = (l: AreaLayer) => mapView.drawingFloor !== null && mapView.areaLayer === l;
   const type = el('select', { title: 'Type of the selected floor area, and of the next one drawn' });
   for (const t of FLOOR_TYPES) type.append(el('option', { value: t }, t));
   type.value = mapView.floorType;
   type.onchange = () => mapView.setFloorType(type.value);
-  const draw = btn(drawing ? 'Stop floor' : '+ floor', () => (drawing ? mapView.stopFloor() : mapView.drawFloor()), 'Click on the map to add the corners of a floor area, in order');
-  if (drawing) draw.classList.add('on');
+  const draw = btn(drawing('floors') ? 'Stop floor' : '+ floor', () => (drawing('floors') ? mapView.stopFloor() : mapView.drawFloor('floors')), 'Click on the map to add the corners of a floor area, in order');
+  if (drawing('floors')) draw.classList.add('on');
+  const fx = el('select', { title: 'Effect of the selected light area, and of the next one drawn: flicker, a failing light that dips dark now and then; glow, a slow swell between dim and full' });
+  for (const t of LIGHT_EFFECTS) fx.append(el('option', { value: t }, t));
+  fx.value = mapView.lightEffect;
+  fx.onchange = () => mapView.setLightEffect(fx.value);
+  const lite = btn(drawing('lights') ? 'Stop lights' : '+ lights', () => (drawing('lights') ? mapView.stopFloor() : mapView.drawFloor('lights')), "Click on the map to add the corners of an area where the lights flicker or glow, in order");
+  if (drawing('lights')) lite.classList.add('on');
   const out: HTMLElement[] = [type, draw];
-  if (mapView.selectedFloor !== null && w.floors?.[mapView.selectedFloor]) out.push(btn('Delete floor', () => mapView.deleteSelected(), 'Remove the selected floor area (Del)'));
+  if (mapView.selectedFloorArea()) out.push(btn('Delete floor', () => mapView.deleteSelected(), 'Remove the selected floor area (Del)'));
+  out.push(fx, lite);
+  if (mapView.selectedLight()) out.push(btn('Delete lights', () => mapView.deleteSelected(), 'Remove the selected light area (Del)'));
   return out;
 }
 $('mapBtn').onclick = () => setMap(!mapMode);
