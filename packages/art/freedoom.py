@@ -299,7 +299,18 @@ def main():
         out = os.path.join(PACK, f'assets/audio/{sid}.ogg')
         level(os.path.join(SND, f'{src}.wav'), out, target_for(sid), OGG)
         assets.append({'file': f'assets/audio/{sid}.ogg', 'attribution': f'Freedoom sound {src.upper()}', **FREEDOOM})
-    write_json('assets/audio.json', {'schema': 1, 'id': 'audio', 'sfx': {sid: {'file': f'assets/audio/{sid}.ogg'} for sid in sounds}})
+    # Music: two of Freedoom's own songs as they come (MIDI, played by the game's synth), under names of
+    # our own, with their composers credited. Volumes even out their loudness, about 10 dB under the sounds.
+    music = {
+        'steel-and-brass': ('Steel and Brass', 'J.Astartes and Mr795', 'd_e1m1', 0.65),
+        'flood-the-city': ('Flood the City', 'Kevin "Velvetic" Martins and Jonathan "julnen" Martins', 'd_e1m4', 1),
+    }
+    os.makedirs(os.path.join(PACK, 'assets/music'), exist_ok=True)
+    for mid, (title, by, src, _) in music.items():
+        shutil.copy(os.path.join(FD, 'musics', f'{src}.mid'), os.path.join(PACK, f'assets/music/{mid}.mid'))
+        assets.append({'file': f'assets/music/{mid}.mid', 'attribution': f'Freedoom music "{title}" by {by}', **FREEDOOM})
+    write_json('assets/audio.json', {'schema': 1, 'id': 'audio', 'sfx': {sid: {'file': f'assets/audio/{sid}.ogg'} for sid in sounds},
+                                     'music': {mid: {'file': f'assets/music/{mid}.mid', 'volume': vol, 'title': title, 'author': by} for mid, (title, by, _, vol) in music.items()}})
 
     shutil.copy(os.path.join(FD, 'COPYING.adoc'), os.path.join(PACK, 'LICENSE-freedoom.txt'))
     # The manifest: these entries in place of any for the same files, and none for files no longer in the pack.

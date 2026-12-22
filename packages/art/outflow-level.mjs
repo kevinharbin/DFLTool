@@ -331,6 +331,7 @@ const level = {
   },
   modes: ['one', 'color', 'split'],
   par_time: 210,
+  music: 'flood-the-city',
   loadout: { grenades: 1 },
   world: {
     ...WORLD,

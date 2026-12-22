@@ -42,6 +42,8 @@ export function looksLike(ext: string, b: Uint8Array): boolean {
       return ascii(0, 4) === 'OggS';
     case 'wav':
       return ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE';
+    case 'mid':
+      return ascii(0, 4) === 'MThd';
     case 'mp3':
       return ascii(0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0);
     default:

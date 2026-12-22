@@ -260,7 +260,7 @@ Decisions made so far and what each means for the build.
 - **Animation format:** sprite sheets (PNG plus JSON) plus simple particle effects in v1. Alpha video clips and skeletal animation are later options, so the actor schema keeps the animation source type as a field.
 - **Pack size:** hosted packs aim for about 50 MB. The pack validator warns when a pack goes over.
 
-* **Audio:** packs carry sound effects only at first. The pack format leaves room for music and voice lines later.
+* **Audio:** packs carry sound effects and music. Music is a Standard MIDI File, played by the game's own General MIDI synth (oscillator patches per instrument family and a drum kit worked out in code, no samples), so a song is a few tens of kilobytes and a pack needs nothing but its own files. Each level names its song; it loops through the level, pauses with the game (also when the page is hidden) and stops at the end. Songs sit about 10 dB under the sound effects. Music can be turned off on the level picker (Options), kept per device. Voice lines are for later.
 * **Two-player reload:** both two-player modes have two reload spots, one per player, each in its own screen corner.
 * **Hosting:** not decided yet. The app and hosted packs are static files, so any static host works.
 
@@ -539,6 +539,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 **Audio (assets/audio.json)**
 
 - sfx: map from id to {file (req), volume (0 to 1, default 1), variations (list of file; one is picked at random)}.
+- music: map from id to {file (req, .mid), volume (0 to 1, default 1), title, author}. A level plays one with its music field.
 
 **Particles (assets/particles.json)**
 
@@ -601,6 +602,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | name | string | req |
 | about | {author, description (up to 500 characters), credits (up to 1000)} | optional: who made the level and what it is; the start card shows the description and author under the level picker. Licences for art and sound stay in the manifest's assets |
 | modes | list of one, color, split | default: the manifest modes |
+| music | id | optional: a song from assets/audio.json music, looped through the level |
 | par\_time | time | for hold-until-clear scenes |
 | par\_score | int | if missing, the analyzer estimates it |
 | quota | int | optional: targets that must be killed to pass the level. The HUD shows a tally of hits and escapes along the bottom; short of it at the end, the player is down (back to the last checkpoint, or the start). It may not be more than the targets that spawn |
@@ -751,7 +753,7 @@ strings/demo-campaign.json:
 - Translations and keyed text.
 - Video backgrounds, alpha video actors and skeletal animation.
 - Per-player difficulty and handicaps.
-- Music and voice lines.
+- Voice lines.
 
 ### 6.12 Sample pack: Hangar Demo
 

@@ -2,7 +2,7 @@
  * Play test page: loads a hosted pack, validates it, and plays its campaign with the engine, drawn in
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
-import { formatMessages, packRoot, validatePack, type Campaign, type Pack, type Sheet } from '@dfl/schema';
+import { formatMessages, packRoot, validatePack, type Campaign, type Level, type Pack, type Sheet } from '@dfl/schema';
 import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
 import { clipCover, coverOver } from '../world/cover.ts';
@@ -11,6 +11,8 @@ import { decodeImages, fetchIndex, fetchPack, orderPacks, isAudio, listSaved, lo
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
+import { readMidi, type Song } from './midi.ts';
+import { MusicPlayer } from './music.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
 import { addRun, byLevel, clearRuns, loadRuns, totals, versusBest, type Run } from './stats.ts';
@@ -29,6 +31,16 @@ let pack: Pack | null = null;
 const images = new Map<string, ImageBitmap>();
 const audioBytes = new Map<string, ArrayBuffer>();
 const sounds = new Map<string, AudioBuffer>();
+/** The pack's MIDI songs by path, read when first played. */
+const musicBytes = new Map<string, Uint8Array>();
+const songs = new Map<string, Song | null>();
+/** Plays the level's song (level music) through the same limiter as the sounds. */
+let music: MusicPlayer | null = null;
+/** Music level before each song's own volume: about 10 dB under the sound effects. */
+const MUSIC_LEVEL = 0.35;
+/** Whether music plays: a choice kept on this device. */
+const MUSIC_KEY = 'dfl-music';
+const musicOn = () => store().getItem(MUSIC_KEY) !== 'off';
 let audio: AudioContext | null = null;
 /** Where every sound goes: the limiter in front of the speakers. */
 let out: AudioNode | null = null;
@@ -307,6 +319,7 @@ function optionButtons() {
     draw();
   };
   toggle('fsBtn', 'Full screen', () => opts.fullScreen, (v) => (opts.fullScreen = v));
+  toggle('musicBtn', 'Music', musicOn, (v) => store().setItem(MUSIC_KEY, v ? 'on' : 'off'));
   toggle('zonesBtn', 'Hit zones', () => opts.zones, (v) => (opts.zones = v));
   $('helpBtn').onclick = () => {
     $('help').hidden = !$('help').hidden;
@@ -340,11 +353,14 @@ async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
   images.clear();
   audioBytes.clear();
   sounds.clear();
+  musicBytes.clear();
+  songs.clear();
   // Images that fail to decode are drawn as nothing rather than stopping the whole pack.
   const dec = await decodeImages(files);
   for (const [f, b] of dec.images) images.set(f, b);
   const broken = dec.broken;
   for (const [f, b] of files) if (isAudio(f)) audioBytes.set(f, b.slice().buffer);
+  for (const [f, b] of files) if (/\.mid$/i.test(f)) musicBytes.set(f, b);
   if (broken.length) {
     msgs.hidden = false;
     msgs.textContent += `${msgs.textContent ? '\n' : ''}This browser could not decode: ${broken.join(', ')}`;
@@ -427,6 +443,7 @@ function chosenCampaign() {
 function unlockAudio() {
   audio ??= new AudioContext();
   out ??= masterOut(audio);
+  music ??= new MusicPlayer(audio, out, MUSIC_LEVEL);
   if (audio.state === 'suspended') audio.resume().catch(() => {});
 }
 addEventListener('pointerdown', unlockAudio, { capture: true });
@@ -461,6 +478,7 @@ function startCampaign() {
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
   game = new Game(pack!, level, { difficulty: opts.difficulty, startScene: playtest?.scene, spots: statusBar() ? 'bar' : 'picture' });
+  levelMusic(game.level);
   if (!game.level.world) {
     world?.dispose();
     world = null;
@@ -485,6 +503,7 @@ function startLevel() {
 
 function toMenu() {
   game = null;
+  music?.stop();
   for (const id of ['down', 'done', 'paused']) $(id).hidden = true;
   $('start').hidden = false;
   levelAbout();
@@ -571,10 +590,36 @@ $('next').onclick = () => {
   startLevel();
 };
 
+// Leaving the page (another app, the phone locked) pauses play, and the music with it.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && game?.phase === 'playing' && !paused) setPaused(true);
+});
+
 function setPaused(p: boolean) {
   if (!game || game.phase !== 'playing') return;
   paused = p;
   $('paused').hidden = !p;
+  if (p) music?.pause();
+  else music?.resume();
+}
+
+/** Starts the level's song from the top (or stops the music when it has none, or music is off). */
+function levelMusic(level: Level) {
+  music?.stop();
+  const m = level.music ? pack?.audio?.music?.[level.music] : undefined;
+  if (!music || !m || !musicOn()) return;
+  if (!songs.has(m.file)) {
+    let s: Song | null = null;
+    try {
+      const b = musicBytes.get(m.file);
+      if (b) s = readMidi(b);
+    } catch {
+      /* a broken file plays nothing */
+    }
+    songs.set(m.file, s);
+  }
+  const s = songs.get(m.file);
+  if (s) music.play(s, m.volume);
 }
 
 addEventListener('keydown', (e) => {
@@ -1323,6 +1368,7 @@ function drawTally(t: NonNullable<ReturnType<Game['hud']>['tally']>, X: (x: numb
 }
 
 function showSummary(g: Game) {
+  music?.stop();
   const s = g.summary!;
   const more = !playtest && nextNode(campaign!, nodeId, { score: s.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
   $('dtitle').textContent = `${g.level.name} complete`;
@@ -1517,7 +1563,7 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, get music() { return music; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
 
 initLaser({
   picture,

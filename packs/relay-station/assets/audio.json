@@ -62,5 +62,19 @@
     "switch": {
       "file": "assets/audio/switch.ogg"
     }
+  },
+  "music": {
+    "steel-and-brass": {
+      "file": "assets/music/steel-and-brass.mid",
+      "volume": 0.65,
+      "title": "Steel and Brass",
+      "author": "J.Astartes and Mr795"
+    },
+    "flood-the-city": {
+      "file": "assets/music/flood-the-city.mid",
+      "volume": 1,
+      "title": "Flood the City",
+      "author": "Kevin \"Velvetic\" Martins and Jonathan \"julnen\" Martins"
+    }
   }
 }
