@@ -50,6 +50,24 @@
     "crawler-die": {
       "file": "assets/audio/crawler-die.ogg"
     },
+    "hulk-sight": {
+      "file": "assets/audio/hulk-sight.ogg"
+    },
+    "hulk-fire": {
+      "file": "assets/audio/hulk-fire.ogg"
+    },
+    "hulk-pain": {
+      "file": "assets/audio/hulk-pain.ogg"
+    },
+    "hulk-die": {
+      "file": "assets/audio/hulk-die.ogg"
+    },
+    "breacher-fire": {
+      "file": "assets/audio/breacher-fire.ogg"
+    },
+    "breacher-explosion": {
+      "file": "assets/audio/breacher-explosion.ogg"
+    },
     "explosion": {
       "file": "assets/audio/explosion.ogg"
     },

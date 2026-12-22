@@ -32,11 +32,15 @@ function play(opts: { triggers?: boolean; valves?: boolean } = {}) {
   const g = new Game(r.pack!, 'outflow', { random: () => 0.5 });
   const seen: string[] = [];
   const bars: { scene: string; name: string; left: number }[] = [];
+  // The weapon in hand by the end of each scene.
+  const weapons = new Map<string, string>();
   let shotTriggers = 0, armor = 0;
   for (let i = 0; i < 60 * 600 && g.phase === 'playing'; i++) {
     g.health = g.rules.player.health;
     armor = Math.max(armor, g.armor);
     if (seen[seen.length - 1] !== g.scene.id) seen.push(g.scene.id);
+    const w = g.hud().weapon;
+    if (w) weapons.set(g.scene.id, w.name);
     const bar = g.hud().boss;
     if (bar) bars.push({ scene: g.scene.id, ...bar });
     if (i % 6 === 0) {
@@ -51,7 +55,7 @@ function play(opts: { triggers?: boolean; valves?: boolean } = {}) {
     g.update(1 / 60);
     g.drain();
   }
-  return { g, seen, shotTriggers, armor, bars };
+  return { g, seen, shotTriggers, armor, bars, weapons };
 }
 
 describe('outflow', () => {
@@ -67,12 +71,21 @@ describe('outflow', () => {
     expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'corridor', 'valves', 'tank', 'crawler', 'freight-lift']);
   });
 
-  it('shooting the locker lock and the hidden switch takes the locker and the side passage', () => {
+  it('shooting the locker lock and the hidden switches takes the locker, the side passage and the sump', () => {
     const { g, seen, shotTriggers, armor } = play({ triggers: true });
     expect(g.phase).toBe('complete');
-    expect(shotTriggers).toBe(2);
-    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'crawler', 'freight-lift']);
+    expect(shotTriggers).toBe(3);
+    expect(seen).toEqual(['lift', 'lobby', 'pump-hall', 'bridges', 'gallery', 'locker', 'corridor', 'passage', 'passage-end', 'valves', 'tank', 'sump-tunnel', 'sump', 'crawler', 'freight-lift']);
     expect(armor).toBe(50);
+  });
+
+  it('the secret sump: the Breacher from the tunnel, and the hulk, a boss whose bar falls to empty, before the crawler', () => {
+    const { bars, weapons } = play({ triggers: true });
+    expect(weapons.get('sump-tunnel')).toBe('Breacher');
+    const hulk = bars.filter((b) => b.scene === 'sump');
+    expect(hulk[0]).toMatchObject({ name: 'Sump hulk', left: 1 });
+    expect(hulk[hulk.length - 1]!.left).toBe(0);
+    expect(bars.some((b) => b.scene === 'crawler' && b.name === 'Shaft crawler')).toBe(true);
   });
 
   it('leaving the valves until the timer runs out brings the surge, then the tank', () => {

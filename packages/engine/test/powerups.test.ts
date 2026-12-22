@@ -143,6 +143,33 @@ describe('weapons', () => {
   });
 });
 
+describe('launcher', () => {
+  // A weapon whose rounds burst where they land.
+  const weapons = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/weapons.json', import.meta.url)), 'utf8'));
+  weapons.weapons.push({ id: 'launcher', name: 'Launcher', duration_rounds: 4, blast: { radius: 0.12, damage: 3 } });
+  const p = loadSample({ 'weapons.json': weapons, ...arena([grunt([0.45, 0.65]), grunt([0.55, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.15, 0.4], lifetime: 30 }], { loadout: { weapon: 'launcher' } }) });
+
+  it('a round that misses still bursts where it lands, a moment later, taking everything near', () => {
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 1);
+    const [a, b] = enemies(g).map(body);
+    expect(g.strike((a![0] + b![0]) / 2, a![1] - 0.02)).toBe('miss');
+    expect(g.kills).toBe(0);
+    const o = run(g, 0.2);
+    expect(o.some((x) => x.type === 'blast')).toBe(true);
+    expect(g.kills).toBe(2);
+    expect(g.hud().weapon!.rounds).toBe(3);
+  });
+
+  it('a round that lands on a pickup takes it, with no burst', () => {
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 1);
+    const pu = g.sprites().find((s) => s.kind === 'pickup')!;
+    expect(g.strike(pu.box.left + pu.box.w / 2, pu.box.top + pu.box.h / 2)).toBe('pickup');
+    expect(run(g, 0.3).some((x) => x.type === 'blast')).toBe(false);
+  });
+});
+
 describe('grenades', () => {
   const two = loadSample(arena([grunt([0.45, 0.65]), grunt([0.55, 0.65]), { t: 0, type: 'pickup', pickup: 'grenade', at: [0.15, 0.4], lifetime: 30 }], { loadout: { grenades: 1 } }));
   const spot = (): [number, number] => [GRENADE_SPOT.left + GRENADE_SPOT.w / 2, GRENADE_SPOT.top + GRENADE_SPOT.h / 2];

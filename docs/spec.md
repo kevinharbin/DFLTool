@@ -573,7 +573,7 @@ Projectile actors use kind projectile with health and points (default 50 (propos
 
 #### 6.11.5 weapons.json, pickups.json
 
-**Weapon** (list under weapons): id, name, icon (file), hit\_radius (fraction of scene height, default 0.02), damage\_mult (default 1), pellets (int, default 1), pellet\_spread (default 0), magazine\_bonus (int, default 0), free\_rounds (int, default 0), duration\_seconds or duration\_rounds (at least one req), fire\_sfx, hit\_effect. This is the mix of hit area, damage and ammo effects.
+**Weapon** (list under weapons): id, name, icon (file), hit\_radius (fraction of scene height, default 0.02), damage\_mult (default 1), pellets (int, default 1), pellet\_spread (default 0), magazine\_bonus (int, default 0), free\_rounds (int, default 0), duration\_seconds or duration\_rounds (at least one req), fire\_sfx, hit\_effect, blast ({radius (share of the picture height), damage, score\_mult (default 1), effect, sfx}: a launcher, each round bursting where it lands 0.12 s after the shot and hurting every actor in reach, cover or not, besides what the round itself does; a round that lands on a pickup, a switch or a choice does not burst). This is the mix of hit area, damage and ammo effects.
 
 **Grenade** (single object under grenade): max\_carried (int, default 3 (proposal)), radius (number), damage (number), score\_mult (default 0.75), arm\_sfx, explode\_sfx, effect.
 

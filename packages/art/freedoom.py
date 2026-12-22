@@ -184,7 +184,9 @@ MOVES = ('move_toward', 'move_away', 'move_left', 'move_right')
 PICTURE_M = 2 * 10 * 0.5206  # meters the picture is tall at depth 0.5 (10 m, 55 degree field of view)
 
 
-def enemy(id, name, prefix, sheet_name, meters, letters, files, **more):
+def enemy(id, name, prefix, sheet_name, meters, letters, files, weak=None, hide=None, **more):
+    """An enemy from a walker's frames. weak: its weak spot's (x, y, w, h) in shares of its opaque box (else the head,
+    at the top); hide: what its body takes of a hit's damage (else all of it)."""
     anims = walker(prefix, **letters)
     info = sheet(sheet_name, anims, WALK_FPS, loops=MOVES)
     im, ox, oy = anims['idle'][0]
@@ -197,8 +199,11 @@ def enemy(id, name, prefix, sheet_name, meters, letters, files, **more):
         'sprite': {'sheet': f'{sheet_name}-sheet', 'height': height, 'anchor': info['anchor']},
         'animations': {k: k for k in anims},
         'zones': [
-            {'name': 'head', 'shape': 'ellipse', 'box': [round(cx, 3), round(t + fh * 0.1, 3), round(fw * 0.4, 3), round(fh * 0.2, 3)], 'damage_mult': 2, 'score_mult': 2, 'weak': True},
-            {'name': 'body', 'shape': 'rect', 'box': [round(cx, 3), round(t + fh * 0.6, 3), round(fw * 0.6, 3), round(fh * 0.8, 3)]},
+            {'name': 'head', 'shape': 'ellipse', 'box': [round(cx, 3), round(t + fh * 0.1, 3), round(fw * 0.4, 3), round(fh * 0.2, 3)], 'damage_mult': 2, 'score_mult': 2, 'weak': True}
+            if weak is None else
+            {'name': 'mouth', 'shape': 'ellipse', 'box': [round(l + fw * weak[0], 3), round(t + fh * weak[1], 3), round(fw * weak[2], 3), round(fh * weak[3], 3)], 'damage_mult': 2, 'score_mult': 2, 'weak': True},
+            {'name': 'body', 'shape': 'rect', 'box': [round(cx, 3), round(t + fh * 0.6, 3), round(fw * (0.6 if weak is None else 0.85), 3), round(fh * 0.8, 3)],
+             **({'damage_mult': hide} if hide is not None else {})},
         ],
         'effects': {'hit': 'spark', 'die': 'burst'},
         **more,
@@ -233,6 +238,13 @@ def main():
         kind='boss', health=40, points=2000, movement={'type': 'walk'},
         attack={'type': 'projectile', 'delay': 1.6, 'damage': 15, 'repeat': 2.2, 'projectile': {'actor': 'ember', 'speed': 0.5}, 'accuracy': 0.75, 'moving_accuracy': 0.5, 'telegraph_sfx': 'crawler-fire'},
         sounds={'spawn': 'crawler-sight', 'hit': 'brute-pain', 'die': 'crawler-die'})
+    # The sump hulk: the secret boss in Outflow's sump, a bloated thing with launcher arms. Its hide takes a
+    # quarter of a bullet's damage, so its open mouth (weak spot) or the Breacher's bursts are the way to fell it.
+    actors['hulk'] = enemy('hulk', 'Sump hulk', 'fatt', 'hulk', 2.8, {'walk': 'ABCDEF', 'attack': 'GHI', 'pain': 'J', 'die': 'KLMNOPQRST'}, 'FATT A-T',
+        weak=(0.5, 0.62, 0.36, 0.34), hide=0.25,
+        kind='boss', health=30, points=2500, movement={'type': 'walk'},
+        attack={'type': 'projectile', 'delay': 1.4, 'damage': 12, 'repeat': 2.0, 'projectile': {'actor': 'glob', 'speed': 0.42}, 'accuracy': 0.75, 'moving_accuracy': 0.5, 'telegraph_sfx': 'hulk-fire'},
+        sounds={'spawn': 'hulk-sight', 'hit': 'hulk-pain', 'die': 'hulk-die'})
 
     # Ember: the wisp's fireball, cyan.
     ball = {'idle': [frame('bal1', c, 0) for c in 'AB'], 'die': [frame('bal1', c, 0) for c in 'CDE']}
@@ -240,6 +252,16 @@ def main():
     assets.append({'file': 'assets/sheets/ember.png', 'attribution': 'Freedoom sprites BAL1 A-E, recoloured cyan', **FREEDOOM})
     l, t, r, b = bbox(*ball['idle'][0], info)
     actors['ember'] = {'schema': 1, 'id': 'ember', 'kind': 'projectile', 'name': 'Ember', 'sprite': {'sheet': 'ember-sheet', 'height': 0.12, 'anchor': [0.5, 0.5]},
+        'animations': {'idle': 'idle', 'die': 'die'}, 'health': 1, 'points': 50,
+        'zones': [{'name': 'core', 'shape': 'ellipse', 'box': [round((l + r) / 2, 3), round((t + b) / 2, 3), round((r - l) * 1.2, 3), round((b - t) * 1.2, 3)]}],
+        'sounds': {'die': 'ember-burst'}, 'effects': {'die': 'spark'}}
+
+    # Glob: the hulk's shot, a ball of sludge in cyan, bursting like a rocket.
+    glob = {'idle': [frame('manf', c, 1) for c in 'AB'], 'die': [frame('misl', c, 0) for c in 'BCD']}
+    info = sheet('glob', glob, {'idle': 8, 'die': 12}, loops=('idle',), extra=cyan_fire)
+    assets.append({'file': 'assets/sheets/glob.png', 'attribution': 'Freedoom sprites MANF A-B, MISL B-D, recoloured cyan', **FREEDOOM})
+    l, t, r, b = bbox(*glob['idle'][0], info)
+    actors['glob'] = {'schema': 1, 'id': 'glob', 'kind': 'projectile', 'name': 'Sludge glob', 'sprite': {'sheet': 'glob-sheet', 'height': 0.16, 'anchor': [0.5, 0.5]},
         'animations': {'idle': 'idle', 'die': 'die'}, 'health': 1, 'points': 50,
         'zones': [{'name': 'core', 'shape': 'ellipse', 'box': [round((l + r) / 2, 3), round((t + b) / 2, 3), round((r - l) * 1.2, 3), round((b - t) * 1.2, 3)]}],
         'sounds': {'die': 'ember-burst'}, 'effects': {'die': 'spark'}}
@@ -257,10 +279,11 @@ def main():
     for a in actors.values():
         write_json(f'actors/{a["id"]}.json', a)
 
-    # Pickups, one sheet: medkit, armor, shotgun, grenade (a rocket shell).
-    items = {'medkit': [frame('medi', 'A', 0)], 'armor': [frame('arm1', c, 0) for c in 'AB'], 'shotgun': [frame('shot', 'A', 0)], 'grenade': [frame('rock', 'A', 0)]}
+    # Pickups, one sheet: medkit, armor, shotgun, grenade (a rocket shell), and the Breacher (the launcher).
+    items = {'medkit': [frame('medi', 'A', 0)], 'armor': [frame('arm1', c, 0) for c in 'AB'], 'shotgun': [frame('shot', 'A', 0)], 'grenade': [frame('rock', 'A', 0)],
+             'breacher': [frame('laun', 'A', 0)]}
     sheet('items', items, {'armor': 3}, loops=('armor',))
-    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, recoloured', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recoloured', **FREEDOOM})
 
     # The exit switch: a wall panel, its lamp blinking.
     sw = [grab(os.path.join(PAT, f'sw1s{i}.png')) for i in (0, 1)]
@@ -292,6 +315,8 @@ def main():
         'gunner-aim': 'dssgcock', 'wisp-sight': 'dsbgsit1', 'wisp-throw': 'dsfirsht', 'wisp-die': 'dsbgdth1', 'ember-burst': 'dsfirxpl',
         'brute-sight': 'dssgtsit', 'brute-bite': 'dssgtatk', 'brute-pain': 'dsdmpain', 'brute-die': 'dssgtdth',
         'crawler-sight': 'dscybsit', 'crawler-fire': 'dsrlaunc', 'crawler-die': 'dscybdth',
+        'hulk-sight': 'dsmansit', 'hulk-fire': 'dsmanatk', 'hulk-pain': 'dsmnpain', 'hulk-die': 'dsmandth',
+        'breacher-fire': 'dsrlaunc', 'breacher-explosion': 'dsrxplod',
         'explosion': 'dsbarexp', 'pickup': 'dsitemup', 'weapon-up': 'dswpnup', 'switch': 'dsswtchn',
     }
     os.makedirs(os.path.join(PACK, 'assets/audio'), exist_ok=True)

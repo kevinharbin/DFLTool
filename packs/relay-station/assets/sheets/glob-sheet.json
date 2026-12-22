@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "glob-sheet",
+  "image": "assets/sheets/glob.png",
+  "grid": {
+    "cols": 5,
+    "rows": 1,
+    "frame_w": 372,
+    "frame_h": 284
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "die": {
+      "frames": [
+        2,
+        3,
+        4
+      ],
+      "fps": 12,
+      "loop": false
+    }
+  }
+}

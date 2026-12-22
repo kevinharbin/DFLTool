@@ -3,9 +3,9 @@
   "id": "items-sheet",
   "image": "assets/sheets/items.png",
   "grid": {
-    "cols": 5,
+    "cols": 6,
     "rows": 1,
-    "frame_w": 160,
+    "frame_w": 244,
     "frame_h": 120
   },
   "animations": {
@@ -34,6 +34,13 @@
     "grenade": {
       "frames": [
         4
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "breacher": {
+      "frames": [
+        5
       ],
       "fps": 8,
       "loop": false

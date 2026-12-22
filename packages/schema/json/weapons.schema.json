@@ -83,6 +83,43 @@
           "hit_effect": {
             "type": "string",
             "pattern": "^[a-z0-9_-]{1,48}$"
+          },
+          "blast": {
+            "description": "Each round bursts where it lands, a moment after the shot: a launcher. A round that lands on a pickup, a switch or a choice does not burst",
+            "type": "object",
+            "properties": {
+              "radius": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "How far the burst reaches from where the round lands, as a share of the picture height"
+              },
+              "damage": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Damage to every actor it reaches, cover or not, besides what the round itself does"
+              },
+              "score_mult": {
+                "default": 1,
+                "description": "Points for what the burst kills, times their own points",
+                "type": "number",
+                "minimum": 0
+              },
+              "effect": {
+                "description": "Particle effect of the burst",
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,48}$"
+              },
+              "sfx": {
+                "description": "Sound of the burst",
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,48}$"
+              }
+            },
+            "required": [
+              "radius",
+              "damage"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

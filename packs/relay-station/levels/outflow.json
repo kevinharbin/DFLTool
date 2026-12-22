@@ -4,7 +4,7 @@
   "name": "Outflow",
   "about": {
     "author": "DFLTool",
-    "description": "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift.",
+    "description": "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift. Somewhere in the tank, a hatch leads down to the sump.",
     "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
   },
   "modes": [
@@ -168,19 +168,35 @@
           ],
           [
             -14,
-            -23
+            -33
           ],
           [
-            -11,
-            -23
+            -6,
+            -33
           ],
           [
-            -11,
-            -20
+            -6,
+            -42
+          ],
+          [
+            12,
+            -42
+          ],
+          [
+            12,
+            -24
+          ],
+          [
+            -3,
+            -24
+          ],
+          [
+            -3,
+            -6
           ],
           [
             -10,
-            -20
+            -6
           ],
           [
             -10,
@@ -241,6 +257,35 @@
           [
             -6,
             0
+          ]
+        ],
+        "closed": true
+      },
+      {
+        "pts": [
+          [
+            -6,
+            -30
+          ],
+          [
+            -11,
+            -30
+          ],
+          [
+            -11,
+            -20
+          ],
+          [
+            -10,
+            -20
+          ],
+          [
+            -10,
+            -9
+          ],
+          [
+            -6,
+            -9
           ]
         ],
         "closed": true
@@ -456,6 +501,48 @@
             57
           ]
         ]
+      },
+      {
+        "type": "sludge",
+        "pts": [
+          [
+            0,
+            -41
+          ],
+          [
+            5,
+            -41
+          ],
+          [
+            5,
+            -25
+          ],
+          [
+            0,
+            -25
+          ]
+        ]
+      },
+      {
+        "type": "catwalk",
+        "pts": [
+          [
+            -6,
+            -32.4
+          ],
+          [
+            5.5,
+            -32.4
+          ],
+          [
+            5.5,
+            -30.6
+          ],
+          [
+            -6,
+            -30.6
+          ]
+        ]
       }
     ],
     "lights": [
@@ -519,6 +606,69 @@
           [
             -26,
             40
+          ]
+        ]
+      },
+      {
+        "effect": "flicker",
+        "pts": [
+          [
+            -14.5,
+            -33.5
+          ],
+          [
+            -10.5,
+            -33.5
+          ],
+          [
+            -10.5,
+            -20.5
+          ],
+          [
+            -14.5,
+            -20.5
+          ]
+        ]
+      },
+      {
+        "effect": "flicker",
+        "pts": [
+          [
+            -6,
+            -24
+          ],
+          [
+            -3,
+            -24
+          ],
+          [
+            -3,
+            -6
+          ],
+          [
+            -6,
+            -6
+          ]
+        ]
+      },
+      {
+        "effect": "glow",
+        "pts": [
+          [
+            -6,
+            -42
+          ],
+          [
+            12,
+            -42
+          ],
+          [
+            12,
+            -24
+          ],
+          [
+            -6,
+            -24
           ]
         ]
       }
@@ -762,6 +912,38 @@
         ],
         "heading": 0,
         "going": "down"
+      },
+      {
+        "type": "crate",
+        "at": [
+          -13.2,
+          -32
+        ],
+        "heading": 15
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          -4,
+          -41.3
+        ],
+        "heading": 0
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          6,
+          -24.7
+        ],
+        "heading": 180
+      },
+      {
+        "type": "console",
+        "at": [
+          1,
+          -24.8
+        ],
+        "heading": 180
       }
     ]
   },
@@ -2058,6 +2240,25 @@
           ]
         },
         {
+          "t": 3,
+          "type": "trigger",
+          "id": "sump-hatch",
+          "sprite": {
+            "sheet": "switch-sheet",
+            "animation": "idle"
+          },
+          "at": [
+            0.079,
+            0.5223
+          ],
+          "depth": 0.849,
+          "height": 0.09,
+          "sfx": "switch",
+          "goto": "sump-tunnel",
+          "now": true,
+          "points": 500
+        },
+        {
           "t": 3.8,
           "type": "spawn",
           "actor": "wisp",
@@ -2170,7 +2371,276 @@
         },
         {
           "t": 10.7,
-          "type": "end_scene"
+          "type": "end_scene",
+          "goto": "crawler"
+        }
+      ]
+    },
+    {
+      "id": "sump-tunnel",
+      "name": "Maintenance tunnel",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -12.5,
+          -21.6
+        ],
+        "heading": 180,
+        "via": [
+          [
+            -12,
+            -4
+          ],
+          [
+            -12,
+            -17
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Maintenance tunnel",
+          "duration": 2.4,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.4,
+          "type": "pickup",
+          "pickup": "breacher",
+          "at": [
+            0.493,
+            0.6459
+          ],
+          "depth": 0.278,
+          "lifetime": 16
+        },
+        {
+          "t": 1.8,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.288,
+            0.6601
+          ],
+          "depth": 0.516,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.288,
+              "y": 0.6601,
+              "depth": 0.516
+            },
+            {
+              "t": 1.6,
+              "x": 0.462,
+              "y": 0.6633,
+              "depth": 0.5
+            },
+            {
+              "t": 3,
+              "x": 0.508,
+              "y": 0.7474,
+              "depth": 0.071,
+              "dwell": 6
+            }
+          ]
+        },
+        {
+          "t": 3.4,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.275,
+            0.6701
+          ],
+          "depth": 0.465,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.275,
+              "y": 0.6701,
+              "depth": 0.465
+            },
+            {
+              "t": 1.6,
+              "x": 0.448,
+              "y": 0.6737,
+              "depth": 0.447
+            },
+            {
+              "t": 2.8,
+              "x": 0.465,
+              "y": 0.7093,
+              "depth": 0.265
+            }
+          ]
+        },
+        {
+          "t": 3.8,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25,
+          "linger": 8
+        },
+        {
+          "t": 4,
+          "type": "end_scene",
+          "goto": "sump"
+        }
+      ]
+    },
+    {
+      "id": "sump",
+      "name": "The sump",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          -5,
+          -31.5
+        ],
+        "heading": 90,
+        "via": [
+          [
+            -12.5,
+            -31.5
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "The sump",
+          "duration": 2.4,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 1,
+          "type": "spawn",
+          "actor": "hulk",
+          "at": [
+            0.68,
+            0.621
+          ],
+          "depth": 0.716,
+          "loop": "cycle",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.68,
+              "y": 0.621,
+              "depth": 0.716
+            },
+            {
+              "t": 4,
+              "x": 0.36,
+              "y": 0.621,
+              "depth": 0.716,
+              "dwell": 3
+            },
+            {
+              "t": 8,
+              "x": 0.68,
+              "y": 0.621,
+              "depth": 0.716,
+              "dwell": 3
+            }
+          ]
+        },
+        {
+          "t": 2.4,
+          "type": "message",
+          "text": "Its hide stops bullets: hit its mouth, or burst it",
+          "duration": 3.4,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 5.9,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.814,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 10.9,
+          "type": "pickup",
+          "pickup": "medkit",
+          "at": [
+            0.262,
+            0.613
+          ],
+          "depth": 0.108,
+          "lifetime": 12
+        },
+        {
+          "t": 14.9,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.291,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 20.9,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.778,
+            0.613
+          ],
+          "depth": 0.108,
+          "lifetime": 12
+        },
+        {
+          "t": 24.9,
+          "type": "spawn",
+          "actor": "wisp",
+          "at": [
+            0.814,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 25.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 25.5,
+          "type": "message",
+          "text": "Back up to the tank",
+          "duration": 2.6,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 26.6,
+          "type": "end_scene",
+          "goto": "crawler"
         }
       ]
     },
@@ -2189,7 +2659,25 @@
           -23.5,
           2.2
         ],
-        "heading": 180
+        "heading": 180,
+        "via": [
+          [
+            -4.5,
+            -31.5
+          ],
+          [
+            -4.5,
+            -7.5
+          ],
+          [
+            -12,
+            -7.5
+          ],
+          [
+            -19,
+            -1
+          ]
+        ]
       },
       "events": [
         {

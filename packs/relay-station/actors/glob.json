@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "glob",
+  "kind": "projectile",
+  "name": "Sludge glob",
+  "sprite": {
+    "sheet": "glob-sheet",
+    "height": 0.16,
+    "anchor": [
+      0.5,
+      0.5
+    ]
+  },
+  "animations": {
+    "idle": "idle",
+    "die": "die"
+  },
+  "health": 1,
+  "points": 50,
+  "zones": [
+    {
+      "name": "core",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.739,
+        0.426,
+        0.558
+      ]
+    }
+  ],
+  "sounds": {
+    "die": "ember-burst"
+  },
+  "effects": {
+    "die": "spark"
+  }
+}

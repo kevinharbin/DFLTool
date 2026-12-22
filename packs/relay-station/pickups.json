@@ -52,6 +52,19 @@
       "points": 100,
       "collect_sfx": "pickup",
       "height": 0.12
+    },
+    {
+      "id": "breacher",
+      "type": "weapon",
+      "weapon": "breacher",
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "breacher"
+      },
+      "lifetime": 14,
+      "points": 250,
+      "collect_sfx": "weapon-up",
+      "height": 0.1
     }
   ]
 }
