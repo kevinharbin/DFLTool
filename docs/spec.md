@@ -1050,6 +1050,7 @@ Purpose: handle camera placement, angle and perspective.
 - The app displays known markers (bright squares) on the four corners plus the center, one at a time or in a short sequence, and detects them in the camera image.
 - It computes a homography (a perspective transform) from camera pixels to normalized screen coordinates, using all five points and reporting the residual error. If the residual is too high or detection fails, fall back to the user dragging four corner handles over the live camera view.
 - Mapping is stored per camera profile and re-verified quickly at each session start (flash the corners; compare).
+- When the phone may have moved since the corners were found (the motion sensor reads a jolt past 2.5 m/s² or a turn past 90°/s, or the phone turns to portrait), the next game starts by finding the corners again, with a note to keep the camera still. If they are not found, the player can try again or play on with the old ones.
 - Quality gate: the screen must fill a minimum fraction of the camera frame and be reasonably square to it. Show guidance such as move the camera closer or reduce the angle.
 - Later: radial lens-distortion correction for wide-angle webcams.
 
