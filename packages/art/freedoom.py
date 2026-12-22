@@ -302,8 +302,8 @@ def main():
     # Music: two of Freedoom's own songs as they come (MIDI, played by the game's synth), under names of
     # our own, with their composers credited. Volumes even out their loudness, about 10 dB under the sounds.
     music = {
-        'steel-and-brass': ('Steel and Brass', 'J.Astartes and Mr795', 'd_e1m1', 0.65),
-        'flood-the-city': ('Flood the City', 'Kevin "Velvetic" Martins and Jonathan "julnen" Martins', 'd_e1m4', 1),
+        'steel-and-brass': ('Steel and Brass', 'J.Astartes and Mr795', 'd_e1m1', 0.3),
+        'flood-the-city': ('Flood the City', 'Kevin "Velvetic" Martins and Jonathan "julnen" Martins', 'd_e1m4', 0.9),
     }
     os.makedirs(os.path.join(PACK, 'assets/music'), exist_ok=True)
     for mid, (title, by, src, _) in music.items():
