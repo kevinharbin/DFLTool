@@ -1,4 +1,5 @@
-import { StrikeTracker, applyHomography, cameraToScreen, captureCorners, scoreSuite } from '@dfl/detector';
+import { StrikeTracker, applyHomography, brightLevel, cameraToScreen, captureCorners, scoreSuite } from '@dfl/detector';
+import { applyExposure, canSetExposure, darkenCamera } from '../laser/exposure.ts';
 import { SUITES, drawBackground, drawScreen, makeGame, rng } from './suite.ts';
 
 const $=id=>document.getElementById(id);
@@ -9,7 +10,9 @@ let tracker=new StrikeTracker(),pending=null,prev=0,flash=0,dropped=0,med=0,rec=
 const strikes=[],runs=[],timeline=[],ints=[],procs=[],reads=[],dets=[];let tickInts=[],tickProcs=[],tickReads=[],tickDets=[],readPath='',curRun=null,runTimer=null,sessionT0=0;
 let quad=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]];
 const load=(k,f)=>{try{const v=JSON.parse(localStorage.getItem(k));if(v!=null)f(v)}catch{/* storage unavailable */}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{/* storage unavailable */}};
-load('m0quad',q=>{if(q.length==4)quad=q});load('m0pic',v=>{$('pw').value=v[0];$('ph').value=v[1]});
+load('m0quad',q=>{if(q.length==4)quad=q});
+// The exposure Find corners darkened the camera to (white on the screen just under clipping); null: automatic.
+let exposure=null;load('m0exposure',v=>{exposure=v});load('m0pic',v=>{$('pw').value=v[0];$('ph').value=v[1]});
 if(!window.isSecureContext)$('sec').hidden=false;
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,sd=a=>{if(a.length<2)return 0;const m=mean(a);return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/(a.length-1))};
 const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
@@ -62,7 +65,7 @@ async function start(){
 stop();if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{/* no audio */}}
 const[w,h,f]=$('mode').value.split('x'),c={video:{width:{ideal:+w},height:{ideal:+h},frameRate:{ideal:+f}},audio:false},id=$('cam').value;if(id)c.video.deviceId={exact:id};else c.video.facingMode={ideal:'environment'};
 try{stream=await navigator.mediaDevices.getUserMedia(c)}catch(e){$('act').textContent='Error ('+e.name+'): '+e.message+hint(e);return}
-track=stream.getVideoTracks()[0];video.srcObject=stream;await video.play();
+track=stream.getVideoTracks()[0];video.srcObject=stream;await video.play();await applyExposure(track,exposure);
 const vw=video.videoWidth,vh=video.videoHeight,ww=+$('wres').value;work=[ww,Math.round(ww*vh/vw)];
 $('stage').style.aspectRatio=vw+'/'+vh;ov.width=960;ov.height=Math.round(960*vh/vw);
 const s=track.getSettings();$('act').textContent=vw+'x'+vh+' at '+(s.frameRate?Math.round(s.frameRate):'?')+' fps';
@@ -198,7 +201,7 @@ R.screens.push(rec);
 const end=performance.now()+secs*1000;while(!st.aborted&&performance.now()<end)await sleep(50);
 rec.endMs=Math.round(performance.now()-st.recStart)}
 st.phase='done';st.screen=null;await sleep(300);
-if(changedExposure)await setExposureMs('auto');
+if(changedExposure){await setExposureMs('auto');await applyExposure(track,exposure)}
 R.aborted=st.aborted||undefined;mr.stop();await stopped;cancelAnimationFrame(raf);
 suiteRun=null;closeScreen();
 save(new Blob(chunksS,{type:mr.mimeType||'video/webm'}),name);
@@ -225,9 +228,14 @@ const st=$('calst');st.textContent='Finding corners: keep the camera still.';$('
 scr.dataset.mode='cal';scr.style.background='#000';scr.style.display='block';
 try{if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
 const r=await captureCorners({show:p=>{scr.style.background=p=='dark'?'#000':'#c0c0c0'},wait:sleep,grab:grabFrames});
-scr.style.background='';closeScreen();
+let ex=null;
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
-st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.');$('calundo').hidden=false}
+// White on the screen: darken the camera until it is just under clipping, so laser dots show on light screens.
+if(canSetExposure(track)){scr.style.background='#fff';st.textContent='Corners found. Darkening the camera: keep it still.';
+ex=await darkenCamera(track,async()=>{const g=await grabFrames(3);return brightLevel(g.luma,g.w,g.h,quad)});exposure=ex.exposure;keep('m0exposure',exposure)}}
+scr.style.background='';closeScreen();
+if(r.ok){const exText=!ex?'':!ex.steps?' The camera sees white without clipping (bright level '+Math.round(ex.level)+').':ex.ok?' Camera darkened: white went from '+Math.round(ex.before)+' to '+Math.round(ex.level)+' (255 is clipped).':' Camera darkened as far as it goes, but white still clips ('+Math.round(ex.level)+'): turn the TV brightness down.';
+st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.')+exText;$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
 catch(e){st.textContent='Corners not found: '+e.message}
 finally{scr.style.background='';closeScreen();calibrating=false;$('cal').disabled=!running}}

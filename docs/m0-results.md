@@ -51,6 +51,7 @@ Android phone, Chrome 145, rear camera 1280x720 at 30 fps (automatic exposure, a
 - **False strikes: 2 to 6 per second all session**, between runs and on the plain gray screen too (about 3/s), the game scene the worst (6/s). They were dim (rise 18 to 80, median 33) and all in the left third of the picture. Of 1,014 strikes, about 750 were this flicker. The phone was mirrored to the TV, which likely adds compression flicker.
 - **Threshold.** A threshold of 90 to 100 would have left about 24 of the 750 and kept every sure hit. This led to the automatic threshold (spec section 8, step 4): measured after Find corners, 1.3 times the loudest flicker, between 18 and 120.
 - **Speed.** 30 fps held; each frame took 14 ms (read 6.5, detect 7.8; target 8 ms, though 30 fps leaves 33). One burst of about 1,600 dropped frames, probably while the page went full screen.
+- **Suite A rerun (2 s screens, same evening):** 12 of 30 targets found at threshold 18, 6 at 90. The camera saw even the mid-gray screen as white (automatic exposure 8.3 ms), so hits on light screens vanished; 11 of the 12 found were on dark screens. Hits rose only 20 to 67, with the picture smaller in the camera view than before (the phone farther away): the dot was about 3 camera pixels. This led to darkening the camera after Find corners (spec section 8, step 1).
 - **Next session:** run Record suite A and B (now at the top of the page), enter shots fired for each run, record a clip, and try threshold 90.
 
 ## Results

@@ -3,7 +3,7 @@
  * gun profiles, the 5-shot zero and zero check mode. Laser strikes go to the game through onShot, corrected by the
  * current gun's zero and mapped into the game picture.
  */
-import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
+import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
 import { LaserInput } from '../laser/input.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, saveGuns } from '../laser/guns.ts';
@@ -24,7 +24,7 @@ const MASK_MAX = 200;
 export const masked: { x: number; y: number; peak: number }[] = [];
 
 /** What the play canvas shows instead of the game, while setting up. */
-export let screen: 'none' | 'dark' | 'light' | 'quiet' | 'zero' | 'check' = 'none';
+export let screen: 'none' | 'dark' | 'light' | 'white' | 'quiet' | 'zero' | 'check' = 'none';
 /** Zero shots so far, in game picture shares. */
 export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
@@ -225,7 +225,7 @@ export function initLaser(h: typeof hooks) {
     }
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
-      if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'quiet') return;
+      if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'white' || screen === 'quiet') return;
       const [zx, zy] = applyZero(gun().zero, x, y);
       const P = hooks.picture();
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
@@ -400,6 +400,14 @@ async function withCamera(then: () => unknown) {
   await then();
 }
 
+/** What darkening the camera did, for the setup screen. */
+function describeExposure(e: DarkenResult) {
+  if (!e.steps) return 'The camera sees the screen without clipping.';
+  return e.ok
+    ? 'The camera was darkened so white on the screen no longer washes out laser dots.'
+    : "The camera was darkened as far as it goes, but white on the screen still washes out: turn the TV's brightness down.";
+}
+
 /** What the automatic threshold found, for the setup screen. */
 function describeNoise(n: NoiseResult) {
   const base = n.noise ? `Screen flicker up to ${n.noise}: threshold set to ${n.threshold}.` : `No flicker on the screen: threshold set to ${n.threshold}.`;
@@ -433,7 +441,7 @@ async function findCorners() {
     const r = await laser.findCorners((phase) => (screen = phase));
     if (r.ok) moved = false;
     $('lcst').textContent = r.ok
-      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}${r.noise ? ` ${describeNoise(r.noise)}` : ''}`
+      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}${r.exposure ? ` ${describeExposure(r.exposure)}` : ''}${r.noise ? ` ${describeNoise(r.noise)}` : ''}`
       : `Corners not found: ${r.reason} The corners were not changed.`;
   } catch (e) {
     $('lcst').textContent = `Corners not found: ${(e as Error).message}`;
@@ -489,8 +497,8 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     ctx.fillText('Measuring the screen: hold fire.', P.x + P.w / 2, P.y + 12 * (P.h / 100));
     return true;
   }
-  if (screen === 'dark' || screen === 'light') {
-    ctx.fillStyle = screen === 'dark' ? '#000' : '#c0c0c0';
+  if (screen === 'dark' || screen === 'light' || screen === 'white') {
+    ctx.fillStyle = screen === 'dark' ? '#000' : screen === 'white' ? '#fff' : '#c0c0c0';
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     return true;
   }
