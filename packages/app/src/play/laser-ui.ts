@@ -518,19 +518,29 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
   return true;
 }
 
-/** The zero target: rings in the middle of the picture on a dark gray field like the game's. */
+/**
+ * The zero target: thin rings round a dark centre dot, on a dark gray field like the game's. Nothing in it is
+ * filled light: on a TV, a laser dot shows against dark areas but is lost against light ones (TV sessions,
+ * 2026-12-23), and zeroing shots land all round the dot.
+ */
 function drawTarget(ctx: CanvasRenderingContext2D, P: Picture) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
-  ctx.fillStyle = '#3a4048';
+  ctx.fillStyle = '#2a2f36';
   ctx.fillRect(P.x, P.y, P.w, P.h);
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2, u = P.h / 100;
-  for (const [r, c] of [[12, '#f4f4f4'], [8, '#3a4048'], [5, '#f4f4f4'], [2, '#111418']] as const) {
-    ctx.fillStyle = c;
+  ctx.strokeStyle = '#8c96a3';
+  ctx.lineWidth = Math.max(2, 0.45 * u);
+  for (const r of [12, 8, 4.5]) {
     ctx.beginPath();
     ctx.arc(cx, cy, r * u, 0, 7);
-    ctx.fill();
+    ctx.stroke();
   }
+  ctx.fillStyle = '#0c0e11';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2 * u, 0, 7);
+  ctx.fill();
+  ctx.stroke();
 }
 
 /** Shot marks in cyan: the detector looks for red, and a red or yellow mark would read as a lit laser. */
