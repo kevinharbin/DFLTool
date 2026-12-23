@@ -1,0 +1,630 @@
+{
+  "schema": 1,
+  "id": "holdout",
+  "name": "Holdout",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "music": "steel-and-brass",
+  "about": {
+    "author": "DFLTool",
+    "description": "Survival in the relay station's control room: hold it against wave after wave, stronger each time and different every run. Troopers, gunners, wisps and brutes, barrels, and a hulk or a crawler every fifth wave. A medkit every third.",
+    "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
+  },
+  "world": {
+    "kit": "base",
+    "seed": 5,
+    "clutter": false,
+    "speed": 6,
+    "turn_rate": 120,
+    "props": [
+      {
+        "type": "mainframe",
+        "at": [
+          -6,
+          15.8
+        ],
+        "heading": 180
+      },
+      {
+        "type": "mainframe",
+        "at": [
+          6,
+          15.8
+        ],
+        "heading": 180
+      },
+      {
+        "type": "pillar",
+        "at": [
+          -4,
+          9
+        ],
+        "heading": 0,
+        "scale": 0.8
+      },
+      {
+        "type": "pillar",
+        "at": [
+          4.5,
+          10
+        ],
+        "heading": 0,
+        "scale": 0.8
+      },
+      {
+        "type": "console",
+        "at": [
+          0,
+          12
+        ],
+        "heading": 180
+      },
+      {
+        "type": "crate",
+        "at": [
+          10.16,
+          -2.402
+        ],
+        "heading": 120
+      },
+      {
+        "type": "crate",
+        "at": [
+          11.499,
+          -2.482
+        ],
+        "heading": 140
+      },
+      {
+        "type": "container",
+        "at": [
+          9.008,
+          -10.397
+        ],
+        "heading": 120
+      },
+      {
+        "type": "pillar",
+        "at": [
+          12.124,
+          -7
+        ],
+        "heading": 120,
+        "scale": 0.8
+      },
+      {
+        "type": "console",
+        "at": [
+          -7.526,
+          -8.964
+        ],
+        "heading": 60
+      },
+      {
+        "type": "console",
+        "at": [
+          -11.526,
+          -2.036
+        ],
+        "heading": 60
+      },
+      {
+        "type": "pillar",
+        "at": [
+          -11.258,
+          -6.5
+        ],
+        "heading": 240,
+        "scale": 0.8
+      },
+      {
+        "type": "crate",
+        "at": [
+          -8.624,
+          -13.062
+        ],
+        "heading": 240
+      },
+      {
+        "type": "crate",
+        "at": [
+          -16.057,
+          -1.188
+        ],
+        "heading": 260
+      }
+    ],
+    "walls": [
+      {
+        "pts": [
+          [
+            -17,
+            -17
+          ],
+          [
+            17,
+            -17
+          ],
+          [
+            17,
+            17
+          ],
+          [
+            -17,
+            17
+          ]
+        ],
+        "closed": true
+      }
+    ],
+    "textures": {
+      "wall": "assets/images/tex-wall.png",
+      "floor": "assets/images/tex-floor.png",
+      "carpet": "assets/images/tex-carpet.png",
+      "sludge": "assets/images/tex-sludge.png",
+      "catwalk": "assets/images/tex-catwalk.png",
+      "ceiling": "assets/images/tex-ceiling.png"
+    },
+    "lights": [
+      {
+        "effect": "flicker",
+        "pts": [
+          [
+            -17,
+            5
+          ],
+          [
+            17,
+            5
+          ],
+          [
+            17,
+            17
+          ],
+          [
+            -17,
+            17
+          ]
+        ]
+      }
+    ]
+  },
+  "survival": {
+    "arenas": [
+      {
+        "scene": "north",
+        "points": [
+          {
+            "at": [
+              0.208,
+              0.7207
+            ],
+            "depth": 0.207,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.208,
+                "y": 0.7207,
+                "depth": 0.207
+              },
+              {
+                "t": 2.25,
+                "x": 0.304,
+                "y": 0.6484,
+                "depth": 0.576
+              }
+            ]
+          },
+          {
+            "at": [
+              0.783,
+              0.6899
+            ],
+            "depth": 0.364,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.783,
+                "y": 0.6899,
+                "depth": 0.364
+              },
+              {
+                "t": 2.125,
+                "x": 0.703,
+                "y": 0.6361,
+                "depth": 0.639
+              }
+            ]
+          },
+          {
+            "at": [
+              0.436,
+              0.621
+            ],
+            "depth": 0.716
+          },
+          {
+            "at": [
+              0.562,
+              0.6166
+            ],
+            "depth": 0.738
+          },
+          {
+            "at": [
+              0.043,
+              0.6256
+            ],
+            "depth": 0.692,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.043,
+                "y": 0.6256,
+                "depth": 0.692
+              },
+              {
+                "t": 1.875,
+                "x": 0.168,
+                "y": 0.6256,
+                "depth": 0.692
+              }
+            ]
+          },
+          {
+            "at": [
+              0.975,
+              0.6306
+            ],
+            "depth": 0.667,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.975,
+                "y": 0.6306,
+                "depth": 0.667
+              },
+              {
+                "t": 1.875,
+                "x": 0.846,
+                "y": 0.6306,
+                "depth": 0.667
+              }
+            ]
+          },
+          {
+            "at": [
+              0.5,
+              0.6053
+            ],
+            "depth": 0.796
+          }
+        ]
+      },
+      {
+        "scene": "east",
+        "points": [
+          {
+            "at": [
+              0.38,
+              0.6103
+            ],
+            "depth": 0.77,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.38,
+                "y": 0.6103,
+                "depth": 0.77
+              },
+              {
+                "t": 1.375,
+                "x": 0.358,
+                "y": 0.6296,
+                "depth": 0.672
+              }
+            ]
+          },
+          {
+            "at": [
+              0.579,
+              0.6484
+            ],
+            "depth": 0.576
+          },
+          {
+            "at": [
+              0.927,
+              0.6719
+            ],
+            "depth": 0.456,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.927,
+                "y": 0.6719,
+                "depth": 0.456
+              },
+              {
+                "t": 1.813,
+                "x": 0.762,
+                "y": 0.6719,
+                "depth": 0.456
+              }
+            ]
+          },
+          {
+            "at": [
+              0.033,
+              0.6484
+            ],
+            "depth": 0.576,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.033,
+                "y": 0.6484,
+                "depth": 0.576
+              },
+              {
+                "t": 1.875,
+                "x": 0.181,
+                "y": 0.6484,
+                "depth": 0.576
+              }
+            ]
+          },
+          {
+            "at": [
+              0.521,
+              0.6047
+            ],
+            "depth": 0.799
+          },
+          {
+            "at": [
+              0.452,
+              0.6219
+            ],
+            "depth": 0.711
+          },
+          {
+            "at": [
+              0.734,
+              0.6089
+            ],
+            "depth": 0.778
+          }
+        ]
+      },
+      {
+        "scene": "west",
+        "points": [
+          {
+            "at": [
+              0.27,
+              0.6737
+            ],
+            "depth": 0.447,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.27,
+                "y": 0.6737,
+                "depth": 0.447
+              },
+              {
+                "t": 2.25,
+                "x": 0.334,
+                "y": 0.6256,
+                "depth": 0.692
+              }
+            ]
+          },
+          {
+            "at": [
+              0.73,
+              0.6737
+            ],
+            "depth": 0.447,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.73,
+                "y": 0.6737,
+                "depth": 0.447
+              },
+              {
+                "t": 2.5,
+                "x": 0.661,
+                "y": 0.6219,
+                "depth": 0.711
+              }
+            ]
+          },
+          {
+            "at": [
+              0.559,
+              0.6118
+            ],
+            "depth": 0.763,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.559,
+                "y": 0.6118,
+                "depth": 0.763
+              },
+              {
+                "t": 2,
+                "x": 0.441,
+                "y": 0.6118,
+                "depth": 0.763
+              }
+            ]
+          },
+          {
+            "at": [
+              0.258,
+              0.6047
+            ],
+            "depth": 0.799,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.258,
+                "y": 0.6047,
+                "depth": 0.799
+              },
+              {
+                "t": 2.25,
+                "x": 0.185,
+                "y": 0.6361,
+                "depth": 0.639
+              }
+            ]
+          },
+          {
+            "at": [
+              0.736,
+              0.6021
+            ],
+            "depth": 0.813,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.736,
+                "y": 0.6021,
+                "depth": 0.813
+              },
+              {
+                "t": 2.188,
+                "x": 0.803,
+                "y": 0.6306,
+                "depth": 0.667
+              }
+            ]
+          },
+          {
+            "at": [
+              0.5,
+              0.654
+            ],
+            "depth": 0.547
+          },
+          {
+            "at": [
+              0.574,
+              0.6021
+            ],
+            "depth": 0.813
+          }
+        ]
+      }
+    ],
+    "arena_waves": 3,
+    "enemies": [
+      {
+        "actor": "trooper",
+        "weight": 4,
+        "cost": 1
+      },
+      {
+        "actor": "gunner",
+        "weight": 2,
+        "cost": 1.6,
+        "from_wave": 2
+      },
+      {
+        "actor": "wisp",
+        "weight": 1.5,
+        "cost": 1.6,
+        "from_wave": 3
+      },
+      {
+        "actor": "brute",
+        "weight": 1,
+        "cost": 3.5,
+        "from_wave": 4
+      }
+    ],
+    "objects": [
+      "barrel"
+    ],
+    "bosses": [
+      "hulk",
+      "crawler"
+    ],
+    "boss_every": 5,
+    "supply": "medkit",
+    "supply_every": 3,
+    "strength": 3,
+    "growth": 1.3
+  },
+  "scenes": [
+    {
+      "id": "north",
+      "name": "Reactor wall",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "events": []
+    },
+    {
+      "id": "east",
+      "name": "Pump bay",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 120
+      },
+      "events": []
+    },
+    {
+      "id": "west",
+      "name": "Lift lobby",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 240
+      },
+      "events": []
+    }
+  ]
+}

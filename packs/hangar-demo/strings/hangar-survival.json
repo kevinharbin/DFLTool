@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "hangar-survival",
+  "name": "Survival",
+  "start": "s1",
+  "nodes": [
+    {
+      "id": "s1",
+      "level": "last-stand",
+      "end": true
+    }
+  ]
+}

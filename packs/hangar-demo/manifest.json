@@ -16,7 +16,8 @@
     "split"
   ],
   "strings": [
-    "hangar-campaign"
+    "hangar-campaign",
+    "hangar-survival"
   ],
   "preview": "assets/images/preview.png",
   "assets": [

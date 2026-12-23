@@ -75,6 +75,26 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 - `evac-level.mjs` writes Evacuation, a short level of grunts among the crew, the same way as Basic
   Training.
 
+## Survival: Last Stand and Holdout
+
+```bash
+node packages/art/survival-levels.mjs     # last-stand.json (hangar-demo), holdout.json (relay-station), their strings
+```
+
+A level with a `survival` section is played as waves made up when it starts (`packages/engine/src/survival.ts`),
+different every run, until the player is down; the summary gives the waves cleared and ranks by them.
+Its scenes are only arenas (place, camera, cover). `survival` lists:
+
+- `arenas`: a scene id and its `points`, where things come on: `at`/`depth`, an optional `path` (walk in from
+  behind cover; the spawn is at its first point), `air: true` for flyers. Arenas change every `arena_waves` waves.
+- `enemies`: `actor`, `weight` (how often), `from_wave`, `cost` (a wave's strength is spent on costs).
+- `friendlies` (crowd waves), `objects` (powder-keg waves), `bosses` (every `boss_every` waves; an elite squad
+  if there are none), `supply` (a pickup every `supply_every` waves).
+- `strength` (the first wave's) and `growth` (added each wave).
+
+Wave kinds: assault, rush, heavies, pincer, air raid (if an enemy flies), crowd, powder keg, and boss or elite
+squad, never the same kind twice running.
+
 ## Midway Nights, the carnival pack
 
 ```bash
