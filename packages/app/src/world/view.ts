@@ -2,9 +2,10 @@
 // its sprite canvas; the editor copies it under its sprites. What its props hide is worked out from their
 // cover boxes (world/cover.ts), not drawn here.
 import * as THREE from 'three';
-import { ASPECT, type Cam3, type PropDef } from '@dfl/engine';
+import { ASPECT, type Cam3, type PropDef, type Sprite } from '@dfl/engine';
 import { sceneLinks, type Level } from '@dfl/schema';
 import { buildWorld, type TexImage, type WorldPlan } from './build.ts';
+import { LiveActors } from './actors.ts';
 
 /** Most pixels the set is drawn at; a bigger picture shows it scaled up (sprites stay sharp on their own canvas). */
 const MAX_PIXELS = 1920 * 1080;
@@ -32,6 +33,10 @@ export class WorldView {
   get info() {
     return this.renderer.info.render;
   }
+  /** Actors drawn live as 3D models (when their models are loaded into it). */
+  readonly actors = new LiveActors();
+  /** Live actors were drawn last time: the set is drawn again, if only to take them away. */
+  private hadActors = false;
   /** Parts that move by themselves: each set for a time and camera, returning what it shows. */
   private animate: ((time: number, cam: THREE.Vector3) => string)[];
 
@@ -46,6 +51,7 @@ export class WorldView {
     this.scene.updateMatrixWorld(true);
     this.key = WorldView.keyOf(level);
     this.camera.rotation.order = 'YXZ';
+    this.scene.add(this.actors.group);
   }
 
   /** What the built world depends on: the world block, the stations, and the scene links (its ways). */
@@ -64,8 +70,9 @@ export class WorldView {
    * again false it is not drawn when camera and size are as last time: the canvas still shows it, when it
    * is on the page (copy it elsewhere only right after a call with again true). With a time (seconds,
    * any running clock), parts that move by themselves move: an elevator's doors close behind the camera.
+   * With sprites, those whose actors have models loaded are drawn live in the set (see actors.drawn).
    */
-  render(cam: Cam3, w: number, h: number, again = true, time?: number): HTMLCanvasElement {
+  render(cam: Cam3, w: number, h: number, again = true, time?: number, sprites?: readonly Sprite[]): HTMLCanvasElement {
     [w, h] = WorldView.size(w, h);
     let moving = '';
     if (time !== undefined && this.animate.length) {
@@ -73,7 +80,8 @@ export class WorldView {
       for (const f of this.animate) moving += f(time, at);
     }
     const k = `${cam.x},${cam.y},${cam.z},${cam.yaw},${cam.pitch},${cam.fov},${cam.zoom},${w},${h},${moving}`;
-    if (!again && k === this.shown) return this.canvas;
+    const live = !!sprites && this.actors.models.size > 0 && sprites.some((s) => this.actors.has(s));
+    if (!again && !live && !this.hadActors && k === this.shown) return this.canvas;
     this.shown = k;
     if (this.canvas.width !== w || this.canvas.height !== h) this.renderer.setSize(w, h, false);
     const c = this.camera;
@@ -84,6 +92,8 @@ export class WorldView {
     c.rotation.set(cam.pitch, -cam.yaw, 0);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
+    this.actors.place(live ? sprites! : [], c);
+    this.hadActors = live;
     this.renderer.render(this.scene, c);
     this.draws++;
     this.smallOk = false;
@@ -114,6 +124,7 @@ export class WorldView {
   }
 
   dispose() {
+    this.actors.dispose();
     this.renderer.dispose();
     this.canvas.remove();
     this.scene.traverse((o) => {

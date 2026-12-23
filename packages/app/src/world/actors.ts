@@ -1,0 +1,208 @@
+// Actors drawn live in a world level's 3D set: each sprite whose actor has a 3D model (actor.model, a .glb
+// made by packages/art/models.mjs) is drawn as that model, playing the clip of the sprite's animation at
+// the sprite's time, standing where the sprite stands and exactly as tall on the screen. The sprite itself
+// is still what the game uses (where it can be hit, its zones and frames); only the picture changes. Props
+// in front hide a model by the depth buffer, as they hide the set.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Sprite } from '@dfl/engine';
+
+/** A loaded model, ready to copy for each actor that uses it. */
+export interface LiveModel {
+  template: THREE.Object3D;
+  clips: Map<string, THREE.AnimationClip>;
+  /** The sprite sheet's view of the model: [left, right, bottom, top], meters. */
+  view: [number, number, number, number];
+  loops: Set<string>;
+  /** The actor's sprite anchor: the point of the frame that stands at the sprite's spot. */
+  anchor: readonly [number, number];
+}
+
+interface Live {
+  model: LiveModel;
+  root: THREE.Object3D;
+  mixer: THREE.AnimationMixer;
+  action: THREE.AnimationAction | null;
+  anim: string;
+  mats: THREE.MeshStandardMaterial[];
+  /** The materials' own emissive colours, to put back after a hit flash. */
+  glow: THREE.Color[];
+  seen: boolean;
+}
+
+/** Reads a model from its .glb bytes; the parts that never move apart are merged, for fewer draw calls. */
+export async function loadModel(bytes: Uint8Array, anchor: readonly [number, number]): Promise<LiveModel> {
+  const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const gltf = await new GLTFLoader().parseAsync(buf, '');
+  const root = gltf.scene.children[0] ?? gltf.scene;
+  const dfl = (root.userData?.dfl ?? {}) as { view?: [number, number, number, number]; loop?: string[] };
+  const moving = new Set(gltf.animations.flatMap((c) => c.tracks.map((t) => t.name.slice(0, t.name.lastIndexOf('.')))));
+  merge(root, moving);
+  return {
+    template: root,
+    clips: new Map(gltf.animations.map((c) => [c.name, c])),
+    view: dfl.view ?? [-1, 1, 0, 2],
+    loops: new Set(dfl.loop ?? []),
+    anchor,
+  };
+}
+
+/**
+ * Merges the meshes under each node that share a material and never move by themselves (no clip moves
+ * them, and nothing hangs under them) into one mesh: a soldier of 90 parts becomes about 25 draws.
+ */
+function merge(root: THREE.Object3D, moving: Set<string>) {
+  const nodes: THREE.Object3D[] = [];
+  root.traverse((o) => nodes.push(o));
+  for (const parent of nodes) {
+    // Same material, same vertex attributes, both indexed or both not: mergeGeometries needs that.
+    const groups = new Map<string, THREE.Mesh[]>();
+    for (const c of parent.children) {
+      if (!(c instanceof THREE.Mesh) || c.children.length || moving.has(c.name) || Array.isArray(c.material)) continue;
+      const g = c.geometry as THREE.BufferGeometry;
+      if (Object.keys(g.morphAttributes).length) continue;
+      const key = `${(c.material as THREE.Material).uuid}|${Object.keys(g.attributes).sort().join(',')}|${!!g.index}`;
+      const list = groups.get(key) ?? [];
+      list.push(c);
+      groups.set(key, list);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const mat = list[0]!.material as THREE.Material;
+      const geos = list.map((m) => {
+        m.updateMatrix();
+        return (m.geometry as THREE.BufferGeometry).clone().applyMatrix4(m.matrix);
+      });
+      const merged = mergeGeometries(geos);
+      if (!merged) continue;
+      for (const m of list) parent.remove(m);
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.name = `${parent.name}-merged-${mat.name || mat.uuid.slice(0, 4)}`;
+      parent.add(mesh);
+    }
+  }
+}
+
+/** The live actors of one world: a model copy for each sprite drawn that way, kept while the sprite lives. */
+export class LiveActors {
+  readonly group = new THREE.Group();
+  private live = new Map<number, Live>();
+  /** Models by actor id. */
+  models = new Map<string, LiveModel>();
+  /** The sprites drawn live in the last placing. */
+  readonly drawn = new Set<number>();
+
+  /** Which of these sprites would be drawn live. */
+  has(s: Sprite): boolean {
+    return s.dist !== undefined && s.kind !== 'pickup' && s.kind !== 'choice' && s.kind !== 'barrier' && s.kind !== 'trigger' && this.models.has(s.id);
+  }
+
+  /**
+   * Puts each sprite's model where the sprite is seen through camera (already placed and turned), as tall
+   * on the screen as the sprite's box. The picture is 1 wide and 1 high, y down, as sprite boxes are.
+   */
+  place(sprites: readonly Sprite[], camera: THREE.PerspectiveCamera) {
+    this.drawn.clear();
+    for (const l of this.live.values()) l.seen = false;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
+    const camPos = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    for (const s of sprites) {
+      if (!this.has(s)) continue;
+      const model = this.models.get(s.id)!;
+      let l = this.live.get(s.uid);
+      if (!l || l.model !== model) {
+        if (l) this.drop(s.uid);
+        l = this.make(model);
+        this.live.set(s.uid, l);
+      }
+      l.seen = true;
+      this.drawn.add(s.uid);
+      // The sprite's anchor on the screen, at its distance, in the world.
+      const d = s.dist!;
+      const [ax, ay] = model.anchor;
+      const sx = s.box.left + ax * s.box.w, sy = s.box.top + ay * s.box.h;
+      const at = new THREE.Vector3((sx * 2 - 1) * d * tan * camera.aspect, (1 - sy * 2) * d * tan, -d).applyMatrix4(camera.matrixWorld);
+      // As tall as the box: the sheet's frame covers the view's height of the model.
+      const [vl, vr, vb, vt] = model.view;
+      const k = (s.box.h * 2 * d * tan) / (vt - vb);
+      // Facing the camera across the floor, as the sheet's camera sees it.
+      const yaw = Math.atan2(camPos.x - at.x, camPos.z - at.z);
+      const local = new THREE.Vector3(vl + ax * (vr - vl), vt - ay * (vt - vb), 0).multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      l.root.position.copy(at).sub(local);
+      l.root.rotation.set(0, yaw, 0);
+      l.root.scale.setScalar(k);
+      this.pose(l, s);
+    }
+    for (const [uid, l] of this.live) if (!l.seen) this.drop(uid);
+  }
+
+  private make(model: LiveModel): Live {
+    const root = model.template.clone(true);
+    // Its own materials, for a hit flash or a fade that is its alone.
+    const mats: THREE.MeshStandardMaterial[] = [];
+    const copies = new Map<THREE.Material, THREE.Material>();
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const m = o.material as THREE.Material;
+      let c = copies.get(m);
+      if (!c) {
+        c = m.clone();
+        copies.set(m, c);
+        if (c instanceof THREE.MeshStandardMaterial) mats.push(c);
+      }
+      o.material = c;
+    });
+    this.group.add(root);
+    return { model, root, mixer: new THREE.AnimationMixer(root), action: null, anim: '', mats, glow: mats.map((m) => m.emissive.clone()), seen: true };
+  }
+
+  private pose(l: Live, s: Sprite) {
+    if (s.animation !== l.anim) {
+      l.anim = s.animation;
+      l.action?.stop();
+      const clip = l.model.clips.get(s.animation);
+      l.action = clip ? l.mixer.clipAction(clip).play() : null;
+    }
+    if (l.action) {
+      const dur = l.action.getClip().duration;
+      // Looping clips go round; the others stop on their last frame, as the sheet's animations do.
+      l.action.time = l.model.loops.has(l.anim) ? s.time % dur : Math.min(s.time, dur - 1e-4);
+      l.mixer.update(0);
+    }
+    const fade = s.alpha < 0.999;
+    l.mats.forEach((m, i) => {
+      if (m.transparent !== fade) {
+        m.transparent = fade;
+        m.needsUpdate = true;
+      }
+      m.opacity = s.alpha;
+      // A hit flash, as the sprite brightens.
+      m.emissive.copy(s.flash ? FLASH : l.glow[i]!);
+    });
+  }
+
+  private drop(uid: number) {
+    const l = this.live.get(uid)!;
+    this.group.remove(l.root);
+    l.mixer.stopAllAction();
+    for (const m of l.mats) m.dispose();
+    this.live.delete(uid);
+  }
+
+  /** How many are drawn now: when any are, the set is drawn every frame. */
+  get count() {
+    return this.drawn.size;
+  }
+
+  dispose() {
+    for (const uid of [...this.live.keys()]) this.drop(uid);
+    for (const m of this.models.values())
+      m.template.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose();
+      });
+    this.models.clear();
+  }
+}
+
+const FLASH = new THREE.Color(0x8a8a8a);

@@ -26,7 +26,7 @@ export async function fetchIndex(): Promise<IndexEntry[]> {
   return (await r.json()).packs;
 }
 
-/** models false: leave out the 3D models (.glb), which only the editor and the model viewer use so far. */
+/** models false: leave out the 3D models (.glb); the play page fetches them only for its 3D actors option. */
 export async function fetchPack(entry: IndexEntry, opts: { models?: boolean } = {}): Promise<PackFiles> {
   const files: PackFiles = new Map();
   // no-cache: check with the server rather than reuse a cached copy, which a browser or proxy may have re-encoded.
