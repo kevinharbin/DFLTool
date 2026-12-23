@@ -16,11 +16,27 @@ export interface LaserSettings {
   minArea: number;
   maxArea: number;
   debounceMs: number;
-  /** The camera exposure Find corners settled on (darkened so the screen's white does not clip); none: automatic. */
-  exposure?: SavedExposure | null;
-  /** The camera zoom Find corners settled on, so the picture fills the view; none: the camera's own. */
-  zoom?: number | null;
 }
+
+/**
+ * What Find corners leaves on the camera, shared with the laser test page like the corners (m0quad): the
+ * corners were found at this zoom, so the two must go together, whichever page found them.
+ * Exposure: darkened so the screen's white does not clip (none: automatic). Zoom: so the picture fills the view.
+ */
+const shared = {
+  get exposure(): SavedExposure | null {
+    return read('m0exposure');
+  },
+  set exposure(v: SavedExposure | null) {
+    keep('m0exposure', v);
+  },
+  get zoom(): number | null {
+    return read('m0zoom');
+  },
+  set zoom(v: number | null) {
+    keep('m0zoom', v);
+  },
+};
 
 export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30', signal: 'red', threshold: 18, minArea: 2, maxArea: 60, debounceMs: 80 };
 
@@ -40,6 +56,13 @@ const load = <T>(k: string, f: T): T => {
     return v ? { ...f, ...JSON.parse(v) } : f;
   } catch {
     return f;
+  }
+};
+const read = <T>(k: string): T | null => {
+  try {
+    return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null;
+  } catch {
+    return null;
   }
 };
 const keep = (k: string, v: unknown) => {
@@ -154,8 +177,8 @@ export class LaserInput {
     await this.video.play();
     const s = track.getSettings();
     if (s.deviceId) this.settings.deviceId = s.deviceId;
-    await applyExposure(track, this.settings.exposure);
-    await setZoom(track, this.settings.zoom);
+    await applyExposure(track, shared.exposure);
+    await setZoom(track, shared.zoom);
     const vw = this.video.videoWidth, vh = this.video.videoHeight;
     const dw = Math.min(DETECTOR_MAX_WIDTH, vw), dh = Math.round((dw * vh) / vw);
     this.worker = new Worker(new URL('../m0/worker.ts', import.meta.url), { type: 'module' });
@@ -203,10 +226,7 @@ export class LaserInput {
     const { corners: r, zoom } = await captureZoomed(track, () => captureCorners({ show, wait: sleep, grab: (n) => this.grab(n) }));
     this.resetBackground();
     if (!r.ok) return r;
-    if (zoom) {
-      this.settings.zoom = zoom.zoom;
-      this.save();
-    }
+    if (zoom) shared.zoom = zoom.zoom;
     this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
     // White on the screen: darken the camera until it is just under clipping, so laser dots show on light screens too.
     show('white');
@@ -224,8 +244,7 @@ export class LaserInput {
       const g = await this.grab(3);
       return brightLevel(g.luma, g.w, g.h, this.quad);
     });
-    this.settings.exposure = r.exposure;
-    this.save();
+    shared.exposure = r.exposure;
     return r;
   }
 
