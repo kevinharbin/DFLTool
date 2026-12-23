@@ -32,20 +32,22 @@ const MIN_USED = 3;
 const FLIER = 0.04;
 /** A group wider than this (RMS, picture heights) is too loose to zero from. */
 export const MAX_SPREAD = 0.06;
-/** An offset larger than this (picture heights) more likely means wrong corners than a gun this far off. */
-export const MAX_ZERO_OFFSET = 0.25;
 /**
- * Laser strikes while zeroing count only this close to the target (picture heights): a little more than
- * MAX_ZERO_OFFSET, so every group that could give a zero gets in, and stray strikes from reflections or the
- * picture's edges do not (TV session, 2026-12-23: phantom strikes filled the 5 shots).
+ * An offset larger than this (picture heights) more likely means wrong corners than a gun this far off. Laser
+ * cartridges can sit a few degrees off the sights (TV session, 2026-12-23: about 0.3), so it is generous.
  */
-export const ZERO_RADIUS = 0.3;
-/** Laser strikes while zeroing count at most this often (ms): shots are fired slowly, phantom bursts come about 100 ms apart. */
+export const MAX_ZERO_OFFSET = 0.6;
+/** Above this (picture heights) the zero is used but called large, in case the corners are wrong. */
+export const LARGE_ZERO_OFFSET = 0.25;
 export const ZERO_GAP_MS = 300;
 
-/** Whether a laser strike at (x, y) while zeroing can be a shot at the target, ms after the last shot that counted. */
-export function zeroStrikeCounts(x: number, y: number, sinceLastMs: number, target: Point = [0.5, 0.5], aspect = 16 / 9): boolean {
-  return sinceLastMs >= ZERO_GAP_MS && Math.hypot((x - target[0]) * aspect, y - target[1]) <= ZERO_RADIUS;
+/**
+ * Whether a laser strike while zeroing is a shot, ms after the last shot that counted: shots are fired slowly,
+ * and phantom bursts come about 100 ms apart. Strikes count wherever they land, so the zero shows the real
+ * offset (a target-distance filter hid a laser 0.3 off its sights, TV session 2026-12-23).
+ */
+export function zeroStrikeCounts(sinceLastMs: number): boolean {
+  return sinceLastMs >= ZERO_GAP_MS;
 }
 
 const median = (a: number[]) => {

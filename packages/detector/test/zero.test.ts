@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyZero, checkZero, computeZero, zeroStrikeCounts, ZERO_GAP_MS } from '../src/index.ts';
+import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts, ZERO_GAP_MS } from '../src/index.ts';
 
 describe('computeZero', () => {
   it('finds the mean offset of the group and its spread', () => {
@@ -22,7 +22,7 @@ describe('computeZero', () => {
   it('refuses scattered shots, too few shots, and an offset that suggests wrong corners', () => {
     expect(computeZero([[0.5, 0.5], [0.5, 0.5]]).reason).toMatch(/at least 3/);
     expect(computeZero([[0.1, 0.1], [0.9, 0.1], [0.5, 0.9], [0.1, 0.9], [0.9, 0.9]]).ok).toBe(false);
-    const far = computeZero([[0.85, 0.5], [0.851, 0.5], [0.849, 0.5]]);
+    const far = computeZero([[0.9, 0.5], [0.901, 0.5], [0.899, 0.5]]);
     expect(far.ok).toBe(false);
     expect(far.reason).toMatch(/corners/);
   });
@@ -56,13 +56,18 @@ describe('checkZero', () => {
 });
 
 describe('zeroStrikeCounts', () => {
-  it('takes strikes near the target, fired slowly', () => {
-    expect(zeroStrikeCounts(0.52, 0.47, 1000)).toBe(true);
-    expect(zeroStrikeCounts(0.5 + 0.2 / (16 / 9), 0.5, 1000)).toBe(true);
+  it('takes strikes wherever they land, but not in quick bursts', () => {
+    expect(zeroStrikeCounts(1000)).toBe(true);
+    expect(zeroStrikeCounts(ZERO_GAP_MS)).toBe(true);
+    expect(zeroStrikeCounts(ZERO_GAP_MS - 1)).toBe(false);
   });
-  it('drops strikes far from the target or in quick bursts', () => {
-    expect(zeroStrikeCounts(0.95, 0.1, 1000)).toBe(false);
-    expect(zeroStrikeCounts(0.5, 0.85, 1000)).toBe(false);
-    expect(zeroStrikeCounts(0.5, 0.5, ZERO_GAP_MS - 1)).toBe(false);
+});
+
+describe('a laser well off its sights', () => {
+  it('still zeroes, with the offset called large', () => {
+    const r = computeZero([[0.5, 0.8], [0.51, 0.81], [0.49, 0.79], [0.5, 0.8], [0.505, 0.8]]);
+    expect(r.ok).toBe(true);
+    expect(r.zero!.dy).toBeCloseTo(0.3, 2);
+    expect(Math.hypot(r.zero!.dx * 16 / 9, r.zero!.dy)).toBeGreaterThan(LARGE_ZERO_OFFSET);
   });
 });
