@@ -75,6 +75,15 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 - `evac-level.mjs` writes Evacuation, a short level of grunts among the crew, the same way as Basic
   Training.
 
+## Health pack
+
+```bash
+python3 packages/art/health-pack.py    # the cross of health-pack.png (Hangar Demo, Basic Training) from red to cyan
+```
+
+The laser detector looks for red, so the health pack's cross is the cyan of the pickups' rings, in its
+sprite and in its 3D model (`src/props3d.js`).
+
 ## 3D models
 
 ```bash
