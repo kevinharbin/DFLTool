@@ -3,7 +3,7 @@
  * tracker, and the screen mapping from the corners. Each strike comes out once, on its first lit
  * frame, in picture shares of the whole display (0 to 1 across and down), before the zero.
  */
-import { applyHomography, cameraToScreen, captureCorners, StrikeTracker, type CornerResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
+import { applyHomography, cameraToScreen, captureCorners, NOISE_FLOOR, StrikeTracker, thresholdFromNoise, type CornerResult, type NoiseResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
 
 export interface LaserSettings {
   deviceId: string;
@@ -78,6 +78,8 @@ export class LaserInput {
   private times: number[] = [];
   private procs: number[] = [];
   private error = '';
+  /** While the noise is measured: each frame's spot peak (no strikes come out meanwhile). */
+  private learning: { peaks: number[]; frames: number } | null = null;
 
   constructor(video: HTMLVideoElement) {
     this.video = video;
@@ -186,12 +188,40 @@ export class LaserInput {
    * Find the picture's corners: the caller shows the whole display black or light gray when called
    * with show('dark') or show('light'), flashing between the two (captureCorners).
    */
-  async findCorners(show: (phase: 'dark' | 'light') => void): Promise<CornerResult> {
+  async findCorners(show: (phase: 'dark' | 'light' | 'quiet') => void): Promise<CornerResult & { noise?: NoiseResult }> {
     if (!this.worker) throw new Error('Start the camera first.');
     const r = await captureCorners({ show, wait: sleep, grab: (n) => this.grab(n) });
-    if (r.ok) this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
     this.resetBackground();
-    return r;
+    if (!r.ok) return r;
+    this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
+    // With the corners known, the still screen shows what the camera sees without a laser: set the threshold above it.
+    show('quiet');
+    return { ...r, noise: await this.measureNoise() };
+  }
+
+  /**
+   * The automatic threshold: watches the still screen at the lowest threshold for a moment, and sets the
+   * threshold above the flicker it sees (thresholdFromNoise). The caller keeps the screen still and
+   * the player holds fire.
+   */
+  async measureNoise(ms = 2000): Promise<NoiseResult> {
+    if (!this.worker) throw new Error('Start the camera first.');
+    const keep = this.settings.threshold;
+    this.settings.threshold = NOISE_FLOOR;
+    this.sendParams();
+    this.resetBackground();
+    // The background settles on the new screen first.
+    await sleep(700);
+    this.learning = { peaks: [], frames: 0 };
+    await sleep(ms);
+    const l = this.learning;
+    this.learning = null;
+    const r = l.frames ? thresholdFromNoise(l.peaks, l.frames) : null;
+    this.settings.threshold = r ? r.threshold : keep;
+    this.sendParams();
+    this.save();
+    this.resetBackground();
+    return r ?? { threshold: keep, noise: 0, spots: 0, frames: 0 };
   }
 
   private grab(n: number): Promise<{ w: number; h: number; luma: Float32Array }> {
@@ -233,6 +263,11 @@ export class LaserInput {
     if (this.times.length > 60) this.times.shift();
     if (this.procs.length > 60) this.procs.shift();
     this.onFrame?.(r.spot ? { x: r.spot.x, y: r.spot.y } : null);
+    if (this.learning) {
+      this.learning.frames++;
+      if (r.spot) this.learning.peaks.push(r.spot.peak);
+      return;
+    }
     const u = this.tracker.push(r.ts, r.spot);
     if (u.started) {
       const [x, y] = applyHomography(this.H, u.started.x, u.started.y);

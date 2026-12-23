@@ -5,3 +5,4 @@ export * from './replay.ts';
 export * from './suite.ts';
 export * from './calibrate.ts';
 export * from './zero.ts';
+export * from './noise.ts';

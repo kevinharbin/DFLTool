@@ -513,7 +513,7 @@ function toMenu() {
 let zeroOffered = false;
 $('go').onclick = async () => {
   showZones = dev && opts.zones;
-  if (opts.fullScreen) await document.documentElement.requestFullscreen?.().catch(() => {});
+  if (opts.fullScreen) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   await startAudio();
   // The session's first play starts with the zero screen (spec 7.2), with the camera turned back on if it
   // was set up before. Without a camera, play is by touch or mouse and needs no zero.
@@ -528,13 +528,13 @@ $('go').onclick = async () => {
 // The safety notice covers the menu at the start of every session (spec 10.2).
 $('safeOk').onclick = () => ($('safety').hidden = true);
 $('resume').onclick = async () => {
-  if (opts.fullScreen && !document.fullscreenElement) await document.documentElement.requestFullscreen?.().catch(() => {});
+  if (opts.fullScreen && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
   setPaused(false);
 };
 // The start menu's own Full screen button; it reads Exit full screen while the page is full screen.
 $('fsGo').onclick = () => {
   if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-  else void document.documentElement.requestFullscreen?.().catch(() => {});
+  else void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 };
 const fsLabel = () => ($('fsGo').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen');
 document.addEventListener('fullscreenchange', fsLabel);

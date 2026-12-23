@@ -18,6 +18,7 @@ h1{margin:0;font-size:20px;font-weight:650}
 main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:14px;padding:12px 16px 24px}
 /* Narrow: the stage, then the test run controls, then everything else. */
 @media(max-width:860px){main{display:flex;flex-direction:column;gap:0}main>div{display:contents}main>div>*{order:2}#stage,#stage+p{order:0}#quick{order:1}}
+#top{grid-column:1/-1}
 .stage{position:relative;width:100%;background:#000;aspect-ratio:16/9;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage canvas{touch-action:none}
@@ -62,6 +63,13 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <p class="warn" id="sec" hidden>Camera access needs HTTPS or localhost. Serve this file from GitHub Pages or a local server.</p>
 </header>
 <main>
+<section id="top"><h2>Start</h2>
+<div class="row"><button class="p" id="go">Start camera</button><button id="cal" disabled>Find corners</button><button id="calundo" hidden>Undo corners</button></div>
+<div class="row"><span id="calst" class="status"></span></div>
+<p class="safe">Then record a suite: three targets per screen, about 2 seconds each; hit each target once. Settings and results are under Test suites.</p>
+<div class="row"><button id="suiteA" disabled>Record suite A: screen content</button><button id="suiteB" disabled>Record suite B: camera exposure</button></div>
+<div class="row"><span id="suitest"></span></div>
+</section>
 <div>
 <div class="stage" id="stage"><video id="v" muted playsinline></video><canvas id="ov"></canvas></div>
 <p class="safe">Press Find corners, or drag the four corner handles onto the corners of the picture as the camera sees it, in this order: top left, top right, bottom right, bottom left.</p>
@@ -74,8 +82,6 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 </div>
 <div>
 <section id="quick"><h2>Test run</h2>
-<div class="row"><button class="p" id="go">Start camera</button><button id="cal" disabled>Find corners</button><button id="calundo" hidden>Undo corners</button></div>
-<div class="row"><span id="calst" class="status"></span></div>
 <div class="row"><label>Test<select id="exn"><option value="E2">E2 Pulse capture</option><option value="E3">E3 Detection rate</option><option value="E4">E4 Fast strings</option><option value="E5">E5 Position repeatability</option><option value="E6">E6 False positives</option><option value="E8">E8 Sustained load</option><option value="E9">E9 Webcam path</option><option value="E10">E10 Screen surface</option><option value="other">Other</option></select></label><label>Screen during the run<select id="scrm"><option value="none">Keep this page</option><option value="target">Target dots</option><option value="gray">Mid gray</option><option value="game">Game-like content</option></select></label></div>
 <div class="row"><label>Mode<select id="mode"><option value="1280x720x30">720p, 30 fps</option><option value="1280x720x60">720p, 60 fps</option><option value="1920x1080x30">1080p, 30 fps</option></select></label><label>Stop after (s, 0 = manual)<input type="number" id="dur" min="0" max="7200" value="0"></label></div>
 <div class="row"><label>Label (laser, distance, fps, exposure)<input type="text" id="lab" placeholder="Blackbeard, 10 ft, 60 fps, exposure 5 ms"></label></div>
@@ -102,11 +108,9 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <p class="safe">Red rise counts a pixel when its red channel rises by the threshold more than its green channel does, so white or gray content appearing on the screen cancels out. On the Pixel clip of 2026-12-03 the Blackbeard spot lifted red by about 40 but brightness by only about 25. Areas are in detector pixels and grow with the detector width: about min 2, max 60 at 1280 px; min 1, max 15 at 640 px. A 1280 px detector with a 720p camera is both the most sensitive and the fastest: it copies the frame without a canvas (shown as "copyTo" under Detector time).</p></section>
 <section><h2>Test suites</h2>
 <p class="safe">Records a clip while a series of full-screen screens with three targets each runs. Hit each target once. A countdown first lets the browser's full-screen and download messages clear. The clip downloads at the end; then press Export JSON, which holds the screen timing that <code>pnpm replay</code> needs to score the clip.</p>
-<div class="row"><button id="suiteA" disabled>Record suite A: screen content</button><button id="suiteB" disabled>Record suite B: camera exposure</button></div>
 <p class="safe">A: 10 screens of gray, black, white, small dots, dark red, edges, a busy pattern, the moving game scene, half white and half black, and a night scene. B: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms; exposure goes back to automatic at the end.</p>
 <p class="warn" id="suiteB-note" hidden>Suite B needs manual exposure, which this camera does not offer.</p>
 <div class="row"><label>Seconds per screen<input type="number" id="ssec" min="1" max="10" value="2"></label><label>Countdown (s)<input type="number" id="scnt" min="0" max="30" value="8"></label></div>
-<div class="row"><span id="suitest"></span></div>
 <div class="scroll"><table><thead><tr><th>#</th><th>Suite</th><th>Clip</th><th>Screens</th><th>Live: targets found</th><th>Live: extra strikes</th></tr></thead><tbody id="suites"></tbody></table></div>
 <p class="safe">The live columns score this page's own detector. Replay the clip to score other settings.</p></section>
 <section><h2>Live stats</h2>
