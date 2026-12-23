@@ -11,8 +11,10 @@ export type ColorFilter = 'any' | 'red' | 'green';
  * channel minus any rise in the other one (red vs green), so a red laser spot counts in full while
  * white or gray content appearing on the screen (toasts, text) cancels out. Luminance weighs red at
  * only 0.3, so a faint red spot that lifts the red channel by 40 lifts luminance by barely 15.
+ * 'white': rise in the smallest of the three channels, which is what ShootOFF's (255 - saturation) times
+ * value works out to: a dot whose middle blows out to white lifts every channel.
  */
-export type Signal = 'luma' | 'red' | 'green';
+export type Signal = 'luma' | 'red' | 'green' | 'white';
 
 export interface DetectorParams {
   /** Rise of the signal over the background (0 to 255) for a pixel to count as lit. */
@@ -24,6 +26,17 @@ export interface DetectorParams {
   color: ColorFilter;
   /** Screen corners in normalized camera coordinates; spots outside are ignored. */
   quad: Quad;
+  /**
+   * Headroom threshold (ShootOFF), 0 for off: on a pixel whose background is b (0 to 255), the threshold is
+   * scaled by (255 - b) / headroom, between HEADROOM_MIN and 1, so bright pixels with little room left
+   * before clipping need a smaller rise.
+   */
+  headroom?: number;
+  /**
+   * Motion threshold (ShootOFF), 0 for off: the threshold is raised by this share at most while many pixels
+   * have been lit lately (a moving scene, flicker), in step with the recent lit count over MOTION_REF.
+   */
+  motion?: number;
 }
 
 export const DEFAULT_PARAMS: DetectorParams = {
@@ -54,6 +67,12 @@ export const MAX_LIT_FRAMES = 15;
 export const MIN_ROUNDNESS = 0.4;
 /** How far a channel must exceed the other two (0 to 255) to count a pixel as red or green. */
 export const COLOR_MARGIN = 25;
+/** The headroom threshold scales the threshold down to this share at most. */
+export const HEADROOM_MIN = 0.35;
+/** Lit pixels per frame, as a share of the screen's pixels, at which the motion threshold is fully raised. */
+export const MOTION_REF = 0.001;
+/** Frames the recent lit count averages over (about a third of a second at 30 fps). */
+export const MOTION_FRAMES = 10;
 /** Most lit-pixel positions returned for the debug overlay. */
 export const DEBUG_SAMPLE = 1500;
 
@@ -111,6 +130,8 @@ export class SpotDetector {
   private readonly spanStart: Int32Array;
   private readonly spanEnd: Int32Array;
   private inside = 0;
+  /** Recent lit pixels per frame (motion threshold). */
+  private litAvg = 0;
   private cand: Int32Array = new Int32Array(0);
   private aligned: Uint32Array | null = null;
   /** Bounding box of the spans; callers may pass just this part of the frame. */
@@ -147,6 +168,7 @@ export class SpotDetector {
     this.bg2 = null;
     this.bgSignal = null;
     this.litFor.fill(0);
+    this.litAvg = 0;
   }
 
   /** Rows of the quad as column spans; the quad is convex, so each row is one span. */
@@ -241,6 +263,7 @@ export class SpotDetector {
         for (let i = y * W + spanStart[y]!, e = y * W + spanEnd[y]!; i < e; i++, p++) {
           const v = px[p]!, r = v & 255, g = (v >>> 8) & 255;
           if (signal === 'luma') bg[i] = Math.round(luma(r, g, (v >>> 16) & 255) * FIX);
+          else if (signal === 'white') bg[i] = Math.min(r, g, (v >>> 16) & 255) * FIX;
           else {
             bg[i] = (signal === 'red' ? r : g) * FIX;
             bg2[i] = (signal === 'red' ? g : r) * FIX;
@@ -255,16 +278,20 @@ export class SpotDetector {
     }
     const { bg, bg2, diff, mask, seen, litFor, cand } = this;
     const capacity = cand.length, T16 = T * FIX;
+    // Headroom threshold: per pixel, from its background (a table over the 16-bit background level).
+    const head = this.params.headroom ?? 0;
+    const tAt = head > 0 ? headroomTable(T16, head) : null;
     let nc = 0, flash = false;
     // One loop per signal keeps the per-pixel work free of branches on the setting.
-    if (signal === 'luma') {
+    if (signal === 'luma' || signal === 'white') {
+      const white = signal === 'white';
       rows: for (let y = y0; y < y1; y++) {
         let p = (y - oy) * stride + spanStart[y]! - ox;
         for (let i = y * W + spanStart[y]!, e = y * W + spanEnd[y]!; i < e; i++, p++) {
           const v = px[p]!;
-          // Luminance times 16 in integers: (77 r + 150 g + 29 b) / 16.
-          const d16 = ((77 * (v & 255) + 150 * ((v >>> 8) & 255) + 29 * ((v >>> 16) & 255)) >> 4) - bg[i]!;
-          if (d16 > T16) {
+          // Luminance times 16 in integers: (77 r + 150 g + 29 b) / 16; or the smallest channel times 16.
+          const d16 = (white ? Math.min(v & 255, (v >>> 8) & 255, (v >>> 16) & 255) << 4 : (77 * (v & 255) + 150 * ((v >>> 8) & 255) + 29 * ((v >>> 16) & 255)) >> 4) - bg[i]!;
+          if (d16 > (tAt ? tAt[Math.max(0, Math.min(4095, bg[i]!))]! : T16)) {
             if (++litFor[i]! > MAX_LIT_FRAMES) {
               bg[i]! += d16;
               litFor[i] = 0;
@@ -288,7 +315,7 @@ export class SpotDetector {
           const v = px[p]!;
           const da = (((v >>> shiftA) & 255) << 4) - bg[i]!, db = (((v >>> shiftB) & 255) << 4) - bg2[i]!;
           const d16 = db > 0 ? da - db : da;
-          if (d16 > T16) {
+          if (d16 > (tAt ? tAt[Math.max(0, Math.min(4095, bg[i]!))]! : T16)) {
             if (++litFor[i]! > MAX_LIT_FRAMES) {
               bg[i]! += da;
               bg2[i]! += db;
@@ -329,11 +356,18 @@ export class SpotDetector {
       return withSample({ spot: null, flash: true, litPixels: nc });
     }
     const at = (i: number) => px[(((i / W) | 0) - oy) * stride + (i % W) - ox]!;
-    for (let q = 0; q < nc; q++) mask[cand[q]!] = 1;
+    // Motion threshold: while many pixels have been lit lately, only pixels well over the threshold cluster.
+    const motion = this.params.motion ?? 0;
+    let raise = 0;
+    if (motion > 0) {
+      raise = T * motion * Math.min(1, this.litAvg / Math.max(1, MOTION_REF * this.inside));
+      this.litAvg += (nc - this.litAvg) / MOTION_FRAMES;
+    }
+    for (let q = 0; q < nc; q++) if (!raise || diff[cand[q]!]! > T + raise) mask[cand[q]!] = 1;
     let best: Spot | null = null;
     for (let q = 0; q < nc; q++) {
       const s = cand[q]!;
-      if (seen[s]) continue;
+      if (seen[s] || !mask[s]) continue;
       const stack = [s];
       seen[s] = 1;
       let area = 0, sw = 0, sx = 0, sy = 0, pk = 0, rc = 0, gc = 0;
@@ -359,7 +393,7 @@ export class SpotDetector {
         if (y < H - 1 && mask[i + W] && !seen[i + W]) { seen[i + W] = 1; stack.push(i + W); }
       }
       if (area < minArea || area > maxArea) continue;
-      if (signal === 'luma' ? (color === 'red' && !rc) || (color === 'green' && !gc) : color !== 'any' && color !== signal) continue;
+      if (signal === 'luma' || signal === 'white' ? (color === 'red' && !rc) || (color === 'green' && !gc) : color !== 'any' && color !== signal) continue;
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
       const round = Math.min(bw, bh) / Math.max(bw, bh);
       if (round < MIN_ROUNDNESS) continue;
@@ -373,7 +407,7 @@ export class SpotDetector {
           peak: Math.round(pk),
           // A red or green signal only fires on a rise of that channel, so the spot is that color even
           // when it is too faint to look red or green on its own.
-          color: signal !== 'luma' ? signal : rc > gc ? 'red' : gc > rc ? 'green' : 'none',
+          color: signal === 'red' || signal === 'green' ? signal : rc > gc ? 'red' : gc > rc ? 'green' : 'none',
           confidence: Math.min(1, 0.5 * round + 0.5 * Math.min(1, pk / (2 * T))),
           weight: sw,
         };
@@ -385,4 +419,17 @@ export class SpotDetector {
     }
     return withSample({ spot: best, flash: false, litPixels: nc });
   }
+}
+
+/** Per 16-bit background level (0 to 4095), the headroom threshold in the same units. */
+const headroomTables = new Map<string, Int32Array>();
+function headroomTable(T16: number, head: number): Int32Array {
+  const k = `${T16},${head}`;
+  let t = headroomTables.get(k);
+  if (!t) {
+    t = new Int32Array(4096);
+    for (let b = 0; b < 4096; b++) t[b] = Math.round(T16 * Math.max(HEADROOM_MIN, Math.min(1, (255 - b / FIX) / head)));
+    headroomTables.set(k, t);
+  }
+  return t;
 }

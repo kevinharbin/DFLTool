@@ -89,6 +89,18 @@ The exported JSON holds a per-second timeline (frame rate, jitter, detector time
 
 - **Darker camera, as ShootOFF does:** Find corners now darkens until white reads about 80 of 255 instead of 205. Suite B had shown mid gray finding hits only at 2 ms exposure (2 of 3, against 0 of 3 at automatic, 8 and 4 ms), with the dark game scene still 3 of 3 there. Other ShootOFF ideas to try after this one: a per-pixel threshold that shrinks as the background gets brighter, a threshold that rises when many pixels change at once, and a whiteness signal for dots that clip every channel. A projector is also available to test.
 
+- **ShootOFF's detector ideas, replayed on the 7 recorded suites (210 targets, threshold 18):**
+
+  | Setting | Found | Extra strikes |
+  |---|---|---|
+  | Red rise (current) | 99 | 458 |
+  | White rise (smallest channel, ShootOFF's brightness) | 150 | 1362 |
+  | White rise + motion threshold | 150 | 1060 |
+  | White rise + motion, edge specks and strikes under 80 ms apart dropped | 148 | 627 (red rise filtered the same way: 99, 344) |
+  | Red rise + headroom threshold (128) | 125 | 715 |
+
+  White rise finds what red rise loses on light screens (white 15 of 15 against 5, light gray 9 against 0, mid gray 20 of 45 against 8): a dot that washes out to white lifts every channel, which red minus green cancels. But it also fires on dark rings and edges as the camera pumps contrast, and requiring the spot to look red throws the gain away (68 found), since the rescued dots are white. Peak brightness does not separate real hits from extras on either signal. The motion threshold cuts extras with no lost hits; the headroom threshold adds more noise than hits and was dropped. The detector keeps all three as options, off by default; the laser test page offers White rise and the motion threshold for live tests. These clips were all recorded before the darker camera (41fbc54).
+
 ## Decision
 
 - [ ] Single-shot detection, repeatability and false positives pass at 30 fps: move to M1.

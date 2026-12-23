@@ -101,7 +101,7 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <div class="row"><label>Picture width on the screen (mm)<input type="number" id="pw" min="1" value="1218"></label><label>Picture height (mm)<input type="number" id="ph" min="1" value="685"></label></div>
 <div class="kv"><span>Actual</span><span id="act">-</span></div></section>
 <section><h2>Detector</h2>
-<div class="row"><label>Signal<select id="sig"><option value="red" selected>Red rise (red lasers)</option><option value="green">Green rise (green lasers)</option><option value="luma">Brightness rise</option></select></label></div>
+<div class="row"><label>Signal<select id="sig"><option value="red" selected>Red rise (red lasers)</option><option value="green">Green rise (green lasers)</option><option value="luma">Brightness rise</option><option value="white">White rise (dots that wash out, ShootOFF)</option></select></label><label><input type="checkbox" id="mot"> Motion threshold (ShootOFF)</label></div>
 <div class="row"><label>Threshold <span id="tv">18</span><input type="range" id="thr" min="5" max="150" value="18"></label><label>Debounce ms <span id="dv">80</span><input type="range" id="deb" min="0" max="300" value="80"></label></div>
 <div class="row"><label>Min area <span id="av">2</span><input type="range" id="mina" min="1" max="60" value="2"></label><label>Max area <span id="bv">60</span><input type="range" id="maxa" min="5" max="3000" value="60"></label></div>
 <div class="row"><label>Color<select id="col"><option value="any">Any</option><option value="red">Red</option><option value="green">Green</option></select></label><button id="rb">Reset background</button><button id="tgb">Target screen</button></div>

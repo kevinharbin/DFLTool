@@ -115,3 +115,39 @@ describe('SpotDetector', () => {
     expect(() => primed().process(new Uint8ClampedArray(10))).toThrow();
   });
 });
+
+describe('ShootOFF options', () => {
+  const primedOn = (bg: number, params = {}) => {
+    const d = new SpotDetector(W, H, { ...ALL, threshold: 30, signal: 'red', ...params });
+    d.process(frame(W, H, bg));
+    return d;
+  };
+
+  it('white: counts a dot that lifts every channel, which the red signal cancels', () => {
+    const white: [number, number, number] = [250, 250, 250];
+    const f = frame(W, H, 40, [{ x: 0.5, y: 0.5, r: 3, rgb: white }]);
+    expect(primedOn(40).process(f).spot).toBeNull();
+    const s = primedOn(40, { signal: 'white' }).process(f).spot;
+    expect(s?.x).toBeCloseTo(0.5, 2);
+  });
+
+  it('headroom: on a bright background, a smaller rise counts', () => {
+    // Background 200; the dot lifts red by 20, under the threshold of 30.
+    const f = frame(W, H, 200, [{ x: 0.5, y: 0.5, r: 3, rgb: [220, 200, 200] }]);
+    expect(primedOn(200).process(f).spot).toBeNull();
+    expect(primedOn(200, { headroom: 128 }).process(f).spot).not.toBeNull();
+    // On a dark background the threshold stays whole.
+    const dark = frame(W, H, 40, [{ x: 0.5, y: 0.5, r: 3, rgb: [60, 40, 40] }]);
+    expect(primedOn(40, { headroom: 128 }).process(dark).spot).toBeNull();
+  });
+
+  it('motion: while many pixels keep changing, a weak dot no longer counts', () => {
+    const d = primedOn(40, { motion: 1, signal: 'luma' });
+    // A busy scene: a block of 20 x 10 pixels (above MOTION_REF of the screen) flickers every frame.
+    for (let k = 0; k < 20; k++) d.process(frame(W, H, 40, [], { x0: 0, y0: 0, x1: 20, y1: 10, v: k % 2 ? 40 : 90 }));
+    // The dot lifts luminance by 50: over the threshold of 30, under the raised one of 60.
+    const weak = frame(W, H, 40, [{ x: 0.6, y: 0.6, r: 3, rgb: [90, 90, 90] }]);
+    expect(d.process(weak).spot).toBeNull();
+    expect(primedOn(40, { signal: 'luma' }).process(weak).spot).not.toBeNull();
+  });
+});
