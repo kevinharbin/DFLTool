@@ -1,5 +1,8 @@
+import { CORE_ID, coreNeeds, withCore } from '@dfl/schema';
+
 /**
- * Pack files in and out of the browser: the hosted pack index, fetching a pack, decoding its images,
+ * Pack files in and out of the browser: the hosted pack index, fetching a pack and the core library items
+ * it uses, decoding its images,
  * handing an edited pack from the editor to the play page (IndexedDB, shared by pages of this site),
  * a zip download, reading a pack from a zip or folder the player picks (Load pack on the play page),
  * and keeping those packs on the device so they open again offline (My packs).
@@ -21,12 +24,90 @@ export function orderPacks(index: IndexEntry[], tutorialPlayed: boolean): IndexE
 
 export type PackFiles = Map<string, Uint8Array>;
 
+let indexCache: Promise<IndexEntry[]> | null = null;
+
+/** The hosted packs, without the core library (see coreEntry): fetched once per page. */
 export async function fetchIndex(): Promise<IndexEntry[]> {
-  const r = await fetch('./packs/index.json', { cache: 'no-cache' });
-  return (await r.json()).packs;
+  return (await allEntries()).filter((p) => p.id !== CORE_ID);
 }
 
-/** models false: leave out the 3D models (.glb); the play page fetches them only for its 3D actors option. */
+function allEntries(): Promise<IndexEntry[]> {
+  indexCache ??= fetch('./packs/index.json', { cache: 'no-cache' })
+    .then((r) => r.json())
+    .then((j: { packs: IndexEntry[] }) => j.packs);
+  // A failure is not kept: the next call tries again.
+  indexCache.catch(() => (indexCache = null));
+  return indexCache;
+}
+
+/** The core library's entry in the pack index (packs/core), or null if there is none. */
+export async function coreEntry(): Promise<IndexEntry | null> {
+  return (await allEntries()).find((p) => p.id === CORE_ID) ?? null;
+}
+
+/** Core files fetched so far, by path: each is fetched once per page. */
+const coreFiles = new Map<string, Promise<Uint8Array>>();
+
+function coreFile(entry: IndexEntry, f: string): Promise<Uint8Array> {
+  let p = coreFiles.get(f);
+  if (!p) {
+    p = fetch(entry.path + f, { cache: 'no-cache' }).then(async (r) => {
+      if (!r.ok) throw new Error(`${entry.path + f}: HTTP ${r.status}`);
+      return new Uint8Array(await r.arrayBuffer());
+    });
+    p.catch(() => coreFiles.delete(f));
+    coreFiles.set(f, p);
+  }
+  return p;
+}
+
+async function coreSet(entry: IndexEntry, list: string[]): Promise<PackFiles> {
+  return new Map(await Promise.all(list.map(async (f) => [f, await coreFile(entry, f)] as [string, Uint8Array])));
+}
+
+/** Core's JSON files: what says which item uses what. */
+const coreJson = async (entry: IndexEntry) => coreSet(entry, entry.files.filter((f) => f.endsWith('.json')));
+
+/**
+ * The pack with the core library items it uses merged in (spec 6.8, The core library), fetched as needed; its own items
+ * win. models false: core's 3D models are left out. Without a connection (or a core) the pack is
+ * returned as it is: a pack kept on this device holds the core items it used already.
+ */
+export async function withCoreFetched(files: PackFiles, opts: { models?: boolean } = {}): Promise<PackFiles> {
+  let entry: IndexEntry | null;
+  try {
+    entry = await coreEntry();
+  } catch {
+    return files;
+  }
+  if (!entry) return files;
+  try {
+    const json = await coreJson(entry);
+    const need = coreNeeds(files, json, entry.files).filter((f) => opts.models !== false || !isModel(f));
+    return withCore(files, await coreSet(entry, need));
+  } catch {
+    return files;
+  }
+}
+
+/** The whole core library, for the editor to offer (3D models, sounds and songs left out unless asked for). */
+export async function fetchCore(opts: { media?: boolean } = {}): Promise<PackFiles> {
+  const entry = await coreEntry().catch(() => null);
+  if (!entry) return new Map();
+  return coreSet(entry, entry.files.filter((f) => opts.media || !(isModel(f) || isAudio(f) || /\.mid$/i.test(f))));
+}
+
+/** Where a pack's file is fetched from: the pack's folder, or the core library's for a core file. */
+export async function fileUrl(entry: IndexEntry | null, f: string): Promise<string | null> {
+  if (entry?.files.includes(f)) return entry.path + f;
+  const core = await coreEntry().catch(() => null);
+  return core?.files.includes(f) ? core.path + f : null;
+}
+
+/**
+ * A hosted pack's own files (withCoreFetched adds the core items it uses). models false: leave out the
+ * 3D models (.glb); the play page fetches them only for its 3D actors option.
+ */
 export async function fetchPack(entry: IndexEntry, opts: { models?: boolean } = {}): Promise<PackFiles> {
   const files: PackFiles = new Map();
   // no-cache: check with the server rather than reuse a cached copy, which a browser or proxy may have re-encoded.

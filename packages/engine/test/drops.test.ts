@@ -1,26 +1,19 @@
 // Enemies dropping pickups: an actor's drops (each with a chance, at most one), and a spawn's drop.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
 function files(extra: Record<string, unknown> = {}) {
-  const f = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else f.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const f = readPackDir(dir);
   for (const [k, v] of Object.entries(extra)) f.set(k, new TextEncoder().encode(JSON.stringify(v)));
   return f;
 }
-const grunt = JSON.parse(readFileSync(join(dir, 'actors/grunt.json'), 'utf8'));
+const grunt = JSON.parse(readFileSync(join(dir, '../core/actors/grunt.json'), 'utf8'));
 
 function pack(spawn: Record<string, unknown> = {}, drops?: unknown[]) {
   const r = validatePack(

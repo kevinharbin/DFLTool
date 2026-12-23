@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Exports our three.js actors as 3D models with their animations (src/models.js) into their packs:
-// packs/<pack>/assets/models/<name>.glb, lists each in the pack's manifest and names it on the actors and
-// pickups drawn with it.
+// Exports our three.js actors as 3D models with their animations (src/models.js) into the core library:
+// packs/core/assets/models/<name>.glb, lists each in core's manifest and names it on the actors and
+// pickups drawn with it, so every pack that uses them has them.
 //
 //     node packages/art/models.mjs [grunt rifleman worker tech drone barrel shotgun grenade health-pack plate board]
 //
 // Like render.mjs, it builds them in headless Chromium. The clips are the animations of the model's
-// sprite sheet in that pack (TARGETS below).
+// sprite sheet (TARGETS below).
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -16,22 +16,21 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const packs = join(here, '../../packs');
 /**
- * Each model: the packs it goes into, the sprite sheet whose animations are its clips (assets/sheets/<sheet>-sheet.json),
- * and the actors and pickups drawn with it, which name it.
+ * Each model: the sprite sheet whose animations are its clips (assets/sheets/<sheet>-sheet.json), and the
+ * actors and pickups drawn with it, which name it. packs: where it goes, core unless given.
  */
-const BOTH = ['hangar-demo', 'basic-training'];
 const TARGETS = {
-  grunt: { packs: BOTH, sheet: 'grunt', actors: { 'hangar-demo': ['grunt'], 'basic-training': ['grunt', 'dummy'] } },
-  rifleman: { packs: ['hangar-demo'], sheet: 'rifleman', actors: ['rifleman'] },
-  worker: { packs: ['hangar-demo'], sheet: 'worker', actors: ['worker'] },
-  tech: { packs: ['hangar-demo'], sheet: 'tech', actors: ['tech'] },
-  drone: { packs: BOTH, sheet: 'drone', actors: ['drone'] },
-  barrel: { packs: BOTH, sheet: 'barrel', actors: ['barrel'] },
-  shotgun: { packs: BOTH, sheet: 'powerups', pickups: ['shotgun'] },
-  grenade: { packs: BOTH, sheet: 'powerups', pickups: ['grenade'] },
-  'health-pack': { packs: BOTH, sheet: 'pack', pickups: ['health-pack'] },
-  plate: { packs: ['basic-training'], sheet: 'practice', actors: ['plate'] },
-  board: { packs: ['basic-training'], sheet: 'practice', actors: ['no-shoot'] },
+  grunt: { sheet: 'grunt', actors: ['grunt', 'dummy'] },
+  rifleman: { sheet: 'rifleman', actors: ['rifleman'] },
+  worker: { sheet: 'worker', actors: ['worker'] },
+  tech: { sheet: 'tech', actors: ['tech'] },
+  drone: { sheet: 'drone', actors: ['drone'] },
+  barrel: { sheet: 'barrel', actors: ['barrel'] },
+  shotgun: { sheet: 'powerups', pickups: ['shotgun'] },
+  grenade: { sheet: 'powerups', pickups: ['grenade'] },
+  'health-pack': { sheet: 'pack', pickups: ['health-pack'] },
+  plate: { sheet: 'practice', actors: ['plate'] },
+  board: { sheet: 'practice', actors: ['no-shoot'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
@@ -58,7 +57,7 @@ await page.waitForFunction(() => window.ready, null, { timeout: 30000 });
 const manifests = new Map();
 for (const n of names) {
   const t = TARGETS[n];
-  for (const packId of t.packs) {
+  for (const packId of t.packs ?? ['core']) {
     const pack = join(packs, packId);
     const sheet = JSON.parse(await readFile(join(pack, `assets/sheets/${t.sheet}-sheet.json`), 'utf8'));
     const b64 = await page.evaluate(([n, a]) => window.exportModel(n, a), [n, sheet.animations]);
@@ -72,7 +71,7 @@ for (const n of names) {
     const png = m.assets.find((a) => a.file === sheet.image);
     if (!m.assets.some((a) => a.file === file)) m.assets.push({ file, license: png?.license ?? 'CC0-1.0', author: png?.author ?? 'DFLTool', origin: png?.origin ?? 'ai', attribution: 'Built from code in packages/art (src/models.js)' });
     // The actors drawn with it name the model: a line of its own before their animations, the rest as written.
-    const actors = Array.isArray(t.actors) ? t.actors : (t.actors?.[packId] ?? []);
+    const actors = t.actors ?? [];
     for (const id of actors) {
       const f = join(pack, `actors/${id}.json`);
       const text = await readFile(f, 'utf8');

@@ -1,0 +1,850 @@
+{
+  "schema": 1,
+  "id": "core",
+  "name": "Core library",
+  "version": "1.0.0",
+  "author": "DFLTool",
+  "description": "The game's own sprites, models, actors, pickups, weapons, sounds, songs and effects, usable by every pack without copying them in. Not played on its own.",
+  "engine_min": "0.1.0",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "strings": [
+    "library"
+  ],
+  "assets": [
+    {
+      "file": "assets/audio/breacher-explosion.ogg",
+      "attribution": "Freedoom sound DSRXPLOD",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/breacher-fire.ogg",
+      "attribution": "Freedoom sound DSRLAUNC",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-bite.ogg",
+      "attribution": "Freedoom sound DSSGTATK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-die.ogg",
+      "attribution": "Freedoom sound DSSGTDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-pain.ogg",
+      "attribution": "Freedoom sound DSDMPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/brute-sight.ogg",
+      "attribution": "Freedoom sound DSSGTSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-die.ogg",
+      "attribution": "Freedoom sound DSCYBDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-fire.ogg",
+      "attribution": "Freedoom sound DSRLAUNC",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/crawler-sight.ogg",
+      "attribution": "Freedoom sound DSCYBSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/drone-hum.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/ember-burst.ogg",
+      "attribution": "Freedoom sound DSFIRXPL",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/explosion.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/grunt-aim.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/gunner-aim.ogg",
+      "attribution": "Freedoom sound DSSGCOCK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hit.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-die.ogg",
+      "attribution": "Freedoom sound DSMANDTH",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-fire.ogg",
+      "attribution": "Freedoom sound DSMANATK",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-pain.ogg",
+      "attribution": "Freedoom sound DSMNPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/hulk-sight.ogg",
+      "attribution": "Freedoom sound DSMANSIT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/pickup.ogg",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/switch.ogg",
+      "attribution": "Freedoom sound DSSWTCHN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-aim.ogg",
+      "attribution": "Freedoom sound DSPOSACT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-die.ogg",
+      "attribution": "Freedoom sound DSPODTH1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-pain.ogg",
+      "attribution": "Freedoom sound DSPOPAIN",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/trooper-sight.ogg",
+      "attribution": "Freedoom sound DSPOSIT1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/weapon-up.ogg",
+      "attribution": "Freedoom sound DSWPNUP",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-die.ogg",
+      "attribution": "Freedoom sound DSBGDTH1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-sight.ogg",
+      "attribution": "Freedoom sound DSBGSIT1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/audio/wisp-throw.ogg",
+      "attribution": "Freedoom sound DSFIRSHT",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/cornfield-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/cornfield.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/dock-far.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/hangar-far.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/hangar-near.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/lake-dusk-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/lake-dusk.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/marsh-dawn-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/marsh-dawn.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/midway-alley.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/midway-ducks.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/midway-shelves.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/midway-sky.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/range-bay-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/range-bay.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/spark.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-carpet.png",
+      "attribution": "Freedoom flat FLAT14",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-catwalk.png",
+      "attribution": "Freedoom flat FCGRATE1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-ceiling.png",
+      "attribution": "Freedoom flat CEIL5_1",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-floor.png",
+      "attribution": "Freedoom flat FLOOR4_8",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-sludge.png",
+      "attribution": "Freedoom flat NUKAGE1, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/tex-wall.png",
+      "attribution": "Freedoom patch BASE2",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/images/toon-corn-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-corn.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-lake-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-lake.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-marsh-near.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/images/toon-marsh.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/models/barrel.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/board.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/drone.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/grenade.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/grunt.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/health-pack.glb",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/plate.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/rifleman.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/shotgun.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/tech.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/worker.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/music/flood-the-city.mid",
+      "attribution": "Freedoom music \"Flood the City\" by Kevin \"Velvetic\" Martins and Jonathan \"julnen\" Martins",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/music/steel-and-brass.mid",
+      "attribution": "Freedoom music \"Steel and Brass\" by J.Astartes and Mr795",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/balloon-blue.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/balloon-silver.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/balloon-violet.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/balloon-yellow.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bandit.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/barrel.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/barriers.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-brown.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-gold.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bird-slate.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bolt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/bottle.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/brute.png",
+      "attribution": "Freedoom sprites SARG A-N, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/clay.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/counter.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/crawler.png",
+      "attribution": "Freedoom sprites CYBR A-P, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/drone.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/duck-gold.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/duck.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/ember.png",
+      "attribution": "Freedoom sprites BAL1 A-E, recoloured cyan",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/face.png",
+      "attribution": "Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/glob.png",
+      "attribution": "Freedoom sprites MANF A-B, MISL B-D, recoloured cyan",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/grunt.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/gunner.png",
+      "attribution": "Freedoom sprites SPOS A-L, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/health-pack.png",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/hulk.png",
+      "attribution": "Freedoom sprites FATT A-T, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/items.png",
+      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/pal.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/powerups.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/practice.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn from code in packages/art/practice.py"
+    },
+    {
+      "file": "assets/sheets/props.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/rabbit.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/rifleman.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/signs.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn by packages/art/signs.py"
+    },
+    {
+      "file": "assets/sheets/switch.png",
+      "attribution": "Freedoom patches SW1S0, SW1S1, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/targets.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/tech.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-sky.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-sunny.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/toon-bird-violet.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/trooper.png",
+      "attribution": "Freedoom sprites POSS A-H, I-L, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/walls.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/wisp.png",
+      "attribution": "Freedoom sprites TROO A-M, recoloured",
+      "license": "BSD-3-Clause",
+      "author": "Contributors to the Freedoom project",
+      "source": "https://github.com/freedoom/freedoom",
+      "origin": "human"
+    },
+    {
+      "file": "assets/sheets/worker.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    }
+  ]
+}

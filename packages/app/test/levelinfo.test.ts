@@ -1,23 +1,14 @@
 // The level picker's info panel: facts from the level JSON and the player's best run.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { clock, levelCount, levelFacts, levelRecord, packLine } from '../src/play/levelinfo.ts';
 import type { Run } from '../src/play/stats.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function load(id: string): Pack {
   const dir = fileURLToPath(new URL(`../../../packs/${id}`, import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   const r = validatePack(files);
   if (!r.pack) throw new Error(`pack ${id} does not load`);
   return r.pack;

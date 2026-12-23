@@ -1,12 +1,11 @@
 // The editor's scene check: enemies and pickups a player cannot shoot.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Level, type Pack } from '@dfl/schema';
 import { stationCam, sceneOfWorld } from '@dfl/engine';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildWorld, type WorldPlan } from '../src/world/build.ts';
 import { checkScene } from '../src/editor/scene-check.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 beforeAll(() => {
   const ctx: unknown = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
@@ -15,15 +14,7 @@ beforeAll(() => {
 
 function load(id: string): Pack {
   const dir = fileURLToPath(new URL(`../../../packs/${id}`, import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   return validatePack(files).pack!;
 }
 const planOf = (l: Level) => buildWorld(l).userData.plan as WorldPlan;

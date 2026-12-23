@@ -1,23 +1,14 @@
 // World levels: every enemy on the ground can be shot where it first stands. Some of its body shows past the
 // props, seen from the scene's station, so a player is never left with an enemy no shot can reach.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { propCoverAt, spriteBox3, stationCam } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function demo(): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   return validatePack(files).pack!;
 }
 

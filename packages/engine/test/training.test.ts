@@ -1,22 +1,13 @@
 // The Basic Training pack: loads clean, and a player who does what each bay says gets through it.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function load() {
   const dir = fileURLToPath(new URL('../../../packs/basic-training', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   return validatePack(files);
 }
 

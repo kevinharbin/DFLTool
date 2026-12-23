@@ -1,6 +1,26 @@
 # @dfl/art
 
-Renders the demo pack's enemy sprite sheets (`packs/hangar-demo/assets/sheets/grunt.png`, `rifleman.png`, `drone.png`,
+## The core library (`packs/core`)
+
+The game's art is kept once, in the core library, and every pack uses it from there: the scripts below
+write sheets, images, models and sounds into `packs/core`, not into a pack. A pack names a core actor,
+sheet, pickup, sound or image as if it were its own; loading the pack merges in what it names (docs/spec.md
+6.8, The core library). A pack's own item of the same id or path wins, for that pack only.
+
+```bash
+python3 packages/art/core.py [pack ...]            # move art written into a pack folder into core
+python3 packages/art/core.py --update midway       # and replace core's copy where the pack's differs
+```
+
+Scripts that write a whole pack (`midway-levels.py`, `marsh-levels.py`, `freedoom.py`) write its art into the
+pack folder; run `core.py` after them. New items move to core, items the same as core's are taken out of
+the pack, and items that differ stay in the pack as its own version (Relay Station's Freedoom barrel, shotgun
+and grenade; Range Day's steel plate). Running it again changes nothing. `pnpm check-pack packs/<pack>`
+checks a pack with the core items it uses.
+
+## Sprite sheets
+
+Renders the enemy sprite sheets (`packs/core/assets/sheets/grunt.png`, `rifleman.png`, `drone.png`,
 `bolt.png`) from low-poly 3D models, in a 2000s-console style: smooth shading, painted canvas
 textures, a warm key light and a cool rim light. The models are original and built in code with
 three.js; each frame is a pose, rendered by an orthographic camera at twice the cell size and scaled
@@ -78,7 +98,7 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 ## Health pack
 
 ```bash
-python3 packages/art/health-pack.py    # the cross of health-pack.png (Hangar Demo, Basic Training) from red to cyan
+python3 packages/art/health-pack.py    # the cross of core's health-pack.png from red to cyan
 ```
 
 The laser detector looks for red, so the health pack's cross is the cyan of the pickups' rings, in its
@@ -87,16 +107,16 @@ sprite and in its 3D model (`src/props3d.js`).
 ## 3D models
 
 ```bash
-node packages/art/models.mjs [grunt rifleman worker tech drone barrel shotgun grenade health-pack plate board]   # packs/*/assets/models/*.glb
+node packages/art/models.mjs [grunt rifleman worker tech drone barrel shotgun grenade health-pack plate board]   # packs/core/assets/models/*.glb
 ```
 
 `src/models.js` exports an actor's or a pickup's build as a glTF binary (`.glb`), with a clip for every
-animation of its sprite sheet in the pack (or the ones it is drawn with, where the sheet holds several
-things), a keyframe per sheet frame. The Hangar Demo's and Basic Training's soldiers, drones, crew, barrels,
-pickups (shotgun, grenade, health pack) and Basic Training's practice plate and don't-shoot board have one.
+animation of its sprite sheet (or the ones it is drawn with, where the sheet holds several
+things), a keyframe per sheet frame. The soldiers, drones, crew, barrels, pickups (shotgun, grenade, health pack),
+the practice plate and the don't-shoot board have one, in core, so every pack that uses them has them.
 The plate, board and health pack were 2D sprites: `src/props3d.js` builds them in 3D at their sprites'
 sizes, colours and movements. The models are drawn live in world levels with the play page's **3D actors
-(test)** option. models.mjs also adds each file to its pack's manifest and `"model"` to the actors and
+(test)** option. models.mjs also adds each file to core's manifest and `"model"` to the actors and
 pickups drawn with it (`TARGETS` in models.mjs). A model stands with its feet at y 0 facing +z (a pickup's
 middle at the origin), in meters; its root's extras (`dfl`) hold
 the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
@@ -138,6 +158,7 @@ squad, never the same kind twice running.
 ```bash
 pnpm --filter @dfl/art render duck duck-gold rabbit bottle bandit pal balloon-blue balloon-yellow balloon-violet balloon-silver counter midway-ducks midway-shelves midway-alley midway-sky
 python3 packages/art/midway-levels.py        # packs/midway: manifest, sheets, actors, rules, levels, campaign
+python3 packages/art/core.py midway            # its sheets and actors into the core library
 ```
 
 - `src/midway.js`: tin cutout ducks (blue, and gold with a star) and rabbits on posts, facing right
@@ -169,6 +190,7 @@ into Relay Station's sheets, actors and audio:
 ```bash
 git clone --depth 1 https://github.com/freedoom/freedoom /tmp/freedoom
 python3 packages/art/freedoom.py /tmp/freedoom
+python3 packages/art/core.py relay-station     # its sheets, sounds and actors into the core library
 ```
 
 It needs Pillow and ffmpeg (with libvorbis).

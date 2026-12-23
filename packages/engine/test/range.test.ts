@@ -1,23 +1,14 @@
 // The range-day pack: practical-shooting targets that score every hit by zone, no-shoots, steel,
 // and a wall whose port lets shots through to the target behind it.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, RELOAD_SPOT, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function loadRange(): Pack {
   const dir = fileURLToPath(new URL('../../../packs/range-day', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   const r = validatePack(files);
   if (!r.pack) throw new Error('range-day does not load');
   expect(r.messages).toEqual([]);

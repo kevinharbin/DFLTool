@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recolours the health pack's cross from red to cyan, in both packs that have it.
+"""Recolours the health pack's cross from red to cyan (packs/core).
 
     python3 packages/art/health-pack.py
 
@@ -14,7 +14,7 @@ import os
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = [os.path.join(HERE, f'../../packs/{p}/assets/sheets/health-pack.png') for p in ('hangar-demo', 'basic-training')]
+FILES = [os.path.join(HERE, '../../packs/core/assets/sheets/health-pack.png')]
 WHITE = (244, 244, 244)
 RED = (214, 40, 40)
 CROSS = (32, 168, 200)

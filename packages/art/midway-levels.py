@@ -11,6 +11,8 @@ A night carnival's shooting galleries, each a level with a quota of hits to win 
   Grand Midway     a turn at each, faster
 The pictures come from packages/art (pnpm --filter @dfl/art render duck ... midway-sky). Random
 choices are seeded, so the levels come out the same each time this runs.
+
+Then run packages/art/core.py to move the new or changed art into the core library (packs/core).
 """
 import json, os, random, sys
 

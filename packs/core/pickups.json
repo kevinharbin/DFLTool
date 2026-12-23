@@ -41,6 +41,44 @@
       "points": 100,
       "collect_sfx": "pickup",
       "height": 0.17
+    },
+    {
+      "id": "medkit",
+      "type": "health",
+      "value": 25,
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "medkit"
+      },
+      "lifetime": 10,
+      "collect_sfx": "pickup",
+      "height": 0.1
+    },
+    {
+      "id": "armor",
+      "type": "armor",
+      "value": 50,
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "armor"
+      },
+      "lifetime": 10,
+      "points": 50,
+      "collect_sfx": "pickup",
+      "height": 0.12
+    },
+    {
+      "id": "breacher",
+      "type": "weapon",
+      "weapon": "breacher",
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "breacher"
+      },
+      "lifetime": 14,
+      "points": 250,
+      "collect_sfx": "weapon-up",
+      "height": 0.1
     }
   ]
 }

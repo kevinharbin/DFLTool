@@ -3,7 +3,7 @@
 
     python3 packages/art/signs.py
 
-Writes packs/hangar-demo/assets/sheets/signs.png and signs-sheet.json. A dark board with an amber rim and
+Writes packs/core/assets/sheets/signs.png and signs-sheet.json. A dark board with an amber rim and
 a white arrow: no strong red or green, which the laser detector would see.
 """
 import json
@@ -11,7 +11,7 @@ import os
 
 from PIL import Image, ImageDraw
 
-PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/hangar-demo')
+PACK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/core')
 F = 256
 SS = 4  # drawn this much larger, then scaled down for smooth edges
 NAMES = ['ahead', 'left', 'right']

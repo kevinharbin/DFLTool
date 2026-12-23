@@ -1,22 +1,14 @@
 // 3D world levels: scenes laid out in front of stations, the camera travelling the route between them.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { blastZone, coverPolys, Game, sceneOfWorld, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   return { pack: r.pack, messages: r.messages };
@@ -261,7 +253,7 @@ describe('world levels', () => {
 
   it('an enemy behind a prop stays down out of sight and pops up to shoot', () => {
     const f = station(0, 0);
-    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8'));
+    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/core/actors/grunt.json', import.meta.url)), 'utf8'));
     const sniper = { ...grunt, id: 'sniper', attack: { ...grunt.attack, delay: 2, repeat: 3, accuracy: 0 } };
     const lv = {
       schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [{ type: 'crate', at: [0, 7.5], heading: 0, scale: 1.3 }] },
@@ -294,7 +286,7 @@ describe('world levels', () => {
 
   it('an enemy behind a prop crouches, stands up to shoot and crouches again', () => {
     const f = station(0, 0);
-    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8'));
+    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/core/actors/grunt.json', import.meta.url)), 'utf8'));
     const sniper = { ...grunt, id: 'sniper', attack: { ...grunt.attack, damage: 0, delay: 2, repeat: 3, accuracy: 0 } };
     const lv = {
       schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [{ type: 'crate', at: [0, 7.5], heading: 0, scale: 1.3 }] },
@@ -314,7 +306,7 @@ describe('world levels', () => {
 
   it('what a scene leaves stays where it was as the camera travels on, then goes', () => {
     const f = station(0, 0);
-    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8'));
+    const grunt = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/core/actors/grunt.json', import.meta.url)), 'utf8'));
     const slow = { ...grunt, id: 'slow', attack: { ...grunt.attack, delay: 2.5, accuracy: 1, damage: 50 } };
     const g0 = groundY(f, 0.5);
     const lv = {

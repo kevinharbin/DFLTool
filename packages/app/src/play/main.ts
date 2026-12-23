@@ -8,7 +8,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { loadModel } from '../world/actors.ts';
-import { decodeImages, fetchIndex, fetchPack, orderPacks, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
+import { decodeImages, fetchIndex, fetchPack, fileUrl, orderPacks, withCoreFetched, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, cornersBeforePlay, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
@@ -241,7 +241,8 @@ async function loadOwn(read: () => Promise<{ files: PackFiles; name: string }>) 
     if (!(await loadFiles(root, name))) return;
     const m = pack!.manifest;
     try {
-      await savePack(root, m);
+      // With the core items it uses, so it opens offline too.
+      await savePack(packFiles, m);
       $('pdesc').textContent += ' Kept on this device: it is in the pack list from now on, also offline.';
       void packTiles();
     } catch {
@@ -355,8 +356,10 @@ async function loadPack(id: string) {
 }
 
 /** Validates and opens a pack in the pack menu; false when it has errors and cannot be played. */
-async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
+async function loadFiles(own: PackFiles, id: string): Promise<boolean> {
   $<HTMLButtonElement>('go').disabled = true;
+  // The core library items it uses (its own win); 3D models come later, with the 3D actors option.
+  const files = await withCoreFetched(own, { models: false });
   // 3D models are fetched only for the 3D actors option, when a world level needs them: not checked here.
   const r = validatePack(files, { models: false });
   const msgs = $('msgs');
@@ -1011,8 +1014,9 @@ async function liveModels(w: WorldView) {
   for (const [key, file, anchor] of wanted) {
     try {
       let bytes = packFiles.get(file) ?? modelBytes.get(file);
-      if (!bytes && packEntry) {
-        const r = await fetch(packEntry.path + file);
+      const url = bytes ? null : await fileUrl(packEntry, file);
+      if (url) {
+        const r = await fetch(url);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         bytes = new Uint8Array(await r.arrayBuffer());
         modelBytes.set(file, bytes);

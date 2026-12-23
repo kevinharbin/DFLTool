@@ -312,6 +312,7 @@ The game is a data-driven engine. Everything a creator changes lives in JSON plu
 **Terms**
 
 - **Pack:** a folder or zip holding a manifest, assets, actor definitions, levels and strings.
+- **Core library:** the game's own assets and actors, kept once and usable by every pack (below).
 - **String:** the campaign graph that links levels, linear or branching.
 - **Level:** an ordered list of scenes.
 - **Scene:** background layers, a camera path and a timeline of events.
@@ -325,6 +326,16 @@ The game is a data-driven engine. Everything a creator changes lives in JSON plu
 - Branching uses a choice event (shoot one of several on-screen targets) or conditions such as score or health.
 - The manifest holds pack id, name, version, author, schema version, content tags and a license and attribution entry per asset.
 - Hosted packs are listed in a static index and cached offline. User packs are loaded from a file or URL and stored locally in the browser. They are not uploaded anywhere.
+
+**The core library**
+
+The game's own art and gameplay pieces are kept once, in the core library (`packs/core`), and every pack can use them: built-in packs, and custom packs made in the editor, without adding them again. Core is laid out like a pack: actors, sprite sheets and their pictures, background and texture images, 3D models, sounds, songs, pickups (`pickups.json`), weapons (`weapons.json`), sound effects (`assets/audio.json`) and particle effects (`assets/particles.json`), with a manifest whose assets list credits each file. It is never played on its own, and is not listed among the packs.
+
+- A pack uses a core item by naming its id where it would name one of its own (an actor in a spawn event, a sheet in a barrier, a pickup, a sound) or a core file by its path (a background image). Loading a pack merges in the core items it names, and what those name in turn, with their credits (`withCore` in the schema package); the result is an ordinary pack, checked and played as before.
+- The pack's own item of the same kind and id, or its own file at the same path, wins, for that pack only: a pack can change any core item by keeping its own copy. Relay Station keeps its own Freedoom barrel, shotgun and grenade this way, and Range Day its own steel plate.
+- The play page fetches only the core files a pack uses (each once per visit; 3D models only for the 3D actors option). A pack kept on the device (My packs) is kept with the core items it uses, so it opens offline.
+- The editor offers every core item beside the pack's own (actors and pickups in the palette, sheets for barriers, images for backgrounds and textures, songs), and saves only the pack's own files. Changing a core song's settings gives the pack its own copy. Download for sharing writes a zip with the core items the pack uses, which works on its own in any copy of the game.
+- `packages/art/core.py` moves art written into a pack folder into core: new items move, items the same as core's are taken out of the pack, and items that differ stay in the pack as its own (with `--update`, they replace core's).
 
 **What the schema must cover**
 
@@ -757,7 +768,7 @@ strings/demo-campaign.json:
 
 ### 6.12 Sample pack: Hangar Demo
 
-A complete tiny pack on paper: one level with two scenes, two enemies, one projectile the drone fires, and one pickup. It tests the schema before any engine exists, becomes the first hosted demo, and serves as the validator's first test fixture. Art and audio files are placeholders.
+A complete tiny pack on paper: one level with two scenes, two enemies, one projectile the drone fires, and one pickup. It tests the schema before any engine exists, becomes the first hosted demo, and serves as the validator's first test fixture. Art and audio files are placeholders. (Its actors, pickups, sheets and sounds have since moved to the core library, 6.8; the layout below is the pack as first designed.)
 
 **Pack layout**
 

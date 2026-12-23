@@ -1,10 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { laserTint, validatePack } from '@dfl/schema';
 import { routeCam } from '@dfl/engine';
 
 import { levelText, MESSAGE_SWATCHES, moveStart, newEvent, travelRoute, newLevel, pathDepths, pinDepths, startOf, pointerTarget, sceneSpan, shiftEvent, sortEvents, spawnPos, EVENT_TYPES, type Ev, type SceneJ } from '../src/editor/model.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 const scene = (events: Ev[]): SceneJ => ({ id: 's', background: [{ image: 'a.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events });
 
@@ -64,16 +64,7 @@ describe('editor model', () => {
 
   it('makes new levels and events that pass the pack check', () => {
     const dir = resolve(import.meta.dirname, '../../../packs/hangar-demo');
-    const files = new Map<string, Uint8Array>();
-    const add = (f: string) => files.set(f, readFileSync(resolve(dir, f)));
-    const walk = (sub: string) => {
-      for (const n of readdirSync(resolve(dir, sub), { withFileTypes: true })) {
-        const p = sub ? `${sub}/${n.name}` : n.name;
-        if (n.isDirectory()) walk(p);
-        else add(p);
-      }
-    };
-    walk('');
+    const files = readPackDir(dir);
     const r0 = validatePack(files);
     const pack = r0.pack!;
     const ids = {

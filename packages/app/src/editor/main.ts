@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, DEFAULT_RULES, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { BAR_PANELS, DEFAULT_RULES, withCore, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -13,7 +13,7 @@ import { MapView, type StationJ, type WorldJ, type AreaLayer } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
-import { decodeImages, download, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
+import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
   clamp,
@@ -56,6 +56,10 @@ const ID_RE = /^[a-z0-9_-]{1,48}$/;
 // ---------- State ----------
 
 let files: PackFiles = new Map();
+/** The core library (packs/core): every core item is offered, and the pack's own win. Saving writes the pack's own files only. */
+let core: PackFiles = new Map();
+/** The pack as the editor shows and checks it: its own files with every core item it does not have itself. */
+const view = (): PackFiles => withCore(files, core, { all: true });
 let packId = '';
 /** The folder the pack came from, when the browser lets us write to it. */
 let dir: FileSystemDirectoryHandle | null = null;
@@ -117,8 +121,8 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   sel = null;
   hudMode = false;
   manifestHist.undo.length = manifestHist.redo.length = 0;
-  images = (await decodeImages(files)).images;
-  const r = validatePack(files);
+  images = (await decodeImages(view())).images;
+  const r = validatePack(view());
   pack = r.pack;
   messages = r.messages;
   try {
@@ -211,6 +215,9 @@ async function initOpen() {
   } catch {
     index = [];
   }
+  $('openMsg').textContent = 'Loading the core library…';
+  core = await fetchCore({ media: true }).catch(() => new Map());
+  $('openMsg').textContent = '';
   $<HTMLSelectElement>('hosted').innerHTML = index.map((p) => `<option>${p.id}</option>`).join('');
   const want = new URLSearchParams(location.search).get('pack');
   if (want && index.some((p) => p.id === want)) {
@@ -1835,7 +1842,7 @@ function worldForm(l: LevelJ): Node[] {
   clutter.onchange = () => edit(() => put(w, 'clutter', clutter.checked ? undefined : false));
   out.push(field('clutter', clutter));
   if (w.kit === 'base') {
-    const imgs = [...files.keys()].filter(isImage).sort();
+    const imgs = [...view().keys()].filter(isImage).sort();
     const tx = (w.textures ?? {}) as Record<string, string | undefined>;
     out.push(el('h3', {}, 'Textures'), el('p', { className: 'hint' }, "Pack images for the base's surfaces, at 32 pixels a meter (a 128-pixel wall is 4 m high); none: its own painted ones."));
     for (const k of WORLD_TEXTURES) out.push(field(k, pick(imgs, () => tx[k], (v) => {
@@ -1905,7 +1912,7 @@ function worldForm(l: LevelJ): Node[] {
 
 function sceneForm(): Node[] {
   const l = level!, s = scene();
-  const imgs = [...files.keys()].filter(isImage).sort();
+  const imgs = [...view().keys()].filter(isImage).sort();
   const out: Node[] = [el('h3', {}, `Scene ${sceneI + 1} of ${l.scenes.length}`)];
   out.push(
     field(
@@ -2066,6 +2073,8 @@ let songPlayer: MusicPlayer | null = null;
 /** The song being previewed, or null. */
 let previewing: string | null = null;
 
+/** A song of the pack's own, or else of the core library. */
+const songOf = (id: string): SongJ | undefined => readAudio().music?.[id] ?? (pack?.audio?.music?.[id] as SongJ | undefined);
 function readAudio(): { music?: Record<string, SongJ> } & Record<string, unknown> {
   try {
     return files.has(AUDIO) ? JSON.parse(new TextDecoder().decode(files.get(AUDIO))) : {};
@@ -2079,7 +2088,9 @@ function writeJson(path: string, j: unknown) {
 }
 /** Changes a song's settings in assets/audio.json, then checks the pack again. */
 function editSong(id: string, fn: (s: SongJ) => void) {
-  const a = readAudio(), s = a.music?.[id];
+  const a = readAudio();
+  // A core song changed here becomes the pack's own copy, which wins over core's.
+  const s = a.music?.[id] ?? (songOf(id) && ((a.music ??= {})[id] = structuredClone(songOf(id)!)));
   if (!s) return;
   fn(s);
   writeJson(AUDIO, a);
@@ -2093,7 +2104,7 @@ function previewSong(id: string | null, restart = false) {
     previewing = null;
     return refresh();
   }
-  const s = readAudio().music?.[id], bytes = s && files.get(s.file);
+  const s = songOf(id), bytes = s && view().get(s.file);
   if (!bytes) return;
   try {
     songCtx ??= new AudioContext();
@@ -2108,7 +2119,7 @@ function previewSong(id: string | null, restart = false) {
 }
 /** The level's song: play it here, and its volume, start point, title and composer. */
 function songForm(id: string | undefined): Node[] {
-  const s = id ? readAudio().music?.[id] : undefined;
+  const s = id ? songOf(id) : undefined;
   if (!id || !s) return [];
   const play = btn(previewing === id ? '■ Stop' : '▶ Play', () => previewSong(id), 'Hear the song as the level plays it, from its start point');
   if (previewing === id) play.classList.add('on');
@@ -2154,7 +2165,7 @@ async function addSong(f: File) {
     if (!list.some((x) => x.file === file)) list.push({ file, attribution: `Music "${title}" by ${author.trim()}`, license: license.trim(), author: author.trim(), origin: 'human' } as { file: string });
     writeJson('manifest.json', manifestJ);
   }
-  pack = validatePack(files).pack ?? pack;
+  pack = validatePack(view()).pack ?? pack;
   edit(() => put(level!, 'music', id));
   setStatus(`Added ${file} (${Math.round(len)} s). Set its volume and start point under Level.`);
 }
@@ -2353,7 +2364,7 @@ let vTimer: ReturnType<typeof setTimeout> | undefined;
 function validateSoon() {
   clearTimeout(vTimer);
   vTimer = setTimeout(() => {
-    const r = validatePack(files);
+    const r = validatePack(view());
     messages = r.messages;
     if (r.pack) {
       const had = !!pack;
@@ -2477,6 +2488,10 @@ $('dlZip').onclick = () => {
   fillLevels();
   updateButtons();
 };
+// With the core items the pack uses: a pack that works on its own, in any copy of the game.
+$('dlShare').onclick = () => {
+  if (files.size) download(zip(withCore(files, core), packId), `${packId}-full.zip`);
+};
 $('playtest').onclick = async () => {
   if (!level) return;
   // Open the window now, while the click still allows it, and point it at the play page once the pack is stored.
@@ -2503,6 +2518,7 @@ function updateButtons() {
   $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : 'Open a pack folder in Chrome or Edge to save to it directly';
   for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;
   $<HTMLButtonElement>('dlZip').disabled = !files.size;
+  $<HTMLButtonElement>('dlShare').disabled = !files.size;
   $<HTMLButtonElement>('mapBtn').disabled = !level?.world;
   if (mapMode && !level?.world) setMap(false);
   $<HTMLButtonElement>('newLevel').disabled = !files.size;

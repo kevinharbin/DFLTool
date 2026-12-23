@@ -13,6 +13,8 @@ chunk: where its feet are), scaled up with no smoothing so the pixels stay squar
 for strong red and green, so red (blood, crests, the brute's skin) turns to a dark slate "coolant", green
 lights and armour turn cyan, the thrower's fireballs are cyan and the barrel's blast amber. Gib frames are
 left out.
+
+Then run packages/art/core.py to move the new or changed art into the core library (packs/core).
 """
 import colorsys, json, os, shutil, struct, subprocess, sys
 
