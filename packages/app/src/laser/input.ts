@@ -5,6 +5,7 @@
  */
 import { applyHomography, brightLevel, cameraToScreen, captureCorners, NOISE_FLOOR, type DarkenResult, StrikeTracker, thresholdFromNoise, type CornerResult, type NoiseResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
 import { applyExposure, canSetExposure, darkenCamera, type SavedExposure } from './exposure.ts';
+import { captureZoomed, setZoom, type ZoomResult } from './zoom.ts';
 
 export interface LaserSettings {
   deviceId: string;
@@ -17,6 +18,8 @@ export interface LaserSettings {
   debounceMs: number;
   /** The camera exposure Find corners settled on (darkened so the screen's white does not clip); none: automatic. */
   exposure?: SavedExposure | null;
+  /** The camera zoom Find corners settled on, so the picture fills the view; none: the camera's own. */
+  zoom?: number | null;
 }
 
 export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30', signal: 'red', threshold: 18, minArea: 2, maxArea: 60, debounceMs: 80 };
@@ -29,7 +32,7 @@ const DEFAULT_QUAD: Quad = [
 ];
 
 /** The detector runs at the camera's width up to this, so frames copy without scaling. */
-const DETECTOR_MAX_WIDTH = 1280;
+const DETECTOR_MAX_WIDTH = 1920;
 
 const load = <T>(k: string, f: T): T => {
   try {
@@ -152,6 +155,7 @@ export class LaserInput {
     const s = track.getSettings();
     if (s.deviceId) this.settings.deviceId = s.deviceId;
     await applyExposure(track, this.settings.exposure);
+    await setZoom(track, this.settings.zoom);
     const vw = this.video.videoWidth, vh = this.video.videoHeight;
     const dw = Math.min(DETECTOR_MAX_WIDTH, vw), dh = Math.round((dw * vh) / vw);
     this.worker = new Worker(new URL('../m0/worker.ts', import.meta.url), { type: 'module' });
@@ -192,18 +196,24 @@ export class LaserInput {
    * Find the picture's corners: the caller shows the whole display black or light gray when called
    * with show('dark') or show('light'), flashing between the two (captureCorners).
    */
-  async findCorners(show: (phase: 'dark' | 'light' | 'white' | 'quiet') => void): Promise<CornerResult & { noise?: NoiseResult; exposure?: DarkenResult }> {
+  async findCorners(show: (phase: 'dark' | 'light' | 'white' | 'quiet') => void): Promise<CornerResult & { noise?: NoiseResult; exposure?: DarkenResult; zoom?: ZoomResult }> {
     if (!this.worker) throw new Error('Start the camera first.');
-    const r = await captureCorners({ show, wait: sleep, grab: (n) => this.grab(n) });
+    const track = this.stream!.getVideoTracks()[0]!;
+    // Zoomed so the picture fills the camera's view: laser dots come out bigger.
+    const { corners: r, zoom } = await captureZoomed(track, () => captureCorners({ show, wait: sleep, grab: (n) => this.grab(n) }));
     this.resetBackground();
     if (!r.ok) return r;
+    if (zoom) {
+      this.settings.zoom = zoom.zoom;
+      this.save();
+    }
     this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
     // White on the screen: darken the camera until it is just under clipping, so laser dots show on light screens too.
     show('white');
     const exposure = await this.darken();
     // With the corners known, the still screen shows what the camera sees without a laser: set the threshold above it.
     show('quiet');
-    return { ...r, exposure, noise: await this.measureNoise() };
+    return { ...r, exposure, zoom: zoom ?? undefined, noise: await this.measureNoise() };
   }
 
   /** Darkens the camera for the white the caller shows (darkenCamera), and keeps the exposure for next time. */
