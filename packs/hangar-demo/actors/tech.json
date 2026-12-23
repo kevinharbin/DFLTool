@@ -7,6 +7,7 @@
     "sheet": "tech-sheet",
     "height": 0.3
   },
+  "model": "assets/models/tech.glb",
   "animations": {
     "spawn": "spawn",
     "idle": "idle",

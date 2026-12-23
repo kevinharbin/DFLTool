@@ -26,11 +26,12 @@ export async function fetchIndex(): Promise<IndexEntry[]> {
   return (await r.json()).packs;
 }
 
-export async function fetchPack(entry: IndexEntry): Promise<PackFiles> {
+/** models false: leave out the 3D models (.glb), which only the editor and the model viewer use so far. */
+export async function fetchPack(entry: IndexEntry, opts: { models?: boolean } = {}): Promise<PackFiles> {
   const files: PackFiles = new Map();
   // no-cache: check with the server rather than reuse a cached copy, which a browser or proxy may have re-encoded.
   await Promise.all(
-    entry.files.map(async (f) => {
+    entry.files.filter((f) => opts.models !== false || !isModel(f)).map(async (f) => {
       const r = await fetch(entry.path + f, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`${entry.path + f}: HTTP ${r.status}`);
       files.set(f, new Uint8Array(await r.arrayBuffer()));
@@ -40,6 +41,7 @@ export async function fetchPack(entry: IndexEntry): Promise<PackFiles> {
 }
 
 export const isImage = (f: string) => /\.(png|webp|jpe?g|gif|avif)$/i.test(f);
+export const isModel = (f: string) => /\.glb$/i.test(f);
 export const isAudio = (f: string) => /\.(ogg|mp3|wav)$/i.test(f);
 
 /** Decoded images by path; files the browser cannot decode are listed and drawn as nothing. */

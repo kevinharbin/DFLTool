@@ -44,6 +44,8 @@ export function looksLike(ext: string, b: Uint8Array): boolean {
       return ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE';
     case 'mid':
       return ascii(0, 4) === 'MThd';
+    case 'glb':
+      return ascii(0, 4) === 'glTF';
     case 'mp3':
       return ascii(0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0);
     default:
@@ -56,6 +58,7 @@ export function sniff(b: Uint8Array): { format: string; kind: 'image' | 'audio' 
   for (const f of ['png', 'jpg', 'webp', 'ogg', 'wav', 'mp3'] as const) {
     if (looksLike(f, b)) return { format: f, kind: f === 'png' || f === 'jpg' || f === 'webp' ? 'image' : 'audio' };
   }
+  if (looksLike('glb', b)) return { format: 'glb', kind: 'other' };
   const ascii = String.fromCharCode(...b.subarray(0, 6));
   if (ascii === 'GIF87a' || ascii === 'GIF89a') return { format: 'gif', kind: 'image' };
   if (b.length >= 12 && String.fromCharCode(...b.subarray(4, 12)) === 'ftypavif') return { format: 'avif', kind: 'image' };
@@ -63,4 +66,17 @@ export function sniff(b: Uint8Array): { format: string; kind: 'image' | 'audio' 
   if (head.startsWith('<!doctype html') || head.startsWith('<html')) return { format: 'an HTML page', kind: 'other' };
   if (head.startsWith('{') || head.startsWith('[')) return { format: 'JSON', kind: 'other' };
   return null;
+}
+
+/** The JSON part of a glTF binary (.glb): its nodes, animations and so on; null when it is not one. */
+export function glbJson(b: Uint8Array): { animations?: { name?: string }[]; nodes?: unknown[] } | null {
+  if (b.length < 20 || !looksLike('glb', b)) return null;
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const n = v.getUint32(12, true);
+  if (v.getUint32(16, true) !== 0x4e4f534a || 20 + n > b.length) return null;
+  try {
+    return JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n)));
+  } catch {
+    return null;
+  }
 }

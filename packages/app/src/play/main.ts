@@ -334,13 +334,14 @@ async function loadPack(id: string) {
   const entry = index.find((p) => p.id === id)!;
   $('pname').textContent = `Loading ${id}…`;
   $<HTMLButtonElement>('go').disabled = true;
-  await loadFiles(await fetchPack(entry), id);
+  await loadFiles(await fetchPack(entry, { models: false }), id);
 }
 
 /** Validates and opens a pack in the pack menu; false when it has errors and cannot be played. */
 async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
   $<HTMLButtonElement>('go').disabled = true;
-  const r = validatePack(files);
+  // The play page does not draw 3D models yet: they are not fetched, nor checked.
+  const r = validatePack(files, { models: false });
   const msgs = $('msgs');
   // The pack check is for pack makers: shown on the test page, or when the pack does not load.
   msgs.hidden = !r.messages.length || (!dev && !!r.pack);

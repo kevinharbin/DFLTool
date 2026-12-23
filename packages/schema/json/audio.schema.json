@@ -27,7 +27,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$"
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$"
           },
           "volume": {
             "default": 1,
@@ -39,7 +39,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$"
+              "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$"
             }
           }
         },
@@ -61,7 +61,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$",
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$",
             "description": "A Standard MIDI File (.mid), played by the game with its own General MIDI synth"
           },
           "volume": {

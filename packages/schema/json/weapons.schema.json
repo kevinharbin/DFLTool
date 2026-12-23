@@ -32,7 +32,7 @@
           },
           "icon": {
             "type": "string",
-            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|json)$"
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$"
           },
           "hit_radius": {
             "default": 0.02,

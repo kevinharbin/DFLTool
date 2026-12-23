@@ -17,7 +17,7 @@ describe('the Hangar Demo sample pack', () => {
   it('gives the engine typed content with defaults filled in', () => {
     const p = r.pack!;
     expect([...p.actors.keys()].sort()).toEqual(['barrel', 'bolt', 'drone', 'grunt', 'rifleman', 'tech', 'worker']);
-    expect(p.manifest.assets).toHaveLength(21);
+    expect(p.manifest.assets).toHaveLength(27);
     const grunt = p.actors.get('grunt')!;
     expect(grunt.sprite.anchor).toEqual([0.5, 1]);
     expect(grunt.zones[1]!.damage_mult).toBe(1);
@@ -222,6 +222,40 @@ describe('other checks', () => {
       }),
     );
     expect(codes(errors(r.messages)).sort()).toEqual(['choice/no-default', 'id/duplicate', 'ref/tag']);
+  });
+});
+
+describe('3D models', () => {
+  /** A glTF binary holding just a JSON part with these clips. */
+  const glb = (clips: string[]) => {
+    const json = new TextEncoder().encode(JSON.stringify({ asset: { version: '2.0' }, animations: clips.map((name) => ({ name, channels: [], samplers: [] })) }).padEnd(4 * 64));
+    const b = new Uint8Array(20 + json.length);
+    const v = new DataView(b.buffer);
+    b.set(new TextEncoder().encode('glTF'));
+    v.setUint32(4, 2, true);
+    v.setUint32(8, b.length, true);
+    v.setUint32(12, json.length, true);
+    v.setUint32(16, 0x4e4f534a, true);
+    b.set(json, 20);
+    return b;
+  };
+
+  it('the demo models have a clip for every animation of their sheets', () => {
+    const r = validatePack(readDir(SAMPLE));
+    expect(r.messages.filter((m) => m.code.startsWith('model/'))).toEqual([]);
+    expect(r.pack!.actors.get('grunt')!.model).toBe('assets/models/grunt.glb');
+  });
+
+  it('checks the file is a glTF binary with the clips; the play page can leave models out', () => {
+    const files = readDir(SAMPLE);
+    files.set('assets/models/grunt.glb', glb(['idle', 'walk-left']));
+    const r = validatePack(files);
+    expect(r.messages).toEqual([expect.objectContaining({ file: 'actors/grunt.json', code: 'model/no-clip', severity: 'warning', text: expect.stringContaining('"spawn"') })]);
+    files.set('assets/models/grunt.glb', new TextEncoder().encode('not a model at all'));
+    expect(codes(validatePack(files).messages)).toContain('model/bad');
+    for (const f of [...files.keys()]) if (f.endsWith('.glb')) files.delete(f);
+    expect(codes(validatePack(files).messages)).toContain('file/missing');
+    expect(validatePack(files, { models: false }).messages.filter((m) => m.file.startsWith('actors/'))).toEqual([]);
   });
 });
 

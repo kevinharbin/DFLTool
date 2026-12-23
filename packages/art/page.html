@@ -1,9 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>DFL art renderer</title>
-<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
 <script type="module">
   import { SHEETS } from './src/sheets.js';
   window.renderSheet = (name) => SHEETS[name]();
+  import { exportModel } from './src/models.js';
+  window.exportModel = exportModel;
   window.ready = true;
 </script>

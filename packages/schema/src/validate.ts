@@ -5,7 +5,7 @@
  * command-line checker and tests alike.
  */
 import type { z } from 'zod';
-import { imageSize, looksLike, sniff } from './media.ts';
+import { glbJson, imageSize, looksLike, sniff } from './media.ts';
 import {
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,
@@ -74,6 +74,7 @@ export const LIMITS = {
   imagePixels: 4096,
   audioBytes: [1 * MB, 5 * MB],
   musicBytes: [256 * 1024, 1 * MB],
+  modelBytes: [4 * MB, 16 * MB],
   jsonBytes: [1 * MB, 5 * MB],
   eventsPerScene: [1000, 2000],
   scenesPerLevel: [30, 50],
@@ -175,7 +176,8 @@ function versionAtLeast(have: string, need: string): boolean {
   return true;
 }
 
-export function validatePack(input: PackFiles): PackResult {
+/** models false: the pack's 3D models were left out (the play page does not draw them yet), so are not checked. */
+export function validatePack(input: PackFiles, opts: { models?: boolean } = {}): PackResult {
   const files = packRoot(input);
   const messages: PackMessage[] = [];
   const say = (severity: Severity, file: string, path: string, code: string, text: string) => messages.push({ severity, file, path, code, text });
@@ -188,7 +190,7 @@ export function validatePack(input: PackFiles): PackResult {
     total += b.length;
     if (f.split('/').some((s) => s.startsWith('.'))) continue;
     const x = ext(f);
-    const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : isMusic(f) ? LIMITS.musicBytes : null;
+    const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : isMusic(f) ? LIMITS.musicBytes : x === 'glb' ? LIMITS.modelBytes : null;
     if (!lim) {
       // Licence texts that third-party assets require to travel with them.
       if (/^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i.test(f)) continue;
@@ -402,6 +404,21 @@ export function validatePack(input: PackFiles): PackResult {
     for (const [state, anim] of Object.entries(a.animations)) {
       if (Array.isArray(anim)) anim.forEach((n, i) => needAnim(file, `/animations/${state}/${i}`, a.sprite.sheet, n));
       else needAnim(file, `/animations/${state}`, a.sprite.sheet, anim);
+    }
+    if (a.model !== undefined && opts.models !== false) {
+      // A 3D model: a glTF binary with a clip for each animation of the actor's sheet.
+      const bytes = files.get(a.model);
+      if (!bytes) err(file, '/model', 'file/missing', `file ${a.model} is not in the pack`);
+      else if (ext(a.model) !== 'glb') err(file, '/model', 'file/type', `${a.model} should be a glTF binary (.glb)`);
+      else {
+        const g = glbJson(bytes);
+        if (!g) err(file, '/model', 'model/bad', `${a.model} is not a glTF binary file`);
+        else {
+          const clips = new Set((g.animations ?? []).map((c) => c.name));
+          const want = Object.keys(sheets.get(a.sprite.sheet)?.v.animations ?? {}).filter((n) => !clips.has(n));
+          if (want.length) warn(file, '/model', 'model/no-clip', `${a.model} has no clip for ${want.map((n) => `"${n}"`).join(', ')} of sprite sheet "${a.sprite.sheet}"`);
+        }
+      }
     }
     for (const [k, s] of Object.entries(a.sounds ?? {})) needSfx(file, `/sounds/${k}`, s);
     for (const [k, e] of Object.entries(a.effects ?? {})) needEffect(file, `/effects/${k}`, e);
