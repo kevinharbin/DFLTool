@@ -28,7 +28,7 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 
 ## Test suites
 
-**Record suite A** and **Record suite B** on the test page run ten full-screen screens of three targets each (2 seconds per screen by default) while recording the camera. Hit each target once. Then press **Export JSON** and replay the clip with the export: `pnpm replay laser-suite-A-....webm --log laser-log-....json` scores targets found, extra strikes and aim offset per screen, for any detector settings.
+**Record suite A** and **Record suite B** on the test page run ten full-screen screens of three targets each (4 seconds per screen by default; 2 was too short to hit all three targets in the first TV session) while recording the camera. Hit each target once. Then press **Export JSON** and replay the clip with the export: `pnpm replay laser-suite-A-....webm --log laser-log-....json` scores targets found, extra strikes and aim offset per screen, for any detector settings.
 
 - Suite A, screen content: mid gray, black, white, small dots on light gray, dark red, targets near the edges, a busy checkerboard, the moving game scene, half white and half black, a night scene.
 - Suite B, camera exposure: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms (needs manual exposure).

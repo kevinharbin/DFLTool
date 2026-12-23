@@ -163,7 +163,7 @@ function suiteButtons(){if(running)$('runb').disabled=!!suiteRun;SUITES.forEach(
 $('suiteB-note').hidden=!running||hasManualExposure()}
 
 async function runSuite(S){if(!running||suiteRun||curRun)return;
-const secs=Math.max(1,+$('ssec').value||2),countdown=Math.max(0,+$('scnt').value||0)*1000,settle=800;
+const secs=Math.max(1,+$('ssec').value||4),countdown=Math.max(0,+$('scnt').value||0)*1000,settle=800;
 const name='laser-suite-'+S.id+'-'+Date.now()+'.webm';
 const run={id:runs.length+1,test:'Suite '+S.id,label:$('lab').value,screen:'suite',startIso:new Date().toISOString(),start:performance.now(),dur:null,shots:S.screens.length*3};
 runs.push(run);curRun=run;renderRuns();

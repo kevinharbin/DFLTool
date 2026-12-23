@@ -66,7 +66,7 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <section id="top"><h2>Start</h2>
 <div class="row"><button class="p" id="go">Start camera</button><button id="cal" disabled>Find corners</button><button id="calundo" hidden>Undo corners</button></div>
 <div class="row"><span id="calst" class="status"></span></div>
-<p class="safe">Then record a suite: three targets per screen, about 2 seconds each; hit each target once. Settings and results are under Test suites.</p>
+<p class="safe">Then record a suite: three targets per screen, 4 seconds each; hit each target once. Settings and results are under Test suites.</p>
 <div class="row"><button id="suiteA" disabled>Record suite A: screen content</button><button id="suiteB" disabled>Record suite B: camera exposure</button></div>
 <div class="row"><span id="suitest"></span></div>
 </section>
@@ -110,7 +110,7 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <p class="safe">Records a clip while a series of full-screen screens with three targets each runs. Hit each target once. A countdown first lets the browser's full-screen and download messages clear. The clip downloads at the end; then press Export JSON, which holds the screen timing that <code>pnpm replay</code> needs to score the clip.</p>
 <p class="safe">A: 10 screens of gray, black, white, small dots, dark red, edges, a busy pattern, the moving game scene, half white and half black, and a night scene. B: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms; exposure goes back to automatic at the end.</p>
 <p class="warn" id="suiteB-note" hidden>Suite B needs manual exposure, which this camera does not offer.</p>
-<div class="row"><label>Seconds per screen<input type="number" id="ssec" min="1" max="10" value="2"></label><label>Countdown (s)<input type="number" id="scnt" min="0" max="30" value="8"></label></div>
+<div class="row"><label>Seconds per screen<input type="number" id="ssec" min="1" max="20" value="4"></label><label>Countdown (s)<input type="number" id="scnt" min="0" max="30" value="8"></label></div>
 <div class="scroll"><table><thead><tr><th>#</th><th>Suite</th><th>Clip</th><th>Screens</th><th>Live: targets found</th><th>Live: extra strikes</th></tr></thead><tbody id="suites"></tbody></table></div>
 <p class="safe">The live columns score this page's own detector. Replay the clip to score other settings.</p></section>
 <section><h2>Live stats</h2>
