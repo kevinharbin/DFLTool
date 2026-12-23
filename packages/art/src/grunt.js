@@ -51,6 +51,29 @@ function faceTexture() {
   });
 }
 
+/**
+ * The jaw: the face texture's lower skin, the mouth and stubble at its front (u = 0.25, where it meets the
+ * skull's face), and nothing more. The face's eyes belong to the skull alone.
+ */
+function jawTexture() {
+  return paint(128, 64, (x, w, h) => {
+    const skin = x.createLinearGradient(0, 0, 0, h);
+    skin.addColorStop(0, '#a8775a');
+    skin.addColorStop(1, '#7d5640');
+    x.fillStyle = skin;
+    x.fillRect(0, 0, w, h);
+    grain(x, w, h, 10, 6);
+    const cx = w * 0.25;
+    const st = x.createRadialGradient(cx, h * 0.55, 2, cx, h * 0.55, 22);
+    st.addColorStop(0, 'rgba(40,30,25,0.25)');
+    st.addColorStop(1, 'rgba(40,30,25,0)');
+    x.fillStyle = st;
+    x.fillRect(0, 0, w, h);
+    x.fillStyle = 'rgba(60,28,20,0.8)';
+    x.fillRect(cx - 6, h * 0.5, 12, 2);
+  });
+}
+
 function vestTexture(base = '#3c4232') {
   return paint(128, 128, (x, w, h) => {
     x.fillStyle = base;
@@ -85,12 +108,14 @@ export function buildGrunt(kind = 'grunt') {
   const boots = mat({ map: cloth('#1f1c18', 6, 10), shininess: 40, specular: 0x303030 });
   const gloves = mat({ map: cloth('#25231f', 7, 12), shininess: 25 });
   const skin = mat({ map: faceTexture(), shininess: 8 });
+  const jawSkin = mat({ map: jawTexture(), shininess: 8 });
+  const neckSkin = mat({ color: 0x96684d, shininess: 8 });
   const helmet = mat({ map: camo(st.hat, 21, 0.7), shininess: rifleman ? 6 : 30, specular: rifleman ? 0x0 : 0x2a2a2a });
   const metal = mat({ color: 0x2b2d30, shininess: 70, specular: 0x666666 });
   const metalDark = mat({ color: 0x18191b, shininess: 50, specular: 0x444444 });
   const polymer = mat({ color: 0x3b3a34, shininess: 25 });
   const lens = mat({ color: 0x1e2a2c, shininess: 90, specular: 0x8a9a9a });
-  const all = [fatigues, fatiguesLegs, vest, pouch, strap, boots, gloves, skin, helmet, metal, metalDark, polymer, lens];
+  const all = [fatigues, fatiguesLegs, vest, pouch, strap, boots, gloves, skin, jawSkin, neckSkin, helmet, metal, metalDark, polymer, lens];
 
   // holder stays still; rig is the body, which falls. A dropped rifle belongs to holder.
   const holder = new THREE.Group();
@@ -159,7 +184,7 @@ export function buildGrunt(kind = 'grunt') {
   const neck = new THREE.Group();
   neck.position.y = 0.27;
   chest.add(neck);
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), skin);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), neckSkin);
   neckMesh.position.y = 0.02;
   neck.add(neckMesh);
   const gaiter = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.07, 10), strap);
@@ -172,7 +197,7 @@ export function buildGrunt(kind = 'grunt') {
   skull.scale.set(0.92, 1.08, 1);
   skull.position.y = 0.12;
   head.add(skull);
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), skin);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), jawSkin);
   jaw.scale.set(1, 0.8, 1);
   jaw.position.set(0, 0.06, 0.03);
   head.add(jaw);
