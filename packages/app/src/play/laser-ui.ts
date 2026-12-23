@@ -3,7 +3,7 @@
  * gun profiles, the 5-shot zero and zero check mode. Laser strikes go to the game through onShot, corrected by the
  * current gun's zero and mapped into the game picture.
  */
-import { applyZero, checkZero, computeZero, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
+import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
 import { LaserInput } from '../laser/input.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
@@ -228,10 +228,10 @@ export function initLaser(h: typeof hooks) {
         const px = P.x + zx * P.w, py = P.y + zy * P.h;
         if (document.elementFromPoint(px, py)?.closest('#zskip button')) return hooks.menuShot(px, py);
       }
-      // Strikes far from the target, in quick bursts or just after the screen opened are not shots (zeroStrikeCounts).
+      // Strikes in quick bursts or just after the screen opened are not shots (zeroStrikeCounts); anywhere else counts.
       const now = performance.now();
       if (now - zeroOpened < CHECK_GUARD) return;
-      if (!zeroStrikeCounts(x, y, now - zeroLast)) {
+      if (!zeroStrikeCounts(now - zeroLast)) {
         zeroIgnored.push([x, y]);
         if (zeroIgnored.length > 40) zeroIgnored.shift();
         return;
@@ -487,7 +487,7 @@ function showZeroResult() {
   const ok = zeroResult.ok && zeroResult.zero;
   $('zrt').textContent = ok ? 'Zero found' : 'No zero';
   $('zrx').textContent = ok
-    ? `Your shots ${describeZero(zeroResult.zero!)}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.`
+    ? `Your shots ${describeZero(zeroResult.zero!)}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.${Math.hypot((zeroResult.zero!.dx * 16) / 9, zeroResult.zero!.dy) > LARGE_ZERO_OFFSET ? ' That is a large offset: if the red dot itself was on the centre dot, the corners are wrong, so find them again.' : ''}`
     : (zeroResult.reason ?? 'Try again.');
   $<HTMLButtonElement>('zok').hidden = !ok;
   $('zcancel').textContent = zeroThen ? 'Skip' : 'Cancel';
@@ -540,7 +540,12 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     drawIgnored(ctx, P, zeroIgnored);
     ctx.font = `500 ${2.4 * u}px system-ui, sans-serif`;
     ctx.fillStyle = '#9aa4b1';
-    ctx.fillText(`${zeroIgnored.length} strike${zeroIgnored.length === 1 ? '' : 's'} away from the target ignored (gray crosses). If your shots land there, find the corners again.`, cx, P.y + P.h - 4 * u);
+    ctx.fillText(`${zeroIgnored.length} strike${zeroIgnored.length === 1 ? '' : 's'} too soon after a shot ignored (gray crosses).`, cx, P.y + P.h - 4 * u);
+  }
+  if (moved && laser.running) {
+    ctx.font = `700 ${3 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#e8b04a';
+    ctx.fillText('The phone was bumped since the corners were found: shots may land in the wrong place. Find the corners again.', cx, P.y + 18 * u);
   }
   ctx.font = `500 ${2 * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#6b7480';
