@@ -95,7 +95,8 @@ To add one, put its build, frames and sheet view in `MODELS` (src/models.js) and
 With **3D actors (test)** on (Options on the play page, shown for packs with models), a world level
 draws each actor that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
 where its sprite stands, as tall as the sprite's box, facing the camera, playing the clip of the sprite's
-animation at the sprite's time. Props hide it by depth. The sprite still decides where it can be hit,
+animation at the sprite's time, lit by the same lights as its sheet (turned with the camera), so it is as
+bright as its sprite. Props hide it by depth. The sprite still decides where it can be hit,
 so play is the same either way. The play page fetches a pack's models only when the option is on.
 
 ## Survival: Last Stand and Holdout

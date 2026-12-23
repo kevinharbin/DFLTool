@@ -35,6 +35,13 @@ export class WorldView {
   }
   /** Actors drawn live as 3D models (when their models are loaded into it). */
   readonly actors = new LiveActors();
+  /**
+   * The live actors are drawn over the set in a second pass, keeping its depth (props still hide them), lit
+   * by their own lights: the ones their sprite sheets were rendered with, turned with the camera, so they are
+   * as bright as their sprites whatever the set's lighting.
+   */
+  private actorScene = new THREE.Scene();
+  private actorLights = new THREE.Group();
   /** Live actors were drawn last time: the set is drawn again, if only to take them away. */
   private hadActors = false;
   /** Parts that move by themselves: each set for a time and camera, returning what it shows. */
@@ -51,7 +58,14 @@ export class WorldView {
     this.scene.updateMatrixWorld(true);
     this.key = WorldView.keyOf(level);
     this.camera.rotation.order = 'YXZ';
-    this.scene.add(this.actors.group);
+    this.actorScene.add(this.actors.group, this.actorLights);
+    // As packages/art/src/kit.js lights a model facing its camera (+z toward the camera).
+    this.actorLights.add(new THREE.HemisphereLight(0xb8c4d6, 0x3a332c, 0.9));
+    for (const [c, i, p] of [[0xfff0dc, 2.4, [-3, 5, 6]], [0x9fd8ff, 1.6, [4, 3, -5]], [0xd8e0ff, 0.5, [5, 1, 4]]] as const) {
+      const l = new THREE.DirectionalLight(c, i);
+      l.position.set(p[0], p[1], p[2]);
+      this.actorLights.add(l, l.target);
+    }
   }
 
   /** What the built world depends on: the world block, the stations, and the scene links (its ways). */
@@ -95,6 +109,14 @@ export class WorldView {
     this.actors.place(live ? sprites! : [], c);
     this.hadActors = live;
     this.renderer.render(this.scene, c);
+    if (live) {
+      // Their lights turn with the camera across the floor, as the sheet's camera always faces them.
+      this.actorLights.position.copy(c.position);
+      this.actorLights.rotation.set(0, c.rotation.y, 0);
+      this.renderer.autoClear = false;
+      this.renderer.render(this.actorScene, c);
+      this.renderer.autoClear = true;
+    }
     this.draws++;
     this.smallOk = false;
     return this.canvas;
