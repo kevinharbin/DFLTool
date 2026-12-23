@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "midway-campaign",
+  "name": "The midway",
+  "start": "n1",
+  "nodes": [
+    {
+      "id": "n1",
+      "level": "duck-row",
+      "next": [
+        {
+          "to": "n2"
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "level": "milk-bottles",
+      "next": [
+        {
+          "to": "n3"
+        }
+      ]
+    },
+    {
+      "id": "n3",
+      "level": "popup-alley",
+      "next": [
+        {
+          "to": "n4"
+        }
+      ]
+    },
+    {
+      "id": "n4",
+      "level": "balloon-release",
+      "next": [
+        {
+          "to": "n5"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "level": "grand-midway",
+      "end": true
+    }
+  ]
+}

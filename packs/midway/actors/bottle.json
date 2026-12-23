@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "bottle",
+  "kind": "target",
+  "name": "Milk bottle",
+  "sprite": {
+    "sheet": "bottle-sheet",
+    "anchor": [
+      0.5,
+      0.469
+    ],
+    "height": 0.23,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "stand",
+    "die": "topple"
+  },
+  "health": 1,
+  "points": 150,
+  "zones": [
+    {
+      "name": "bottle",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.26,
+        0.42,
+        0.44
+      ]
+    }
+  ]
+}

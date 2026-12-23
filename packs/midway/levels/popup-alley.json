@@ -1,0 +1,1763 @@
+{
+  "schema": 1,
+  "id": "popup-alley",
+  "name": "Pop-up Alley",
+  "about": {
+    "author": "DFLTool",
+    "description": "Cards spring up from behind the counter for a moment: a bandit with a mask and a pistol to shoot, or a pal in a straw hat to leave. A head hit scores double."
+  },
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "quota": 21,
+  "scenes": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "background": [
+        {
+          "image": "assets/images/midway-alley.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "enter": {
+        "type": "fade",
+        "time": 0.8
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "POP-UP ALLEY",
+          "duration": 2.4,
+          "color": "#ffe7a0",
+          "outline": "#141824",
+          "size": 11,
+          "position": "center"
+        },
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Hit 21 bandits. Leave the pals in the straw hats",
+          "duration": 2.4,
+          "color": "#ffffff",
+          "outline": "#141824",
+          "size": 5,
+          "at": [
+            0.5,
+            0.62
+          ]
+        },
+        {
+          "t": 2.8,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.235,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        },
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.765,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        }
+      ]
+    },
+    {
+      "id": "alley-1",
+      "name": "Slow",
+      "background": [
+        {
+          "image": "assets/images/midway-alley.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.235,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        },
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.765,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        }
+      ],
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.247,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.247,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.247,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.778
+            },
+            {
+              "t": 2.278,
+              "x": 0.247,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.328
+        },
+        {
+          "t": 2.282,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.708
+            },
+            {
+              "t": 2.208,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.258
+        },
+        {
+          "t": 3.819,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.247,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.247,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.247,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.13
+            },
+            {
+              "t": 2.63,
+              "x": 0.247,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.68
+        },
+        {
+          "t": 5.552,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.79
+            },
+            {
+              "t": 2.29,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.34
+        },
+        {
+          "t": 7.503,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.709
+            },
+            {
+              "t": 2.209,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.259
+        },
+        {
+          "t": 8.971,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.168
+            },
+            {
+              "t": 2.668,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.718
+        },
+        {
+          "t": 10.514,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.227
+            },
+            {
+              "t": 2.727,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.777
+        },
+        {
+          "t": 12.501,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.5,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.5,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.046
+            },
+            {
+              "t": 2.546,
+              "x": 0.5,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.596
+        },
+        {
+          "t": 13.952,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.782
+            },
+            {
+              "t": 2.282,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.332
+        },
+        {
+          "t": 14.052,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.782
+            },
+            {
+              "t": 2.282,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.332
+        },
+        {
+          "t": 15.842,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.5,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.5,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.2
+            },
+            {
+              "t": 2.7,
+              "x": 0.5,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.75
+        },
+        {
+          "t": 17.565,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.243
+            },
+            {
+              "t": 2.743,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.793
+        },
+        {
+          "t": 19.556,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 2.103
+            },
+            {
+              "t": 2.603,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.653
+        },
+        {
+          "t": 22.002,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "alley-2",
+      "name": "Quicker",
+      "background": [
+        {
+          "image": "assets/images/midway-alley.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.235,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        },
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.765,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        }
+      ],
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.531
+            },
+            {
+              "t": 2.031,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.081
+        },
+        {
+          "t": 1.794,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.331
+            },
+            {
+              "t": 1.831,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.881
+        },
+        {
+          "t": 3.219,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.5,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.5,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.635
+            },
+            {
+              "t": 2.135,
+              "x": 0.5,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.185
+        },
+        {
+          "t": 4.38,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.462
+            },
+            {
+              "t": 1.962,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.012
+        },
+        {
+          "t": 4.48,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.462
+            },
+            {
+              "t": 1.962,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.012
+        },
+        {
+          "t": 5.777,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.716
+            },
+            {
+              "t": 2.216,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.266
+        },
+        {
+          "t": 7.396,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.324
+            },
+            {
+              "t": 1.824,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.874
+        },
+        {
+          "t": 8.989,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.394
+            },
+            {
+              "t": 1.894,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.944
+        },
+        {
+          "t": 10.598,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.706
+            },
+            {
+              "t": 2.206,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.256
+        },
+        {
+          "t": 11.882,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.449
+            },
+            {
+              "t": 1.949,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.999
+        },
+        {
+          "t": 13.329,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.698
+            },
+            {
+              "t": 2.198,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.248
+        },
+        {
+          "t": 14.642,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.696
+            },
+            {
+              "t": 2.196,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.246
+        },
+        {
+          "t": 15.862,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.28
+            },
+            {
+              "t": 1.78,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.83
+        },
+        {
+          "t": 17.255,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.54
+            },
+            {
+              "t": 2.04,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.09
+        },
+        {
+          "t": 17.355,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.54
+            },
+            {
+              "t": 2.04,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 2.09
+        },
+        {
+          "t": 18.702,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.5,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.5,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.401
+            },
+            {
+              "t": 1.901,
+              "x": 0.5,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.951
+        },
+        {
+          "t": 20.6,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "alley-3",
+      "name": "Quick draw",
+      "background": [
+        {
+          "image": "assets/images/midway-alley.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "barriers": [
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.235,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        },
+        {
+          "sprite": {
+            "sheet": "counter-sheet",
+            "animation": "counter"
+          },
+          "at": [
+            0.765,
+            1.0
+          ],
+          "depth": 0.5,
+          "height": 0.241
+        }
+      ],
+      "events": [
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.057
+            },
+            {
+              "t": 1.557,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.607
+        },
+        {
+          "t": 1.565,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.055
+            },
+            {
+              "t": 1.555,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.605
+        },
+        {
+          "t": 2.56,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.195
+            },
+            {
+              "t": 1.695,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.745
+        },
+        {
+          "t": 2.66,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.195
+            },
+            {
+              "t": 1.695,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.745
+        },
+        {
+          "t": 3.808,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.037
+            },
+            {
+              "t": 1.537,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.587
+        },
+        {
+          "t": 3.908,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.037
+            },
+            {
+              "t": 1.537,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.587
+        },
+        {
+          "t": 4.727,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.5,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.5,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.967
+            },
+            {
+              "t": 1.467,
+              "x": 0.5,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.517
+        },
+        {
+          "t": 5.966,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.08
+            },
+            {
+              "t": 1.58,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.63
+        },
+        {
+          "t": 6.877,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.007
+            },
+            {
+              "t": 1.507,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.557
+        },
+        {
+          "t": 7.831,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.251
+            },
+            {
+              "t": 1.751,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.801
+        },
+        {
+          "t": 9.022,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.027
+            },
+            {
+              "t": 1.527,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.577
+        },
+        {
+          "t": 10.131,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.978
+            },
+            {
+              "t": 1.478,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.528
+        },
+        {
+          "t": 11.305,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.373,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.373,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.373,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.144
+            },
+            {
+              "t": 1.644,
+              "x": 0.373,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.694
+        },
+        {
+          "t": 12.383,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.986
+            },
+            {
+              "t": 1.486,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.536
+        },
+        {
+          "t": 12.483,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.986
+            },
+            {
+              "t": 1.486,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.536
+        },
+        {
+          "t": 13.406,
+          "type": "spawn",
+          "actor": "pal",
+          "at": [
+            0.88,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.88,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.88,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.181
+            },
+            {
+              "t": 1.681,
+              "x": 0.88,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.731
+        },
+        {
+          "t": 14.524,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.627,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.627,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.627,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.114
+            },
+            {
+              "t": 1.614,
+              "x": 0.627,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.664
+        },
+        {
+          "t": 15.726,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.753,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.753,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.753,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.975
+            },
+            {
+              "t": 1.475,
+              "x": 0.753,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.525
+        },
+        {
+          "t": 15.826,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.12,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.12,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.12,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 0.975
+            },
+            {
+              "t": 1.475,
+              "x": 0.12,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.525
+        },
+        {
+          "t": 16.858,
+          "type": "spawn",
+          "actor": "bandit",
+          "at": [
+            0.247,
+            1.17
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.247,
+              "y": 1.17
+            },
+            {
+              "t": 0.25,
+              "x": 0.247,
+              "y": 0.86,
+              "easing": "ease-out",
+              "dwell": 1.232
+            },
+            {
+              "t": 1.732,
+              "x": 0.247,
+              "y": 1.17,
+              "easing": "ease-in"
+            }
+          ],
+          "escape": 1.782
+        },
+        {
+          "t": 18.203,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}

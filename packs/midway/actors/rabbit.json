@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "rabbit",
+  "kind": "friendly",
+  "name": "Tin rabbit",
+  "sprite": {
+    "sheet": "rabbit-sheet",
+    "anchor": [
+      0.5,
+      0.967
+    ],
+    "height": 0.18,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "bob",
+    "move_left": "bob",
+    "move_right": "bob",
+    "die": "down"
+  },
+  "health": 1,
+  "points": 0,
+  "zones": [
+    {
+      "name": "rabbit",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.5,
+        0.5,
+        0.76
+      ]
+    }
+  ]
+}

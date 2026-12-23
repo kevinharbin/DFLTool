@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "rules",
+  "player": {
+    "health": 100,
+    "magazine": 8,
+    "reload_time": 0.7
+  },
+  "score": {
+    "friendly_penalty": 300,
+    "accuracy_bonus": 4000,
+    "flawless_bonus": 1000,
+    "health_bonus_per_point": 0,
+    "friendlies_saved": 50,
+    "clear_time_bonus": 1500
+  },
+  "combo_steps": [
+    {
+      "at": 0,
+      "mult": 1
+    },
+    {
+      "at": 5,
+      "mult": 1.5
+    },
+    {
+      "at": 10,
+      "mult": 2
+    },
+    {
+      "at": 20,
+      "mult": 3
+    }
+  ]
+}

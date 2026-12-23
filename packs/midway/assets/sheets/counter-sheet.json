@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "counter-sheet",
+  "image": "assets/sheets/counter.png",
+  "grid": {
+    "cols": 1,
+    "rows": 1,
+    "frame_w": 1024,
+    "frame_h": 256
+  },
+  "animations": {
+    "counter": {
+      "frames": [
+        0
+      ],
+      "fps": 1,
+      "loop": true
+    }
+  }
+}

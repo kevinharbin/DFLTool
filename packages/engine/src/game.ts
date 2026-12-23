@@ -964,7 +964,10 @@ export class Game {
     a.nextAttack = Infinity;
     if (a.def.kind === 'target') {
       this.tally.push('miss');
-      if (!this.messages.some((m) => m.text === 'Got away' && m.until > this.time + 0.6)) this.messages.push({ text: 'Got away', position: 'center', until: this.time + 1.2 });
+      // Something that leaves while on the picture gets a banner; one already past its edge (a duck at the
+      // end of its rail, a balloon gone over the top) has plainly gone.
+      const b = this.boxOf(a), off = b.left > 1 || b.left + b.w < 0 || b.top + b.h < 0 || b.top > 1;
+      if (!off && !this.messages.some((m) => m.text === 'Got away' && m.until > this.time + 0.6)) this.messages.push({ text: 'Got away', position: 'center', until: this.time + 1.2 });
     }
     if (a.def.sounds?.escape) this.outbox.push({ type: 'sound', sfx: a.def.sounds.escape });
   }

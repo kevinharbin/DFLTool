@@ -6,6 +6,7 @@ import { buildGrunt } from './grunt.js';
 import { gruntFrames, riflemanFrames } from './grunt-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { buildCivilian } from './civilian.js';
+import { balloonFrames, BALLOONS, bottleFrames, buildBalloon, buildBottle, buildCard, buildCounter, buildTin, cardFrames, midwayAlley, midwayDucks, midwayShelves, midwaySky, paintPop, tinFrames } from './midway.js';
 import { civilianFrames } from './civilian-anims.js';
 import { boltSheet } from './bolt.js';
 import { barrierFrames, buildBarriers } from './barriers.js';
@@ -97,6 +98,19 @@ export const SHEETS = {
   targets: () => sheet({ cols: 8, rows: 6, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: buildTargets, frames: targetFrames }),
   walls: () => sheet({ cols: 2, rows: 1, w: 512, h: 512, view: [-1.1, 1.1, -0.03, 2.17], build: buildWalls, frames: wallFrames }),
   props: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildProps, frames: propFrames }),
+  // Midway Nights: tin ducks and rabbits, bottles, pop-up cards, balloons, the counter and the booths.
+  duck: () => sheet({ cols: 8, rows: 3, w: 256, h: 256, view: [-0.3, 0.3, -0.02, 0.58], build: () => buildTin('duck'), frames: tinFrames() }),
+  'duck-gold': () => sheet({ cols: 8, rows: 3, w: 256, h: 256, view: [-0.3, 0.3, -0.02, 0.58], build: () => buildTin('gold'), frames: tinFrames() }),
+  rabbit: () => sheet({ cols: 8, rows: 3, w: 256, h: 256, view: [-0.3, 0.3, -0.02, 0.58], build: () => buildTin('rabbit'), frames: tinFrames() }),
+  bottle: () => sheet({ cols: 8, rows: 1, w: 128, h: 340, view: [-0.12, 0.12, -0.34, 0.3], build: buildBottle, frames: bottleFrames() }),
+  bandit: () => sheet({ cols: 8, rows: 1, w: 256, h: 320, view: [-0.4, 0.4, -0.02, 0.98], build: () => buildCard('bandit'), frames: cardFrames() }),
+  pal: () => sheet({ cols: 8, rows: 1, w: 256, h: 320, view: [-0.4, 0.4, -0.02, 0.98], build: () => buildCard('pal'), frames: cardFrames() }),
+  ...Object.fromEntries(Object.entries(BALLOONS).map(([k, c]) => [`balloon-${k}`, () => sheet({ cols: 8, rows: 1, w: 192, h: 288, view: [-0.2, 0.2, -0.4, 0.2], build: () => buildBalloon(c), frames: balloonFrames(c), over: paintPop })])),
+  counter: () => sheet({ cols: 1, rows: 1, w: 1024, h: 256, view: [-1.6, 1.6, -0.05, 0.75], build: buildCounter, frames: { 0: {} } }),
+  'midway-ducks': midwayDucks,
+  'midway-shelves': midwayShelves,
+  'midway-alley': midwayAlley,
+  'midway-sky': midwaySky,
   'range-bay': bayImage,
   'range-bay-near': bayNear,
   // Marsh Flight: three plumages of the same bird, the clay disc, and the three places with their near layers.

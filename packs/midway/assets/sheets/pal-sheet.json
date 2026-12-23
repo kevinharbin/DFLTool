@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "id": "pal-sheet",
+  "image": "assets/sheets/pal.png",
+  "grid": {
+    "cols": 8,
+    "rows": 1,
+    "frame_w": 256,
+    "frame_h": 320
+  },
+  "animations": {
+    "wobble": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "down": {
+      "frames": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "fps": 16
+    }
+  }
+}
