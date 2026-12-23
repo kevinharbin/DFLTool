@@ -57,6 +57,22 @@ function faceTexture(seed) {
   });
 }
 
+/** The jaw: the face's lower skin and the open mouth at its front (u = 0.25); the eyes belong to the skull alone. */
+function jawTexture(seed) {
+  return paint(128, 64, (x, w, h) => {
+    const skin = x.createLinearGradient(0, 0, 0, h);
+    skin.addColorStop(0, '#b38469');
+    skin.addColorStop(1, '#8a6250');
+    x.fillStyle = skin;
+    x.fillRect(0, 0, w, h);
+    grain(x, w, h, 8, seed);
+    x.fillStyle = 'rgba(55,30,24,0.85)';
+    x.beginPath();
+    x.ellipse(w * 0.25, h * 0.54, 3.5, 2.2, 0, 0, 7);
+    x.fill();
+  });
+}
+
 /** The safety vest: yellow with two pale reflective bands round the body. */
 function vestTexture(base, band) {
   return paint(128, 128, (x, w, h) => {
@@ -74,9 +90,11 @@ export function buildCivilian(kind = 'worker') {
   const trousers = mat({ map: cloth(L.legs, 42, 14) });
   const boots = mat({ map: cloth(L.boots, 43, 10), shininess: 30, specular: 0x262626 });
   const skin = mat({ map: faceTexture(44), shininess: 8 });
+  const jawSkin = mat({ map: jawTexture(47), shininess: 8 });
+  const bare = mat({ color: 0xa87b61, shininess: 8 });
   const hands = mat({ map: cloth('#b3876b', 45, 8), shininess: 8 });
   const belt = mat({ map: cloth('#241f1a', 46, 8) });
-  const all = [shirt, trousers, boots, skin, hands, belt];
+  const all = [shirt, trousers, boots, skin, jawSkin, bare, hands, belt];
 
   const holder = new THREE.Group();
   const rig = new THREE.Group();
@@ -139,7 +157,7 @@ export function buildCivilian(kind = 'worker') {
   const neck = new THREE.Group();
   neck.position.y = 0.27;
   chest.add(neck);
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), skin);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), bare);
   neckMesh.position.y = 0.02;
   neck.add(neckMesh);
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.05, 10), shirt);
@@ -152,7 +170,7 @@ export function buildCivilian(kind = 'worker') {
   skull.scale.set(0.92, 1.08, 1);
   skull.position.y = 0.12;
   head.add(skull);
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), skin);
+  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), jawSkin);
   jaw.scale.set(1, 0.8, 1);
   jaw.position.set(0, 0.06, 0.03);
   head.add(jaw);
@@ -209,7 +227,7 @@ export function buildCivilian(kind = 'worker') {
     const upper = new THREE.Group();
     upper.add(limb(0.056, 0.048, UPPER, shirt));
     const fore = new THREE.Group();
-    fore.add(limb(0.047, 0.04, FORE - 0.04, kind === 'tech' ? skin : shirt));
+    fore.add(limb(0.047, 0.04, FORE - 0.04, kind === 'tech' ? bare : shirt));
     const hand = new THREE.Group();
     const palm = box(0.065, 0.1, 0.035, hands);
     palm.position.y = -0.04;
