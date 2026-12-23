@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { fetchIndex, isModel } from '../packio.ts';
+import { coreEntry, fetchIndex, isModel } from '../packio.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage');
@@ -96,10 +96,12 @@ function frontView() {
 }
 $('front').onchange = frontView;
 
-const index = await fetchIndex();
+// The core library's models first: every pack can use them. A pack's own model of the same name is its own version.
+const core = await coreEntry();
+const index = [...(core ? [core] : []), ...(await fetchIndex())];
 const found = index.flatMap((p) => p.files.filter(isModel).map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.glb$/, ''), url: p.path + f, pack: p.id })));
-// A model in more than one pack is named with its pack.
-const models = found.map((m) => (found.filter((o) => o.name === m.name).length > 1 ? { ...m, name: `${m.name} (${m.pack})` } : m));
+// A pack's own version of a core model is named with its pack.
+const models = found.map((m) => (m.pack !== 'core' && found.some((o) => o !== m && o.name === m.name) ? { ...m, name: `${m.name} (${m.pack})` } : m));
 buttons($('models'), models.map((m) => m.name), (n) => void open(models.find((m) => m.name === n)!.url));
 if (!models.length) $('info').textContent = 'No 3D models in the packs.';
 

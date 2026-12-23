@@ -1,21 +1,12 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { expandPath, Game, moveAnimation, moveDirection, nextNode, pathAt, RELOAD_SPOT, zonesFor, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   if (!r.pack) throw new Error('sample pack does not load');

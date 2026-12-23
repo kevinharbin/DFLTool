@@ -1,23 +1,14 @@
 // Midway Nights, the carnival pack: every level loads clean, a steady shooter who leaves the rabbits
 // and pals alone wins every stall, and one who shoots nothing does not.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function load(): Pack {
   const dir = fileURLToPath(new URL('../../../packs/midway', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   const r = validatePack(files);
   if (!r.pack) throw new Error('midway does not load');
   expect(r.messages).toEqual([]);

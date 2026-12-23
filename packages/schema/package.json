@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Level pack format: file schemas, pack validator and command-line checker (spec 6.8 to 6.12).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

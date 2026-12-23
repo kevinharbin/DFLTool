@@ -1,25 +1,15 @@
 // Enemy accuracy (less on the move), shooting while moving, weapons from pickups and the loadout, and
 // grenades: armed on the grenade button, thrown where the next shot lands.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, GRENADE_FUSE, GRENADE_SPOT, RELOAD_SPOT, type Outgoing, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
-  for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
-  const r = validatePack(files);
+  const r = validatePack(readPackDir(dir, { extra }));
   if (!r.pack) throw new Error(JSON.stringify(r.messages));
   return r.pack;
 }
@@ -145,7 +135,7 @@ describe('weapons', () => {
 
 describe('launcher', () => {
   // A weapon whose rounds burst where they land.
-  const weapons = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/weapons.json', import.meta.url)), 'utf8'));
+  const weapons = JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/core/weapons.json', import.meta.url)), 'utf8'));
   weapons.weapons.push({ id: 'launcher', name: 'Launcher', duration_rounds: 4, blast: { radius: 0.12, damage: 3 } });
   const p = loadSample({ 'weapons.json': weapons, ...arena([grunt([0.45, 0.65]), grunt([0.55, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.15, 0.4], lifetime: 30 }], { loadout: { weapon: 'launcher' } }) });
 
@@ -261,7 +251,7 @@ describe('crouching and difficulty', () => {
   });
 
   it('an actor can override it per difficulty', () => {
-    const p = loadSample({ ...arena([grunt([0.5, 0.65])]), 'actors/grunt.json': { ...JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/hangar-demo/actors/grunt.json', import.meta.url)), 'utf8')), difficulty: { normal: { accuracy_mult: 0.5 } } } });
+    const p = loadSample({ ...arena([grunt([0.5, 0.65])]), 'actors/grunt.json': { ...JSON.parse(readFileSync(fileURLToPath(new URL('../../../packs/core/actors/grunt.json', import.meta.url)), 'utf8')), difficulty: { normal: { accuracy_mult: 0.5 } } } });
     expect(damage(run(new Game(p, 'arena', { random: () => 0.5 }), 3))).toBe(0); // 0.8 x 0.5 = 0.4
   });
 });
@@ -411,16 +401,7 @@ describe('hold linger: time for pickups left once clear', () => {
   });
 
   it('the pack check warns about a linger on a hold until time', () => {
-    const files = new Map<string, Uint8Array>();
-    const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-    const walk = (d: string) => {
-      for (const n of readdirSync(d)) {
-        const p = join(d, n);
-        if (statSync(p).isDirectory()) walk(p);
-        else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-      }
-    };
-    walk(dir);
+    const files = readPackDir(fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url)));
     const lvl = JSON.parse(new TextDecoder().decode(files.get('levels/level-1.json')));
     lvl.scenes[0].events.push({ t: 0.1, type: 'hold', until: 'time', time: 2, linger: 3 });
     files.set('levels/level-1.json', new TextEncoder().encode(JSON.stringify(lvl)));

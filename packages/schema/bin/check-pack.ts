@@ -1,24 +1,12 @@
 /**
  * Checks a pack folder and prints the validator's messages grouped by file.
  * Usage: pnpm check-pack packs/hangar-demo [--json]
+ * A pack folder beside packs/core is checked with the core items it uses, as the game loads it.
  * Exits 1 when there are errors.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
-import { formatMessages, validatePack, type PackFiles } from '../src/index.ts';
-
-export function readPackDir(dir: string): PackFiles {
-  const files: PackFiles = new Map();
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
-  return files;
-}
+import { resolve } from 'node:path';
+import { formatMessages, validatePack } from '../src/index.ts';
+import { readPackDir } from '../src/node.ts';
 
 const args = process.argv.slice(2);
 const dirs = args.filter((a) => !a.startsWith('--'));

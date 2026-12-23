@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Writes packs/marsh-flight: actors, sheets, rules, levels and the campaign string. Usage: python3 packages/art/marsh-levels.py"""
+"""Writes packs/marsh-flight: actors, sheets, rules, levels and the campaign string. Usage: python3 packages/art/marsh-levels.py
+
+Then run packages/art/core.py to move the new or changed art into the core library (packs/core).
+"""
 import json, os, random, sys
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../packs/marsh-flight')

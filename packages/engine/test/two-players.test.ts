@@ -1,23 +1,14 @@
 // Two players in one game (spec 6.7.1, 6.7.2): each with their own magazine, health, score and spots;
 // enemies hurt the player whose half they are in; a player at zero waits for the other to clear the wave.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { Game, RELOAD_SPOT, spotsFor, type Outgoing, type Sprite } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
 
 function load(name: string, extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL(`../../../packs/${name}`, import.meta.url));
-  const files = new Map<string, Uint8Array>();
-  const walk = (d: string) => {
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) walk(p);
-      else files.set(relative(dir, p).split(sep).join('/'), new Uint8Array(readFileSync(p)));
-    }
-  };
-  walk(dir);
+  const files = readPackDir(dir);
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   if (!r.pack) throw new Error(JSON.stringify(r.messages));

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readMidi } from '../src/play/midi.ts';
 import { patchFor } from '../src/play/music.ts';
 
-const file = (n: string) => new Uint8Array(readFileSync(fileURLToPath(new URL(`../../../packs/relay-station/assets/music/${n}.mid`, import.meta.url))));
+const file = (n: string) => new Uint8Array(readFileSync(fileURLToPath(new URL(`../../../packs/core/assets/music/${n}.mid`, import.meta.url))));
 
 describe('readMidi', () => {
   it("reads Relay Station's two songs: every note, in time order, through their tempo changes", () => {
