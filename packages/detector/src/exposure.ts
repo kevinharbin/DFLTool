@@ -1,15 +1,16 @@
 /**
- * Camera darkening: a TV's white can clip the camera (every channel at 255). A laser dot cannot lift a
- * clipped pixel, so on light screens hits vanish (first TV session, 2026-12-23: mid gray read as white
- * and only hits on dark areas counted). After the corners are found, the screen shows white and the
- * camera's exposure comes down until that white is just below clipping; then it stays fixed.
+ * Camera darkening: after the corners are found, the screen shows white and the camera's exposure comes
+ * down until that white reads about 80 of 255; then it stays fixed. On a light screen a laser dot adds
+ * little to a bright pixel, and a phone camera squashes bright tones, so the dot is lost. Darker, it stands
+ * out: on the TV, mid gray found 0 of 3 hits at automatic, 8 and 4 ms exposure and 2 of 3 at 2 ms, where the
+ * dark game scene still found 3 of 3 (2026-12-23). ShootOFF darkens the same way, to a mean of 80 on white.
  */
 import { insideQuad, type Quad } from './mapping.ts';
 
-/** The picture's bright level must end at or below this (0 to 255): just under clipping, with a little room. */
-export const BRIGHT_MAX = 230;
+/** The picture's bright level (white on the screen) must end at or below this (0 to 255). */
+export const BRIGHT_MAX = 95;
 /** What a step aims for when the level is known (not clipped). */
-export const BRIGHT_TARGET = 205;
+export const BRIGHT_TARGET = 80;
 /** At or above this, the level is clipped and says nothing about how far to go: halve. */
 export const CLIPPED = 250;
 /** Most exposure steps before giving up. */
@@ -26,11 +27,11 @@ export function brightLevel(luma: Float32Array, w: number, h: number, quad: Quad
   return v[Math.floor(v.length * 0.95)]!;
 }
 
-/** How much to scale the exposure for a bright level: 1 when it is fine, 0.5 when clipped. */
+/** How much to scale the exposure for a bright level: 1 when it is fine, 0.5 when clipped, else toward BRIGHT_TARGET (at most a third per step). */
 export function exposureFactor(level: number): number {
   if (level <= BRIGHT_MAX) return 1;
   if (level >= CLIPPED) return 0.5;
-  return Math.max(0.5, BRIGHT_TARGET / level);
+  return Math.max(0.33, BRIGHT_TARGET / level);
 }
 
 export interface DarkenResult {

@@ -421,10 +421,10 @@ async function withCamera(then: () => unknown) {
 
 /** What darkening the camera did, for the setup screen. */
 function describeExposure(e: DarkenResult) {
-  if (!e.steps) return 'The camera sees the screen without clipping.';
+  if (!e.steps) return 'The camera is already dark enough for laser dots to stand out.';
   return e.ok
-    ? 'The camera was darkened so white on the screen no longer washes out laser dots.'
-    : "The camera was darkened as far as it goes, but white on the screen still washes out: turn the TV's brightness down.";
+    ? 'The camera was darkened so laser dots stand out on light parts of the screen.'
+    : 'The camera was darkened as far as it goes, but not as far as it should be: dots on light parts of the screen may be missed.';
 }
 
 /** What the automatic threshold found, for the setup screen. */

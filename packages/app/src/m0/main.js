@@ -232,11 +232,11 @@ try{if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
 const zr=await captureZoomed(track,()=>captureCorners({show:p=>{scr.style.background=p=='dark'?'#000':'#c0c0c0'},wait:sleep,grab:grabFrames}));const r=zr.corners;if(r.ok&&zr.zoom){zoomBefore=zoom;zoom=zr.zoom.zoom;keep('m0zoom',zoom)}
 let ex=null;
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
-// White on the screen: darken the camera until it is just under clipping, so laser dots show on light screens.
+// White on the screen: darken the camera until white reads about 80, so laser dots show on light screens.
 if(canSetExposure(track)){scr.style.background='#fff';st.textContent='Corners found. Darkening the camera: keep it still.';
 ex=await darkenCamera(track,async()=>{const g=await grabFrames(3);return brightLevel(g.luma,g.w,g.h,quad)});exposure=ex.exposure;keep('m0exposure',exposure)}}
 scr.style.background='';closeScreen();
-if(r.ok){const exText=!ex?'':!ex.steps?' The camera sees white without clipping (bright level '+Math.round(ex.level)+').':ex.ok?' Camera darkened: white went from '+Math.round(ex.before)+' to '+Math.round(ex.level)+' (255 is clipped).':' Camera darkened as far as it goes, but white still clips ('+Math.round(ex.level)+'): turn the TV brightness down.';
+if(r.ok){const exText=!ex?'':!ex.steps?' The camera is already dark enough: white reads '+Math.round(ex.level)+' (aim about 80).':ex.ok?' Camera darkened: white went from '+Math.round(ex.before)+' to '+Math.round(ex.level)+' (aim about 80 of 255).':' Camera darkened as far as it goes: white reads '+Math.round(ex.level)+' (aim about 80).';
 st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.')+(zr.zoom?' '+describeZoom(zr.zoom):'')+exText;$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
 catch(e){st.textContent='Corners not found: '+e.message}

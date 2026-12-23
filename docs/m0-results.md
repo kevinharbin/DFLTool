@@ -87,6 +87,8 @@ The exported JSON holds a per-second timeline (frame rate, jitter, detector time
 - **Zero screen phantoms:** the user could not zero for phantom strikes. Zeroing now takes laser strikes at most one every 300 ms, and none in the first 0.6 s; taps on the phone no longer count while the laser is on. A filter on distance from the target was tried and dropped: hits landed about 0.3 picture heights below the target with the phone on a tripod and fresh corners, and the filter hid them. So strikes count wherever they land, a zero up to 0.6 picture heights is accepted (called large above 0.25), and the zero screen warns when the phone was bumped since the corners were found.
 - **How other laser trainers manage:** most laser-dot apps use a matte target (paper, a wall or a projector screen) instead of a TV, which scatters the dot toward the camera; one says outright that a TV does not work. Systems that use a TV add a filter film over the screen, or use an infrared laser with an infrared filter on the camera; others track the gun's aim without a laser at all.
 
+- **Darker camera, as ShootOFF does:** Find corners now darkens until white reads about 80 of 255 instead of 205. Suite B had shown mid gray finding hits only at 2 ms exposure (2 of 3, against 0 of 3 at automatic, 8 and 4 ms), with the dark game scene still 3 of 3 there. Other ShootOFF ideas to try after this one: a per-pixel threshold that shrinks as the background gets brighter, a threshold that rises when many pixels change at once, and a whiteness signal for dots that clip every channel. A projector is also available to test.
+
 ## Decision
 
 - [ ] Single-shot detection, repeatability and false positives pass at 30 fps: move to M1.
