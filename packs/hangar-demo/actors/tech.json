@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "tech",
+  "kind": "friendly",
+  "name": "Technician",
+  "sprite": {
+    "sheet": "tech-sheet",
+    "height": 0.3
+  },
+  "animations": {
+    "spawn": "spawn",
+    "idle": "idle",
+    "die": "die",
+    "move_left": "walk-left",
+    "move_right": "walk-right",
+    "move_toward": "walk-toward",
+    "move_away": "walk-away",
+    "crouch": "crouch",
+    "rise": "rise",
+    "sink": "sink"
+  },
+  "health": 1,
+  "points": 0,
+  "zones": [
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.6,
+        0.34,
+        0.72
+      ]
+    },
+    {
+      "name": "hands",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.17,
+        0.56,
+        0.2
+      ]
+    }
+  ],
+  "crouch_zones": [
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.7,
+        0.4,
+        0.56
+      ]
+    }
+  ]
+}

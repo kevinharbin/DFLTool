@@ -142,6 +142,20 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Drawn by packages/art/signs.py"
+    },
+    {
+      "file": "assets/sheets/worker.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/sheets/tech.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art"
     }
   ]
 }

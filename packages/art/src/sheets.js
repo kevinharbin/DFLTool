@@ -5,6 +5,8 @@ import { lights } from './kit.js';
 import { buildGrunt } from './grunt.js';
 import { gruntFrames, riflemanFrames } from './grunt-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
+import { buildCivilian } from './civilian.js';
+import { civilianFrames } from './civilian-anims.js';
 import { boltSheet } from './bolt.js';
 import { barrierFrames, buildBarriers } from './barriers.js';
 import { buildTargets, targetFrames } from './targets.js';
@@ -82,6 +84,9 @@ export const SHEETS = {
   grunt: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildGrunt('grunt'), frames: gruntFrames }),
   // The rifleman: the same frames in desert tan, a boonie hat and a long scoped rifle.
   rifleman: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildGrunt('rifleman'), frames: riflemanFrames }),
+  // The civilians (don't-shoot people): the grunt's cells and frame order, hands up, no weapon.
+  worker: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('worker'), frames: civilianFrames }),
+  tech: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('tech'), frames: civilianFrames }),
   drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),

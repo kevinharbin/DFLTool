@@ -1,0 +1,1116 @@
+{
+  "schema": 1,
+  "id": "evacuation",
+  "name": "Evacuation",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 120,
+  "about": {
+    "author": "DFLTool",
+    "description": "Get the hangar crew out while grunts move in among them. Workers in yellow vests and technicians with ID cards walk with their hands up, hide behind crates and come out of the same doors as the grunts: shooting one costs points and health."
+  },
+  "world": {
+    "kit": "hangar",
+    "seed": 7,
+    "clutter": false,
+    "speed": 4.5,
+    "turn_rate": 80,
+    "props": [
+      {
+        "type": "crate",
+        "at": [
+          -4,
+          12
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crate",
+        "at": [
+          4.5,
+          13
+        ],
+        "heading": 20
+      },
+      {
+        "type": "container",
+        "at": [
+          -9,
+          18
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          11,
+          3
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          12,
+          -3
+        ],
+        "heading": 105
+      },
+      {
+        "type": "barrel",
+        "at": [
+          13,
+          -6
+        ],
+        "heading": 90
+      },
+      {
+        "type": "container",
+        "at": [
+          -14,
+          -4
+        ],
+        "heading": 270
+      },
+      {
+        "type": "container",
+        "at": [
+          -14,
+          4
+        ],
+        "heading": 270
+      },
+      {
+        "type": "crate",
+        "at": [
+          2.5,
+          -14
+        ],
+        "heading": 180
+      },
+      {
+        "type": "crate",
+        "at": [
+          -2.5,
+          -14.5
+        ],
+        "heading": 190
+      },
+      {
+        "type": "crate",
+        "at": [
+          0,
+          -18
+        ],
+        "heading": 210
+      },
+      {
+        "type": "container",
+        "at": [
+          -6,
+          38
+        ],
+        "heading": 90
+      },
+      {
+        "type": "crate",
+        "at": [
+          5,
+          34
+        ],
+        "heading": 0
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "muster",
+      "name": "Muster",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Evacuation",
+          "duration": 2.4,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 2.6,
+          "type": "message",
+          "text": "Get the crew out. Don't shoot them",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.6,
+          "type": "message",
+          "text": "Yellow vests, hard hats, ID cards: hands up",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 3,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.404,
+            0.6166
+          ],
+          "depth": 0.738,
+          "escape": 5.2,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.404,
+              "y": 0.6166,
+              "depth": 0.738
+            },
+            {
+              "t": 5,
+              "x": 0.32,
+              "y": 0.7177,
+              "depth": 0.222
+            }
+          ]
+        },
+        {
+          "t": 3.8,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.59,
+            0.6089
+          ],
+          "depth": 0.778,
+          "escape": 5.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.59,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 5.5,
+              "x": 0.616,
+              "y": 0.7333,
+              "depth": 0.143
+            }
+          ]
+        },
+        {
+          "t": 6.3,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.674,
+            0.6166
+          ],
+          "depth": 0.738
+        },
+        {
+          "t": 6.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.336,
+            0.6237
+          ],
+          "depth": 0.702
+        },
+        {
+          "t": 7.5,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.297,
+            0.6021
+          ],
+          "depth": 0.813,
+          "escape": 8.871,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.297,
+              "y": 0.6021,
+              "depth": 0.813
+            },
+            {
+              "t": 8.571,
+              "x": 0.703,
+              "y": 0.6021,
+              "depth": 0.813
+            }
+          ]
+        },
+        {
+          "t": 7.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 7.7,
+          "type": "message",
+          "text": "Good: the crew are clear",
+          "duration": 1.8,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 9.7,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "cross",
+      "name": "Crossing",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 90
+      },
+      "events": [
+        {
+          "t": 0.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.265,
+            0.642
+          ],
+          "depth": 0.609,
+          "loop": "bounce",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.265,
+              "y": 0.642,
+              "depth": 0.609
+            },
+            {
+              "t": 1.5,
+              "x": 0.346,
+              "y": 0.6408,
+              "depth": 0.615,
+              "dwell": 3,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 0.9,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.08,
+            0.6814
+          ],
+          "depth": 0.407,
+          "escape": 9.05,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.08,
+              "y": 0.6814,
+              "depth": 0.407
+            },
+            {
+              "t": 8.75,
+              "x": 0.92,
+              "y": 0.6814,
+              "depth": 0.407
+            }
+          ]
+        },
+        {
+          "t": 1.7,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.716,
+            0.6306
+          ],
+          "depth": 0.667,
+          "loop": "bounce",
+          "path": [
+            {
+              "t": 0,
+              "x": 0.716,
+              "y": 0.6306,
+              "depth": 0.667
+            },
+            {
+              "t": 1.5,
+              "x": 0.642,
+              "y": 0.6296,
+              "depth": 0.672,
+              "dwell": 3,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 2.9,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.878,
+            0.6633
+          ],
+          "depth": 0.5,
+          "escape": 9.633,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.878,
+              "y": 0.6633,
+              "depth": 0.5
+            },
+            {
+              "t": 9.333,
+              "x": 0.122,
+              "y": 0.6633,
+              "depth": 0.5
+            }
+          ]
+        },
+        {
+          "t": 4.4,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.6021
+          ],
+          "depth": 0.813
+        },
+        {
+          "t": 4.4,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 5.4,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "doors",
+      "name": "Doorways",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 270
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Look before you shoot",
+          "duration": 2.4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.7,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.38,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.44,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 4.3,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.62,
+            0.5907
+          ],
+          "depth": 0.87,
+          "escape": 3,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.527,
+              "y": 0.5907,
+              "depth": 0.87,
+              "dwell": 1.6
+            },
+            {
+              "t": 1.6,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 5.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.62,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.56,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 7.5,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.38,
+            0.5907
+          ],
+          "depth": 0.87,
+          "escape": 3,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.473,
+              "y": 0.5907,
+              "depth": 0.87,
+              "dwell": 1.6
+            },
+            {
+              "t": 1.6,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 9.1,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.38,
+            0.5907
+          ],
+          "depth": 0.87,
+          "escape": 3,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.473,
+              "y": 0.5907,
+              "depth": 0.87,
+              "dwell": 1.6
+            },
+            {
+              "t": 1.6,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 10.7,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.38,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.44,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 12.3,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.62,
+            0.5907
+          ],
+          "depth": 0.87,
+          "escape": 3,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.527,
+              "y": 0.5907,
+              "depth": 0.87,
+              "dwell": 1.6
+            },
+            {
+              "t": 1.6,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 13.9,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.62,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.62,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.56,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 15.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.38,
+            0.5907
+          ],
+          "depth": 0.87,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.38,
+              "y": 0.5907,
+              "depth": 0.87
+            },
+            {
+              "t": 0.8,
+              "x": 0.44,
+              "y": 0.5907,
+              "depth": 0.87
+            }
+          ]
+        },
+        {
+          "t": 17.1,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 17.3,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.5747
+          ],
+          "depth": 0.407,
+          "lifetime": 12
+        },
+        {
+          "t": 19.8,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "name": "Pinned down",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          -4
+        ],
+        "heading": 180
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Crew pinned down: hit the grunts, not the crew",
+          "duration": 3,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.37,
+            0.6512
+          ],
+          "depth": 0.562,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.37,
+              "y": 0.6512,
+              "depth": 0.562,
+              "dwell": 60,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.615,
+            0.6445
+          ],
+          "depth": 0.596,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.615,
+              "y": 0.6445,
+              "depth": 0.596,
+              "dwell": 60,
+              "crouch": true
+            }
+          ]
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.437,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.551,
+            0.6276
+          ],
+          "depth": 0.682
+        },
+        {
+          "t": 2.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.507,
+            0.6053
+          ],
+          "depth": 0.796
+        },
+        {
+          "t": 3.8,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.292,
+            0.6256
+          ],
+          "depth": 0.692,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.292,
+              "y": 0.6256,
+              "depth": 0.692
+            },
+            {
+              "t": 2,
+              "x": 0.341,
+              "y": 0.6338,
+              "depth": 0.65
+            }
+          ]
+        },
+        {
+          "t": 3.8,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 4,
+          "type": "message",
+          "text": "Crew, go!",
+          "duration": 1.6,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.8,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "exit",
+      "name": "Hangar door",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          22
+        ],
+        "heading": 0,
+        "via": [
+          [
+            4,
+            -4.5
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            1.5,
+            12
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.464,
+            0.6089
+          ],
+          "depth": 0.778,
+          "escape": 5.2,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.464,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 5,
+              "x": 0.392,
+              "y": 0.7177,
+              "depth": 0.222
+            }
+          ]
+        },
+        {
+          "t": 0.7,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.534,
+            0.6021
+          ],
+          "depth": 0.813,
+          "escape": 5.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.534,
+              "y": 0.6021,
+              "depth": 0.813
+            },
+            {
+              "t": 5.5,
+              "x": 0.601,
+              "y": 0.7041,
+              "depth": 0.292
+            }
+          ]
+        },
+        {
+          "t": 1.3,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.5,
+            0.5859
+          ],
+          "depth": 0.895,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.5859,
+              "depth": 0.895
+            },
+            {
+              "t": 4,
+              "x": 0.5,
+              "y": 0.6256,
+              "depth": 0.692,
+              "dwell": 3
+            }
+          ]
+        },
+        {
+          "t": 1.9,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.595,
+            0.596
+          ],
+          "depth": 0.843,
+          "escape": 5.2,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.595,
+              "y": 0.596,
+              "depth": 0.843
+            },
+            {
+              "t": 5,
+              "x": 0.65,
+              "y": 0.6814,
+              "depth": 0.407
+            }
+          ]
+        },
+        {
+          "t": 3.1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.41,
+            0.5907
+          ],
+          "depth": 0.87
+        },
+        {
+          "t": 3.1,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.623,
+            0.5933
+          ],
+          "depth": 0.857
+        },
+        {
+          "t": 4.6,
+          "type": "spawn",
+          "actor": "tech",
+          "at": [
+            0.307,
+            0.6166
+          ],
+          "depth": 0.738,
+          "escape": 5.856,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.307,
+              "y": 0.6166,
+              "depth": 0.738
+            },
+            {
+              "t": 5.556,
+              "x": 0.693,
+              "y": 0.6166,
+              "depth": 0.738
+            }
+          ]
+        },
+        {
+          "t": 4.6,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.698,
+            0.6089
+          ],
+          "depth": 0.778,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.698,
+              "y": 0.6089,
+              "depth": 0.778
+            },
+            {
+              "t": 3,
+              "x": 0.608,
+              "y": 0.6089,
+              "depth": 0.778
+            }
+          ]
+        },
+        {
+          "t": 4.6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 40
+        },
+        {
+          "t": 4.8,
+          "type": "message",
+          "text": "Everyone out",
+          "duration": 2.2,
+          "position": "center",
+          "size": 7.5
+        },
+        {
+          "t": 7.3,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    }
+  ]
+}
