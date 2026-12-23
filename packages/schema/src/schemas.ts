@@ -513,6 +513,42 @@ function build(strict: boolean) {
     music: ref.optional().describe('A song from assets/audio.json music, played through the level and looped'),
     quota: count.optional().describe('Targets that must be killed to pass the level; a tally of hits and escapes shows along the bottom'),
     mirror_spawns: z.boolean().default(false),
+    survival: obj({
+      arenas: z
+        .array(obj({
+          scene: id.describe("A scene of this level: its place, camera and cover are the arena's; its events are not used"),
+          points: z
+            .array(obj({
+              at: vec2,
+              depth: depth.default(0.5),
+              path: path.optional().describe('How an enemy comes on from here: walking in from behind cover, say. The spawn is at its first point'),
+              air: z.boolean().default(false).describe('A point in the air, for flyers (movement fly)'),
+            }))
+            .min(2)
+            .describe('Where enemies, crew and barrels can appear'),
+        }))
+        .min(1),
+      arena_waves: z.number().int().min(1).default(3).describe('Waves fought in one arena before the next'),
+      enemies: z
+        .array(obj({
+          actor: ref,
+          weight: positive.default(1).describe('How often it is picked, against the others'),
+          from_wave: z.number().int().min(1).default(1).describe('The first wave it can be in'),
+          cost: positive.default(1).describe("Its share of a wave's strength: a tough one costs more, so fewer come with it"),
+        }))
+        .min(1),
+      friendlies: z.array(ref).default([]).describe("Don't-shoot actors for the crowd waves"),
+      objects: z.array(ref).default([]).describe('Objects (explosive barrels) for the powder-keg waves'),
+      bosses: z.array(ref).default([]).describe('One comes every boss_every waves, in turn'),
+      boss_every: z.number().int().min(2).default(5),
+      supply: ref.optional().describe('A pickup (health) dropped in every supply_every-th wave'),
+      supply_every: z.number().int().min(1).default(3),
+      strength: positive.default(4).describe("The first wave's strength, in enemy costs"),
+      growth: positive.default(1.5).describe('Strength added each wave'),
+      waves: z.number().int().min(1).max(999).default(99),
+    })
+      .optional()
+      .describe('Survival: waves made up as you play, ever stronger and of different kinds (rushes, heavies, pincers, air raids, crowds, powder kegs, bosses), until you are down. The scenes are the arenas'),
     rules: rulesOverride.optional(),
     loadout: obj({
       weapon: ref.optional().describe('A weapon from weapons.json, active from the start'),

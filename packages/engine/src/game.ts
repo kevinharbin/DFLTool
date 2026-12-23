@@ -7,6 +7,7 @@
 import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, zonesFor, type Box, type View } from './view.ts';
+import { expandSurvival, waveOf } from './survival.ts';
 import { BLAST_DEPTH, legOf, makeRoute, projectScene, propCoverAt, routeCam, sceneCam, spriteBox3, stationCam, type Cam3, type Route } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -294,9 +295,14 @@ export interface Summary {
   match: MatchSummary | null;
   /** A level with a quota: targets killed, how many there were, and how many were needed. */
   tally: { hits: number; total: number; quota: number } | null;
+  /** Survival: the waves cleared before going down. */
+  survival: { waves: number } | null;
   /** Whose this is: 0 for player 1. */
   player: number;
 }
+
+/** Survival ranks: waves cleared for each. */
+export const SURVIVAL_RANKS = { S: 25, A: 18, B: 12, C: 6 };
 
 export interface MatchSummary {
   style: 'hit_factor' | 'time_plus';
@@ -400,12 +406,14 @@ export class Game {
   private match: { beepAt: number; beeped: boolean; shots: number[]; points: number; down: number; zones: Record<string, number>; targets: ActorInst[] } | null = null;
 
   constructor(pack: Pack, levelId: string, opts: GameOptions = {}) {
-    const level = pack.levels.get(levelId);
-    if (!level) throw new Error(`No level ${levelId} in pack ${pack.manifest.id}`);
+    const given = pack.levels.get(levelId);
+    if (!given) throw new Error(`No level ${levelId} in pack ${pack.manifest.id}`);
     this.pack = pack;
-    this.level = level;
     this.difficulty = opts.difficulty ?? 'normal';
     this.random = opts.random ?? Math.random;
+    // Survival: the waves are made now, different each run.
+    const level = given.survival ? expandSurvival(pack, given, this.random) : given;
+    this.level = level;
     this.spots = opts.spots ?? 'picture';
     this.rules = resolveRules(pack.rules, level);
     const n = opts.players ?? 1;
@@ -1155,7 +1163,22 @@ export class Game {
       p.grenadeArmed = false;
       p.reloadingUntil = 0;
       this.outbox.push({ type: 'down', player: p.index });
-    } else this.phase = 'down';
+    } else if (this.level.survival) this.endRun();
+    else this.phase = 'down';
+  }
+
+  /** Survival: the waves cleared, and the one being fought (0 before the first). */
+  waves(): { cleared: number; current: number } {
+    const n = waveOf(this.scene) ?? 0;
+    return { cleared: this.phase === 'complete' && this.survivedAll ? n : Math.max(0, n - 1), current: n };
+  }
+  private survivedAll = false;
+
+  /** Survival: down is the end of the run; it is scored as it stands. */
+  private endRun() {
+    this.phase = 'complete';
+    this.summaries = this.players.map((p) => this.summaryOf(p, this.tally.filter((m) => m === 'hit').length, this.level.quota));
+    this.summary = this.summaries[0]!;
   }
 
   /** Players who were down are back, with full health and a full magazine (spec 6.7.2). */
@@ -1683,6 +1706,7 @@ export class Game {
       return;
     }
     this.phase = 'complete';
+    if (this.level.survival) this.survivedAll = true;
     this.summaries = this.players.map((p) => this.summaryOf(p, got, q));
     this.summary = this.summaries[0]!;
   }
@@ -1709,10 +1733,14 @@ export class Game {
     const shot = this.players.reduce((n, x) => n + x.friendliesShot, 0);
     add('Friendlies saved', sc.friendlies_saved * Math.max(0, this.friendliesSpawned - shot));
     const total = p.score + bonuses.reduce((a, b) => a + b.points, 0);
-    const par = this.level.par_score ?? estimatePar(this.pack, this.level, this.rules);
+    const sv = this.level.survival ? this.waves() : null;
+    const par = this.level.par_score ?? (sv ? 0 : estimatePar(this.pack, this.level, this.rules));
     const ratio = par ? total / ((par * d) / this.players.length) : 0;
     const r = this.rules.ranks;
-    const rank = ratio >= r.S ? 'S' : ratio >= r.A ? 'A' : ratio >= r.B ? 'B' : ratio >= r.C ? 'C' : 'D';
+    // Survival is ranked by the waves cleared.
+    const rank = sv
+      ? sv.cleared >= SURVIVAL_RANKS.S ? 'S' : sv.cleared >= SURVIVAL_RANKS.A ? 'A' : sv.cleared >= SURVIVAL_RANKS.B ? 'B' : sv.cleared >= SURVIVAL_RANKS.C ? 'C' : 'D'
+      : ratio >= r.S ? 'S' : ratio >= r.A ? 'A' : ratio >= r.B ? 'B' : ratio >= r.C ? 'C' : 'D';
     return {
       level: this.level.id,
       kills: p.kills,
@@ -1724,7 +1752,8 @@ export class Game {
       bonuses,
       total,
       par,
-      parEstimated: this.level.par_score === undefined,
+      parEstimated: this.level.par_score === undefined && !sv,
+      survival: sv ? { waves: sv.cleared } : null,
       rank,
       restarts: this.restarts,
       damageTaken: p.damageTaken,

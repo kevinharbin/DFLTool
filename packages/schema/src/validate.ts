@@ -627,6 +627,25 @@ export function validatePack(input: PackFiles): PackResult {
       if (w.kit !== 'base' && w.floors?.length) warn(file, '/world/floors', 'world/floors-unused', `floors are drawn by the base kit; the ${w.kit} kit ignores them`);
       if (w.kit !== 'base' && w.textures && Object.keys(w.textures).length) warn(file, '/world/textures', 'world/textures-unused', `textures are for the base kit; the ${w.kit} kit ignores them`);
     }
+    if (lv.survival) {
+      const sv = lv.survival, sp = '/survival';
+      sv.arenas.forEach((a, ai) => {
+        if (!sceneIds.has(a.scene)) err(file, `${sp}/arenas/${ai}/scene`, 'ref/scene', `no scene "${a.scene}" in this level`);
+        if (!a.points.some((p) => !p.air)) err(file, `${sp}/arenas/${ai}/points`, 'survival/no-ground', 'an arena needs points on the ground, not only in the air');
+      });
+      const kinds = (list: string[], path: string, want: string[], what: string) =>
+        list.forEach((a, k) => {
+          need(file, `${path}/${k}`, 'actor', a, actors, 'actors/', 'actor');
+          const kind = actors.get(a)?.v.kind;
+          if (kind && !want.includes(kind)) err(file, `${path}/${k}`, 'survival/kind', `"${a}" is a ${kind}; ${what}`);
+        });
+      kinds(sv.enemies.map((e) => e.actor), `${sp}/enemies`, ['enemy'], 'the enemies must be enemies');
+      kinds(sv.friendlies, `${sp}/friendlies`, ['friendly'], 'these must be friendly');
+      kinds(sv.objects, `${sp}/objects`, ['object'], 'these must be objects');
+      kinds(sv.bosses, `${sp}/bosses`, ['boss', 'enemy'], 'a boss must be a boss or an enemy');
+      if (sv.supply) need(file, `${sp}/supply`, 'pickup', sv.supply, pickups, 'pickups.json');
+      if (!sv.enemies.some((e) => e.from_wave === 1)) err(file, `${sp}/enemies`, 'survival/first-wave', 'no enemy can come in the first wave: give one from_wave 1');
+    }
     if (lv.quota !== undefined) {
       const n = lv.scenes.reduce((k, s) => k + s.events.filter((e) => e.type === 'spawn' && actors.get(e.actor)?.v.kind === 'target').length, 0);
       if (lv.quota > n) err(file, '/quota', 'level/quota-too-high', `the quota is ${lv.quota}, but only ${n} targets spawn in this level`);

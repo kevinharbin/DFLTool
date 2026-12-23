@@ -3,7 +3,7 @@
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
 import { formatMessages, packRoot, validatePack, type Campaign, type Level, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
+import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, SURVIVAL_RANKS, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -1388,6 +1388,10 @@ function showSummary(g: Game) {
     ['Total', s.total.toLocaleString()],
   ];
   if (s.tally) rows.unshift(['Hit', `${s.tally.hits} of ${s.tally.total} (needed ${s.tally.quota})`]);
+  if (s.survival) {
+    $('dtitle').textContent = `${g.level.name}: ${s.survival.waves} wave${s.survival.waves === 1 ? '' : 's'} cleared`;
+    rows.unshift(['Waves cleared', `${s.survival.waves}`]);
+  }
   const m = s.match;
   if (m) {
     // The score sheet of a practical match stage.
@@ -1427,7 +1431,9 @@ function showSummary(g: Game) {
       best.hidden = false;
     }
   }
-  $('par').textContent = `Par ${s.par.toLocaleString()}${s.parEstimated ? ' (estimated; the level sets none)' : ''}.${s.restarts ? ` ${s.restarts} restart${s.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
+  $('par').textContent = s.survival
+    ? `Ranked by waves cleared: S ${SURVIVAL_RANKS.S}, A ${SURVIVAL_RANKS.A}, B ${SURVIVAL_RANKS.B}, C ${SURVIVAL_RANKS.C}. Every run's waves are new.`
+    : `Par ${s.par.toLocaleString()}${s.parEstimated ? ' (estimated; the level sets none)' : ''}.${s.restarts ? ` ${s.restarts} restart${s.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
   $('next').textContent = more ? 'Next level' : 'Play again';
   $('done').hidden = false;
 }

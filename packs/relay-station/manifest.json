@@ -17,7 +17,8 @@
     "split"
   ],
   "strings": [
-    "relay-campaign"
+    "relay-campaign",
+    "relay-survival"
   ],
   "preview": "assets/images/preview.png",
   "hud": "status_bar",

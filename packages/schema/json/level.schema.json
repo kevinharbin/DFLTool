@@ -78,6 +78,238 @@
       "default": false,
       "type": "boolean"
     },
+    "survival": {
+      "description": "Survival: waves made up as you play, ever stronger and of different kinds (rushes, heavies, pincers, air raids, crowds, powder kegs, bosses), until you are down. The scenes are the arenas",
+      "type": "object",
+      "properties": {
+        "arenas": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scene": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,48}$",
+                "description": "A scene of this level: its place, camera and cover are the arena's; its events are not used"
+              },
+              "points": {
+                "minItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number",
+                          "minimum": -0.5,
+                          "maximum": 1.5
+                        },
+                        {
+                          "type": "number",
+                          "minimum": -0.5,
+                          "maximum": 1.5
+                        }
+                      ],
+                      "items": false,
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    "depth": {
+                      "default": 0.5,
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "path": {
+                      "description": "How an enemy comes on from here: walking in from behind cover, say. The spawn is at its first point",
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "t": {
+                            "type": "number",
+                            "minimum": 0
+                          },
+                          "x": {
+                            "type": "number",
+                            "minimum": -0.5,
+                            "maximum": 1.5
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": -0.5,
+                            "maximum": 1.5
+                          },
+                          "depth": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "easing": {
+                            "default": "linear",
+                            "type": "string",
+                            "enum": [
+                              "linear",
+                              "ease-in",
+                              "ease-out",
+                              "ease-in-out"
+                            ]
+                          },
+                          "dwell": {
+                            "description": "Seconds to stop here; later points come that much later. An actor whose path has stops attacks only while stopped",
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          },
+                          "crouch": {
+                            "description": "Crouch while stopped here (needs dwell)",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "t",
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "air": {
+                      "default": false,
+                      "description": "A point in the air, for flyers (movement fly)",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "at"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Where enemies, crew and barrels can appear"
+              }
+            },
+            "required": [
+              "scene",
+              "points"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "arena_waves": {
+          "default": 3,
+          "description": "Waves fought in one arena before the next",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "enemies": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "actor": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,48}$"
+              },
+              "weight": {
+                "default": 1,
+                "description": "How often it is picked, against the others",
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "from_wave": {
+                "default": 1,
+                "description": "The first wave it can be in",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "cost": {
+                "default": 1,
+                "description": "Its share of a wave's strength: a tough one costs more, so fewer come with it",
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "actor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "friendlies": {
+          "default": [],
+          "description": "Don't-shoot actors for the crowd waves",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,48}$"
+          }
+        },
+        "objects": {
+          "default": [],
+          "description": "Objects (explosive barrels) for the powder-keg waves",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,48}$"
+          }
+        },
+        "bosses": {
+          "default": [],
+          "description": "One comes every boss_every waves, in turn",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]{1,48}$"
+          }
+        },
+        "boss_every": {
+          "default": 5,
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 9007199254740991
+        },
+        "supply": {
+          "description": "A pickup (health) dropped in every supply_every-th wave",
+          "type": "string",
+          "pattern": "^[a-z0-9_-]{1,48}$"
+        },
+        "supply_every": {
+          "default": 3,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "strength": {
+          "default": 4,
+          "description": "The first wave's strength, in enemy costs",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "growth": {
+          "default": 1.5,
+          "description": "Strength added each wave",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "waves": {
+          "default": 99,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        }
+      },
+      "required": [
+        "arenas",
+        "enemies"
+      ],
+      "additionalProperties": false
+    },
     "rules": {
       "type": "object",
       "properties": {
