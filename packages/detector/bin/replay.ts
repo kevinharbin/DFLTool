@@ -30,13 +30,16 @@ Options:
                       detector settings and screen corners (options below override it)
   --width <px>        Detector width (default: the log's, else 640); height follows the clip's
                       aspect ratio. With a comma list, areas scale with the pixel count
-  --signal <s>        luma, red or green: what must rise for a pixel to count as lit (default
+  --signal <s>        luma, red, green or white: what must rise for a pixel to count as lit (default
                       ${DEFAULT_PARAMS.signal}); red and green subtract the other channel's rise
   --threshold <n>     Rise of the signal for a pixel to count as lit (default ${DEFAULT_PARAMS.threshold})
   --min-area <n>      Smallest spot in detector pixels (default ${DEFAULT_PARAMS.minArea})
   --max-area <n>      Largest spot in detector pixels (default ${DEFAULT_PARAMS.maxArea})
   --debounce <ms>     Least time between strikes (default 80)
   --color <c>         any, red or green (default any)
+  --headroom <n>      Headroom threshold (ShootOFF): smaller rises count on bright pixels; 0 = off (default)
+  --motion <n>        Motion threshold (ShootOFF): raise the threshold by up to this share while many
+                      pixels are lit; 0 = off (default)
   --quad <corners>    Screen corners as x,y;x,y;x,y;x,y in 0..1 camera coordinates,
                       top left first, clockwise (default: the whole frame)
   --suite <n>         Score test suite n from the log (1 = the first suite in it). By default the
@@ -44,7 +47,7 @@ Options:
   --json <file>       Write the strikes and summary as JSON
   -h, --help          Show this help
 
-Give a comma list for --width, --signal, --threshold, --min-area, --max-area or --debounce (for example
+Give a comma list for --width, --signal, --threshold, --headroom, --motion, --min-area, --max-area or --debounce (for example
 --threshold 30,40,50) to try every combination and print a comparison table.`;
 
 const { values, positionals } = parseArgs({
@@ -58,6 +61,8 @@ const { values, positionals } = parseArgs({
     'max-area': { type: 'string' },
     debounce: { type: 'string' },
     color: { type: 'string' },
+    headroom: { type: 'string' },
+    motion: { type: 'string' },
     quad: { type: 'string' },
     json: { type: 'string' },
     suite: { type: 'string' },
@@ -192,12 +197,14 @@ const areaScale = (w: number) => (w / (values.width ? widths[0]! : baseWidth)) *
 const times = frameTimes(clip);
 
 const signals = (values.signal ?? log.params?.signal ?? DEFAULT_PARAMS.signal).split(',').map((v) => v.trim()) as Signal[];
-if (signals.some((v) => !['luma', 'red', 'green'].includes(v))) fail('--signal must be luma, red or green, or a comma list of them');
+if (signals.some((v) => !['luma', 'red', 'green', 'white'].includes(v))) fail('--signal must be luma, red, green or white, or a comma list of them');
 const grid = {
   threshold: list(values.threshold, log.params?.thr ?? DEFAULT_PARAMS.threshold, 'threshold'),
   minArea: list(values['min-area'], log.params?.mina ?? DEFAULT_PARAMS.minArea, 'min-area'),
   maxArea: list(values['max-area'], log.params?.maxa ?? DEFAULT_PARAMS.maxArea, 'max-area'),
   debounce: list(values.debounce, log.params?.deb ?? 80, 'debounce'),
+  headroom: list(values.headroom, 0, 'headroom'),
+  motion: list(values.motion, 0, 'motion'),
 };
 const combos: { width: number; params: DetectorParams; debounceMs: number }[] = [];
 for (const width of widths)
@@ -205,10 +212,12 @@ for (const signal of signals)
 for (const threshold of grid.threshold)
   for (const minArea of grid.minArea)
     for (const maxArea of grid.maxArea)
-      for (const debounceMs of grid.debounce) {
-        const k = areaScale(width);
-        combos.push({ width, params: { threshold, signal, minArea: Math.max(1, Math.round(minArea * k)), maxArea: Math.max(1, Math.round(maxArea * k)), color, quad }, debounceMs });
-      }
+      for (const debounceMs of grid.debounce)
+        for (const headroom of grid.headroom)
+          for (const motion of grid.motion) {
+            const k = areaScale(width);
+            combos.push({ width, params: { threshold, signal, minArea: Math.max(1, Math.round(minArea * k)), maxArea: Math.max(1, Math.round(maxArea * k)), color, quad, headroom, motion }, debounceMs });
+          }
 
 const f1 = (v: number | null, d = 1) => (v === null ? '-' : v.toFixed(d));
 const table = (head: string[], rows: (string | number)[][]) => {
@@ -251,11 +260,11 @@ if (results.length === 1) {
 } else {
   console.log(
     table(
-      ['width', 'signal', 'threshold', 'min area', 'max area', 'debounce', 'strikes', ...(suite ? ['found', 'extra', 'outside'] : []), 'pulse fr', 'pulse ms', 'mean area', 'flash fr'],
+      ['width', 'signal', 'threshold', 'headroom', 'motion', 'min area', 'max area', 'debounce', 'strikes', ...(suite ? ['found', 'extra', 'outside'] : []), 'pulse fr', 'pulse ms', 'mean area', 'flash fr'],
       results.map(({ width, params: p, debounceMs, result, score }) => {
         const s = summarize(result);
         const sc = score ? [`${score.found}/${score.targets}`, score.extra, score.outside] : [];
-        return [width, p.signal, p.threshold, p.minArea, p.maxArea, debounceMs, s.strikes, ...sc, f1(s.meanPulseFrames), f1(s.meanPulseMs, 0), f1(s.meanArea), s.flashFrames];
+        return [width, p.signal, p.threshold, p.headroom ?? 0, p.motion ?? 0, p.minArea, p.maxArea, debounceMs, s.strikes, ...sc, f1(s.meanPulseFrames), f1(s.meanPulseMs, 0), f1(s.meanArea), s.flashFrames];
       }),
     ),
   );
