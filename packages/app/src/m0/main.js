@@ -22,7 +22,7 @@ const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[
 let Hm=cameraToScreen(quad);
 const remap=()=>{try{Hm=cameraToScreen(quad)}catch{/* keep the last good mapping while a corner is dragged across another */}};
 
-function params(){tracker.debounceMs=+$('deb').value;if(worker)worker.postMessage({type:'params',p:{signal:$('sig').value,threshold:+$('thr').value,minArea:+$('mina').value,maxArea:+$('maxa').value,color:$('col').value,quad},debug:$('dbg').checked})}
+function params(){tracker.debounceMs=+$('deb').value;if(worker)worker.postMessage({type:'params',p:{signal:$('sig').value,threshold:+$('thr').value,minArea:+$('mina').value,maxArea:+$('maxa').value,color:$('col').value,motion:$('mot').checked?1:0,quad},debug:$('dbg').checked})}
 
 // One message per camera frame from the worker. Strike, pulse and debounce logic run here on frame timestamps.
 function onMsg(e){const r=e.data;
@@ -90,7 +90,7 @@ $('ea').onclick=()=>track.applyConstraints({advanced:[{exposureMode:'continuous'
 $('em').onclick=()=>setExp();$('es').oninput=()=>{expText();setExp()};
 function setExp(){track.applyConstraints({advanced:[{exposureMode:'manual',exposureTime:+$('es').value}]}).catch(e=>$('ev').textContent=e.message)}
 [['thr','tv'],['deb','dv'],['mina','av'],['maxa','bv']].forEach(([a,b])=>$(a).oninput=()=>{$(b).textContent=$(a).value;params()});
-$('col').onchange=params;$('dbg').onchange=params;$('sig').onchange=params;
+$('col').onchange=params;$('dbg').onchange=params;$('sig').onchange=params;$('mot').onchange=params;
 $('rb').onclick=()=>{if(worker)worker.postMessage({type:'reset'})};
 $('rec').onclick=()=>{if(rec&&rec.state=='recording'){rec.stop();$('rec').textContent='Record clip';return}chunks=[];rec=recorder();rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>save(new Blob(chunks,{type:rec.mimeType||'video/webm'}),'laser-clip-'+Date.now()+'.webm');rec.start();$('rec').textContent='Stop recording'};
 // A higher bitrate than the default keeps small, faint laser spots from being smoothed away.
@@ -136,7 +136,7 @@ function renderRuns(){$('runs').innerHTML=runs.map(R=>{const s=summary(R);return
 $('runs').addEventListener('change',e=>{const id=+e.target.dataset.run;if(!id)return;const R=runs.find(r=>r.id==id);R.shots=e.target.value===''?null:+e.target.value;renderRuns()});
 
 $('exp').onclick=()=>save(new Blob([JSON.stringify({when:new Date().toISOString(),version:$('ver').textContent.replace(/^Version /,''),ua:navigator.userAgent,detectorPath:path,detectorSize:work,video:track?[video.videoWidth,video.videoHeight]:null,settings:track&&track.getSettings(),capabilities:caps,
-params:{signal:$('sig').value,thr:+$('thr').value,deb:+$('deb').value,mina:+$('mina').value,maxa:+$('maxa').value,color:$('col').value},quad,suites,pictureMm:[+$('pw').value,+$('ph').value],targetDots:DOTS,
+params:{signal:$('sig').value,thr:+$('thr').value,deb:+$('deb').value,mina:+$('mina').value,maxa:+$('maxa').value,color:$('col').value,motion:$('mot').checked?1:0},quad,suites,pictureMm:[+$('pw').value,+$('ph').value],targetDots:DOTS,
 runs:runs.map(R=>({id:R.id,test:R.test,label:R.label,screen:R.screen,start:R.startIso,seconds:R.dur,shotsFired:R.shots,summary:summary(R)})),strikes,timeline},null,1)],{type:'application/json'}),'laser-log-'+Date.now()+'.json');
 $('clr').onclick=()=>{if(curRun)endRun();strikes.length=0;runs.length=0;timeline.length=0;flash=0;dropped=0;suites.length=0;keep('m0suites',suites);renderRuns();renderSuites()};
 

@@ -88,7 +88,7 @@ interface PageLog {
   quad?: [number, number][];
   suites?: SuiteRecord[];
   pictureMm?: [number, number];
-  params?: { thr?: number; deb?: number; mina?: number; maxa?: number; color?: ColorFilter; signal?: Signal };
+  params?: { thr?: number; deb?: number; mina?: number; maxa?: number; color?: ColorFilter; signal?: Signal; motion?: number };
 }
 function readLog(file: string): PageLog {
   try {
@@ -204,7 +204,7 @@ const grid = {
   maxArea: list(values['max-area'], log.params?.maxa ?? DEFAULT_PARAMS.maxArea, 'max-area'),
   debounce: list(values.debounce, log.params?.deb ?? 80, 'debounce'),
   headroom: list(values.headroom, 0, 'headroom'),
-  motion: list(values.motion, 0, 'motion'),
+  motion: list(values.motion, log.params?.motion ?? 0, 'motion'),
 };
 const combos: { width: number; params: DetectorParams; debounceMs: number }[] = [];
 for (const width of widths)
