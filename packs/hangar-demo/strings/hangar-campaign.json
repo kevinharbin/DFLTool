@@ -9,6 +9,15 @@
       "level": "level-1",
       "next": [
         {
+          "to": "evac"
+        }
+      ]
+    },
+    {
+      "id": "evac",
+      "level": "evacuation",
+      "next": [
+        {
           "to": "n2"
         }
       ]

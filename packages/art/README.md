@@ -57,6 +57,24 @@ node packages/art/training-level.mjs        # packs/basic-training/levels/traini
   TypeScript directly, and places everything in meters from each station (right and ahead), turned
   into scene positions with the engine's own camera. Edit it and run it again rather than the JSON.
 
+## Civilians and Evacuation
+
+```bash
+pnpm --filter @dfl/art render worker tech   # the don't-shoot people (hangar-demo sheets)
+node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuation.json
+```
+
+- `src/civilian.js` builds the civilians on the grunt's body and joints, unarmed: `worker` (white hard
+  hat, yellow safety vest with pale bands, navy work clothes) and `tech` (short hair, pale blue-gray
+  shirt, khaki trousers, an ID card on a lanyard). Arms can be posed by where the hand goes
+  (`reach`, in the chest's frame) as well as by angles.
+- `src/civilian-anims.js` lists their frames in the grunt's sheet order: hands up standing and
+  walking, cowering with the hands over the head (spawn and crouch), and, when shot, a flinch and a
+  drop to the knees covering the head: no fall and no blood. The `worker` and `tech` actors are
+  `friendly`: hitting one costs points and health.
+- `evac-level.mjs` writes Evacuation, a short level of grunts among the crew, the same way as Basic
+  Training.
+
 ## Outflow, the Relay Station's second level
 
 ```bash

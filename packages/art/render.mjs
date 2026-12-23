@@ -14,6 +14,8 @@ const OUT = {
   grunt: 'hangar-demo/assets/sheets',
   rifleman: 'hangar-demo/assets/sheets',
   drone: 'hangar-demo/assets/sheets',
+  worker: 'hangar-demo/assets/sheets',
+  tech: 'hangar-demo/assets/sheets',
   bolt: 'hangar-demo/assets/sheets',
   barriers: 'hangar-demo/assets/sheets',
   powerups: 'hangar-demo/assets/sheets',
