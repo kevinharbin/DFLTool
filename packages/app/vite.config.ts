@@ -164,6 +164,7 @@ export default defineConfig({
         renderer: resolve(import.meta.dirname, 'renderer.html'),
         play: resolve(import.meta.dirname, 'play.html'),
         editor: resolve(import.meta.dirname, 'editor.html'),
+        models: resolve(import.meta.dirname, 'models.html'),
       },
     },
   },

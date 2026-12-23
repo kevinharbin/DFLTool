@@ -1,0 +1,119 @@
+// Exports our three.js actors as 3D models (glTF binary, .glb) with their animations, for drawing them live
+// in a world level one day instead of their sprite sheets. Each model is the same build and the same poses
+// as its sheet: every animation in the pack's sheet file becomes a clip of the same name, a keyframe per
+// sheet frame at the sheet's frame rate. A part that shows only in some frames (a muzzle flash) is scaled to
+// nothing in the others, since glTF cannot animate visibility. Colour changes during a pose (the drone's
+// eye heating up) are not in the model; neither are effects painted over a frame in 2D (the barrel's blast).
+//
+// The model stands as in the sheet: feet at y 0, facing +z (toward the sheet's camera), in meters. Its
+// root's extras (dfl) hold the sheet's view ([left, right, bottom, top], meters), each clip's frame rate and
+// which clips loop, so a frame's box on the screen
+// can be matched to the model: the sheet frame covers exactly that much of the model.
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { buildGrunt } from './grunt.js';
+import { gruntFrames, riflemanFrames } from './grunt-anims.js';
+import { buildCivilian } from './civilian.js';
+import { civilianFrames } from './civilian-anims.js';
+import { buildDrone, droneFrames } from './drone.js';
+import { barrelFrames, buildBarrel } from './barrel.js';
+
+const PERSON = [-0.6667, 0.6667, -0.04, 1.96];
+
+/** The models: what builds each, its frames, and the sheet whose animations become its clips. */
+export const MODELS = {
+  grunt: { build: () => buildGrunt('grunt'), frames: gruntFrames, view: PERSON },
+  rifleman: { build: () => buildGrunt('rifleman'), frames: riflemanFrames, view: PERSON },
+  worker: { build: () => buildCivilian('worker'), frames: civilianFrames, view: PERSON },
+  tech: { build: () => buildCivilian('tech'), frames: civilianFrames, view: PERSON },
+  drone: { build: buildDrone, frames: droneFrames, view: [-0.8, 0.8, -0.6, 0.6] },
+  barrel: { build: buildBarrel, frames: barrelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
+};
+
+/** Each node's transform and visibility now. */
+function capture(nodes) {
+  return nodes.map((o) => ({ p: o.position.toArray(), q: o.quaternion.toArray(), s: o.scale.toArray(), v: o.visible }));
+}
+const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-5);
+
+/**
+ * The glTF binary of a model, as base64. animations: the sheet file's animations ({ name: { frames, fps,
+ * loop } }); frames index the model's poses as the sheet's cells do.
+ */
+export async function exportModel(name, animations) {
+  const m = MODELS[name];
+  const model = m.build();
+  const root = model.object;
+  // Every node a unique name, so the clips can find it.
+  const nodes = [];
+  const used = new Set();
+  root.traverse((o) => {
+    let n = (o.name || o.type).replace(/[^\w-]/g, '_');
+    if (used.has(n)) {
+      let k = 2;
+      while (used.has(`${n}_${k}`)) k++;
+      n = `${n}_${k}`;
+    }
+    used.add(n);
+    o.name = n;
+    nodes.push(o);
+  });
+
+  // Every pose of every animation, then which nodes move at all.
+  const runs = {};
+  for (const [anim, a] of Object.entries(animations)) {
+    runs[anim] = a.frames.map((f) => {
+      model.pose(m.frames[f] ?? {});
+      return capture(nodes);
+    });
+  }
+  const first = Object.values(runs)[0][0];
+  const moves = nodes.map((_, i) => {
+    const r = { p: false, q: false, s: false, v: false };
+    for (const run of Object.values(runs))
+      for (const c of run) {
+        r.p ||= !same(c[i].p, first[i].p);
+        r.q ||= !same(c[i].q, first[i].q);
+        r.s ||= !same(c[i].s, first[i].s);
+        r.v ||= c[i].v !== first[i].v;
+      }
+    return r;
+  });
+
+  // The model at rest in its first pose, with everything visible (hidden parts are scaled to nothing instead).
+  model.pose(m.frames[Object.values(animations)[0].frames[0]] ?? {});
+  nodes.forEach((o, i) => {
+    if (moves[i].v) {
+      if (!o.visible) o.scale.setScalar(0);
+      o.visible = true;
+    }
+  });
+
+  const clips = Object.entries(runs).map(([anim, run]) => {
+    const a = animations[anim];
+    const loop = !!a.loop;
+    const steps = loop ? [...run, run[0]] : run;
+    const times = steps.map((_, k) => k / a.fps);
+    const tracks = [];
+    nodes.forEach((o, i) => {
+      const mv = moves[i];
+      if (mv.p) tracks.push(new THREE.VectorKeyframeTrack(`${o.name}.position`, times, steps.flatMap((c) => c[i].p)));
+      if (mv.q) tracks.push(new THREE.QuaternionKeyframeTrack(`${o.name}.quaternion`, times, steps.flatMap((c) => c[i].q)));
+      if (mv.s || mv.v) {
+        const t = new THREE.VectorKeyframeTrack(`${o.name}.scale`, times, steps.flatMap((c) => (c[i].v ? c[i].s : [0, 0, 0])));
+        // Showing and hiding is a jump, not a fade.
+        if (mv.v) t.setInterpolation(THREE.InterpolateDiscrete);
+        tracks.push(t);
+      }
+    });
+    return new THREE.AnimationClip(anim, times[times.length - 1] + (loop ? 0 : 1 / a.fps), tracks);
+  });
+
+  root.name = name;
+  root.userData = { dfl: { view: m.view, fps: Object.fromEntries(Object.entries(animations).map(([k, a]) => [k, a.fps])), loop: Object.keys(animations).filter((k) => animations[k].loop) } };
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false });
+  const bytes = new Uint8Array(glb);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}

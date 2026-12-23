@@ -24,7 +24,8 @@ export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barre
 export const MESSAGE_FONTS = ['sans', 'serif', 'mono', 'condensed', 'rounded'] as const;
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
 export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
-export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav', 'mid'] as const;
+export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav', 'mid', 'glb'] as const;
+export const MODEL_EXTENSIONS = ['glb'] as const;
 export const IMAGE_EXTENSIONS = ['png', 'webp', 'jpg'] as const;
 export const AUDIO_EXTENSIONS = ['ogg', 'mp3', 'wav'] as const;
 /** Music is a Standard MIDI File, played by the game's own synth. */
@@ -39,7 +40,7 @@ export function toId(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
 }
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const FILE_RE = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[^\\:*?"<>|]+\.(png|webp|jpg|ogg|mp3|wav|mid|json)$/;
+const FILE_RE = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))[^\\:*?"<>|]+\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$/;
 
 function build(strict: boolean) {
   const obj = <T extends z.ZodRawShape>(shape: T) => (strict ? z.strictObject(shape) : z.object(shape));
@@ -58,7 +59,7 @@ function build(strict: boolean) {
   const range = z.tuple([z.number(), z.number()]);
   const easing = z.enum(EASINGS);
   const file = z.string().regex(FILE_RE, {
-    message: 'must be a path inside the pack (no leading slash or ..) ending in png, webp, jpg, ogg, mp3, wav, mid or json',
+    message: 'must be a path inside the pack (no leading slash or ..) ending in png, webp, jpg, ogg, mp3, wav, mid, glb or json',
   });
   const text = z.string().max(120);
   const mode = z.enum(MODES);
@@ -217,6 +218,9 @@ function build(strict: boolean) {
       height: positive,
       depth_scale: z.number().min(0).default(1),
     }),
+    model: file
+      .optional()
+      .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each of its sheet's animations, of the same name. Not drawn yet: it is kept ready for drawing actors live in world levels. The sprite still decides its size, where it can be hit and its frames"),
     // Each state names an animation in the sheet, or a list of them: one is picked at random per actor.
     animations: obj({
       idle: animName,

@@ -157,6 +157,48 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/models/grunt.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/rifleman.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/worker.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/tech.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/drone.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/barrel.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
     }
   ]
 }

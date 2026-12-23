@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0b0d10">
+<title>3D models</title>
+<style>
+:root { --bg:#0b0d10; --panel:#161a20; --ink:#e9edf2; --muted:#9aa4b1; --accent:#e8b04a; --line:#2c333d; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { display:grid; grid-template-columns:280px 1fr; }
+aside { background:var(--panel); border-right:1px solid var(--line); padding:12px; overflow:auto; }
+h1 { font-size:18px; margin:0 0 4px; }
+p { color:var(--muted); font-size:13px; margin:4px 0 10px; }
+h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:14px 0 6px; }
+.list { display:flex; flex-wrap:wrap; gap:6px; }
+button { font:inherit; min-height:40px; border-radius:8px; border:1px solid var(--line); background:#232a33; color:var(--ink); padding:0 12px; cursor:pointer; }
+button.on { background:var(--accent); border-color:var(--accent); color:#1a1407; font-weight:650; }
+label { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--muted); margin:8px 0; }
+#stage { position:relative; }
+#stage canvas { display:block; width:100%; height:100%; touch-action:none; }
+#info { position:absolute; left:12px; bottom:10px; color:var(--muted); font-size:13px; pointer-events:none; }
+a { color:var(--accent); }
+@media (max-width:700px) { body { grid-template-columns:1fr; grid-template-rows:auto 60vh; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>3D models</h1>
+  <p>The actors as live 3D models, with the clips made from their sprite sheets. Drag to turn, scroll or pinch to zoom. <a href="./index.html">Home</a></p>
+  <h2>Model</h2>
+  <div class="list" id="models"></div>
+  <h2>Clip</h2>
+  <div class="list" id="clips"></div>
+  <label><input type="checkbox" id="slow"> Quarter speed</label>
+  <label><input type="checkbox" id="front"> Sprite view (straight on, as the sheet is drawn)</label>
+</aside>
+<div id="stage"><div id="info"></div></div>
+<script type="module" src="./src/models/main.ts"></script>
+</body>
+</html>

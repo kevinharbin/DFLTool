@@ -75,6 +75,24 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 - `evac-level.mjs` writes Evacuation, a short level of grunts among the crew, the same way as Basic
   Training.
 
+## 3D models
+
+```bash
+node packages/art/models.mjs [grunt rifleman worker tech drone barrel]   # packs/hangar-demo/assets/models/*.glb
+```
+
+`src/models.js` exports an actor's build as a glTF binary (`.glb`), with a clip for every animation in the
+pack's sheet file of the same name, a keyframe per sheet frame: the same model and poses as the sprite sheet,
+ready for drawing actors live in world levels one day. It also adds the file to the manifest and `"model"`
+to the actor. The model stands with its feet at y 0 facing +z, in meters; its root's extras (`dfl`) hold
+the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
+scaled to nothing in the others. Not in the model: colour changes during a pose (the drone's eye heating
+up) and effects painted over a frame in 2D (the barrel's blast).
+
+To add one, put its build, frames and sheet view in `MODELS` (src/models.js) and its pack in `PACK`
+(models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
+The game does not draw them yet; the play page does not even download them.
+
 ## Survival: Last Stand and Holdout
 
 ```bash

@@ -6,6 +6,7 @@
     "sheet": "rifleman-sheet",
     "height": 0.3
   },
+  "model": "assets/models/rifleman.glb",
   "animations": {
     "spawn": "spawn",
     "idle": "idle",

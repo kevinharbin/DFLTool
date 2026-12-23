@@ -6,6 +6,7 @@
     "sheet": "drone-sheet",
     "height": 0.18
   },
+  "model": "assets/models/drone.glb",
   "animations": {
     "idle": "idle",
     "spawn": "spawn",
