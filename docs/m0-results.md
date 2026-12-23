@@ -77,10 +77,16 @@ The exported JSON holds a per-second timeline (frame rate, jitter, detector time
 - **Find corners** shows the screen black, then light gray, and compares the two camera images. The picture is the large region that changed; the page fits a straight line to each side and intersects them. On simulated camera images it lands within half a camera pixel. It refuses, with a reason, when the change was too small, the picture runs off the camera view, the sides are not straight (a toast or window over the picture), or part of the picture did not change. On the dark page and gray screen from the first Pixel clip it refuses rather than return wrong corners.
 - Not yet measured on the Pixel. The next session's timeline shows read and detect times.
 
+## Darkened camera and a dark room (2026-12-23)
+
+- **Camera darkened by Find corners, room light on** (4 s screens, all three targets hit on every screen): suite A 13 of 30, suite B 16 of 30 on replay. On the mid-gray screens no laser dot shows at all, even searched for by hand in the raw frames; dark screens found most hits.
+- **Room light off, TV slightly dimmed:** suite A 17 of 30. Dark screens 13 of 15 (dark red, dark gray and the night scene 3 of 3); mid gray, white and light gray 1 of 9.
+- **Why:** a TV screen is glossy. It mirrors most of the laser away and scatters only a little back to the camera. That faint dot shows on a dark picture and is lost on a lit one. Darkening the camera does not change the dot's contrast, and only turning the TV's backlight well down would, which players cannot be asked to do. The first session's bright hits on gray were all at one spot, where the mirrored glint reached the camera.
+
 ## Decision
 
 - [ ] Single-shot detection, repeatability and false positives pass at 30 fps: move to M1.
-- [ ] They pass only at 60 fps or only with manual exposure: these become setup requirements for the setup wizard.
+- [x] They pass only with conditions, which become requirements: **where the player shoots must be dark.** The game's levels are dark already; the setup screens and menus use dark fills with light outlines and text only (zero target, primary buttons), with no large bright areas or white flashes (spec section 8, step 6). A dark room helps and the setup can suggest it, but no TV settings are required.
 - [ ] Neither works: evaluate a lower-noise resolution, the microphone click as a confirming signal, or a native companion app.
 
 ## Numbers to feed back into the spec
