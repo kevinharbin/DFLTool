@@ -17,10 +17,15 @@ import { buildCivilian } from './civilian.js';
 import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
+import { buildPowerup, powerupFrames } from './powerups.js';
+import { boardFrames, buildBoard, buildHealthPack, buildPlate, healthPackFrames, plateFrames } from './props3d.js';
 
 const PERSON = [-0.6667, 0.6667, -0.04, 1.96];
 
-/** The models: what builds each, its frames, and the sheet whose animations become its clips. */
+/**
+ * The models: what builds each, its frames (by the sheet's cell numbers), the sheet's view, and, where the
+ * model is one of several things in its sheet, which of the sheet's animations are its clips (anims).
+ */
 export const MODELS = {
   grunt: { build: () => buildGrunt('grunt'), frames: gruntFrames, view: PERSON },
   rifleman: { build: () => buildGrunt('rifleman'), frames: riflemanFrames, view: PERSON },
@@ -28,6 +33,13 @@ export const MODELS = {
   tech: { build: () => buildCivilian('tech'), frames: civilianFrames, view: PERSON },
   drone: { build: buildDrone, frames: droneFrames, view: [-0.8, 0.8, -0.6, 0.6] },
   barrel: { build: buildBarrel, frames: barrelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
+  // Pickups, turning as their sprites do.
+  shotgun: { build: () => buildPowerup(0), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['shotgun'] },
+  grenade: { build: () => buildPowerup(1), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['grenade'] },
+  'health-pack': { build: buildHealthPack, frames: healthPackFrames, view: [-0.25, 0.25, -0.25, 0.25] },
+  // Basic Training's targets: practice.py draws their sprites, 2 m cells standing on their bottom edge.
+  plate: { build: buildPlate, frames: plateFrames, view: [-1, 1, 0, 2], anims: ['plate', 'plate-hit', 'plate-fall'] },
+  board: { build: buildBoard, frames: boardFrames, view: [-1, 1, 0, 2], anims: ['board', 'board-fall'] },
 };
 
 /** Each node's transform and visibility now. */
@@ -40,8 +52,9 @@ const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-5);
  * The glTF binary of a model, as base64. animations: the sheet file's animations ({ name: { frames, fps,
  * loop } }); frames index the model's poses as the sheet's cells do.
  */
-export async function exportModel(name, animations) {
+export async function exportModel(name, all) {
   const m = MODELS[name];
+  const animations = m.anims ? Object.fromEntries(m.anims.map((k) => [k, all[k]])) : all;
   const model = m.build();
   const root = model.object;
   // Every node a unique name, so the clips can find it.

@@ -78,22 +78,27 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 ## 3D models
 
 ```bash
-node packages/art/models.mjs [grunt rifleman worker tech drone barrel]   # packs/hangar-demo/assets/models/*.glb
+node packages/art/models.mjs [grunt rifleman worker tech drone barrel shotgun grenade health-pack plate board]   # packs/*/assets/models/*.glb
 ```
 
-`src/models.js` exports an actor's build as a glTF binary (`.glb`), with a clip for every animation in the
-pack's sheet file of the same name, a keyframe per sheet frame: the same model and poses as the sprite sheet,
-drawn live in world levels with the play page's **3D actors (test)** option. It also adds the file to the manifest and `"model"`
-to the actor. The model stands with its feet at y 0 facing +z, in meters; its root's extras (`dfl`) hold
+`src/models.js` exports an actor's or a pickup's build as a glTF binary (`.glb`), with a clip for every
+animation of its sprite sheet in the pack (or the ones it is drawn with, where the sheet holds several
+things), a keyframe per sheet frame. The Hangar Demo's and Basic Training's soldiers, drones, crew, barrels,
+pickups (shotgun, grenade, health pack) and Basic Training's practice plate and don't-shoot board have one.
+The plate, board and health pack were 2D sprites: `src/props3d.js` builds them in 3D at their sprites'
+sizes, colours and movements. The models are drawn live in world levels with the play page's **3D actors
+(test)** option. models.mjs also adds each file to its pack's manifest and `"model"` to the actors and
+pickups drawn with it (`TARGETS` in models.mjs). A model stands with its feet at y 0 facing +z (a pickup's
+middle at the origin), in meters; its root's extras (`dfl`) hold
 the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
 scaled to nothing in the others. Not in the model: colour changes during a pose (the drone's eye heating
 up) and effects painted over a frame in 2D (the barrel's blast).
 
-To add one, put its build, frames and sheet view in `MODELS` (src/models.js) and its pack in `PACK`
-(models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
+To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
+actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
 
 With **3D actors (test)** on (Options on the play page, shown for packs with models), a world level
-draws each actor that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
+draws each actor and pickup that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
 where its sprite stands, as tall as the sprite's box, facing the camera, playing the clip of the sprite's
 animation at the sprite's time, lit by the same lights as its sheet (turned with the camera), so it is as
 bright as its sprite. Props hide it by depth. The sprite still decides where it can be hit,

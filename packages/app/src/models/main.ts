@@ -97,7 +97,9 @@ function frontView() {
 $('front').onchange = frontView;
 
 const index = await fetchIndex();
-const models = index.flatMap((p) => p.files.filter(isModel).map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.glb$/, ''), url: p.path + f, pack: p.id })));
+const found = index.flatMap((p) => p.files.filter(isModel).map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.glb$/, ''), url: p.path + f, pack: p.id })));
+// A model in more than one pack is named with its pack.
+const models = found.map((m) => (found.filter((o) => o.name === m.name).length > 1 ? { ...m, name: `${m.name} (${m.pack})` } : m));
 buttons($('models'), models.map((m) => m.name), (n) => void open(models.find((m) => m.name === n)!.url));
 if (!models.length) $('info').textContent = 'No 3D models in the packs.';
 

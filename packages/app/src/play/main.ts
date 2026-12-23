@@ -372,7 +372,7 @@ async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
   packEntry = null;
   modelBytes.clear();
   // The 3D actors option shows for packs with models.
-  $('live3dBtn').hidden = ![...pack.actors.values()].some((a) => a.model);
+  $('live3dBtn').hidden = ![...pack.actors.values(), ...(pack.pickups?.pickups ?? [])].some((a) => a.model);
   images.clear();
   audioBytes.clear();
   sounds.clear();
@@ -1003,20 +1003,24 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
  */
 async function liveModels(w: WorldView) {
   const p = pack!;
-  for (const [id, a] of p.actors) {
-    if (!a.model) continue;
+  // Actors stand on their sprite's anchor; a pickup's model is centred on its box, whichever way it was placed.
+  const wanted: [string, string, readonly [number, number]][] = [
+    ...[...p.actors].filter(([, a]) => a.model).map(([id, a]) => [id, a.model!, a.sprite.anchor] as [string, string, readonly [number, number]]),
+    ...(p.pickups?.pickups ?? []).filter((k) => k.model).map((k) => [`pickup:${k.id}`, k.model!, [0.5, 0.5]] as [string, string, readonly [number, number]]),
+  ];
+  for (const [key, file, anchor] of wanted) {
     try {
-      let bytes = packFiles.get(a.model) ?? modelBytes.get(a.model);
+      let bytes = packFiles.get(file) ?? modelBytes.get(file);
       if (!bytes && packEntry) {
-        const r = await fetch(packEntry.path + a.model);
+        const r = await fetch(packEntry.path + file);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         bytes = new Uint8Array(await r.arrayBuffer());
-        modelBytes.set(a.model, bytes);
+        modelBytes.set(file, bytes);
       }
       if (!bytes || world !== w || pack !== p) continue;
-      w.actors.models.set(id, await loadModel(bytes, a.sprite.anchor));
+      w.actors.models.set(key, await loadModel(bytes, anchor));
     } catch (e) {
-      console.warn(`3D model ${a.model}: ${(e as Error).message}`);
+      console.warn(`3D model ${file}: ${(e as Error).message}`);
     }
   }
 }

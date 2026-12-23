@@ -319,6 +319,19 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
     if (want === 'music' && !isMusic(f)) err(file, path, 'file/type', `${f} should be a MIDI file (.mid)`);
   };
 
+  /** A 3D model: a glTF binary with a clip for each of the animations it is drawn with. */
+  const needModel = (file: string, path: string, model: string, anims: string[]) => {
+    if (opts.models === false) return;
+    const bytes = files.get(model);
+    if (!bytes) return err(file, path, 'file/missing', `file ${model} is not in the pack`);
+    if (ext(model) !== 'glb') return err(file, path, 'file/type', `${model} should be a glTF binary (.glb)`);
+    const g = glbJson(bytes);
+    if (!g) return err(file, path, 'model/bad', `${model} is not a glTF binary file`);
+    const clips = new Set((g.animations ?? []).map((c) => c.name));
+    const want = [...new Set(anims)].filter((n) => !clips.has(n));
+    if (want.length) warn(file, path, 'model/no-clip', `${model} has no clip for ${want.map((n) => `"${n}"`).join(', ')}`);
+  };
+
   // Manifest: licenses and entry strings.
   if (manifest) {
     const listed = new Map<string, number>();
@@ -405,21 +418,7 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
       if (Array.isArray(anim)) anim.forEach((n, i) => needAnim(file, `/animations/${state}/${i}`, a.sprite.sheet, n));
       else needAnim(file, `/animations/${state}`, a.sprite.sheet, anim);
     }
-    if (a.model !== undefined && opts.models !== false) {
-      // A 3D model: a glTF binary with a clip for each animation of the actor's sheet.
-      const bytes = files.get(a.model);
-      if (!bytes) err(file, '/model', 'file/missing', `file ${a.model} is not in the pack`);
-      else if (ext(a.model) !== 'glb') err(file, '/model', 'file/type', `${a.model} should be a glTF binary (.glb)`);
-      else {
-        const g = glbJson(bytes);
-        if (!g) err(file, '/model', 'model/bad', `${a.model} is not a glTF binary file`);
-        else {
-          const clips = new Set((g.animations ?? []).map((c) => c.name));
-          const want = Object.keys(sheets.get(a.sprite.sheet)?.v.animations ?? {}).filter((n) => !clips.has(n));
-          if (want.length) warn(file, '/model', 'model/no-clip', `${a.model} has no clip for ${want.map((n) => `"${n}"`).join(', ')} of sprite sheet "${a.sprite.sheet}"`);
-        }
-      }
-    }
+    if (a.model !== undefined) needModel(file, '/model', a.model, Object.values(a.animations).flat());
     for (const [k, s] of Object.entries(a.sounds ?? {})) needSfx(file, `/sounds/${k}`, s);
     for (const [k, e] of Object.entries(a.effects ?? {})) needEffect(file, `/effects/${k}`, e);
     needEffect(file, '/explode/effect', a.explode?.effect);
@@ -459,6 +458,7 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
     need('pickups.json', `${at}/weapon`, 'weapon', p.weapon, weapons, 'weapons.json');
     if (p.sprite) {
       needSheet('pickups.json', `${at}/sprite/sheet`, p.sprite.sheet);
+      if (p.model) needModel('pickups.json', `${at}/model`, p.model, [p.sprite.animation]);
       needAnim('pickups.json', `${at}/sprite/animation`, p.sprite.sheet, p.sprite.animation);
     } else warn('pickups.json', at, 'pickup/no-sprite', `pickup "${p.id}" has no sprite, so players cannot see it`);
     needSfx('pickups.json', `${at}/collect_sfx`, p.collect_sfx);

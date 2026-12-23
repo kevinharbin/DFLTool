@@ -117,6 +117,62 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Drawn from code in packages/art/practice.py"
+    },
+    {
+      "file": "assets/models/grunt.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/drone.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/barrel.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/shotgun.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/grenade.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/health-pack.glb",
+      "license": "CC0-1.0",
+      "author": "Example",
+      "origin": "human",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/plate.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/board.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
     }
   ]
 }
