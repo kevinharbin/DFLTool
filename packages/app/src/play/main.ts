@@ -649,6 +649,9 @@ function picture() {
 }
 
 cv.addEventListener('pointerdown', (e) => {
+  // Clicks and taps zero and check only without the laser (testing on a computer): with the laser on, a tap
+  // on the phone beside the gun would count as a shot (TV session, 2026-12-23).
+  if ((screen === 'zero' || screen === 'check') && laser.running) return;
   if (screen === 'zero') {
     const p = picture();
     return zeroShot((e.clientX - p.x) / p.w, (e.clientY - p.y) / p.h);
