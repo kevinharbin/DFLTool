@@ -61,6 +61,11 @@
             ],
             "additionalProperties": false
           },
+          "model": {
+            "description": "A 3D model of the pickup (glTF binary, .glb) with a clip named as its sprite's animation, drawn in world levels with the 3D actors option on. The sprite still decides its size and where it can be shot",
+            "type": "string",
+            "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$"
+          },
           "height": {
             "default": 0.08,
             "description": "Size on screen, as a share of the picture height at depth 0.5",

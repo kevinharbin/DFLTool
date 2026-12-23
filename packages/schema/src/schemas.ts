@@ -220,7 +220,7 @@ function build(strict: boolean) {
     }),
     model: file
       .optional()
-      .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each of its sheet's animations, of the same name. In world levels, with the 3D actors option on, the actor is drawn as this model in the set. The sprite still decides its size, where it can be hit and its frames"),
+      .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each animation the actor uses, of the same name. In world levels, with the 3D actors option on, the actor is drawn as this model in the set. The sprite still decides its size, where it can be hit and its frames"),
     // Each state names an animation in the sheet, or a list of them: one is picked at random per actor.
     animations: obj({
       idle: animName,
@@ -332,6 +332,7 @@ function build(strict: boolean) {
     value: z.number().min(0).optional(),
     weapon: ref.optional(),
     sprite: obj({ sheet: ref, animation: z.string().min(1) }).optional(),
+    model: file.optional().describe("A 3D model of the pickup (glTF binary, .glb) with a clip named as its sprite's animation, drawn in world levels with the 3D actors option on. The sprite still decides its size and where it can be shot"),
     height: positive.default(0.08).describe('Size on screen, as a share of the picture height at depth 0.5'),
     lifetime: positive.default(8),
     points: count.default(100),

@@ -137,6 +137,23 @@ export function buildPowerups() {
   };
 }
 
+/** One power-up on its own (0 the shotgun, 1 the grenade), posed by the same frames as the sheet: for its 3D model. */
+export function buildPowerup(which) {
+  const spin = new THREE.Group();
+  spin.add(which === 0 ? shotgun() : grenade());
+  const r = new THREE.Group();
+  r.add(spin, ...halo());
+  r.rotation.x = deg(12);
+  const root = new THREE.Group();
+  root.add(r);
+  return {
+    object: root,
+    pose(p) {
+      spin.rotation.y = deg(p.a ?? 0);
+    },
+  };
+}
+
 export const powerupFrames = {};
 for (let f = 0; f < 8; f++) {
   powerupFrames[f] = { show: 0, a: 40 * Math.sin((f / 8) * 2 * Math.PI) };

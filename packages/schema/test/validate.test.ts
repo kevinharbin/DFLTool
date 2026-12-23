@@ -17,7 +17,7 @@ describe('the Hangar Demo sample pack', () => {
   it('gives the engine typed content with defaults filled in', () => {
     const p = r.pack!;
     expect([...p.actors.keys()].sort()).toEqual(['barrel', 'bolt', 'drone', 'grunt', 'rifleman', 'tech', 'worker']);
-    expect(p.manifest.assets).toHaveLength(27);
+    expect(p.manifest.assets).toHaveLength(30);
     const grunt = p.actors.get('grunt')!;
     expect(grunt.sprite.anchor).toEqual([0.5, 1]);
     expect(grunt.zones[1]!.damage_mult).toBe(1);
@@ -244,6 +244,13 @@ describe('3D models', () => {
     const r = validatePack(readDir(SAMPLE));
     expect(r.messages.filter((m) => m.code.startsWith('model/'))).toEqual([]);
     expect(r.pack!.actors.get('grunt')!.model).toBe('assets/models/grunt.glb');
+    expect(r.pack!.pickups!.pickups.find((p) => p.id === 'shotgun')!.model).toBe('assets/models/shotgun.glb');
+  });
+
+  it("checks a pickup's model has a clip for its sprite's animation", () => {
+    const files = readDir(SAMPLE);
+    files.set('assets/models/shotgun.glb', glb(['grenade']));
+    expect(validatePack(files).messages).toEqual([expect.objectContaining({ file: 'pickups.json', path: '/pickups/1/model', code: 'model/no-clip', text: expect.stringContaining('"shotgun"') })]);
   });
 
   it('checks the file is a glTF binary with the clips; the play page can leave models out', () => {

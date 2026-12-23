@@ -25,9 +25,9 @@ interface Live {
   mixer: THREE.AnimationMixer;
   action: THREE.AnimationAction | null;
   anim: string;
-  mats: THREE.MeshStandardMaterial[];
-  /** The materials' own emissive colours, to put back after a hit flash. */
-  glow: THREE.Color[];
+  mats: THREE.Material[];
+  /** The materials' own emissive colours (null for unlit ones), to put back after a hit flash. */
+  glow: (THREE.Color | null)[];
   seen: boolean;
 }
 
@@ -88,14 +88,21 @@ function merge(root: THREE.Object3D, moving: Set<string>) {
 export class LiveActors {
   readonly group = new THREE.Group();
   private live = new Map<number, Live>();
-  /** Models by actor id. */
+  /** Models by actor id, and by pickup:<id> for pickups. */
   models = new Map<string, LiveModel>();
   /** The sprites drawn live in the last placing. */
   readonly drawn = new Set<number>();
 
+  /** The model a sprite is drawn with: its actor's, or its pickup's. */
+  static key(s: Sprite): string | null {
+    if (s.kind === 'pickup') return `pickup:${s.id}`;
+    return s.kind === 'choice' || s.kind === 'barrier' || s.kind === 'trigger' ? null : s.id;
+  }
+
   /** Which of these sprites would be drawn live. */
   has(s: Sprite): boolean {
-    return s.dist !== undefined && s.kind !== 'pickup' && s.kind !== 'choice' && s.kind !== 'barrier' && s.kind !== 'trigger' && this.models.has(s.id);
+    const k = LiveActors.key(s);
+    return s.dist !== undefined && k !== null && this.models.has(k);
   }
 
   /**
@@ -109,7 +116,7 @@ export class LiveActors {
     const camPos = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
     for (const s of sprites) {
       if (!this.has(s)) continue;
-      const model = this.models.get(s.id)!;
+      const model = this.models.get(LiveActors.key(s)!)!;
       let l = this.live.get(s.uid);
       if (!l || l.model !== model) {
         if (l) this.drop(s.uid);
@@ -140,7 +147,7 @@ export class LiveActors {
   private make(model: LiveModel): Live {
     const root = model.template.clone(true);
     // Its own materials, for a hit flash or a fade that is its alone.
-    const mats: THREE.MeshStandardMaterial[] = [];
+    const mats: THREE.Material[] = [];
     const copies = new Map<THREE.Material, THREE.Material>();
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
@@ -149,12 +156,12 @@ export class LiveActors {
       if (!c) {
         c = m.clone();
         copies.set(m, c);
-        if (c instanceof THREE.MeshStandardMaterial) mats.push(c);
+        mats.push(c);
       }
       o.material = c;
     });
     this.group.add(root);
-    return { model, root, mixer: new THREE.AnimationMixer(root), action: null, anim: '', mats, glow: mats.map((m) => m.emissive.clone()), seen: true };
+    return { model, root, mixer: new THREE.AnimationMixer(root), action: null, anim: '', mats, glow: mats.map((m) => (m instanceof THREE.MeshStandardMaterial ? m.emissive.clone() : null)), seen: true };
   }
 
   private pose(l: Live, s: Sprite) {
@@ -172,13 +179,17 @@ export class LiveActors {
     }
     const fade = s.alpha < 0.999;
     l.mats.forEach((m, i) => {
-      if (m.transparent !== fade) {
-        m.transparent = fade;
+      // Its own fade on top of a material that is see-through anyway (a pickup's ring).
+      const own = (m.userData.opacity ??= m.opacity) as number;
+      const see = fade || own < 1;
+      if (m.transparent !== see) {
+        m.transparent = see;
         m.needsUpdate = true;
       }
-      m.opacity = s.alpha;
+      m.opacity = own * s.alpha;
       // A hit flash, as the sprite brightens.
-      m.emissive.copy(s.flash ? FLASH : l.glow[i]!);
+      const g = l.glow[i];
+      if (g && m instanceof THREE.MeshStandardMaterial) m.emissive.copy(s.flash ? FLASH : g);
     });
   }
 
