@@ -220,7 +220,7 @@ function build(strict: boolean) {
     }),
     model: file
       .optional()
-      .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each of its sheet's animations, of the same name. Not drawn yet: it is kept ready for drawing actors live in world levels. The sprite still decides its size, where it can be hit and its frames"),
+      .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each of its sheet's animations, of the same name. In world levels, with the 3D actors option on, the actor is drawn as this model in the set. The sprite still decides its size, where it can be hit and its frames"),
     // Each state names an animation in the sheet, or a list of them: one is picked at random per actor.
     animations: obj({
       idle: animName,

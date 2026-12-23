@@ -176,7 +176,7 @@ function versionAtLeast(have: string, need: string): boolean {
   return true;
 }
 
-/** models false: the pack's 3D models were left out (the play page does not draw them yet), so are not checked. */
+/** models false: the pack's 3D models were left out (the play page fetches them only when it draws them), so are not checked. */
 export function validatePack(input: PackFiles, opts: { models?: boolean } = {}): PackResult {
   const files = packRoot(input);
   const messages: PackMessage[] = [];

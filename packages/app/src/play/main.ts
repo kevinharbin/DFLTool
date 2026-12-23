@@ -7,6 +7,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
+import { loadModel } from '../world/actors.ts';
 import { decodeImages, fetchIndex, fetchPack, orderPacks, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, cornersBeforePlay, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
@@ -28,6 +29,11 @@ let offline = false;
 /** Set when the editor opened this page to play-test a level from a scene (play.html?playtest). */
 let playtest: Playtest | null = null;
 let pack: Pack | null = null;
+/** The open pack's files, and where it was fetched from (null for one loaded from a file or the device). */
+let packFiles: PackFiles = new Map();
+let packEntry: IndexEntry | null = null;
+/** 3D model files fetched for the open pack, by path. */
+const modelBytes = new Map<string, Uint8Array>();
 const images = new Map<string, ImageBitmap>();
 const audioBytes = new Map<string, ArrayBuffer>();
 const sounds = new Map<string, AudioBuffer>();
@@ -40,6 +46,9 @@ let music: MusicPlayer | null = null;
 const MUSIC_LEVEL = 0.35;
 /** Whether music plays: a choice kept on this device. */
 const MUSIC_KEY = 'dfl-music';
+/** Actors with 3D models drawn live in world levels (a test): on or off. */
+const LIVE3D_KEY = 'dfl-live3d';
+const live3d = () => store().getItem(LIVE3D_KEY) === 'on';
 const musicOn = () => store().getItem(MUSIC_KEY) !== 'off';
 let audio: AudioContext | null = null;
 /** Where every sound goes: the limiter in front of the speakers. */
@@ -321,6 +330,12 @@ function optionButtons() {
   toggle('fsBtn', 'Full screen', () => opts.fullScreen, (v) => (opts.fullScreen = v));
   toggle('musicBtn', 'Music', musicOn, (v) => store().setItem(MUSIC_KEY, v ? 'on' : 'off'));
   toggle('zonesBtn', 'Hit zones', () => opts.zones, (v) => (opts.zones = v));
+  toggle('live3dBtn', '3D actors (test)', live3d, (v) => {
+    store().setItem(LIVE3D_KEY, v ? 'on' : 'off');
+    if (!world) return;
+    if (v) void liveModels(world);
+    else world.actors.dispose();
+  });
   $('helpBtn').onclick = () => {
     $('help').hidden = !$('help').hidden;
     $('helpBtn').classList.toggle('on', !$('help').hidden);
@@ -334,13 +349,15 @@ async function loadPack(id: string) {
   const entry = index.find((p) => p.id === id)!;
   $('pname').textContent = `Loading ${id}…`;
   $<HTMLButtonElement>('go').disabled = true;
-  await loadFiles(await fetchPack(entry, { models: false }), id);
+  const files = await fetchPack(entry, { models: false });
+  await loadFiles(files, id);
+  packEntry = entry;
 }
 
 /** Validates and opens a pack in the pack menu; false when it has errors and cannot be played. */
 async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
   $<HTMLButtonElement>('go').disabled = true;
-  // The play page does not draw 3D models yet: they are not fetched, nor checked.
+  // 3D models are fetched only for the 3D actors option, when a world level needs them: not checked here.
   const r = validatePack(files, { models: false });
   const msgs = $('msgs');
   // The pack check is for pack makers: shown on the test page, or when the pack does not load.
@@ -351,6 +368,11 @@ async function loadFiles(files: PackFiles, id: string): Promise<boolean> {
     return false;
   }
   pack = r.pack;
+  packFiles = files;
+  packEntry = null;
+  modelBytes.clear();
+  // The 3D actors option shows for packs with models.
+  $('live3dBtn').hidden = ![...pack.actors.values()].some((a) => a.model);
   images.clear();
   audioBytes.clear();
   sounds.clear();
@@ -490,6 +512,7 @@ function startLevel() {
     const c = world.canvas;
     c.style.cssText = 'position:fixed;inset:auto;pointer-events:none;visibility:hidden';
     cv.before(c);
+    if (live3d()) void liveModels(world);
   }
   particles = [];
   floaters = [];
@@ -801,7 +824,7 @@ function draw() {
 
   // A world level: its 3D set first, through the game's camera, on its own canvas under this one.
   const cam = g.cam3();
-  showWorld(cam, P, dpr);
+  showWorld(cam, P, dpr, world?.actors.models.size ? g.sprites() : undefined);
   const tr = g.transition();
   if (world && cam && tr) {
     // Travelling between stations, or fading through black to the next one: the set, and what the last
@@ -973,6 +996,31 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
   }
 }
 
+/**
+ * Loads the 3D models of the pack's actors into a world, to draw them live: from the pack's own files, or
+ * fetched from where the pack came from (the play page leaves them out when it opens a pack). Until a
+ * model is in, and if it cannot be had, its actor is drawn as its sprite.
+ */
+async function liveModels(w: WorldView) {
+  const p = pack!;
+  for (const [id, a] of p.actors) {
+    if (!a.model) continue;
+    try {
+      let bytes = packFiles.get(a.model) ?? modelBytes.get(a.model);
+      if (!bytes && packEntry) {
+        const r = await fetch(packEntry.path + a.model);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        bytes = new Uint8Array(await r.arrayBuffer());
+        modelBytes.set(a.model, bytes);
+      }
+      if (!bytes || world !== w || pack !== p) continue;
+      w.actors.models.set(id, await loadModel(bytes, a.sprite.anchor));
+    } catch (e) {
+      console.warn(`3D model ${a.model}: ${(e as Error).message}`);
+    }
+  }
+}
+
 /** Whether the 3D set shows this frame, under the picture (the laser's content mask takes it in then). */
 let worldShown = false;
 /** Time spent on the 3D set this frame, ms. */
@@ -980,7 +1028,7 @@ let worldMs = 0;
 let worldAt = '';
 
 /** Shows the world level's set under the picture through cam: clears the picture there, draws it if it moved. */
-function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number) {
+function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number, sprites?: readonly Sprite[]) {
   if (!world || !cam) return;
   const c = world.canvas;
   const at = `${P.x},${P.y},${P.w},${P.h}`;
@@ -989,7 +1037,7 @@ function showWorld(cam: Cam3 | null, P: ReturnType<typeof picture>, dpr: number)
     Object.assign(c.style, { left: `${P.x}px`, top: `${P.y}px`, width: `${P.w}px`, height: `${P.h}px` });
   }
   const t0 = performance.now(), n = world.draws;
-  world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale, clock);
+  world.render(cam, P.w * dpr, P.h * dpr, laser.running && world.smallStale, clock, sprites);
   if (laser.running) world.small();
   worldMs += performance.now() - t0;
   if (world.draws !== n) stats.worldDrawn(world.info.calls, world.info.triangles);
@@ -1021,7 +1069,8 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   // canvas whenever it is drawn on again in the same frame.)
   if (cover) clipCover(ctx, cover, X, Y, { x: bx - 1, y: by - 1, w: bw + 2, h: bh + 2 });
   ctx.filter = look;
-  if (img) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+  // Drawn live in the 3D set: only what goes over it (its threat ring, hit zones) is drawn here.
+  if (img && !world?.actors.drawn.has(s.uid)) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.restore();
@@ -1576,7 +1625,7 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, get music() { return music; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, get music() { return music; }, get world() { return world; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
 
 initLaser({
   picture,
