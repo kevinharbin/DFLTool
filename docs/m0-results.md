@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: not started. Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -41,6 +41,17 @@ Pixel 8, Chrome 158, 1280x720, Blackbeard at 10 ft, gray screen, room lights on,
 - Every logged strike was false: browser toasts, the full-screen hint, page scrolling, and two spots where the corner handles included the TV bezel. The tracker merged anything lit in consecutive frames into one pulse, so these stuck spots made pulses of 1 to 15 seconds and could swallow real hits.
 - Detector time at 1280 px was 30 to 40 ms per frame (target 8 ms), so the camera ran at 15 to 30 fps with dropped frames.
 - Fixes: red-rise signal (default threshold 18), pixels lit for more than 15 frames go into the background, a scene flash re-takes the background, and a spot far from the current pulse starts a new one. On the same clip: 4 of 4 hits at 1280 px (min area 2, max 60), 3 of 4 at 640 px (min 1, max 15), with about 1 false strike in the 8 quiet seconds plus a few while a toast faded. Crops of the four hits are test fixtures in `packages/detector/test/fixtures`.
+
+## First TV session (2026-12-22)
+
+Android phone, Chrome 145, rear camera 1280x720 at 30 fps (automatic exposure, about 83 ms reported), detector at 1280 px with the worker reading frames by `copyTo`. A 55-inch TV (picture 1218 x 685 mm), red signal, threshold 18, debounce 80 ms, area 2 to 60. Eight runs (E2, E3 and E5 on no screen, target dots, gray and the game scene); shots fired were not entered and no suite was run, so there is no detection rate.
+
+- **Hits are bright.** The strikes that are surely shots rose 140 to 240 (median about 190), with an area of 36 to 59 px, lasting 1 to 2 frames (35 to 105 ms). That is 4 to 6 times the first Pixel session's hits.
+- **Repeatability.** Shots at the bottom-centre dot in run 6 spread 3.8 x 2.0 mm (SD), against the 3 mm target. Their group sat about 25 mm right of and 25 mm above the dot: laser zero or a small corner error.
+- **False strikes: 2 to 6 per second all session**, between runs and on the plain gray screen too (about 3/s), the game scene the worst (6/s). They were dim (rise 18 to 80, median 33) and all in the left third of the picture. Of 1,014 strikes, about 750 were this flicker. The phone was mirrored to the TV, which likely adds compression flicker.
+- **Threshold.** A threshold of 90 to 100 would have left about 24 of the 750 and kept every sure hit. This led to the automatic threshold (spec section 8, step 4): measured after Find corners, 1.3 times the loudest flicker, between 18 and 120.
+- **Speed.** 30 fps held; each frame took 14 ms (read 6.5, detect 7.8; target 8 ms, though 30 fps leaves 33). One burst of about 1,600 dropped frames, probably while the page went full screen.
+- **Next session:** run Record suite A and B (now at the top of the page), enter shots fired for each run, record a clip, and try threshold 90.
 
 ## Results
 

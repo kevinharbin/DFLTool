@@ -3,7 +3,7 @@
  * gun profiles, the 5-shot zero and zero check mode. Laser strikes go to the game through onShot, corrected by the
  * current gun's zero and mapped into the game picture.
  */
-import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, ZERO_SHOTS, type Quad, type Zero } from '@dfl/detector';
+import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
 import { LaserInput } from '../laser/input.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, saveGuns } from '../laser/guns.ts';
@@ -16,13 +16,15 @@ export const laser = new LaserInput($<HTMLVideoElement>('cam'));
 const guns = loadGuns();
 /** Where the game's own red changed lately; strikes there must be stronger (spec 8, step 6). */
 export const mask = new ContentMask();
-/** In masked places, a strike's rise must be this many times the detector threshold. */
+/** In masked places, a strike's rise must be this many times the detector threshold, up to MASK_MAX. */
 const MASK_FACTOR = 4;
+/** The most a masked place asks for: with a high automatic threshold, a strong hit (200 and up) still counts. */
+const MASK_MAX = 200;
 /** Strikes dropped by the mask, for automated checks. */
 export const masked: { x: number; y: number; peak: number }[] = [];
 
 /** What the play canvas shows instead of the game, while setting up. */
-export let screen: 'none' | 'dark' | 'light' | 'zero' | 'check' = 'none';
+export let screen: 'none' | 'dark' | 'light' | 'quiet' | 'zero' | 'check' = 'none';
 /** Zero shots so far, in game picture shares. */
 export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
@@ -223,12 +225,12 @@ export function initLaser(h: typeof hooks) {
     }
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
-      if (!$('setup').hidden || screen === 'dark' || screen === 'light') return;
+      if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'quiet') return;
       const [zx, zy] = applyZero(gun().zero, x, y);
       const P = hooks.picture();
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
     }
-    if (s.peak < MASK_FACTOR * laser.settings.threshold && mask.busyAt(u, v)) {
+    if (s.peak < Math.min(MASK_MAX, MASK_FACTOR * laser.settings.threshold) && mask.busyAt(u, v)) {
       masked.push({ x: u, y: v, peak: s.peak });
       if (masked.length > 50) masked.shift();
       return;
@@ -269,7 +271,8 @@ export function initLaser(h: typeof hooks) {
     $('lthv').textContent = String(laser.settings.threshold);
     laser.save();
   };
-  $('lcorners').onclick = findCorners;
+  $('lcorners').onclick = () => void withCamera(findCorners);
+  $('lnoise').onclick = () => void withCamera(measureNoise);
   $('lnew').onclick = () => {
     const name = prompt('Name for this gun (for example: Glock 19 with Blackbeard)');
     if (name === null) return;
@@ -281,7 +284,7 @@ export function initLaser(h: typeof hooks) {
     saveGuns(guns);
     refresh();
   };
-  $('lzero').onclick = startZero;
+  $('lzero').onclick = () => void withCamera(startZero);
   $('zok').onclick = () => {
     if (zeroResult?.zero) {
       gun().zero = zeroResult.zero;
@@ -296,7 +299,7 @@ export function initLaser(h: typeof hooks) {
   };
   $('zcancel').onclick = endZero;
   $('zskipB').onclick = endZero;
-  $('lcheck').onclick = () => void startCheck('setup');
+  $('lcheck').onclick = () => void withCamera(() => startCheck('setup'));
   $('checkBtn').onclick = () => void startCheck('menu');
   $('zcClear').onclick = () => (checkShots = []);
   $('zcRezero').onclick = () => endCheck('zero');
@@ -325,9 +328,8 @@ function refresh() {
   if (sel.innerHTML !== opts) sel.innerHTML = opts;
   sel.value = g.id;
   $('lzst').textContent = g.zero ? `Zeroed ${new Date(g.zero.at).toLocaleDateString()}: ${describeZero(g.zero)}` : 'Not zeroed yet.';
-  $<HTMLButtonElement>('lcorners').disabled = !laser.running;
-  $<HTMLButtonElement>('lzero').disabled = !laser.running;
-  $<HTMLButtonElement>('lcheck').disabled = !laser.running;
+  $('lthv').textContent = String(laser.settings.threshold);
+  if (document.activeElement !== $('lthr')) $<HTMLInputElement>('lthr').value = String(laser.settings.threshold);
   // On the first menu only with the laser on: without it there is nothing to check.
   $('checkBtn').hidden = !laser.running;
 }
@@ -377,8 +379,50 @@ async function startCamera() {
   refresh();
 }
 
-async function fullscreen() {
-  if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.().catch(() => {});
+/**
+ * Full screen, with the phone's own bars hidden too. Browsers allow it only straight after a tap, so callers
+ * ask for it before anything they wait on; the installed app opens full screen anyway (its manifest).
+ */
+export async function fullscreen() {
+  if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+}
+
+/**
+ * The corner, noise, zero and zero check buttons work with the camera off too: they start it first (the
+ * one picked before, or the rear camera), then go on.
+ */
+async function withCamera(then: () => unknown) {
+  if (!laser.running) {
+    void fullscreen();
+    await startCamera();
+    if (!laser.running) return;
+  }
+  await then();
+}
+
+/** What the automatic threshold found, for the setup screen. */
+function describeNoise(n: NoiseResult) {
+  const base = n.noise ? `Screen flicker up to ${n.noise}: threshold set to ${n.threshold}.` : `No flicker on the screen: threshold set to ${n.threshold}.`;
+  if (n.threshold >= NOISE_CAP) return `${base} Strong flicker: only bright strikes count. Look for lights, reflections or a moving picture on the TV.`;
+  if (n.noise >= NOISY) return `${base} Some flicker: dim strikes may be missed.`;
+  return base;
+}
+
+/** The Measure button: the still target screen while the noise is measured, then back to setup. */
+async function measureNoise() {
+  $('lcst').textContent = 'Measuring the screen: hold fire.';
+  $('setup').hidden = true;
+  await fullscreen();
+  try {
+    screen = 'quiet';
+    $('lcst').textContent = describeNoise(await laser.measureNoise());
+  } catch (e) {
+    $('lcst').textContent = (e as Error).message;
+  } finally {
+    screen = 'none';
+    $('setup').hidden = false;
+    refresh();
+  }
 }
 
 async function findCorners() {
@@ -389,13 +433,14 @@ async function findCorners() {
     const r = await laser.findCorners((phase) => (screen = phase));
     if (r.ok) moved = false;
     $('lcst').textContent = r.ok
-      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}`
+      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}${r.noise ? ` ${describeNoise(r.noise)}` : ''}`
       : `Corners not found: ${r.reason} The corners were not changed.`;
   } catch (e) {
     $('lcst').textContent = `Corners not found: ${(e as Error).message}`;
   } finally {
     screen = 'none';
     $('setup').hidden = false;
+    refresh();
   }
 }
 
@@ -436,6 +481,14 @@ function endZero() {
 /** Draws the setup screens over the whole display. Returns false when the game should draw. */
 export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
   if (screen === 'none') return false;
+  if (screen === 'quiet') {
+    drawTarget(ctx, P);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.font = `700 ${4 * (P.h / 100)}px system-ui, sans-serif`;
+    ctx.fillText('Measuring the screen: hold fire.', P.x + P.w / 2, P.y + 12 * (P.h / 100));
+    return true;
+  }
   if (screen === 'dark' || screen === 'light') {
     ctx.fillStyle = screen === 'dark' ? '#000' : '#c0c0c0';
     ctx.fillRect(0, 0, innerWidth, innerHeight);

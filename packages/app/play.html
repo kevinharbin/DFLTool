@@ -230,8 +230,8 @@ ul { margin:6px 0; padding-left:20px; }
     <div class="row"><button id="lzero">Zero this gun</button><button id="lcheck">Zero check</button><span class="status" id="lzst"></span></div>
     <details><summary>Detector settings</summary>
       <div class="row"><label>Laser <select id="lsig"><option value="red">Red</option><option value="green">Green</option><option value="luma">Other (brightness)</option></select></label>
-      <label>Threshold <span id="lthv"></span> <input type="range" id="lthr" min="5" max="80"></label></div>
-      <p class="status">Lower the threshold if strikes are missed; raise it if strikes appear without firing.</p>
+      <label>Threshold <span id="lthv"></span> <input type="range" id="lthr" min="5" max="160"></label><button id="lnoise">Set automatically</button></div>
+      <p class="status">Find corners sets the threshold too, above the flicker the camera sees on the still screen. Lower it if strikes are missed; raise it if strikes appear without firing.</p>
     </details>
     <div class="row"><button class="primary" id="ldone">Done</button></div>
   </div>
