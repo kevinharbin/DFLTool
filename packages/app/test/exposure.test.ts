@@ -43,8 +43,8 @@ describe('darkening the camera', () => {
     expect(d.s).toMatchObject({ exposureMode: 'manual', exposureTime: (r.exposure as { time: number }).time });
   }, 15000);
 
-  it('a camera that does not clip is left automatic', async () => {
-    const c = track({ manual: true, auto: 50 });
+  it('a camera already dark enough is left automatic', async () => {
+    const c = track({ manual: true, auto: 30 });
     const r = await darkenCamera(c.t, c.level);
     expect(r).toMatchObject({ ok: true, steps: 0, exposure: null });
     expect(c.s.exposureMode).toBe('continuous');

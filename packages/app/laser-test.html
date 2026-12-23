@@ -88,7 +88,7 @@ pre{margin:6px 0 0;max-height:220px;overflow:auto;font-size:12px;color:var(--mut
 <div class="row"><label>Label (laser, distance, fps, exposure)<input type="text" id="lab" placeholder="Blackbeard, 10 ft, 60 fps, exposure 5 ms"></label></div>
 <div class="row"><button class="p" id="runb" disabled>Start run</button><button id="exp">Export JSON</button><span id="runst"></span></div>
 <details><summary>Notes</summary>
-<p class="safe">Find corners shows the screen black, then light gray, for about 5 seconds and finds the picture's corners in the camera image. Then it shows white and darkens the camera until white no longer clips, so laser dots show on light screens; the exposure stays fixed (and is kept for next time) until you press Auto under Exposure. Keep the camera still. You can still drag the corners afterwards.</p>
+<p class="safe">Find corners shows the screen black, then light gray, for about 5 seconds and finds the picture's corners in the camera image. Then it shows white and darkens the camera until white reads about 80 of 255, so laser dots show on light screens; the exposure stays fixed (and is kept for next time) until you press Auto under Exposure. Keep the camera still. You can still drag the corners afterwards.</p>
 <p class="safe">A full-screen test screen ends the run when you tap it or press Escape. Set a stop time to avoid touching a phone that is also the camera. The test screens show no hit markers, because the camera could detect them as strikes.</p>
 </details></section>
 <section id="expo" hidden><h2>Exposure</h2>

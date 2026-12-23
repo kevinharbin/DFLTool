@@ -228,7 +228,7 @@ export class LaserInput {
     if (!r.ok) return r;
     if (zoom) shared.zoom = zoom.zoom;
     this.setQuad(r.quad!.map(([x, y]) => [+clamp01(x).toFixed(4), +clamp01(y).toFixed(4)]) as unknown as Quad);
-    // White on the screen: darken the camera until it is just under clipping, so laser dots show on light screens too.
+    // White on the screen: darken the camera until white reads about 80, so laser dots show on light screens too.
     show('white');
     const exposure = await this.darken();
     // With the corners known, the still screen shows what the camera sees without a laser: set the threshold above it.

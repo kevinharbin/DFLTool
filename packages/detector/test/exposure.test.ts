@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brightLevel, BRIGHT_MAX, darken, exposureFactor } from '../src/exposure.ts';
+import { brightLevel, BRIGHT_MAX, BRIGHT_TARGET, darken, exposureFactor } from '../src/exposure.ts';
 import type { Quad } from '../src/mapping.ts';
 
 const quad: Quad = [[0.25, 0.25], [0.75, 0.25], [0.75, 0.75], [0.25, 0.75]];
@@ -24,21 +24,21 @@ describe('camera darkening', () => {
     expect(brightLevel(luma, w, h, quad)).toBe(120);
   });
 
-  it('leaves a picture that is not clipped alone', async () => {
-    const c = camera(2, 100);
+  it('leaves a picture that is dark enough alone', async () => {
+    const c = camera(0.9, 100);
     const r = await darken(c.level, c.down);
-    expect(r).toMatchObject({ ok: true, steps: 0, level: 200 });
+    expect(r).toMatchObject({ ok: true, steps: 0, level: 90 });
     expect(c.cam.sets).toBe(0);
   });
 
-  it('halves while clipped, then steps to just under clipping', async () => {
+  it('halves while clipped, then steps down to about BRIGHT_TARGET', async () => {
     // White on the TV would read 800 at this exposure: clipped.
     const c = camera(8, 100);
     const r = await darken(c.level, c.down);
     expect(r.ok).toBe(true);
     expect(r.before).toBe(255);
     expect(r.level).toBeLessThanOrEqual(BRIGHT_MAX);
-    expect(r.level).toBeGreaterThan(150);
+    expect(r.level).toBeGreaterThan(55);
   });
 
   it('says so when the camera can go no darker', async () => {
@@ -48,9 +48,10 @@ describe('camera darkening', () => {
     expect(c.cam.exposure).toBe(1);
   });
 
-  it('scales by at most half a step', () => {
+  it('halves while clipped and scales by at most a third otherwise', () => {
     expect(exposureFactor(255)).toBe(0.5);
-    expect(exposureFactor(240)).toBeCloseTo(205 / 240);
-    expect(exposureFactor(200)).toBe(1);
+    expect(exposureFactor(200)).toBeCloseTo(BRIGHT_TARGET / 200);
+    expect(exposureFactor(240)).toBeCloseTo(0.33);
+    expect(exposureFactor(BRIGHT_MAX)).toBe(1);
   });
 });
