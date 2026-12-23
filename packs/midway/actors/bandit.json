@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "id": "bandit",
+  "kind": "target",
+  "name": "Bandit card",
+  "sprite": {
+    "sheet": "bandit-sheet",
+    "anchor": [
+      0.5,
+      0.98
+    ],
+    "height": 0.36,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "wobble",
+    "move_toward": "wobble",
+    "move_away": "wobble",
+    "move_left": "wobble",
+    "move_right": "wobble",
+    "flee": "wobble",
+    "die": "down"
+  },
+  "health": 1,
+  "points": 200,
+  "zones": [
+    {
+      "name": "head",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.29,
+        0.28,
+        0.24
+      ],
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "card",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.34,
+        0.62,
+        0.68
+      ]
+    }
+  ]
+}

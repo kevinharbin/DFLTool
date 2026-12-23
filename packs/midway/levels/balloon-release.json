@@ -1,0 +1,3488 @@
+{
+  "schema": 1,
+  "id": "balloon-release",
+  "name": "Balloon Release",
+  "about": {
+    "author": "DFLTool",
+    "description": "Balloons let go from below and drift up into the night sky, faster each release. Silver balloons score five times as much."
+  },
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "quota": 39,
+  "scenes": [
+    {
+      "id": "ready",
+      "name": "Ready",
+      "background": [
+        {
+          "image": "assets/images/midway-sky.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "enter": {
+        "type": "fade",
+        "time": 0.8
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "BALLOON RELEASE",
+          "duration": 2.4,
+          "color": "#ffe7a0",
+          "outline": "#141824",
+          "size": 11,
+          "position": "center"
+        },
+        {
+          "t": 0.3,
+          "type": "message",
+          "text": "Pop 39 balloons before they float away. Silver ones score most",
+          "duration": 2.4,
+          "color": "#ffffff",
+          "outline": "#141824",
+          "size": 5,
+          "at": [
+            0.5,
+            0.62
+          ]
+        },
+        {
+          "t": 2.8,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ]
+    },
+    {
+      "id": "release-1",
+      "name": "First release",
+      "background": [
+        {
+          "image": "assets/images/midway-sky.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "timer": {
+        "time": 20
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.167,
+            1.12
+          ],
+          "depth": 0.57,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.167,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.607,
+              "x": 0.111,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.213,
+              "x": 0.097,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.82,
+              "x": 0.151,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.426,
+              "x": 0.234,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.426
+        },
+        {
+          "t": 1.391,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.531,
+            1.12
+          ],
+          "depth": 0.574,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.531,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.539,
+              "x": 0.478,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.077,
+              "x": 0.468,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.616,
+              "x": 0.485,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.154,
+              "x": 0.599,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.154
+        },
+        {
+          "t": 2.512,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.218,
+            1.12
+          ],
+          "depth": 0.577,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.218,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.546,
+              "x": 0.277,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.092,
+              "x": 0.292,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.638,
+              "x": 0.274,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.184,
+              "x": 0.198,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.184
+        },
+        {
+          "t": 3.295,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.229,
+            1.12
+          ],
+          "depth": 0.495,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.229,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.651,
+              "x": 0.164,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.301,
+              "x": 0.299,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.952,
+              "x": 0.288,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.602,
+              "x": 0.237,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.602
+        },
+        {
+          "t": 4.489,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.792,
+            1.12
+          ],
+          "depth": 0.496,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.792,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.67,
+              "x": 0.779,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.341,
+              "x": 0.808,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.011,
+              "x": 0.781,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.682,
+              "x": 0.738,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.682
+        },
+        {
+          "t": 5.614,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.119,
+            1.12
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.119,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.39,
+              "x": 0.084,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.78,
+              "x": 0.124,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.17,
+              "x": 0.114,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.56,
+              "x": 0.094,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.56
+        },
+        {
+          "t": 6.295,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.613,
+            1.12
+          ],
+          "depth": 0.48,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.613,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.632,
+              "x": 0.563,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.264,
+              "x": 0.603,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.896,
+              "x": 0.628,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.529,
+              "x": 0.635,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.529
+        },
+        {
+          "t": 7.068,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.313,
+            1.12
+          ],
+          "depth": 0.454,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.313,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.712,
+              "x": 0.371,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.425,
+              "x": 0.253,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.137,
+              "x": 0.383,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.85,
+              "x": 0.28,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.85
+        },
+        {
+          "t": 7.865,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.89,
+            1.12
+          ],
+          "depth": 0.473,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.89,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.544,
+              "x": 0.918,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.087,
+              "x": 0.862,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.631,
+              "x": 0.862,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.175,
+              "x": 0.862,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.175
+        },
+        {
+          "t": 8.874,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.326,
+            1.12
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.326,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.49,
+              "x": 0.318,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.98,
+              "x": 0.268,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.47,
+              "x": 0.308,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.96,
+              "x": 0.4,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.96
+        },
+        {
+          "t": 9.421,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.222,
+            1.12
+          ],
+          "depth": 0.514,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.222,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.462,
+              "x": 0.2,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.923,
+              "x": 0.189,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.385,
+              "x": 0.158,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.846,
+              "x": 0.3,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.846
+        },
+        {
+          "t": 10.111,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.126,
+            1.12
+          ],
+          "depth": 0.487,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.126,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.182,
+              "x": 0.155,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.363,
+              "x": 0.07,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.545,
+              "x": 0.053,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.727,
+              "x": 0.125,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.727
+        },
+        {
+          "t": 11.369,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.525,
+            1.12
+          ],
+          "depth": 0.512,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.525,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.821,
+              "x": 0.51,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.643,
+              "x": 0.603,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.464,
+              "x": 0.521,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 7.285,
+              "x": 0.483,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 7.285
+        },
+        {
+          "t": 11.936,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.624,
+            1.12
+          ],
+          "depth": 0.529,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.624,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.625,
+              "x": 0.578,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.249,
+              "x": 0.574,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.874,
+              "x": 0.55,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.498,
+              "x": 0.584,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.498
+        },
+        {
+          "t": 13.032,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.199,
+            1.12
+          ],
+          "depth": 0.585,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.199,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.41,
+              "x": 0.268,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.821,
+              "x": 0.209,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.231,
+              "x": 0.278,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.642,
+              "x": 0.184,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.642
+        },
+        {
+          "t": 14.043,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.495,
+            1.12
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.495,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.434,
+              "x": 0.449,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.868,
+              "x": 0.555,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.302,
+              "x": 0.559,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.736,
+              "x": 0.563,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.736
+        },
+        {
+          "t": 15.056,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.764,
+            1.12
+          ],
+          "depth": 0.593,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.764,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.682,
+              "x": 0.789,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.363,
+              "x": 0.794,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.045,
+              "x": 0.727,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.726,
+              "x": 0.832,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.726
+        },
+        {
+          "t": 15.649,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.117,
+            1.12
+          ],
+          "depth": 0.475,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.117,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.893,
+              "x": 0.058,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.785,
+              "x": 0.192,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.678,
+              "x": 0.144,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 7.57,
+              "x": 0.047,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 7.57
+        },
+        {
+          "t": 16.646,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.859,
+            1.12
+          ],
+          "depth": 0.467,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.859,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.506,
+              "x": 0.78,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.011,
+              "x": 0.927,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.517,
+              "x": 0.781,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.022,
+              "x": 0.919,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.022
+        },
+        {
+          "t": 17.77,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.543,
+            1.12
+          ],
+          "depth": 0.566,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.543,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.881,
+              "x": 0.495,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.762,
+              "x": 0.57,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.643,
+              "x": 0.515,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 7.524,
+              "x": 0.605,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 7.524
+        }
+      ]
+    },
+    {
+      "id": "release-2",
+      "name": "Second release",
+      "background": [
+        {
+          "image": "assets/images/midway-sky.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "timer": {
+        "time": 20
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.146,
+            1.12
+          ],
+          "depth": 0.456,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.146,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.503,
+              "x": 0.084,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.007,
+              "x": 0.156,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.51,
+              "x": 0.107,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.014,
+              "x": 0.19,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.014
+        },
+        {
+          "t": 0.765,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.329,
+            1.12
+          ],
+          "depth": 0.596,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.329,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.336,
+              "x": 0.261,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.671,
+              "x": 0.403,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.007,
+              "x": 0.322,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.343,
+              "x": 0.282,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.343
+        },
+        {
+          "t": 1.402,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.16,
+            1.12
+          ],
+          "depth": 0.579,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.16,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.224,
+              "x": 0.179,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.448,
+              "x": 0.222,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.671,
+              "x": 0.162,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.895,
+              "x": 0.149,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.895
+        },
+        {
+          "t": 2.257,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.82,
+            1.12
+          ],
+          "depth": 0.475,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.82,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.01,
+              "x": 0.789,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.021,
+              "x": 0.874,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.031,
+              "x": 0.808,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.042,
+              "x": 0.868,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.042
+        },
+        {
+          "t": 3.167,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.205,
+            1.12
+          ],
+          "depth": 0.451,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.205,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.407,
+              "x": 0.18,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.813,
+              "x": 0.212,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.22,
+              "x": 0.27,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.626,
+              "x": 0.239,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.626
+        },
+        {
+          "t": 3.761,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.74,
+            1.12
+          ],
+          "depth": 0.484,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.74,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.458,
+              "x": 0.745,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.916,
+              "x": 0.744,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.374,
+              "x": 0.726,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.832,
+              "x": 0.707,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.832
+        },
+        {
+          "t": 4.282,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.648,
+            1.12
+          ],
+          "depth": 0.496,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.648,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.462,
+              "x": 0.619,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.924,
+              "x": 0.715,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.386,
+              "x": 0.643,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.848,
+              "x": 0.714,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.848
+        },
+        {
+          "t": 5.188,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.409,
+            1.12
+          ],
+          "depth": 0.541,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.409,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.29,
+              "x": 0.425,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.58,
+              "x": 0.487,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.87,
+              "x": 0.384,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.16,
+              "x": 0.398,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.16
+        },
+        {
+          "t": 5.986,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.838,
+            1.12
+          ],
+          "depth": 0.51,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.838,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.348,
+              "x": 0.85,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.696,
+              "x": 0.814,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.043,
+              "x": 0.857,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.391,
+              "x": 0.773,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.391
+        },
+        {
+          "t": 6.931,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.63,
+            1.12
+          ],
+          "depth": 0.574,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.63,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.326,
+              "x": 0.598,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.652,
+              "x": 0.553,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.978,
+              "x": 0.553,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.304,
+              "x": 0.701,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.304
+        },
+        {
+          "t": 7.799,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.213,
+            1.12
+          ],
+          "depth": 0.595,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.213,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.45,
+              "x": 0.212,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.9,
+              "x": 0.225,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.35,
+              "x": 0.283,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.8,
+              "x": 0.255,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.8
+        },
+        {
+          "t": 8.285,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.599,
+            1.12
+          ],
+          "depth": 0.585,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.599,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.569,
+              "x": 0.567,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.138,
+              "x": 0.667,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.706,
+              "x": 0.584,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.275,
+              "x": 0.615,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.275
+        },
+        {
+          "t": 9.099,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.706,
+            1.12
+          ],
+          "depth": 0.595,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.706,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.427,
+              "x": 0.711,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.855,
+              "x": 0.699,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.282,
+              "x": 0.755,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.709,
+              "x": 0.707,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.709
+        },
+        {
+          "t": 9.694,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.291,
+            1.12
+          ],
+          "depth": 0.508,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.291,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.601,
+              "x": 0.284,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.201,
+              "x": 0.301,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.802,
+              "x": 0.343,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.402,
+              "x": 0.276,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.402
+        },
+        {
+          "t": 10.13,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.898,
+            1.12
+          ],
+          "depth": 0.489,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.898,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.644,
+              "x": 0.96,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.288,
+              "x": 0.915,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.932,
+              "x": 0.868,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.577,
+              "x": 0.833,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.577
+        },
+        {
+          "t": 10.674,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.205,
+            1.12
+          ],
+          "depth": 0.552,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.205,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.283,
+              "x": 0.173,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.567,
+              "x": 0.277,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.85,
+              "x": 0.151,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.134,
+              "x": 0.251,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.134
+        },
+        {
+          "t": 11.401,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.096,
+            1.12
+          ],
+          "depth": 0.491,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.096,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.287,
+              "x": 0.136,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.574,
+              "x": 0.048,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.861,
+              "x": 0.167,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.147,
+              "x": 0.04,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.147
+        },
+        {
+          "t": 12.313,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.694,
+            1.12
+          ],
+          "depth": 0.554,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.694,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.484,
+              "x": 0.767,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.968,
+              "x": 0.755,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.452,
+              "x": 0.729,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.936,
+              "x": 0.704,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.936
+        },
+        {
+          "t": 13.138,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.21,
+            1.12
+          ],
+          "depth": 0.488,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.21,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.575,
+              "x": 0.207,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.15,
+              "x": 0.14,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.725,
+              "x": 0.156,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.3,
+              "x": 0.269,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.3
+        },
+        {
+          "t": 13.777,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.356,
+            1.12
+          ],
+          "depth": 0.594,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.356,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.355,
+              "x": 0.344,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.71,
+              "x": 0.28,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.065,
+              "x": 0.416,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.42,
+              "x": 0.279,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.42
+        },
+        {
+          "t": 14.282,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.793,
+            1.12
+          ],
+          "depth": 0.478,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.793,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.565,
+              "x": 0.75,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.13,
+              "x": 0.801,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.695,
+              "x": 0.789,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 6.26,
+              "x": 0.828,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 6.26
+        },
+        {
+          "t": 15.165,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.362,
+            1.12
+          ],
+          "depth": 0.504,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.362,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.252,
+              "x": 0.367,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.504,
+              "x": 0.313,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.755,
+              "x": 0.358,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.007,
+              "x": 0.427,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.007
+        },
+        {
+          "t": 16.106,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.584,
+            1.12
+          ],
+          "depth": 0.496,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.584,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.187,
+              "x": 0.605,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.373,
+              "x": 0.545,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.56,
+              "x": 0.641,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.747,
+              "x": 0.61,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.747
+        },
+        {
+          "t": 17.027,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.758,
+            1.12
+          ],
+          "depth": 0.456,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.758,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.209,
+              "x": 0.716,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.418,
+              "x": 0.729,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.627,
+              "x": 0.695,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.835,
+              "x": 0.834,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.835
+        },
+        {
+          "t": 17.628,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.86,
+            1.12
+          ],
+          "depth": 0.456,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.86,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.254,
+              "x": 0.787,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.508,
+              "x": 0.863,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.762,
+              "x": 0.912,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.016,
+              "x": 0.894,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.016
+        }
+      ]
+    },
+    {
+      "id": "release-3",
+      "name": "Last release",
+      "background": [
+        {
+          "image": "assets/images/midway-sky.png",
+          "depth": 1
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "timer": {
+        "time": 20
+      },
+      "events": [
+        {
+          "t": 0.3,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.665,
+            1.12
+          ],
+          "depth": 0.577,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.665,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.002,
+              "x": 0.742,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.004,
+              "x": 0.718,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.007,
+              "x": 0.667,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.009,
+              "x": 0.585,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.009
+        },
+        {
+          "t": 0.904,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.828,
+            1.12
+          ],
+          "depth": 0.561,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.828,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.34,
+              "x": 0.75,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.679,
+              "x": 0.86,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.019,
+              "x": 0.782,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.358,
+              "x": 0.788,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.358
+        },
+        {
+          "t": 1.386,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.611,
+            1.12
+          ],
+          "depth": 0.526,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.611,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.115,
+              "x": 0.559,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.23,
+              "x": 0.61,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.344,
+              "x": 0.541,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.459,
+              "x": 0.613,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.459
+        },
+        {
+          "t": 1.962,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.254,
+            1.12
+          ],
+          "depth": 0.596,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.254,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.233,
+              "x": 0.226,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.466,
+              "x": 0.209,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.7,
+              "x": 0.251,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.933,
+              "x": 0.244,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.933
+        },
+        {
+          "t": 2.438,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.35,
+            1.12
+          ],
+          "depth": 0.493,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.35,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.2,
+              "x": 0.311,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.401,
+              "x": 0.352,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.601,
+              "x": 0.275,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.802,
+              "x": 0.312,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.802
+        },
+        {
+          "t": 3.171,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.717,
+            1.12
+          ],
+          "depth": 0.59,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.717,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.99,
+              "x": 0.795,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.981,
+              "x": 0.664,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.971,
+              "x": 0.652,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.962,
+              "x": 0.671,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.962
+        },
+        {
+          "t": 3.795,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.722,
+            1.12
+          ],
+          "depth": 0.528,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.722,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.21,
+              "x": 0.643,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.421,
+              "x": 0.733,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.631,
+              "x": 0.675,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.842,
+              "x": 0.657,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.842
+        },
+        {
+          "t": 4.167,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.329,
+            1.12
+          ],
+          "depth": 0.477,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.329,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.18,
+              "x": 0.355,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.359,
+              "x": 0.394,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.539,
+              "x": 0.261,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.718,
+              "x": 0.385,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.718
+        },
+        {
+          "t": 4.813,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.724,
+            1.12
+          ],
+          "depth": 0.597,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.724,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.822,
+              "x": 0.677,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.644,
+              "x": 0.65,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.466,
+              "x": 0.696,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.288,
+              "x": 0.697,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.288
+        },
+        {
+          "t": 5.41,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.224,
+            1.12
+          ],
+          "depth": 0.459,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.224,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.041,
+              "x": 0.297,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.082,
+              "x": 0.297,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.123,
+              "x": 0.254,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.164,
+              "x": 0.301,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.164
+        },
+        {
+          "t": 6.137,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.168,
+            1.12
+          ],
+          "depth": 0.504,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.168,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.035,
+              "x": 0.11,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.07,
+              "x": 0.164,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.105,
+              "x": 0.175,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.139,
+              "x": 0.174,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.139
+        },
+        {
+          "t": 6.795,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.232,
+            1.12
+          ],
+          "depth": 0.552,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.232,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.097,
+              "x": 0.2,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.195,
+              "x": 0.21,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.292,
+              "x": 0.291,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.389,
+              "x": 0.302,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.389
+        },
+        {
+          "t": 7.293,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.873,
+            1.12
+          ],
+          "depth": 0.479,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.873,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.031,
+              "x": 0.849,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.063,
+              "x": 0.95,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.094,
+              "x": 0.827,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.125,
+              "x": 0.798,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.125
+        },
+        {
+          "t": 7.987,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.871,
+            1.12
+          ],
+          "depth": 0.543,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.871,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.331,
+              "x": 0.919,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.661,
+              "x": 0.919,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.992,
+              "x": 0.817,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.322,
+              "x": 0.95,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.322
+        },
+        {
+          "t": 8.471,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.666,
+            1.12
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.666,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.906,
+              "x": 0.705,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.812,
+              "x": 0.734,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.718,
+              "x": 0.701,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.624,
+              "x": 0.62,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.624
+        },
+        {
+          "t": 9.064,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.146,
+            1.12
+          ],
+          "depth": 0.5,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.146,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.816,
+              "x": 0.174,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.632,
+              "x": 0.076,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.447,
+              "x": 0.199,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.263,
+              "x": 0.104,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.263
+        },
+        {
+          "t": 9.402,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.447,
+            1.12
+          ],
+          "depth": 0.515,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.447,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.271,
+              "x": 0.389,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.543,
+              "x": 0.374,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.814,
+              "x": 0.396,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.085,
+              "x": 0.413,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.085
+        },
+        {
+          "t": 9.871,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.693,
+            1.12
+          ],
+          "depth": 0.54,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.693,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.322,
+              "x": 0.747,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.644,
+              "x": 0.719,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.965,
+              "x": 0.705,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.287,
+              "x": 0.668,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.287
+        },
+        {
+          "t": 10.625,
+          "type": "spawn",
+          "actor": "balloon-silver",
+          "at": [
+            0.208,
+            1.12
+          ],
+          "depth": 0.544,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.208,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.945,
+              "x": 0.264,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.889,
+              "x": 0.207,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.834,
+              "x": 0.26,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.779,
+              "x": 0.14,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.779
+        },
+        {
+          "t": 11.042,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.543,
+            1.12
+          ],
+          "depth": 0.556,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.543,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.011,
+              "x": 0.597,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.023,
+              "x": 0.549,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.034,
+              "x": 0.518,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.045,
+              "x": 0.613,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.045
+        },
+        {
+          "t": 11.392,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.537,
+            1.12
+          ],
+          "depth": 0.521,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.537,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.06,
+              "x": 0.466,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.12,
+              "x": 0.533,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.18,
+              "x": 0.595,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.239,
+              "x": 0.49,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.239
+        },
+        {
+          "t": 11.847,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.826,
+            1.12
+          ],
+          "depth": 0.577,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.826,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.07,
+              "x": 0.813,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.139,
+              "x": 0.746,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.209,
+              "x": 0.831,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.278,
+              "x": 0.883,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.278
+        },
+        {
+          "t": 12.208,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.753,
+            1.12
+          ],
+          "depth": 0.476,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.753,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.267,
+              "x": 0.678,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.534,
+              "x": 0.704,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.801,
+              "x": 0.781,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.068,
+              "x": 0.704,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.068
+        },
+        {
+          "t": 12.853,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.919,
+            1.12
+          ],
+          "depth": 0.464,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.919,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.96,
+              "x": 0.839,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.921,
+              "x": 0.885,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.881,
+              "x": 0.922,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.842,
+              "x": 0.907,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.842
+        },
+        {
+          "t": 13.465,
+          "type": "spawn",
+          "actor": "balloon-blue",
+          "at": [
+            0.509,
+            1.12
+          ],
+          "depth": 0.466,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.509,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.173,
+              "x": 0.539,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.345,
+              "x": 0.439,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.518,
+              "x": 0.499,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.69,
+              "x": 0.451,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.69
+        },
+        {
+          "t": 14.13,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.639,
+            1.12
+          ],
+          "depth": 0.451,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.639,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.009,
+              "x": 0.652,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.017,
+              "x": 0.651,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.026,
+              "x": 0.658,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.034,
+              "x": 0.655,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.034
+        },
+        {
+          "t": 14.479,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.621,
+            1.12
+          ],
+          "depth": 0.519,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.621,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.261,
+              "x": 0.636,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.522,
+              "x": 0.695,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.783,
+              "x": 0.565,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 5.045,
+              "x": 0.599,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 5.045
+        },
+        {
+          "t": 15.243,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.919,
+            1.12
+          ],
+          "depth": 0.538,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.919,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.185,
+              "x": 0.843,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.369,
+              "x": 0.928,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.554,
+              "x": 0.96,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.739,
+              "x": 0.88,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.739
+        },
+        {
+          "t": 15.825,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.873,
+            1.12
+          ],
+          "depth": 0.53,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.873,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.02,
+              "x": 0.818,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.04,
+              "x": 0.946,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.06,
+              "x": 0.929,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.08,
+              "x": 0.906,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.08
+        },
+        {
+          "t": 16.427,
+          "type": "spawn",
+          "actor": "balloon-violet",
+          "at": [
+            0.803,
+            1.12
+          ],
+          "depth": 0.479,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.803,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.022,
+              "x": 0.738,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.043,
+              "x": 0.76,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.065,
+              "x": 0.866,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.086,
+              "x": 0.825,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.086
+        },
+        {
+          "t": 16.951,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.108,
+            1.12
+          ],
+          "depth": 0.483,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.108,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 0.958,
+              "x": 0.166,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.917,
+              "x": 0.04,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.875,
+              "x": 0.132,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.834,
+              "x": 0.117,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 3.834
+        },
+        {
+          "t": 17.389,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.405,
+            1.12
+          ],
+          "depth": 0.457,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.405,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.205,
+              "x": 0.476,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.411,
+              "x": 0.394,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.616,
+              "x": 0.406,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.821,
+              "x": 0.38,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.821
+        },
+        {
+          "t": 17.8,
+          "type": "spawn",
+          "actor": "balloon-yellow",
+          "at": [
+            0.915,
+            1.12
+          ],
+          "depth": 0.502,
+          "path": [
+            {
+              "t": 0.0,
+              "x": 0.915,
+              "y": 1.12,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 1.127,
+              "x": 0.952,
+              "y": 0.795,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 2.254,
+              "x": 0.924,
+              "y": 0.47,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 3.382,
+              "x": 0.96,
+              "y": 0.145,
+              "easing": "ease-in-out"
+            },
+            {
+              "t": 4.509,
+              "x": 0.889,
+              "y": -0.18,
+              "easing": "ease-in-out"
+            }
+          ],
+          "escape": 4.509
+        }
+      ]
+    }
+  ]
+}

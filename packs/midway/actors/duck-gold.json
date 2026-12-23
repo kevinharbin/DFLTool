@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "duck-gold",
+  "kind": "target",
+  "name": "Gold duck",
+  "sprite": {
+    "sheet": "duck-gold-sheet",
+    "anchor": [
+      0.5,
+      0.967
+    ],
+    "height": 0.18,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "bob",
+    "move_left": "bob",
+    "move_right": "bob",
+    "die": "down"
+  },
+  "health": 1,
+  "points": 400,
+  "zones": [
+    {
+      "name": "tin",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.55,
+        0.7,
+        0.52
+      ]
+    }
+  ]
+}

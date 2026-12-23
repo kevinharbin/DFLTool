@@ -75,6 +75,22 @@ node packages/art/evac-level.mjs             # packs/hangar-demo/levels/evacuati
 - `evac-level.mjs` writes Evacuation, a short level of grunts among the crew, the same way as Basic
   Training.
 
+## Midway Nights, the carnival pack
+
+```bash
+pnpm --filter @dfl/art render duck duck-gold rabbit bottle bandit pal balloon-blue balloon-yellow balloon-violet balloon-silver counter midway-ducks midway-shelves midway-alley midway-sky
+python3 packages/art/midway-levels.py        # packs/midway: manifest, sheets, actors, rules, levels, campaign
+```
+
+- `src/midway.js`: tin cutout ducks (blue, and gold with a star) and rabbits on posts, facing right
+  and (mirrored) left, knocked flat backward when hit; milk bottles that tip off their shelf; pop-up
+  cards on sticks (a masked bandit with a pistol, a pal in a straw hat, painted in 2D); balloons in
+  four colours that burst into scraps; the counter the cards hide behind; and the four booths
+  painted in 2D. The booths are dark where the targets are; lights are warm white and blue.
+- `midway-levels.py` writes the pack: Duck Row, Milk Bottles, Pop-up Alley, Balloon Release and
+  Grand Midway, each with a quota of hits. The rails and shelves it places targets on are
+  `RAILS` and `SHELVES` in `src/midway.js`; change both together.
+
 ## Outflow, the Relay Station's second level
 
 ```bash

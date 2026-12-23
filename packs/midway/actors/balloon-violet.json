@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "balloon-violet",
+  "kind": "target",
+  "name": "Violet balloon",
+  "sprite": {
+    "sheet": "balloon-violet-sheet",
+    "anchor": [
+      0.5,
+      0.333
+    ],
+    "height": 0.2,
+    "depth_scale": 0
+  },
+  "animations": {
+    "idle": "sway",
+    "move_left": "sway",
+    "move_right": "sway",
+    "move_away": "sway",
+    "move_toward": "sway",
+    "flee": "sway",
+    "die": "pop"
+  },
+  "health": 1,
+  "points": 150,
+  "zones": [
+    {
+      "name": "balloon",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.333,
+        0.75,
+        0.56
+      ]
+    }
+  ],
+  "movement": {
+    "type": "fly"
+  }
+}
