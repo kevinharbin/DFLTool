@@ -98,6 +98,8 @@ export async function cornersBeforePlay(): Promise<void> {
     }
   }
 }
+/** The build, as the menu shows it (Version …), so a photo of the zero screen says which build ran. */
+const VERSION = document.getElementById('ver')?.textContent ?? '';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Zero check shots, corrected by the gun's zero, in game picture shares; they stay until cleared. */
 export let checkShots: [number, number][] = [];
@@ -106,6 +108,8 @@ let checkFrom: 'menu' | 'setup' = 'setup';
 let checkOpened = 0;
 /** When the zero screen opened, and when its last laser shot counted (performance.now ms). */
 let zeroOpened = 0, zeroLast = 0;
+/** Laser strikes the zero screen did not count, in picture shares: shown faintly, so a wrong outline or phantoms are plain to see. */
+let zeroIgnored: [number, number][] = [];
 const CHECK_GUARD = 600;
 
 let hooks: {
@@ -226,7 +230,12 @@ export function initLaser(h: typeof hooks) {
       }
       // Strikes far from the target, in quick bursts or just after the screen opened are not shots (zeroStrikeCounts).
       const now = performance.now();
-      if (now - zeroOpened < CHECK_GUARD || !zeroStrikeCounts(x, y, now - zeroLast)) return;
+      if (now - zeroOpened < CHECK_GUARD) return;
+      if (!zeroStrikeCounts(x, y, now - zeroLast)) {
+        zeroIgnored.push([x, y]);
+        if (zeroIgnored.length > 40) zeroIgnored.shift();
+        return;
+      }
       zeroLast = now;
       return zeroShot(x, y);
     }
@@ -305,6 +314,7 @@ export function initLaser(h: typeof hooks) {
     zeroShots = [];
     zeroOpened = performance.now();
     zeroLast = 0;
+    zeroIgnored = [];
   };
   $('zcancel').onclick = endZero;
   $('zskipB').onclick = endZero;
@@ -469,6 +479,7 @@ async function startZero() {
   laser.resetBackground();
   zeroOpened = performance.now();
   zeroLast = 0;
+  zeroIgnored = [];
 }
 
 function showZeroResult() {
@@ -525,6 +536,17 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
   ctx.fillText(`Aim at the black centre dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
   ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
   ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
+  if (zeroIgnored.length) {
+    drawIgnored(ctx, P, zeroIgnored);
+    ctx.font = `500 ${2.4 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#9aa4b1';
+    ctx.fillText(`${zeroIgnored.length} strike${zeroIgnored.length === 1 ? '' : 's'} away from the target ignored (gray crosses). If your shots land there, find the corners again.`, cx, P.y + P.h - 4 * u);
+  }
+  ctx.font = `500 ${2 * u}px system-ui, sans-serif`;
+  ctx.fillStyle = '#6b7480';
+  ctx.textAlign = 'right';
+  ctx.fillText(VERSION, P.x + P.w - 2 * u, P.y + 4 * u);
+  ctx.textAlign = 'center';
   drawMarks(ctx, P, zeroShots);
   return true;
 }
@@ -555,6 +577,22 @@ function drawTarget(ctx: CanvasRenderingContext2D, P: Picture) {
 }
 
 /** Shot marks in cyan: the detector looks for red, and a red or yellow mark would read as a lit laser. */
+/** Strikes the zero screen ignored: small gray crosses. */
+function drawIgnored(ctx: CanvasRenderingContext2D, P: Picture, pts: [number, number][]) {
+  const u = P.h / 100;
+  ctx.strokeStyle = '#7d8794';
+  ctx.lineWidth = Math.max(1.5, 0.3 * u);
+  ctx.beginPath();
+  for (const [x, y] of pts) {
+    const px = P.x + x * P.w, py = P.y + y * P.h;
+    ctx.moveTo(px - u, py - u);
+    ctx.lineTo(px + u, py + u);
+    ctx.moveTo(px + u, py - u);
+    ctx.lineTo(px - u, py + u);
+  }
+  ctx.stroke();
+}
+
 function drawMarks(ctx: CanvasRenderingContext2D, P: Picture, shots: [number, number][]) {
   const u = P.h / 100;
   ctx.strokeStyle = '#4fd6e8';
