@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyZero, checkZero, computeZero } from '../src/index.ts';
+import { applyZero, checkZero, computeZero, zeroStrikeCounts, ZERO_GAP_MS } from '../src/index.ts';
 
 describe('computeZero', () => {
   it('finds the mean offset of the group and its spread', () => {
@@ -52,5 +52,17 @@ describe('checkZero', () => {
     const c = checkZero(around(0.5, 0.5, 0.08));
     expect(c.status).toBe('loose');
     expect(c.spread).toBeGreaterThan(0.06);
+  });
+});
+
+describe('zeroStrikeCounts', () => {
+  it('takes strikes near the target, fired slowly', () => {
+    expect(zeroStrikeCounts(0.52, 0.47, 1000)).toBe(true);
+    expect(zeroStrikeCounts(0.5 + 0.2 / (16 / 9), 0.5, 1000)).toBe(true);
+  });
+  it('drops strikes far from the target or in quick bursts', () => {
+    expect(zeroStrikeCounts(0.95, 0.1, 1000)).toBe(false);
+    expect(zeroStrikeCounts(0.5, 0.85, 1000)).toBe(false);
+    expect(zeroStrikeCounts(0.5, 0.5, ZERO_GAP_MS - 1)).toBe(false);
   });
 });

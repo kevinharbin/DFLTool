@@ -34,6 +34,19 @@ const FLIER = 0.04;
 export const MAX_SPREAD = 0.06;
 /** An offset larger than this (picture heights) more likely means wrong corners than a gun this far off. */
 export const MAX_ZERO_OFFSET = 0.25;
+/**
+ * Laser strikes while zeroing count only this close to the target (picture heights): a little more than
+ * MAX_ZERO_OFFSET, so every group that could give a zero gets in, and stray strikes from reflections or the
+ * picture's edges do not (TV session, 2026-12-23: phantom strikes filled the 5 shots).
+ */
+export const ZERO_RADIUS = 0.3;
+/** Laser strikes while zeroing count at most this often (ms): shots are fired slowly, phantom bursts come about 100 ms apart. */
+export const ZERO_GAP_MS = 300;
+
+/** Whether a laser strike at (x, y) while zeroing can be a shot at the target, ms after the last shot that counted. */
+export function zeroStrikeCounts(x: number, y: number, sinceLastMs: number, target: Point = [0.5, 0.5], aspect = 16 / 9): boolean {
+  return sinceLastMs >= ZERO_GAP_MS && Math.hypot((x - target[0]) * aspect, y - target[1]) <= ZERO_RADIUS;
+}
 
 const median = (a: number[]) => {
   const s = [...a].sort((x, y) => x - y);

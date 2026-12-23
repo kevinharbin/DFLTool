@@ -3,8 +3,9 @@
  * gun profiles, the 5-shot zero and zero check mode. Laser strikes go to the game through onShot, corrected by the
  * current gun's zero and mapped into the game picture.
  */
-import { applyZero, checkZero, computeZero, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
+import { applyZero, checkZero, computeZero, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
 import { LaserInput } from '../laser/input.ts';
+import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, saveGuns } from '../laser/guns.ts';
 
@@ -103,6 +104,8 @@ export let checkShots: [number, number][] = [];
 /** Where Back goes from the zero check, and when it opened (strikes just after are ones carried over). */
 let checkFrom: 'menu' | 'setup' = 'setup';
 let checkOpened = 0;
+/** When the zero screen opened, and when its last laser shot counted (performance.now ms). */
+let zeroOpened = 0, zeroLast = 0;
 const CHECK_GUARD = 600;
 
 let hooks: {
@@ -221,6 +224,10 @@ export function initLaser(h: typeof hooks) {
         const px = P.x + zx * P.w, py = P.y + zy * P.h;
         if (document.elementFromPoint(px, py)?.closest('#zskip button')) return hooks.menuShot(px, py);
       }
+      // Strikes far from the target, in quick bursts or just after the screen opened are not shots (zeroStrikeCounts).
+      const now = performance.now();
+      if (now - zeroOpened < CHECK_GUARD || !zeroStrikeCounts(x, y, now - zeroLast)) return;
+      zeroLast = now;
       return zeroShot(x, y);
     }
     if (!hooks.playing()) {
@@ -296,6 +303,8 @@ export function initLaser(h: typeof hooks) {
     $('zres').hidden = true;
     if (zeroThen) $('zskip').hidden = false;
     zeroShots = [];
+    zeroOpened = performance.now();
+    zeroLast = 0;
   };
   $('zcancel').onclick = endZero;
   $('zskipB').onclick = endZero;
@@ -441,7 +450,7 @@ async function findCorners() {
     const r = await laser.findCorners((phase) => (screen = phase));
     if (r.ok) moved = false;
     $('lcst').textContent = r.ok
-      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}${r.exposure ? ` ${describeExposure(r.exposure)}` : ''}${r.noise ? ` ${describeNoise(r.noise)}` : ''}`
+      ? `Corners found: the picture covers ${Math.round(r.coverage! * 100)}% of the camera view. ${r.warning ?? 'Check the outline below.'}${r.zoom ? ` ${describeZoom(r.zoom)}` : ''}${r.exposure ? ` ${describeExposure(r.exposure)}` : ''}${r.noise ? ` ${describeNoise(r.noise)}` : ''}`
       : `Corners not found: ${r.reason} The corners were not changed.`;
   } catch (e) {
     $('lcst').textContent = `Corners not found: ${(e as Error).message}`;
@@ -458,6 +467,8 @@ async function startZero() {
   zeroShots = [];
   screen = 'zero';
   laser.resetBackground();
+  zeroOpened = performance.now();
+  zeroLast = 0;
 }
 
 function showZeroResult() {
