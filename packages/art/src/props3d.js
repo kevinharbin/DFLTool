@@ -1,5 +1,5 @@
 // 3D builds of pickups and targets that were drawn in 2D: the Basic Training practice plate and don't-shoot
-// board (practice.py draws their sprites), and the health pack (health-pack.png). Same sizes, colours and
+// board (practice.py draws their sprites), and the health pack (health-pack.png, its cross cyan by health-pack.py). Same sizes, colours and
 // movements as their sprites, so a live model stands where the sprite's hit zones are; see models.js.
 import * as THREE from 'three';
 import { box, deg, mat, paint } from './kit.js';
@@ -128,8 +128,8 @@ export function buildHealthPack() {
   const cross = paint(128, 128, (x, w) => {
     x.fillStyle = '#f2f2f2';
     x.fillRect(0, 0, w, w);
-    // The sprite's cross (health-pack.png), as it is drawn there.
-    x.fillStyle = '#d8262a';
+    // The sprite's cross (health-pack.png), in its cyan: not red, which the laser detector looks for.
+    x.fillStyle = '#20a8c8';
     x.fillRect(w * 0.38, w * 0.14, w * 0.24, w * 0.72);
     x.fillRect(w * 0.14, w * 0.38, w * 0.72, w * 0.24);
   });
