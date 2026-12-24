@@ -49,6 +49,12 @@ runs in headless Chromium through SwiftShader.
   left and right and dip toward or away from the camera, the pods tilted into the way it flies and
   the eye looking there.
 - `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
+- The gunship (`src/gunship.js`, 8 x 7 frames in the drone's order) is the boss of the hangar, canyon and
+  city levels: an armoured hover gunship with a cyan sensor visor across its nose (its weak point), a
+  rotary cannon in a chin turret, a ducted fan at each wing tip, rocket pods and a twin-fin tail. It drops
+  in from above, spins up its cannon and fires four times and a rocket from each pod, is knocked aside
+  with sparks, and goes down smoking and spinning with a fan torn loose. It banks to fly left and right,
+  and shows its glowing exhausts flying away.
 - `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
   frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is
   for ducking behind them.

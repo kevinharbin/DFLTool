@@ -7,7 +7,7 @@
     "color",
     "split"
   ],
-  "par_time": 160,
+  "par_time": 180,
   "world": {
     "kit": "street",
     "seed": 9,
@@ -918,7 +918,107 @@
           "max_hold": 25
         },
         {
-          "t": 5.7,
+          "t": 6.0,
+          "type": "message",
+          "text": "Gunship inbound",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 7.5,
+          "type": "spawn",
+          "actor": "gunship",
+          "at": [
+            0.5,
+            0.32
+          ],
+          "depth": 0.62,
+          "loop": "cycle",
+          "fire_while_moving": true,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.32,
+              "depth": 0.62
+            },
+            {
+              "t": 2.5,
+              "x": 0.3,
+              "y": 0.36,
+              "depth": 0.62,
+              "dwell": 2.5
+            },
+            {
+              "t": 6,
+              "x": 0.7,
+              "y": 0.38,
+              "depth": 0.62,
+              "dwell": 2.5
+            },
+            {
+              "t": 9.5,
+              "x": 0.5,
+              "y": 0.33,
+              "depth": 0.62,
+              "dwell": 2
+            },
+            {
+              "t": 12,
+              "x": 0.5,
+              "y": 0.32,
+              "depth": 0.62
+            }
+          ]
+        },
+        {
+          "t": 13.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.18,
+            0.3
+          ],
+          "depth": 0.55
+        },
+        {
+          "t": 16.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.62
+          ],
+          "depth": 0.45,
+          "lifetime": 12
+        },
+        {
+          "t": 18.5,
+          "type": "spawn",
+          "actor": "drone",
+          "at": [
+            0.82,
+            0.27
+          ],
+          "depth": 0.58
+        },
+        {
+          "t": 19.0,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 120
+        },
+        {
+          "t": 19.1,
+          "type": "message",
+          "text": "Gunship down",
+          "duration": 2.5,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 20.6,
           "type": "end_scene",
           "goto": "next"
         }

@@ -9,7 +9,7 @@
   ],
   "about": {
     "author": "DFLTool",
-    "description": "Survival in the middle of the hangar: wave after wave, stronger each time and never the same twice. Rushes, riflemen, drone raids, crew to keep out of it, barrels and pincers. Health every third wave. How long can you last?"
+    "description": "Survival in the middle of the hangar: wave after wave, stronger each time and never the same twice. Rushes, riflemen, drone raids, crew to keep out of it, barrels and pincers, and a gunship every fifth wave. Health every third wave. How long can you last?"
   },
   "world": {
     "kit": "hangar",
@@ -569,7 +569,9 @@
     "objects": [
       "barrel"
     ],
-    "bosses": [],
+    "bosses": [
+      "gunship"
+    ],
     "supply": "health-pack",
     "supply_every": 3,
     "strength": 3,

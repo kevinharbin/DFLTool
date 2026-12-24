@@ -126,9 +126,10 @@ export function expandSurvival(pack: Pack, level: Level, random: () => number): 
     };
     let t = 1.4;
     if (kind === 'boss') {
-      // The boss at the farthest point, the escort after it.
+      // The boss at the farthest point (in the air, for a flyer, where the arena has air points), the escort after it.
       const boss = sv.bosses[(n / sv.boss_every - 1) % sv.bosses.length]!;
-      const far = [...ground].sort((a, b) => b.depth - a.depth)[0]!;
+      const from = flies(boss) && air.length ? air : ground;
+      const far = [...from].sort((a, b) => b.depth - a.depth)[0]!;
       spawn(boss, t, far);
       lastUsed.set(far, t);
       t += 2;

@@ -89,7 +89,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
     modes: ['one', 'color', 'split'],
     about: {
       author: 'DFLTool',
-      description: 'Survival in the middle of the hangar: wave after wave, stronger each time and never the same twice. Rushes, riflemen, drone raids, crew to keep out of it, barrels and pincers. Health every third wave. How long can you last?',
+      description: 'Survival in the middle of the hangar: wave after wave, stronger each time and never the same twice. Rushes, riflemen, drone raids, crew to keep out of it, barrels and pincers, and a gunship every fifth wave. Health every third wave. How long can you last?',
     },
     world: { ...world, props },
     survival: {
@@ -102,7 +102,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
       ],
       friendlies: ['worker', 'tech'],
       objects: ['barrel'],
-      bosses: [],
+      bosses: ['gunship'],
       supply: 'health-pack',
       supply_every: 3,
       strength: 3,

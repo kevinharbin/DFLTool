@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "id": "gunship-sheet",
+  "image": "assets/sheets/gunship.png",
+  "grid": {
+    "cols": 8,
+    "rows": 7,
+    "frame_w": 480,
+    "frame_h": 216
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "spawn": {
+      "frames": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "fps": 10
+    },
+    "attack": {
+      "frames": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "fps": 12
+    },
+    "hit": {
+      "frames": [
+        22,
+        23,
+        24
+      ],
+      "fps": 12
+    },
+    "die": {
+      "frames": [
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "fps": 10
+    },
+    "fly-left": {
+      "frames": [
+        33,
+        34,
+        35,
+        36
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fly-right": {
+      "frames": [
+        37,
+        38,
+        39,
+        40
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fly-toward": {
+      "frames": [
+        41,
+        42,
+        43,
+        44
+      ],
+      "fps": 10,
+      "loop": true
+    },
+    "fly-away": {
+      "frames": [
+        45,
+        46,
+        47,
+        48
+      ],
+      "fps": 10,
+      "loop": true
+    }
+  }
+}

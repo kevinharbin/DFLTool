@@ -16,6 +16,7 @@ import { gruntFrames, riflemanFrames } from './grunt-anims.js';
 import { buildCivilian } from './civilian.js';
 import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
+import { buildGunship, gunshipFrames } from './gunship.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, wispFrames } from './relay3d.js';
@@ -49,6 +50,7 @@ export const MODELS = {
   worker: { build: () => buildCivilian('worker'), frames: civilianFrames, view: PERSON },
   tech: { build: () => buildCivilian('tech'), frames: civilianFrames, view: PERSON },
   drone: { build: buildDrone, frames: droneFrames, view: [-0.8, 0.8, -0.6, 0.6] },
+  gunship: { build: buildGunship, frames: gunshipFrames, view: [-2.2, 2.2, -0.99, 0.99] },
   barrel: { build: buildBarrel, frames: barrelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
   // Pickups, turning as their sprites do.
   shotgun: { build: () => buildPowerup(0), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['shotgun'] },
