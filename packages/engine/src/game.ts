@@ -184,6 +184,8 @@ interface ActorInst {
   frame?: Cam3;
   /** Left behind by an ended scene (world levels): when. Still alive then, it fades out and does nothing. */
   leftAt?: number;
+  /** Placed in the world from the start of the level (a spawn with placed, world levels): its scene's index. */
+  placedIn?: number;
 }
 
 interface Anims {
@@ -382,6 +384,40 @@ export class Game {
    * each goes once it is out of view, behind the camera or far off.
    */
   private left: ActorInst[] = [];
+  /** World levels: placed actors standing in the world while their scene is not the one playing. */
+  private placed: ActorInst[] = [];
+  /** World levels: what hides things behind it, seen from above (wall faces, buildings): lines of [x, z] points. */
+  private occluders: [number, number][][] = [];
+
+  /**
+   * World levels: the built set's walls and buildings seen from above, as lines of [x, z] points (meters).
+   * A placed actor of another scene shows (and can be shot) only where the camera sees it past them.
+   */
+  setOccluders(lines: readonly (readonly (readonly [number, number])[])[]) {
+    this.occluders = [...this.liftWalls(), ...lines.filter((l) => l.length > 1).map((l) => l.map((p) => [p[0], p[1]] as [number, number]))];
+  }
+
+  /** Each lift car's outline from above: from inside one, its doors shut or not, nothing outside shows. */
+  private liftWalls(): [number, number][][] {
+    return (this.level.world?.props ?? []).filter((p) => p.type === 'elevator').map((p) => {
+      // As propCoverAt's frame, turned back: the car spans x -1.5 to 1.5 and z -1.31 (the door) to 1.24.
+      const h = (p.heading * Math.PI) / 180, c = Math.cos(h), sn = Math.sin(h), k = p.scale;
+      const at = (lx: number, lz: number): [number, number] => [p.at[0] + (lx * c - lz * sn) * k, p.at[1] + (-lx * sn - lz * c) * k];
+      return [at(-1.5, -1.31), at(1.5, -1.31), at(1.5, 1.24), at(-1.5, 1.24), at(-1.5, -1.31)];
+    });
+  }
+
+  /** Whether walls or buildings stand between the camera and a placed actor (its foot, less a little: one against a wall still shows). */
+  private walledOff(a: ActorInst, cam: Cam3 | null): boolean {
+    if (!this.occluders.length || !cam || !a.frame) return false;
+    const pos = this.actorPos(a), f = scenePoint(a.frame, pos.x, pos.y, pos.depth);
+    const dx = f[0] - cam.x, dz = f[2] - cam.z, len = Math.hypot(dx, dz);
+    if (len < 0.6) return false;
+    const k = (len - 0.5) / len, bx = cam.x + dx * k, bz = cam.z + dz * k;
+    for (const line of this.occluders)
+      for (let i = 1; i < line.length; i++) if (crosses(cam.x, cam.z, bx, bz, line[i - 1]!, line[i]!)) return true;
+    return false;
+  }
   private nextEvent = 0;
   private events: LevelEvent[] = [];
   /** A hold: what it waits for, when it ends at the latest, and its linger (seconds for pickups left once clear; lingerUntil once it starts). */
@@ -444,6 +480,8 @@ export class Game {
         if (d && ((d.attack && d.kind !== 'object') || d.kind === 'friendly')) this.harmful = true;
       }
     }
+    this.placeAll();
+    this.occluders = this.liftWalls();
     this.startScene(first);
     this.checkpoint = { scene: first, event: 0, clock: 0, score: this.players.map(() => 0), tally: 0 };
   }
@@ -700,7 +738,12 @@ export class Game {
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
     this.events = this.scene.events.map((e, k) => [e, k] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
+    // Placed spawns are in the world already (placeAll), not spawned as the scene plays.
+    if (this.level.world && this.scene.station) this.events = this.events.filter((e) => !(e.type === 'spawn' && e.placed));
     // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
+    // What was placed in the world stays there, as it is, for the camera to pass or come back to.
+    for (const a of this.actors) if (a.placedIn !== undefined && !gone(a)) this.placed.push(a);
+    this.actors = this.actors.filter((a) => a.placedIn === undefined || gone(a));
     if (this.trans?.kind === 'travel' && fromFrame) {
       for (const a of this.actors) {
         if (a.impact) continue;
@@ -715,9 +758,78 @@ export class Game {
       this.left = [];
       this.pickups = [];
     }
-    this.actors = [];
+    // This scene's own placed things are its actors while it plays.
+    this.actors = this.placed.filter((a) => a.placedIn === i);
+    this.placed = this.placed.filter((a) => a.placedIn !== i);
     this.hold = null;
     this.choice = null;
+  }
+
+  /** An actor for a spawn event, appearing now. */
+  private newActor(e: Extract<LevelEvent, { type: 'spawn' }>): ActorInst {
+    const def = this.pack.actors.get(e.actor)!;
+    const ov = def.difficulty?.[this.difficulty];
+    const anims = this.pickAnims(def);
+    const spawnAnim = anims.spawn ? this.animLength(def.sprite.sheet, anims.spawn) : 0;
+    const a: ActorInst = {
+      uid: ++this.uid,
+      id: def.id,
+      def,
+      x: e.at[0], // mirror_spawns applies in split-screen only, which comes later
+      y: e.at[1],
+      depth: e.depth,
+      born: this.time,
+      health: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
+      healthMax: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
+      shootable: this.time + spawnAnim,
+      nextAttack: Infinity,
+      attacked: false,
+      dying: null,
+      hitAt: -1,
+      hitsTaken: 0,
+      telegraphed: false,
+      damageMult: (ov?.damage_mult ?? 1) * this.diff.damage_mult,
+      accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
+      delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
+      anims,
+      lastAttackAt: -Infinity,
+      escapeAt: e.escape !== undefined ? this.time + spawnAnim + e.escape * this.diff.timer_mult : Infinity,
+      fled: null,
+    };
+    if (e.path) {
+      a.route = expandPath(e.path, e.loop, e.depth);
+      a.holdFire = hasDwell(e.path) && !e.fire_while_moving;
+    }
+    if (def.kind === 'target') this.match?.targets.push(a);
+    if (e.tag) a.tag = e.tag;
+    if (e.drop) a.drop = e.drop;
+    if (def.attack && def.kind !== 'object') a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
+    if (def.kind === 'friendly') this.friendliesSpawned++;
+    return a;
+  }
+
+  /**
+   * World levels: every placed spawn of every scene, standing in the world from the start, each laid out
+   * from its own scene's station. They can be seen, shot and caught in blasts before the camera gets there.
+   */
+  private placeAll() {
+    this.placed = [];
+    const w = this.level.world;
+    if (!w) return;
+    this.level.scenes.forEach((sc, i) => {
+      if (!sc.station) return;
+      const frame = stationCam(sc.station, w);
+      for (const e of sc.events) {
+        if (e.type !== 'spawn' || !e.placed) continue;
+        const a = this.newActor(e);
+        // There already: no spawn animation, shootable at once.
+        a.born = a.shootable = this.time;
+        a.nextAttack = Infinity;
+        a.frame = frame;
+        a.placedIn = i;
+        this.placed.push(a);
+      }
+    });
   }
 
   private goto(target: string) {
@@ -822,44 +934,7 @@ export class Game {
   private run(e: LevelEvent) {
     switch (e.type) {
       case 'spawn': {
-        const def = this.pack.actors.get(e.actor)!;
-        const ov = def.difficulty?.[this.difficulty];
-        const anims = this.pickAnims(def);
-        const spawnAnim = anims.spawn ? this.animLength(def.sprite.sheet, anims.spawn) : 0;
-        const a: ActorInst = {
-          uid: ++this.uid,
-          id: def.id,
-          def,
-          x: e.at[0], // mirror_spawns applies in split-screen only, which comes later
-          y: e.at[1],
-          depth: e.depth,
-          born: this.time,
-          health: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
-          healthMax: Math.max(1, Math.ceil(def.health * (ov?.health_mult ?? 1))),
-          shootable: this.time + spawnAnim,
-          nextAttack: Infinity,
-          attacked: false,
-          dying: null,
-          hitAt: -1,
-          hitsTaken: 0,
-          telegraphed: false,
-          damageMult: (ov?.damage_mult ?? 1) * this.diff.damage_mult,
-          accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
-          delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
-          anims,
-          lastAttackAt: -Infinity,
-          escapeAt: e.escape !== undefined ? this.time + spawnAnim + e.escape * this.diff.timer_mult : Infinity,
-          fled: null,
-        };
-        if (e.path) {
-          a.route = expandPath(e.path, e.loop, e.depth);
-          a.holdFire = hasDwell(e.path) && !e.fire_while_moving;
-        }
-        if (def.kind === 'target') this.match?.targets.push(a);
-        if (e.tag) a.tag = e.tag;
-        if (e.drop) a.drop = e.drop;
-        if (def.attack && def.kind !== 'object') a.nextAttack = a.shootable + def.attack.delay * a.delayMult;
-        if (def.kind === 'friendly') this.friendliesSpawned++;
+        const a = this.newActor(e), def = a.def;
         this.actors.push(a);
         if (def.sounds?.spawn) this.outbox.push({ type: 'sound', sfx: def.sounds.spawn });
         break;
@@ -994,8 +1069,14 @@ export class Game {
     return def && sheet ? this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame) : null;
   }
 
+  /** The actor (playing, or placed elsewhere in the world) of a sprite. */
+  private inst(uid: number): ActorInst | undefined {
+    return this.actors.find((q) => q.uid === uid) ?? this.placed.find((q) => q.uid === uid);
+  }
+
   /** Actors left by ended scenes: the living fade out; each goes when its dying or fleeing is done, or out of view. */
   private updateLeft() {
+    this.placed = this.placed.filter((a) => gone(a) ? this.keep(a) : true);
     this.left = this.left.filter((a) => {
       if (!gone(a) && this.time - a.leftAt! >= LEFT_FADE) return false;
       if (!this.inView(this.boxOf(a))) return false;
@@ -1215,7 +1296,8 @@ export class Game {
   /** Everything to draw, far to near. */
   sprites(): Sprite[] {
     const out: Sprite[] = [];
-    for (const a of [...this.left, ...this.actors]) {
+    const cam = this.occluders.length && this.placed.length ? this.cam3() : null;
+    for (const a of [...this.left, ...this.placed.filter((q) => !this.walledOff(q, cam)), ...this.actors]) {
       const p = this.actorPos(a);
       const anims = a.anims;
       const box = this.boxOf(a, p);
@@ -1444,7 +1526,7 @@ export class Game {
         if (b?.blocks && !open && inBox(s.box, x, y)) return 'cover';
         continue;
       }
-      const a = this.actors.find((q) => q.uid === s.uid);
+      const a = this.inst(s.uid);
       if (!a || gone(a) || this.time < a.shootable) continue;
       const zones = zonesFor(a.def, s);
       const zi = zoneAt(zones, s.box, x, y);
@@ -1470,6 +1552,8 @@ export class Game {
   /** World levels: an actor's upright body in the world, in meters: its foot point, its span above it and its girth. */
   private body3(a: ActorInst, f: Cam3) {
     const pos = this.actorPos(a);
+    // Laid out from its own scene's station when it has one (placed, or left by a scene).
+    f = a.frame ?? f;
     const foot = scenePoint(f, pos.x, pos.y, pos.depth);
     const h = a.def.sprite.height * sceneMeters(f.fov), anchor = a.def.sprite.anchor[1];
     const sheet = this.pack.sheets.get(a.def.sprite.sheet);
@@ -1506,7 +1590,7 @@ export class Game {
     if (effect) this.outbox.push({ type: 'effect', particle: effect, x, y });
     let any = false;
     for (const s of this.sprites()) {
-      const a = this.actors.find((q) => q.uid === s.uid);
+      const a = this.inst(s.uid);
       if (!a || gone(a) || this.time < a.shootable) continue;
       if (world) {
         const b = this.body3(a, world.f);
@@ -1752,6 +1836,9 @@ export class Game {
     this.blasts = [];
     this.tally.length = cp.tally;
     this.failed = null;
+    // What was placed in the world is all back, as at the start.
+    this.actors = [];
+    this.placeAll();
     this.startScene(cp.scene);
     this.nextEvent = cp.event;
     this.sceneClock = cp.clock;
@@ -1917,6 +2004,16 @@ export class Game {
 }
 
 /** Dead, dying or flown off: no longer in play. */
+/** Whether the segment (ax, az)-(bx, bz) crosses the segment p-q (seen from above). */
+function crosses(ax: number, az: number, bx: number, bz: number, p: readonly [number, number], q: readonly [number, number]): boolean {
+  const d1x = bx - ax, d1z = bz - az, d2x = q[0] - p[0], d2z = q[1] - p[1];
+  const den = d1x * d2z - d1z * d2x;
+  if (Math.abs(den) < 1e-12) return false;
+  const ex = p[0] - ax, ez = p[1] - az;
+  const t = (ex * d2z - ez * d2x) / den, u = (ex * d1z - ez * d1x) / den;
+  return t > 0 && t < 1 && u >= 0 && u <= 1;
+}
+
 function gone(a: ActorInst): boolean {
   return a.dying !== null || a.fled !== null;
 }

@@ -305,7 +305,7 @@ scene('surge', 'Surge', { at: [-21, 23.5], heading: 180 })
 // wisps throw from the alcoves.
 scene('tank', 'Drained tank', { at: [-23.5, 2.2], heading: 180, via: [[-23.5, 8]] })
   .at(0.2).say('The tank is drained. Something was climbing the pipes', 3.5)
-  .at(0.8).spawn('barrel', -28.6, -9).spawn('barrel', -18.6, -13)
+  .at(0.8).spawn('barrel', -28.6, -9, { placed: true }).spawn('barrel', -18.6, -13, { placed: true })
   .at(1.6).spawn('wisp', -30.5, -21.5)
   .wait(0.8).spawn('brute', -28.6, -18, { path: [[0, -28.6, -18], [5, -28.4, -4.3, { dwell: 8 }]] })
   .wait(1.4).spawn('wisp', -12.5, -21.5)

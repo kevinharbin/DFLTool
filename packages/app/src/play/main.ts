@@ -529,6 +529,8 @@ function startLevel() {
     cv.before(c);
     if (live3d()) void liveModels(world);
   }
+  // What hides things placed in other scenes: the set's wall faces and buildings, from above.
+  if (world) game.setOccluders([...world.plan.edges, ...world.plan.blocks.map((b) => [...b, b[0]!])]);
   particles = [];
   floaters = [];
   markers = [];
