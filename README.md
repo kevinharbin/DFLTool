@@ -199,8 +199,7 @@ Use only art and sound you made or have the right to share, and name its source 
 
 ### 6. Share it
 
-- **Send the zip.** In the editor, **Download for sharing (.zip)** writes the pack with the core items it uses, so it works on its own in any copy of the game, now and after the core library changes. Anyone can load that zip with **Load pack**.
-- **Put it on the game's site.** Every folder under `packs/` in this repository is listed on the site. Open a pull request that adds your pack folder there. Its checks load every pack with the pack check and fail on any error or warning, and once it is merged the site lists it.
+In the editor, **Download for sharing (.zip)** writes the pack with the core items it uses, so it works on its own in any copy of the game, now and after the core library changes. Send that zip to anyone: they load it with **Load pack**.
 
 ## Level packs
 A pack is a folder of JSON files and assets, laid out as in spec 6.10. `pnpm check-pack` validates one and lists errors and warnings by file, with a JSON pointer to each problem:
