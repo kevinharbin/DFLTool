@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "id": "gunship",
+  "kind": "boss",
+  "name": "Gunship",
+  "sprite": {
+    "sheet": "gunship-sheet",
+    "height": 0.34
+  },
+  "model": "assets/models/gunship.glb",
+  "animations": {
+    "idle": "idle",
+    "spawn": "spawn",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_left": "fly-left",
+    "move_right": "fly-right",
+    "move_toward": "fly-toward",
+    "move_away": "fly-away"
+  },
+  "health": 45,
+  "points": 2500,
+  "zones": [
+    {
+      "name": "sensor",
+      "shape": "ellipse",
+      "box": [
+        0.6,
+        0.26,
+        0.11,
+        0.12
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "hull",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.48,
+        0.34,
+        0.6
+      ]
+    },
+    {
+      "name": "wings",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.42,
+        0.86,
+        0.22
+      ]
+    }
+  ],
+  "movement": {
+    "type": "fly",
+    "speed": 0.12
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 1.4,
+    "damage": 12,
+    "repeat": 1.8,
+    "projectile": {
+      "actor": "bolt",
+      "speed": 0.55
+    },
+    "accuracy": 0.75,
+    "moving_accuracy": 0.55
+  },
+  "sounds": {
+    "spawn": "drone-hum",
+    "hit": "hit",
+    "die": "explosion"
+  },
+  "die_fall": {
+    "pause": 0.5,
+    "speed": 0.3,
+    "burst": 1.0
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "burst"
+  },
+  "drops": [
+    {
+      "pickup": "health-pack",
+      "chance": 1,
+      "lifetime": 10
+    }
+  ],
+  "pose_zones": {
+    "move_left": [
+      {
+        "name": "sensor",
+        "shape": "ellipse",
+        "box": [
+          0.2,
+          0.28,
+          0.11,
+          0.12
+        ],
+        "damage_mult": 2,
+        "score_mult": 2,
+        "weak": true
+      },
+      {
+        "name": "hull",
+        "shape": "rect",
+        "box": [
+          0.45,
+          0.47,
+          0.6,
+          0.5
+        ]
+      },
+      {
+        "name": "wings",
+        "shape": "ellipse",
+        "box": [
+          0.5,
+          0.42,
+          0.86,
+          0.22
+        ]
+      }
+    ],
+    "move_right": [
+      {
+        "name": "sensor",
+        "shape": "ellipse",
+        "box": [
+          0.8,
+          0.28,
+          0.11,
+          0.12
+        ],
+        "damage_mult": 2,
+        "score_mult": 2,
+        "weak": true
+      },
+      {
+        "name": "hull",
+        "shape": "rect",
+        "box": [
+          0.55,
+          0.47,
+          0.6,
+          0.5
+        ]
+      },
+      {
+        "name": "wings",
+        "shape": "ellipse",
+        "box": [
+          0.5,
+          0.42,
+          0.86,
+          0.22
+        ]
+      }
+    ],
+    "move_away": [
+      {
+        "name": "hull",
+        "shape": "rect",
+        "box": [
+          0.5,
+          0.48,
+          0.3,
+          0.6
+        ]
+      },
+      {
+        "name": "wings",
+        "shape": "ellipse",
+        "box": [
+          0.5,
+          0.42,
+          0.86,
+          0.22
+        ]
+      }
+    ]
+  }
+}

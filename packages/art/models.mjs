@@ -25,6 +25,7 @@ const TARGETS = {
   worker: { sheet: 'worker', actors: ['worker'] },
   tech: { sheet: 'tech', actors: ['tech'] },
   drone: { sheet: 'drone', actors: ['drone'] },
+  gunship: { sheet: 'gunship', actors: ['gunship'] },
   barrel: { sheet: 'barrel', actors: ['barrel'] },
   shotgun: { sheet: 'powerups', pickups: ['shotgun'] },
   grenade: { sheet: 'powerups', pickups: ['grenade'] },

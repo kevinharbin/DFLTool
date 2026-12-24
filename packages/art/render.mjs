@@ -14,6 +14,7 @@ const OUT = {
   grunt: 'core/assets/sheets',
   rifleman: 'core/assets/sheets',
   drone: 'core/assets/sheets',
+  gunship: 'core/assets/sheets',
   worker: 'core/assets/sheets',
   tech: 'core/assets/sheets',
   bolt: 'core/assets/sheets',

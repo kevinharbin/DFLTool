@@ -5,6 +5,7 @@ import { lights } from './kit.js';
 import { buildGrunt } from './grunt.js';
 import { gruntFrames, riflemanFrames } from './grunt-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
+import { buildGunship, gunshipFrames } from './gunship.js';
 import { buildCivilian } from './civilian.js';
 import { balloonFrames, BALLOONS, bottleFrames, buildBalloon, buildBottle, buildCard, buildCounter, buildTin, cardFrames, midwayAlley, midwayDucks, midwayShelves, midwaySky, paintPop, tinFrames } from './midway.js';
 import { civilianFrames } from './civilian-anims.js';
@@ -89,6 +90,8 @@ export const SHEETS = {
   worker: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('worker'), frames: civilianFrames }),
   tech: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('tech'), frames: civilianFrames }),
   drone: () => sheet({ cols: 8, rows: 6, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
+  // The gunship boss: the drone's frame order, a wider cell for its wings and fans.
+  gunship: () => sheet({ cols: 8, rows: 7, w: 480, h: 216, view: [-2.2, 2.2, -0.99, 0.99], build: buildGunship, frames: gunshipFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
   // The barrel at the grunt's scale (2 m tall cells), so it stands as high as a drum next to him.

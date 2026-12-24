@@ -47,8 +47,14 @@ describe('survival waves', () => {
       expect(spawns(g, 10).map((e) => e.type === 'spawn' && e.actor)).toContain('crawler');
       expect(new Set(k).size).toBeGreaterThanOrEqual(5);
     }
-    // No boss in the Hangar Demo's list: an elite squad instead.
-    expect(kinds(new Game(hangar, 'last-stand', { random: seeded(1) }))[4]).toBe('Elite squad');
+    // The Hangar Demo's boss is the gunship, a flyer: it comes in at the arena's farthest air point.
+    const h = new Game(hangar, 'last-stand', { random: seeded(1) });
+    expect(kinds(h)[4]).toBe('Boss');
+    const gun = spawns(h, 5).find((e) => e.type === 'spawn' && e.actor === 'gunship');
+    expect(gun).toBeTruthy();
+    const arena = h.level.survival!.arenas.find((a) => a.scene === h.level.scenes[4]!.id.split('#')[0]) ?? h.level.survival!.arenas[1]!;
+    const air = arena.points.filter((p) => p.air);
+    expect(air.some((p) => gun!.type === 'spawn' && p.at[0] === gun!.at[0] && p.at[1] === gun!.at[1])).toBe(true);
   });
 
   it('air raids are flyers, crowds bring crew, powder kegs barrels; supplies every third wave', () => {
