@@ -77,6 +77,15 @@
       "type": "string",
       "pattern": "^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[^\\\\:*?\"<>|]+\\.(png|webp|jpg|ogg|mp3|wav|mid|glb|json)$"
     },
+    "tags": {
+      "description": "Extra words to find it by in the editor and the 3D models page (switch, crate, ...), besides those worked out from it (enemy, boss, flying, exploder, ...)",
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9 -]{0,19}$"
+      }
+    },
     "animations": {
       "type": "object",
       "properties": {

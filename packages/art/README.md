@@ -137,7 +137,7 @@ scaled to nothing in the others. Not in the model: colour changes during a pose 
 up) and effects painted over a frame in 2D (the barrel's blast).
 
 To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
-actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
+actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips, with filter chips from the tags of the actors and pickups drawn with it (`packages/app/src/tags.ts`); the editor can draw world levels with the models (its **3D models** box).
 
 With **3D actors** on (Options on the play page, shown for packs with models; remembered for each pack, and on unless the pack's manifest says `"actors_3d": false`), a world level
 draws each actor and pickup that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
