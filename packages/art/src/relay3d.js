@@ -160,7 +160,7 @@ export function buildBrute() {
   foot.position.set(0.12, 0.29, -0.28);
   turn.add(foot);
   const swell = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), skin);
-  swell.scale.set(1, 0.72, 1);
+  swell.scale.set(1.2, 0.72, 1);
   swell.position.set(0, 0.36, 0);
   turn.add(swell);
   for (const [x, z, a] of [[0.24, -0.45, 0.2], [0.3, -0.64, -0.1], [0.36, -0.8, 0.3]]) {
@@ -175,8 +175,12 @@ export function buildBrute() {
   turn.add(base);
   const N = 6, L = 0.25;
   const radius = (i) => 0.38 - i * 0.012;
+  // Wider than deep: from the front its sprite's body is broad, from the side it is as it was.
+  const WIDE = 1.22;
   const joints = chain(base, N, L, (i, j) => {
-    j.add(capsule(radius(i), L, skin));
+    const seg = capsule(radius(i), L, skin);
+    seg.scale.x = WIDE;
+    j.add(seg);
     // Pink marks down the belly, in a ragged column.
     if (i < 5)
       for (let k = 0; k < 3; k++) {
@@ -190,7 +194,7 @@ export function buildBrute() {
       for (const sd of [-1, 1]) {
         if ((i + (sd > 0 ? 1 : 0)) % 2) continue;
         const f = feeler(dark, sd, i * 7 + (sd > 0 ? 3 : 0));
-        f.position.set(sd * radius(i) * 0.92, L * 0.5, 0.05);
+        f.position.set(sd * radius(i) * WIDE * 0.92, L * 0.5, 0.05);
         j.add(f);
       }
   });
@@ -199,7 +203,7 @@ export function buildBrute() {
   head.position.y = L;
   joints[N - 1].add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.37, 20, 14), skin);
-  skull.scale.set(1, 0.95, 0.92);
+  skull.scale.set(1.14, 0.95, 0.92);
   skull.position.y = 0.18;
   head.add(skull);
   // Pink dashes over the top of the head and down the back of it.
