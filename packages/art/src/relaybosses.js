@@ -351,8 +351,17 @@ export function buildCrawler() {
     body.add(f);
     flashes.push(f);
   }
-  // The cone on its back, with rings, and two knobs beside it.
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.62, 16), metal);
+  // The cone on its back, ribbed as its sprite's is: a stack of ridged rings narrowing to the top (turned from
+  // one profile, so it is still one mesh), with rings at its foot and two knobs beside it.
+  const prof = [new THREE.Vector2(0, -0.31)];
+  const RIBS = 6;
+  for (let k = 0; k < RIBS; k++) {
+    const y0 = -0.31 + (k / RIBS) * 0.62, y1 = -0.31 + ((k + 1) / RIBS) * 0.62;
+    const r0 = 0.27 * (1 - k / RIBS) + 0.035, r1 = 0.27 * (1 - (k + 1) / RIBS) + 0.035;
+    prof.push(new THREE.Vector2(r0 - 0.03, y0), new THREE.Vector2(r0 + 0.012, y0 + (y1 - y0) * 0.3), new THREE.Vector2(r0 - 0.005, y0 + (y1 - y0) * 0.75), new THREE.Vector2(r1 - 0.03, y1));
+  }
+  prof.push(new THREE.Vector2(0, 0.31));
+  const cone = new THREE.Mesh(new THREE.LatheGeometry(prof, 16), metal);
   cone.position.set(0, 1.24, -0.06);
   body.add(cone);
   for (const y of [1.0, 1.13]) {
