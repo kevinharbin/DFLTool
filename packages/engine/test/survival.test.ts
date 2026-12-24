@@ -110,6 +110,8 @@ describe('a survival run', () => {
 
   it('goes on wave after wave, and down is the end, scored by the waves cleared', () => {
     const g = run(hangar, 'last-stand', 240);
+    // A par time (a level made a survival level in the editor keeps its own) gives no clear-time bonus.
+    g.level.par_time = 9999;
     const { cleared, current } = g.waves();
     expect(cleared).toBeGreaterThanOrEqual(5);
     expect(current).toBe(cleared + 1);
@@ -120,6 +122,7 @@ describe('a survival run', () => {
     expect(g.summary!.survival).toEqual({ waves: cleared });
     expect(g.summary!.rank).toBe(cleared >= 6 ? 'C' : 'D');
     expect(g.summary!.par).toBe(0);
+    expect(g.summary!.bonuses.map((b) => b.name)).not.toContain('Clear time');
   });
 
   it('Swarm: through the Hive Mother, with spore pods and drifters on the way', () => {

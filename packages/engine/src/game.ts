@@ -1735,7 +1735,8 @@ export class Game {
     };
     add(`Accuracy ${(accuracy * 100).toFixed(0)}%`, sc.accuracy_bonus * accuracy ** sc.accuracy_power);
     const holds = this.level.scenes.some((s) => s.events.some((e) => e.type === 'hold' && e.until === 'clear'));
-    if (holds && this.level.par_time) add('Clear time', sc.clear_time_bonus * Math.max(0, 1 - this.time / this.level.par_time));
+    // Not in survival: a run ends when you are down, never cleared.
+    if (holds && this.level.par_time && !this.level.survival) add('Clear time', sc.clear_time_bonus * Math.max(0, 1 - this.time / this.level.par_time));
     if (!p.damageTaken) add('Flawless', sc.flawless_bonus);
     add(`Health ${Math.round(p.health)}`, sc.health_bonus_per_point * p.health);
     const shot = this.players.reduce((n, x) => n + x.friendliesShot, 0);
