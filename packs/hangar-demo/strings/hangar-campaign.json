@@ -2,17 +2,8 @@
   "schema": 1,
   "id": "hangar-campaign",
   "name": "Hangar Campaign",
-  "start": "n1",
+  "start": "evac",
   "nodes": [
-    {
-      "id": "n1",
-      "level": "level-1",
-      "next": [
-        {
-          "to": "evac"
-        }
-      ]
-    },
     {
       "id": "evac",
       "level": "evacuation",

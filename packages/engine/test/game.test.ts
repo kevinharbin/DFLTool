@@ -1,3 +1,4 @@
+import { FLAT } from '../../schema/test/helpers.ts';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
@@ -6,7 +7,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = readPackDir(dir);
+  const files = readPackDir(dir, { extra: FLAT });
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   if (!r.pack) throw new Error('sample pack does not load');

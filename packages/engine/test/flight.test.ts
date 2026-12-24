@@ -1,4 +1,5 @@
 // Flying targets: an escape time, a scene's own shots, a fall when hit, and a level quota with its tally.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { fileURLToPath } from 'node:url';
 import { validatePack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
@@ -23,7 +24,7 @@ const walker = { ...bird, id: 'walker', die_fall: undefined, movement: { type: '
 type Sc = { events: unknown[]; shots?: number };
 function load(scenes: Sc[], quota?: number) {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = readPackDir(dir);
+  const files = readPackDir(dir, { extra: FLAT });
   const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
   files.set('actors/bird.json', enc(bird));
   files.set('actors/walker.json', enc(walker));

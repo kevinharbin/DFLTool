@@ -1,5 +1,6 @@
 // Two players in one game (spec 6.7.1, 6.7.2): each with their own magazine, health, score and spots;
 // enemies hurt the player whose half they are in; a player at zero waits for the other to clear the wave.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
@@ -8,7 +9,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 function load(name: string, extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL(`../../../packs/${name}`, import.meta.url));
-  const files = readPackDir(dir);
+  const files = readPackDir(dir, { extra: name === 'hangar-demo' ? FLAT : {} });
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   if (!r.pack) throw new Error(JSON.stringify(r.messages));

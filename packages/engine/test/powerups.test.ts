@@ -1,5 +1,6 @@
 // Enemy accuracy (less on the move), shooting while moving, weapons from pickups and the loadout, and
 // grenades: armed on the grenade button, thrown where the next shot lands.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
@@ -9,7 +10,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const r = validatePack(readPackDir(dir, { extra }));
+  const r = validatePack(readPackDir(dir, { extra: { ...FLAT, ...extra } }));
   if (!r.pack) throw new Error(JSON.stringify(r.messages));
   return r.pack;
 }
@@ -411,7 +412,7 @@ describe('hold linger: time for pickups left once clear', () => {
   });
 
   it('the pack check warns about a linger on a hold until time', () => {
-    const files = readPackDir(fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url)));
+    const files = readPackDir(fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url)), { extra: FLAT });
     const lvl = JSON.parse(new TextDecoder().decode(files.get('levels/level-1.json')));
     lvl.scenes[0].events.push({ t: 0.1, type: 'hold', until: 'time', time: 2, linger: 3 });
     files.set('levels/level-1.json', new TextEncoder().encode(JSON.stringify(lvl)));
