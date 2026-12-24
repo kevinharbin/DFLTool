@@ -392,17 +392,58 @@ function crate(r: () => number) {
 }
 
 const CONTAINER_COLORS = [0x3f6f8f, 0x8a7a3a, 0x6b6f76, 0x40556e];
+/** Corrugated steel, grey, to be tinted: pale ridges and dark grooves running up the wall, a little rust-brown grime low down. */
+let corrugated: THREE.Texture | null = null;
+function corrugation() {
+  return (corrugated ??= paint(256, 64, (x, w, h) => {
+    for (let i = 0; i < 32; i++) {
+      const gx = (i * w) / 32;
+      const grad = x.createLinearGradient(gx, 0, gx + w / 32, 0);
+      grad.addColorStop(0, '#9c9c9c');
+      grad.addColorStop(0.35, '#e6e6e6');
+      grad.addColorStop(0.65, '#d0d0d0');
+      grad.addColorStop(1, '#7a7a7a');
+      x.fillStyle = grad;
+      x.fillRect(gx, 0, w / 32, h);
+    }
+    const dirt = x.createLinearGradient(0, h, 0, h * 0.6);
+    dirt.addColorStop(0, 'rgba(90,70,55,0.35)');
+    dirt.addColorStop(1, 'rgba(90,70,55,0)');
+    x.fillStyle = dirt;
+    x.fillRect(0, 0, w, h);
+  }));
+}
+
+/**
+ * A shipping container: corrugated walls in its colour inside a darker steel frame (corner posts, top and
+ * bottom rails), with doors at one end: four lock bars with handles. Two meshes; the same outer size as
+ * the plain box it replaced, and one draw from r.
+ */
 function container(r: () => number) {
   const c = CONTAINER_COLORS[Math.floor(r() * CONTAINER_COLORS.length)]!;
   const g = new THREE.Group();
-  const m = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.6, 6), mat(c));
-  m.position.y = 1.3;
-  g.add(m);
-  for (let i = -2; i <= 2; i++) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(2.46, 2.5, 0.12), mat(new THREE.Color(c).multiplyScalar(0.8).getHex()));
-    rib.position.set(0, 1.3, i * 1.2);
-    g.add(rib);
+  const tex = corrugation().clone();
+  tex.needsUpdate = true;
+  tex.repeat.set(3, 1);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.36, 2.5, 5.9), mat(c, { map: tex }));
+  body.position.y = 1.3;
+  const W = 2.46, H = 2.6, L = 6, t = 0.14;
+  const parts: THREE.BufferGeometry[] = [];
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      parts.push(new THREE.BoxGeometry(t, H, t).translate((sx * (W - t)) / 2, H / 2, (sz * (L - t)) / 2));
+      parts.push(new THREE.BoxGeometry(t, t, L).translate((sx * (W - t)) / 2, sz > 0 ? H - t / 2 : t / 2, 0));
+      parts.push(new THREE.BoxGeometry(W, t, t).translate(0, sz > 0 ? H - t / 2 : t / 2, (sx * (L - t)) / 2));
+    }
+  // The doors' lock bars and handles, on the +z end (the back as placed).
+  for (const bx of [-0.85, -0.35, 0.35, 0.85]) {
+    parts.push(new THREE.CylinderGeometry(0.03, 0.03, H - 0.3, 6).translate(bx, H / 2, L / 2 - 0.02));
+    parts.push(new THREE.BoxGeometry(0.06, 0.32, 0.06).translate(bx + 0.08, 1.15, L / 2 + 0.01));
   }
+  // The seam down the middle between the two doors.
+  parts.push(new THREE.BoxGeometry(0.05, H - 0.3, 0.04).translate(0, H / 2, L / 2 - 0.04));
+  const frame = new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed()))!, mat(new THREE.Color(c).multiplyScalar(0.62).getHex()));
+  g.add(body, frame);
   return g;
 }
 
@@ -426,23 +467,42 @@ function car(r: () => number) {
   return g;
 }
 
+/** A steel drum: a dented-looking body with two rolling hoops and a rimmed lid with its bung. Two meshes. */
 function barrel() {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 10), mat(0x3b5a7a));
-  m.position.y = 0.6;
   const g = new THREE.Group();
-  g.add(m);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.2, 14), mat(0x3b5a7a));
+  body.position.y = 0.6;
+  const parts = [
+    new THREE.TorusGeometry(0.43, 0.022, 5, 18).rotateX(Math.PI / 2).translate(0, 0.4, 0),
+    new THREE.TorusGeometry(0.43, 0.022, 5, 18).rotateX(Math.PI / 2).translate(0, 0.8, 0),
+    new THREE.TorusGeometry(0.41, 0.028, 5, 18).rotateX(Math.PI / 2).translate(0, 1.19, 0),
+    new THREE.TorusGeometry(0.41, 0.028, 5, 18).rotateX(Math.PI / 2).translate(0, 0.02, 0),
+    new THREE.CylinderGeometry(0.05, 0.05, 0.03, 8).translate(0.22, 1.21, 0.08),
+  ];
+  const hoops = new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed()))!, mat(0x2c4258));
+  g.add(body, hoops);
   return g;
 }
 
+/**
+ * A street lamp: a tapered pole on a square plinth, an arm that curves out over the street and a cobra-head
+ * housing with a glowing lens under it. Two meshes.
+ */
 function lamp() {
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 6, 6), mat(0x3a3f45));
-  pole.position.y = 3;
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.6), mat(0x3a3f45));
-  arm.position.set(0, 5.95, -0.75);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.15, 0.7), mat(0xfff2c8, { emissive: 0x8a7a50 }));
-  head.position.set(0, 5.85, -1.4);
-  g.add(pole, arm, head);
+  const parts: THREE.BufferGeometry[] = [
+    new THREE.BoxGeometry(0.42, 0.5, 0.42).translate(0, 0.25, 0),
+    new THREE.CylinderGeometry(0.07, 0.13, 5.2, 8).translate(0, 3.1, 0),
+    // The arm: a quarter turn out from the top of the pole, then straight on to the head.
+    new THREE.TorusGeometry(0.5, 0.05, 6, 8, Math.PI / 2).rotateY(-Math.PI / 2).translate(0, 5.7, -0.5),
+    new THREE.CylinderGeometry(0.045, 0.05, 0.9, 6).rotateX(Math.PI / 2).translate(0, 6.2, -0.95),
+    // The head: a long, low shell, tapering to the front.
+    new THREE.CylinderGeometry(0.16, 0.24, 0.9, 8, 1).rotateX(Math.PI / 2).scale(1, 0.55, 1).translate(0, 6.18, -1.7),
+  ];
+  const metal = new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed()))!, mat(0x3a3f45));
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12).rotateX(Math.PI / 2).scale(1, 1, 1.8), mat(0xfff2c8, { emissive: 0x8a7a50, side: THREE.DoubleSide }));
+  lens.position.set(0, 6.03, -1.7);
+  g.add(metal, lens);
   return g;
 }
 
@@ -781,6 +841,25 @@ function hallWalls(own: WallLine[] | undefined, [x0, x1, z0, z1]: [number, numbe
 }
 
 /**
+ * Industrial high-bay lamps at the given points (the lens's middle): a rod up to the truss, a cap, a wide
+ * dark shade, and a glowing lens under it, all in two meshes (metal and lens) for the whole hall.
+ */
+function highBays(at: THREE.Vector3[], H: number): THREE.Mesh[] {
+  const metal: THREE.BufferGeometry[] = [], glow: THREE.BufferGeometry[] = [];
+  for (const p of at) {
+    const rod = H - 1.6 - (p.y + 0.5);
+    if (rod > 0) metal.push(new THREE.CylinderGeometry(0.025, 0.025, rod, 5).translate(p.x, p.y + 0.5 + rod / 2, p.z));
+    metal.push(new THREE.CylinderGeometry(0.12, 0.16, 0.18, 10).translate(p.x, p.y + 0.42, p.z));
+    metal.push(new THREE.CylinderGeometry(0.2, 0.62, 0.36, 16, 1, true).translate(p.x, p.y + 0.18, p.z));
+    metal.push(new THREE.TorusGeometry(0.62, 0.025, 4, 16).rotateX(Math.PI / 2).translate(p.x, p.y, p.z));
+    glow.push(new THREE.CircleGeometry(0.58, 16).rotateX(Math.PI / 2).translate(p.x, p.y + 0.02, p.z));
+  }
+  const shade = new THREE.Mesh(mergeGeometries(metal.map((g) => g.toNonIndexed()))!, mat(0x3b4148, { side: THREE.DoubleSide }));
+  const lens = new THREE.Mesh(mergeGeometries(glow.map((g) => g.toNonIndexed()))!, mat(0xf2efe0, { emissive: 0xc8c4b2, side: THREE.DoubleSide }));
+  return [shade, lens];
+}
+
+/**
  * A hangar hall around the route: concrete floor with bay lines, ribbed walls, roof trusses, lights, crates and
  * containers along the walls. The level's own walls, if it has them, stand where they say, facing left.
  */
@@ -861,19 +940,22 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
   roof.rotation.x = Math.PI / 2;
   roof.position.copy(V(cx, H, cz));
   g.add(roof);
-  // Trusses across the short way, with a light panel under each.
+  // Trusses across the short way, with lamps hanging under each.
+  const bays: THREE.Vector3[] = [];
   const along = W >= D;
   const span = along ? D : W, len = along ? W : D;
   for (let s = -len / 2 + 6; s < len / 2; s += 10) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.6 : span, 1.2, along ? span : 0.6), mat(0x4a525b));
     beam.position.copy(V(along ? cx + s : cx, H - 1, along ? cz : cz + s));
     g.add(beam);
-    for (let k = -1; k <= 1; k += 2) {
-      const light = new THREE.Mesh(new THREE.BoxGeometry(along ? 1.2 : 3, 0.2, along ? 3 : 1.2), mat(0xf2efe0, { emissive: 0xb0ad9e }));
-      light.position.copy(V(along ? cx + s : cx + (k * span) / 4, H - 1.8, along ? cz + (k * span) / 4 : cz + s));
-      g.add(light);
-    }
+    for (let k = -1; k <= 1; k += 2)
+      for (const d of [-0.9, 0.9]) {
+        // Two high-bay lamps hang from the truss on rods where one flat panel was.
+        const at = V(along ? cx + s : cx + (k * span) / 4 + d, H - 2.6, along ? cz + (k * span) / 4 + d : cz + s);
+        bays.push(at);
+      }
   }
+  if (bays.length) g.add(...highBays(bays, H));
   // Stacks of crates and containers along the walls, clear of the way.
   for (let i = 0; clutter && i < Math.round((W + D) / 5); i++) {
     const wall = walls[Math.floor(r() * walls.length)];
@@ -1205,6 +1287,16 @@ function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w
   // Walls: panels, a baseboard and a lit strip every 6 m.
   const wallTile = tile('wall');
   const base = mat(0x24282d), lite = mat(0xbfefff, { emissive: 0x3c8ea0 });
+  // The strips: rows of lit cells behind a ribbed cover, in a dark housing capped top and bottom.
+  const cells = paint(16, 64, (x, w, h) => {
+    x.fillStyle = '#4a5a60';
+    x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++) {
+      x.fillStyle = '#ffffff';
+      x.fillRect(3, i * 8 + 1.5, w - 6, 5);
+    }
+  });
+  lite.map = lite.emissiveMap = cells;
   for (const hw of hallWalls(own, [x0, x1, z0, z1])) {
     const t = wallTile.tex.clone();
     t.needsUpdate = true;
@@ -1216,11 +1308,15 @@ function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w
     const board = new THREE.Mesh(new THREE.BoxGeometry(hw.len, 0.22, 0.08), base);
     board.position.set(0, 0.11, 0.04);
     o.add(board);
+    const housings: THREE.BufferGeometry[] = [];
     for (let s = -hw.len / 2 + 3; s <= hw.len / 2 - 3 + 1e-6; s += 6) {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.1, 0.05), lite);
       strip.position.set(s, 2.3, 0.03);
       o.add(strip);
+      housings.push(new THREE.BoxGeometry(0.24, 1.22, 0.04).translate(s, 2.3, 0.015));
+      for (const y of [2.3 - 0.62, 2.3 + 0.62]) housings.push(new THREE.BoxGeometry(0.3, 0.08, 0.1).translate(s, y, 0.05));
     }
+    if (housings.length) o.add(new THREE.Mesh(mergeGeometries(housings.map((h) => h.toNonIndexed()))!, base));
     put(o, hw.at[0], hw.at[1], hw.heading);
     g.add(o);
   }
@@ -1228,13 +1324,34 @@ function base(g: THREE.Group, paths: WorldPath[], own: WallLine[] | undefined, w
   const ceil = area([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], H, tile('ceiling'));
   g.add(ceil);
   const panel = mat(0xf2f4f0, { emissive: 0xa8b0b0 });
+  // A recessed light: two tubes behind a louvre grid, in a dark frame.
+  const louvre = paint(128, 40, (x, w, h) => {
+    x.fillStyle = '#5c6366';
+    x.fillRect(0, 0, w, h);
+    for (const y of [0.3, 0.7]) {
+      const t = x.createLinearGradient(0, h * y - 7, 0, h * y + 7);
+      t.addColorStop(0, 'rgba(255,255,255,0)');
+      t.addColorStop(0.5, '#ffffff');
+      t.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = t;
+      x.fillRect(0, h * y - 7, w, 14);
+    }
+    x.fillStyle = 'rgba(40,46,50,0.75)';
+    for (let i = 1; i < 8; i++) x.fillRect((i * w) / 8 - 1, 0, 2, h);
+  });
+  panel.map = panel.emissiveMap = louvre;
+  const frames: THREE.BufferGeometry[] = [];
   for (let x = x0 + 3; x < x1; x += 6)
     for (let z = z0 + 3; z < z1; z += 6) {
       if (own && wallSide(own, [x, z]) > -1) continue;
       const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.5), panel);
       p.position.copy(V(x, H - 0.03, z));
       g.add(p);
+      const c = V(x, H - 0.05, z);
+      for (const dz of [-0.29, 0.29]) frames.push(new THREE.BoxGeometry(1.76, 0.07, 0.08).translate(c.x, c.y, c.z + dz));
+      for (const dx of [-0.84, 0.84]) frames.push(new THREE.BoxGeometry(0.08, 0.07, 0.5).translate(c.x + dx, c.y, c.z));
     }
+  if (frames.length) g.add(new THREE.Mesh(mergeGeometries(frames.map((f) => f.toNonIndexed()))!, base));
   return { sky, fog: [18, 70] as P2, lights: animateLights(g, w, H, panel, lite, sludge) };
 }
 
