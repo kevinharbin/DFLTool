@@ -817,6 +817,18 @@
           "placed": true
         },
         {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "trooper",
+          "at": [
+            0.575,
+            0.6256
+          ],
+          "depth": 0.692,
+          "tag": "sentry",
+          "placed": true
+        },
+        {
           "t": 1.0,
           "type": "spawn",
           "actor": "trooper",
