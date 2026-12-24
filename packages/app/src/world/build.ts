@@ -4,6 +4,7 @@
 //
 // World axes are x east, y up, z north (meters). three.js looks down -z, so a world point (x, y, z) sits at
 // three.js (x, y, -z), and a heading h (clockwise from north) is a rotation of -h about y.
+import { ELEVATOR_WAIT } from '@dfl/engine';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { levelPaths, type WorldPath } from '@dfl/engine';
@@ -803,8 +804,8 @@ function elevator(going: 'up' | 'down' = 'up', arrive = false) {
   return g;
 }
 
-/** Seconds the elevator's doors wait, once the camera is inside, before they close. */
-export const ELEVATOR_WAIT = 1.2;
+/** Seconds the elevator's doors wait, once the camera is inside, before they open or close: the engine's, which hides what is outside a shut car. */
+export { ELEVATOR_WAIT };
 
 /** One prop of a type on its own, at the origin (the models page shows them). */
 export function propObject(type: Prop['type'], seed = 1): THREE.Object3D {

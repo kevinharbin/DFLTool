@@ -585,6 +585,25 @@ describe('placed actors', () => {
     expect(g.sprites().some((s) => s.id === 'barrel')).toBe(true);
   });
 
+  it('from inside a lift it shows once the doors open, not through them while shut', () => {
+    const q = sceneOfWorld(station(0, 6), [1.5, 0, 18])!;
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'base', props: [{ type: 'elevator', at: [0, 0.9], heading: 0, scale: 1, arrive: true }] },
+      scenes: [
+        { id: 'lift', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 6 }] },
+        { id: 'room', station: { at: [0, 6] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0.5, type: 'spawn', actor: 'barrel', at: [q.x, q.y], depth: q.depth, placed: true }, { t: 0, type: 'hold', until: 'time', time: 30 }] },
+      ],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w');
+    const seen = () => g.sprites().some((s) => s.id === 'barrel');
+    run(g, 1);
+    expect(seen()).toBe(false);
+    run(g, 2);
+    expect(g.sceneIndex).toBe(0);
+    expect(seen()).toBe(true);
+  });
+
   it('the pack check: objects only, no path, and only in world levels', () => {
     const bad = loadDemo({ 'levels/w.json': level({ actor: 'grunt', path: [{ t: 0, x: 0.5, y: 0.5 }] }) });
     expect(bad.messages.filter((m) => m.code.startsWith('spawn/placed')).map((m) => m.code).sort()).toEqual(['spawn/placed-kind', 'spawn/placed-path']);

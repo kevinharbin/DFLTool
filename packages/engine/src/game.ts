@@ -394,27 +394,65 @@ export class Game {
    * A placed actor of another scene shows (and can be shot) only where the camera sees it past them.
    */
   setOccluders(lines: readonly (readonly (readonly [number, number])[])[]) {
-    this.occluders = [...this.liftWalls(), ...lines.filter((l) => l.length > 1).map((l) => l.map((p) => [p[0], p[1]] as [number, number]))];
+    this.occluders = lines.filter((l) => l.length > 1).map((l) => l.map((p) => [p[0], p[1]] as [number, number]));
   }
 
-  /** Each lift car's outline from above: from inside one, its doors shut or not, nothing outside shows. */
-  private liftWalls(): [number, number][][] {
-    return (this.level.world?.props ?? []).filter((p) => p.type === 'elevator').map((p) => {
-      // As propCoverAt's frame, turned back: the car spans x -1.5 to 1.5 and z -1.31 (the door) to 1.24.
-      const h = (p.heading * Math.PI) / 180, c = Math.cos(h), sn = Math.sin(h), k = p.scale;
-      const at = (lx: number, lz: number): [number, number] => [p.at[0] + (lx * c - lz * sn) * k, p.at[1] + (-lx * sn - lz * c) * k];
-      return [at(-1.5, -1.31), at(1.5, -1.31), at(1.5, 1.24), at(-1.5, 1.24), at(-1.5, -1.31)];
+  /**
+   * The lift cars, from above: their sides and back, and their doorway, which hides what is outside only
+   * while the doors are shut. The doors move as the 3D set shows them: an arriving car's open
+   * ELEVATOR_WAIT seconds after the camera is first inside; any other's close that long after it comes in.
+   */
+  private lifts = this.makeLifts();
+  private makeLifts() {
+    return (this.level?.world?.props ?? []).filter((p) => p.type === 'elevator').map((p) => {
+    // As propCoverAt's frame, turned back: the car spans x -1.5 to 1.5 and z -1.31 (the doorway) to 1.24.
+    const h = (p.heading * Math.PI) / 180, c = Math.cos(h), sn = Math.sin(h), k = p.scale;
+    const at = (lx: number, lz: number): [number, number] => [p.at[0] + (lx * c - lz * sn) * k, p.at[1] + (-lx * sn - lz * c) * k];
+    const toLocal = (x: number, z: number): [number, number] => [((x - p.at[0]) * c - (z - p.at[1]) * sn) / k, (-(x - p.at[0]) * sn - (z - p.at[1]) * c) / k];
+    return {
+      sides: [at(-1.5, -1.31), at(-1.5, 1.24), at(1.5, 1.24), at(1.5, -1.31)],
+      door: [at(-1.5, -1.31), at(1.5, -1.31)],
+      inside: (x: number, z: number) => {
+        const [lx, lz] = toLocal(x, z);
+        return Math.abs(lx) < 1.5 && lz > -1.31 && lz < 1.24;
+      },
+      arrive: !!p.arrive,
+      /** When the camera came in (null while out), and for an arriving car when it was first in. */
+      inSince: null as number | null,
+      arrivedAt: null as number | null,
+    };
     });
   }
 
+  /** The lifts' doors this frame: which have the camera in them, and so which doorways are shut. */
+  private updateLifts() {
+    const cam = this.cam3();
+    for (const l of this.lifts) {
+      const isIn = !!cam && l.inside(cam.x, cam.z);
+      l.inSince = isIn ? (l.inSince ?? this.time) : null;
+      if (l.arrive) l.arrivedAt ??= l.inSince;
+    }
+  }
+
+  /** What hides things now: the set's walls and buildings, the lifts' sides, and their doorways while shut (more than half closed). */
+  private liftLines(): [number, number][][] {
+    const out: [number, number][][] = [];
+    for (const l of this.lifts) {
+      out.push(l.sides);
+      const shut = l.arrive ? l.arrivedAt === null || this.time - l.arrivedAt < ELEVATOR_WAIT + 0.75 : l.inSince !== null && this.time - l.inSince > ELEVATOR_WAIT + 0.75;
+      if (shut) out.push(l.door);
+    }
+    return out;
+  }
+
   /** Whether walls or buildings stand between the camera and a placed actor (its foot, less a little: one against a wall still shows). */
-  private walledOff(a: ActorInst, cam: Cam3 | null): boolean {
-    if (!this.occluders.length || !cam || !a.frame) return false;
+  private walledOff(a: ActorInst, cam: Cam3 | null, lines: [number, number][][]): boolean {
+    if (!lines.length || !cam || !a.frame) return false;
     const pos = this.actorPos(a), f = scenePoint(a.frame, pos.x, pos.y, pos.depth);
     const dx = f[0] - cam.x, dz = f[2] - cam.z, len = Math.hypot(dx, dz);
     if (len < 0.6) return false;
     const k = (len - 0.5) / len, bx = cam.x + dx * k, bz = cam.z + dz * k;
-    for (const line of this.occluders)
+    for (const line of lines)
       for (let i = 1; i < line.length; i++) if (crosses(cam.x, cam.z, bx, bz, line[i - 1]!, line[i]!)) return true;
     return false;
   }
@@ -480,8 +518,8 @@ export class Game {
         if (d && ((d.attack && d.kind !== 'object') || d.kind === 'friendly')) this.harmful = true;
       }
     }
+    this.lifts = this.makeLifts();
     this.placeAll();
-    this.occluders = this.liftWalls();
     this.startScene(first);
     this.checkpoint = { scene: first, event: 0, clock: 0, score: this.players.map(() => 0), tally: 0 };
   }
@@ -843,6 +881,7 @@ export class Game {
     if (this.phase !== 'playing') return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    this.updateLifts();
     for (const p of this.players) {
       if (p.reloadingUntil && this.time >= p.reloadingUntil) {
         p.reloadingUntil = 0;
@@ -1296,8 +1335,8 @@ export class Game {
   /** Everything to draw, far to near. */
   sprites(): Sprite[] {
     const out: Sprite[] = [];
-    const cam = this.occluders.length && this.placed.length ? this.cam3() : null;
-    for (const a of [...this.left, ...this.placed.filter((q) => !this.walledOff(q, cam)), ...this.actors]) {
+    const cam = this.placed.length ? this.cam3() : null, lines = cam ? [...this.liftLines(), ...this.occluders] : [];
+    for (const a of [...this.left, ...this.placed.filter((q) => !this.walledOff(q, cam, lines)), ...this.actors]) {
       const p = this.actorPos(a);
       const anims = a.anims;
       const box = this.boxOf(a, p);
@@ -1836,8 +1875,9 @@ export class Game {
     this.blasts = [];
     this.tally.length = cp.tally;
     this.failed = null;
-    // What was placed in the world is all back, as at the start.
+    // What was placed in the world is all back, as at the start, and the lifts as they were.
     this.actors = [];
+    this.lifts = this.makeLifts();
     this.placeAll();
     this.startScene(cp.scene);
     this.nextEvent = cp.event;
@@ -2004,6 +2044,9 @@ export class Game {
 }
 
 /** Dead, dying or flown off: no longer in play. */
+/** Seconds a lift's doors wait, once the camera is inside, before they open (a car it arrives in) or close. */
+export const ELEVATOR_WAIT = 1.2;
+
 /** Whether the segment (ax, az)-(bx, bz) crosses the segment p-q (seen from above). */
 function crosses(ax: number, az: number, bx: number, bz: number, p: readonly [number, number], q: readonly [number, number]): boolean {
   const d1x = bx - ax, d1z = bz - az, d2x = q[0] - p[0], d2z = q[1] - p[1];
