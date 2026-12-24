@@ -1,10 +1,12 @@
+import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { coreNeeds, validatePack, withCore, type PackFiles } from '../src/index.ts';
 import { readFiles, readPackDir } from '../src/node.ts';
 
 const PACKS = fileURLToPath(new URL('../../../packs', import.meta.url));
-const BUILT_IN = ['hangar-demo', 'basic-training', 'range-day', 'marsh-flight', 'midway', 'relay-station'];
+// Every pack folder under packs/ (a pack added there is checked too), besides core itself.
+const BUILT_IN = readdirSync(PACKS).filter((d) => d !== 'core' && existsSync(`${PACKS}/${d}/manifest.json`));
 const core = readFiles(`${PACKS}/core`);
 const dec = new TextDecoder();
 const json = (files: PackFiles, f: string) => JSON.parse(dec.decode(files.get(f)));
