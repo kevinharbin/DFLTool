@@ -5,6 +5,7 @@
 // World axes are x east, y up, z north (meters). three.js looks down -z, so a world point (x, y, z) sits at
 // three.js (x, y, -z), and a heading h (clockwise from north) is a rotation of -h about y.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { levelPaths, type WorldPath } from '@dfl/engine';
 import type { Level } from '@dfl/schema';
 
@@ -172,21 +173,65 @@ function waysDist(ways: Way[], p: P2): number {
 
 // ---------- Props ----------
 
+/**
+ * A boulder: a lumpy, chipped stone with flat cleaved faces and faint layers, each face its own shade.
+ * It takes as many draws from r as the plain rock it replaced (180), so what is placed after a rock (the
+ * canyon's boulders) stays where it was, and its size stays within the same bounds.
+ */
 function rock(r: () => number, size: number, color = 0x8f8272) {
-  const g = new THREE.IcosahedronGeometry(size, 0);
+  const seed = r();
+  for (let i = 1; i < 180; i++) r();
+  const q = rng(Math.floor(seed * 2 ** 31) + 7);
+  const g = new THREE.IcosahedronGeometry(size, 1);
   const pos = g.attributes.position!;
+  const stretch = new THREE.Vector3(0.85 + q() * 0.4, 0.6 + q() * 0.25, 0.85 + q() * 0.4);
+  // Flat cleaved faces: corners past a plane are pressed onto it. One across the top, two on the sides.
+  const cuts = [0, 1, 2].map((k) => {
+    const a = q() * Math.PI * 2, up = k === 0 ? 0.75 + q() * 0.25 : (q() - 0.3) * 0.5;
+    const n = new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - up * up), up, Math.sin(a) * Math.sqrt(1 - up * up));
+    return { n, d: size * (k === 0 ? 0.45 + q() * 0.15 : 0.7 + q() * 0.15) };
+  });
   // Each face has its own copy of its corners: move every copy of a corner alike, so the faces stay joined
-  // and the rock is a closed shell. Three draws for every copy all the same, so what is placed after a rock
-  // (the canyon's boulders) stays where it was.
-  const moved = new Map<string, [number, number, number]>();
+  // and the rock is a closed shell.
+  const moved = new Map<string, THREE.Vector3>();
+  const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
-    const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
-    const drawn: [number, number, number] = [0.8 + r() * 0.5, 0.55 + r() * 0.35, 0.8 + r() * 0.5];
-    const s = moved.get(key) ?? (moved.set(key, drawn), drawn);
-    pos.setXYZ(i, pos.getX(i) * s[0], pos.getY(i) * s[1], pos.getZ(i) * s[2]);
+    v.fromBufferAttribute(pos, i);
+    const key = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+    let m = moved.get(key);
+    if (!m) {
+      m = v.clone().multiplyScalar(0.84 + q() * 0.26).multiply(stretch);
+      for (const c of cuts) {
+        const over = m.dot(c.n) - c.d;
+        if (over > 0) m.addScaledVector(c.n, -over);
+      }
+      moved.set(key, m);
+    }
+    pos.setXYZ(i, m.x, m.y, m.z);
   }
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat(color));
+  // A shade per face: lighter where it faces up, darker low down, with faint bands of layered stone.
+  const base = new THREE.Color(color);
+  const cols = new Float32Array(pos.count * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  const band = q() * 10;
+  for (let f = 0; f < pos.count; f += 3) {
+    a.fromBufferAttribute(pos, f);
+    b.fromBufferAttribute(pos, f + 1);
+    c.fromBufferAttribute(pos, f + 2);
+    n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
+    const y = (a.y + b.y + c.y) / 3 / size;
+    const k = (0.76 + q() * 0.3) * (n.y > 0.55 ? 1.12 : 1) * (y < -0.15 ? 0.8 : 1) * (1 + 0.08 * Math.sin(y * 9 + band));
+    // Some faces a little cooler and greyer, some warmer: weathered stone, never green.
+    const warm = (q() - 0.5) * 0.08;
+    for (let i = 0; i < 3; i++) {
+      cols[(f + i) * 3] = Math.min(1, base.r * k * (1 + warm));
+      cols[(f + i) * 3 + 1] = Math.min(1, base.g * k);
+      cols[(f + i) * 3 + 2] = Math.min(1, base.b * k * (1 - warm));
+    }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  const m = new THREE.Mesh(g, mat(0xffffff, { vertexColors: true }));
   m.position.y = size * 0.25;
   const o = new THREE.Group();
   o.add(m);
@@ -236,14 +281,113 @@ function wreck(r: () => number) {
   return g;
 }
 
+/** Crate faces, painted once a page: boards with gaps and grain (one with a stencil), and a steel case. */
+let crateLooks: { boards: THREE.Material[]; frame: THREE.Material; caseBody: THREE.Material; caseFrame: THREE.Material } | null = null;
+function crateMaterials() {
+  if (crateLooks) return crateLooks;
+  const boards = (stencil: string) =>
+    paint(128, 128, (x, w, h) => {
+      const q = rng(stencil.length + 3);
+      const rows = 4;
+      for (let i = 0; i < rows; i++) {
+        const tone = 118 + Math.floor(q() * 26);
+        x.fillStyle = `rgb(${tone + 22},${tone - 8},${tone - 46})`;
+        x.fillRect(0, (i * h) / rows, w, h / rows);
+        // Grain: long thin darker streaks along the board.
+        x.strokeStyle = 'rgba(70,45,25,0.25)';
+        x.lineWidth = 1;
+        for (let k = 0; k < 5; k++) {
+          const y = (i + 0.15 + q() * 0.7) * (h / rows);
+          x.beginPath();
+          x.moveTo(0, y);
+          x.bezierCurveTo(w * 0.3, y + (q() - 0.5) * 4, w * 0.7, y + (q() - 0.5) * 4, w, y);
+          x.stroke();
+        }
+        // The gap between boards, and the nails at their ends.
+        x.fillStyle = 'rgba(30,20,12,0.85)';
+        x.fillRect(0, ((i + 1) * h) / rows - 2, w, 2);
+        x.fillStyle = 'rgba(40,40,40,0.9)';
+        for (const nx of [10, w - 10]) x.fillRect(nx, (i + 0.5) * (h / rows) - 1, 2, 2);
+      }
+      x.fillStyle = 'rgba(35,28,22,0.7)';
+      if (stencil === 'up') {
+        // Two "this way up" arrows.
+        for (const ax of [w * 0.36, w * 0.64]) {
+          x.beginPath();
+          x.moveTo(ax, h * 0.3);
+          x.lineTo(ax + 11, h * 0.45);
+          x.lineTo(ax + 4, h * 0.45);
+          x.lineTo(ax + 4, h * 0.66);
+          x.lineTo(ax - 4, h * 0.66);
+          x.lineTo(ax - 4, h * 0.45);
+          x.lineTo(ax - 11, h * 0.45);
+          x.closePath();
+          x.fill();
+        }
+      } else if (stencil) {
+        x.font = 'bold 22px sans-serif';
+        x.textAlign = 'center';
+        x.fillText(stencil, w / 2, h / 2 + 8);
+      }
+    });
+  const steel = paint(128, 128, (x, w, h) => {
+    x.fillStyle = '#56606b';
+    x.fillRect(0, 0, w, h);
+    // Pressed ribs and a stencilled number in a pale band.
+    x.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let i = 1; i < 4; i++) x.fillRect(0, (i * h) / 4 - 2, w, 3);
+    x.fillStyle = 'rgba(255,255,255,0.08)';
+    for (let i = 1; i < 4; i++) x.fillRect(0, (i * h) / 4 + 1, w, 2);
+    x.fillStyle = '#c9a23c';
+    x.fillRect(0, h * 0.06, w, h * 0.08);
+    x.fillStyle = 'rgba(230,230,220,0.75)';
+    x.font = 'bold 18px sans-serif';
+    x.textAlign = 'center';
+    x.fillText('DF-07', w / 2, h * 0.62);
+  });
+  const wood = (t: THREE.Texture) => new THREE.MeshLambertMaterial({ color: 0xffffff, map: t, flatShading: true });
+  crateLooks = {
+    boards: [wood(boards('')), wood(boards('up')), wood(boards('DFL-3'))],
+    frame: mat(0x6b4e2e),
+    caseBody: new THREE.MeshLambertMaterial({ color: 0xffffff, map: steel, flatShading: true }),
+    caseFrame: mat(0x2f343a),
+  };
+  return crateLooks;
+}
+
+/**
+ * A crate: boards inside a frame of battens on every edge and a brace across each side, or now and then a
+ * ribbed steel case with dark corners. Its outer size is the plain cube it replaced (one draw from r), so
+ * placement, cover and stacking stay as they were.
+ */
 function crate(r: () => number) {
   const s = 1.1 + r() * 0.4;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat(0x8a6a42));
-  m.position.y = s / 2;
-  const band = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.12, s * 1.02), mat(0x5c4428));
-  band.position.y = s / 2;
+  const q = rng(Math.floor(s * 1e6));
+  const steel = q() < 0.3;
+  const look = crateMaterials();
   const g = new THREE.Group();
-  g.add(m, band);
+  const t = s * 0.085, inset = s * 0.94;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(inset, inset, inset), steel ? look.caseBody : look.boards[Math.floor(q() * look.boards.length)]!);
+  body.position.y = s / 2;
+  // The frame: twelve edge battens, and (wood only) a diagonal brace on each of the four sides, in one mesh.
+  const parts: THREE.BufferGeometry[] = [];
+  const h = s / 2 - t / 2;
+  for (const [ax, ay] of [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const) {
+    parts.push(new THREE.BoxGeometry(s, t, t).translate(0, ax * h, ay * h));
+    parts.push(new THREE.BoxGeometry(t, s, t).translate(ax * h, 0, ay * h));
+    parts.push(new THREE.BoxGeometry(t, t, s).translate(ax * h, ay * h, 0));
+  }
+  if (!steel) {
+    const len = Math.SQRT2 * (s - 2 * t);
+    for (let k = 0; k < 4; k++) {
+      const brace = new THREE.BoxGeometry(len, t * 0.9, (s - inset) / 2 + 0.002).rotateZ((k % 2 ? 1 : -1) * Math.PI / 4).translate(0, 0, s / 2 - (s - inset) / 4);
+      parts.push(brace.rotateY((k * Math.PI) / 2));
+    }
+  }
+  const frame = new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed()))!, steel ? look.caseFrame : look.frame);
+  frame.position.y = s / 2;
+  g.add(body, frame);
+  g.userData.crate = true;
   return g;
 }
 
@@ -486,6 +630,11 @@ function elevator(going: 'up' | 'down' = 'up', arrive = false) {
 
 /** Seconds the elevator's doors wait, once the camera is inside, before they close. */
 export const ELEVATOR_WAIT = 1.2;
+
+/** One prop of a type on its own, at the origin (the models page shows them). */
+export function propObject(type: Prop['type'], seed = 1): THREE.Object3D {
+  return prop({ type, at: [0, 0], heading: 0, scale: 1 } as Prop, rng(seed));
+}
 
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
@@ -738,7 +887,7 @@ function hangar(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
     const o = r() < 0.35 ? container(r) : crate(r);
     g.add(put(o, q[0], q[1], wall.heading + (r() - 0.5) * 20));
     plan.blocks.push(footprint(o).box);
-    if (r() < 0.4 && o.children.length === 2) g.add(put(crate(r), q[0], q[1], wall.heading + r() * 40, 1.2));
+    if (r() < 0.4 && o.userData.crate) g.add(put(crate(r), q[0], q[1], wall.heading + r() * 40, 1.2));
   }
   return { sky, fog: [30, 120] as P2 };
 }

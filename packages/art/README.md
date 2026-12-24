@@ -42,8 +42,12 @@ runs in headless Chromium through SwiftShader.
   so the body stays in its cell.
   Walk cycles (8 frames, rifle carried across the chest so it fits the cell side on) face left,
   right, the camera and away from it.
-- The drone's flying frames bank into turns to the left and right and dip toward or away from the
-  camera.
+- The drone (8 x 6 frames) hovers with a slow bob, its eye scanning side to side and its antenna
+  nodding; powers up by unfolding its rotor pods from over its body; charges its eye and fires twice,
+  the guns kicking back; is knocked aside with sparks and rights itself; and dies spinning down,
+  smoking, a pod torn loose and the eye flickering out. Its flying frames bank into turns to the
+  left and right and dip toward or away from the camera, the pods tilted into the way it flies and
+  the eye looking there.
 - `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
 - `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
   frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is

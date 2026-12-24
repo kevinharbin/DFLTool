@@ -3,8 +3,8 @@
   "id": "drone-sheet",
   "image": "assets/sheets/drone.png",
   "grid": {
-    "cols": 4,
-    "rows": 7,
+    "cols": 8,
+    "rows": 6,
     "frame_w": 320,
     "frame_h": 240
   },
@@ -14,75 +14,94 @@
         0,
         1,
         2,
-        3
+        3,
+        4,
+        5,
+        6,
+        7
       ],
       "fps": 8,
       "loop": true
     },
     "spawn": {
       "frames": [
-        4,
-        5,
-        6
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
       ],
-      "fps": 10
+      "fps": 12
     },
     "attack": {
       "frames": [
-        7,
-        8
+        14,
+        15,
+        16,
+        17,
+        18,
+        19
       ],
-      "fps": 10
+      "fps": 12
     },
     "hit": {
       "frames": [
-        9
+        20,
+        21,
+        22
       ],
       "fps": 12
     },
     "die": {
       "frames": [
-        10,
-        11
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30
       ],
-      "fps": 10
+      "fps": 12
     },
     "fly-left": {
       "frames": [
-        12,
-        13,
-        14,
-        15
+        31,
+        32,
+        33,
+        34
       ],
       "fps": 10,
       "loop": true
     },
     "fly-right": {
       "frames": [
-        16,
-        17,
-        18,
-        19
+        35,
+        36,
+        37,
+        38
       ],
       "fps": 10,
       "loop": true
     },
     "fly-toward": {
       "frames": [
-        20,
-        21,
-        22,
-        23
+        39,
+        40,
+        41,
+        42
       ],
       "fps": 10,
       "loop": true
     },
     "fly-away": {
       "frames": [
-        24,
-        25,
-        26,
-        27
+        43,
+        44,
+        45,
+        46
       ],
       "fps": 10,
       "loop": true
