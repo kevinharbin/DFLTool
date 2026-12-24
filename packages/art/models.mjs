@@ -46,6 +46,10 @@ const TARGETS = {
   ...Object.fromEntries(['slate', 'brown', 'gold'].map((k) => [`bird-${k}`, { sheet: `bird-${k}`, actors: [`bird-${k}`] }])),
   ...Object.fromEntries(['sky', 'violet', 'sunny'].map((k) => [`toon-bird-${k}`, { sheet: `toon-bird-${k}`, actors: [`toon-bird-${k}`] }])),
   clay: { sheet: 'clay', actors: ['clay'] },
+  trooper: { sheet: 'trooper', actors: ['trooper'] },
+  gunner: { sheet: 'gunner', actors: ['gunner'] },
+  brute: { sheet: 'brute', actors: ['brute'] },
+  wisp: { sheet: 'wisp', actors: ['wisp'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };

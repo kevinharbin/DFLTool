@@ -48,8 +48,17 @@ const MUSIC_LEVEL = 0.35;
 const MUSIC_KEY = 'dfl-music';
 /** Actors with 3D models drawn live in world levels (a test): on or off. */
 const LIVE3D_KEY = 'dfl-live3d';
-// 3D models for the actors in world levels: on unless turned off (sprites instead).
-const live3d = () => store().getItem(LIVE3D_KEY) !== 'off';
+// 3D models for the actors in world levels: the player's choice for this pack, else their choice from before
+// it was kept per pack (off stays off), else the pack's own default (on unless it says otherwise).
+/** Shows the 3D actors option's state (for the pack now open). */
+let draw3d = () => {};
+const live3dKey = () => `${LIVE3D_KEY}:${pack?.manifest.id ?? ''}`;
+const live3d = () => {
+  const own = store().getItem(live3dKey());
+  if (own) return own === 'on';
+  if (store().getItem(LIVE3D_KEY) === 'off') return false;
+  return pack?.manifest.actors_3d ?? true;
+};
 const musicOn = () => store().getItem(MUSIC_KEY) !== 'off';
 let audio: AudioContext | null = null;
 /** Where every sound goes: the limiter in front of the speakers. */
@@ -328,12 +337,13 @@ function optionButtons() {
       draw();
     };
     draw();
+    return draw;
   };
   toggle('fsBtn', 'Full screen', () => opts.fullScreen, (v) => (opts.fullScreen = v));
   toggle('musicBtn', 'Music', musicOn, (v) => store().setItem(MUSIC_KEY, v ? 'on' : 'off'));
   toggle('zonesBtn', 'Hit zones', () => opts.zones, (v) => (opts.zones = v));
-  toggle('live3dBtn', '3D actors', live3d, (v) => {
-    store().setItem(LIVE3D_KEY, v ? 'on' : 'off');
+  draw3d = toggle('live3dBtn', '3D actors', live3d, (v) => {
+    store().setItem(live3dKey(), v ? 'on' : 'off');
     if (!world) return;
     if (v) void liveModels(world);
     else world.actors.dispose();
@@ -377,6 +387,7 @@ async function loadFiles(own: PackFiles, id: string): Promise<boolean> {
   modelBytes.clear();
   // The 3D actors option shows for packs with models.
   $('live3dBtn').hidden = ![...pack.actors.values(), ...(pack.pickups?.pickups ?? [])].some((a) => a.model);
+  draw3d();
   images.clear();
   audioBytes.clear();
   sounds.clear();
@@ -1634,7 +1645,7 @@ function startAt(levelId: string) {
   $('start').hidden = true;
   startLevel();
 }
-(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, get music() { return music; }, get world() { return world; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
+(window as unknown as { dfl: unknown }).dfl = { get game() { return game; }, get music() { return music; }, get world() { return world; }, get pack() { return pack; }, shoot, laser, masked, startAt, menuShot, stats, startCheck };
 
 initLaser({
   picture,

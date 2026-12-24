@@ -71,6 +71,11 @@
       "type": "string",
       "maxLength": 500
     },
+    "actors_3d": {
+      "default": true,
+      "description": "Whether its world levels draw actors that have 3D models as those models when the player hasn't chosen: false draws the sprites until the player turns 3D actors on for this pack",
+      "type": "boolean"
+    },
     "hud": {
       "default": "overlay",
       "description": "overlay: health, rounds and buttons drawn over the picture; status_bar: a panelled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons",

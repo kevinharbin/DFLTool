@@ -18,6 +18,7 @@ import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
+import { bruteFrames, buildBrute, buildWisp, huskFrames, wispFrames } from './relay3d.js';
 import { buildTargets, targetFrames } from './targets.js';
 import { BALLOONS, balloonFrames, bottleFrames, buildBalloon, buildBottle, buildCard, buildTin, cardFrames, tinFrames } from './midway.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
@@ -73,7 +74,22 @@ export const MODELS = {
   ...Object.fromEntries(['slate', 'brown', 'gold'].map((k) => [`bird-${k}`, { build: () => buildBird(k), frames: birdFrames(), view: BIRD }])),
   ...Object.fromEntries(['sky', 'violet', 'sunny'].map((k) => [`toon-bird-${k}`, { build: () => buildBird(k, 'cartoon'), frames: birdFrames(), view: BIRD }])),
   clay: { build: buildClay, frames: clayFrames(), view: [-0.2, 0.2, -0.2, 0.2] },
+  // Relay Station's monsters, drawn over their Freedoom sprites' cells: fit says where the figure stands in
+  // the cell (its top and its feet, as fractions of the cell height; the anchor across; width over height),
+  // and the view is worked out from the model's height in its first pose.
+  trooper: { build: () => buildGrunt('husk'), frames: huskFrames, fit: { top: 0.017, feet: 0.983, x: 0.5085, aspect: 1 } },
+  gunner: { build: () => buildGrunt('gunner'), frames: huskFrames, fit: { top: 0.04, feet: 0.983, x: 0.5, aspect: 216 / 236 } },
+  brute: { build: buildBrute, frames: bruteFrames, fit: { top: 0.09, feet: 0.97, x: 0.5, aspect: 240 / 268 } },
+  wisp: { build: buildWisp, frames: wispFrames, fit: { top: 0.076, feet: 0.985, x: 0.4932, aspect: 292 / 264 } },
 };
+
+/** A model's sheet view from its fit: the cell that puts its first pose where its sprite's figure stands. */
+function fitView(root, fit) {
+  root.updateMatrixWorld(true);
+  const h = new THREE.Box3().setFromObject(root).max.y;
+  const H = h / (fit.feet - fit.top), W = H * fit.aspect;
+  return [-fit.x * W, (1 - fit.x) * W, -(1 - fit.feet) * H, fit.feet * H].map((v) => Math.round(v * 1e4) / 1e4);
+}
 
 /** Each node's transform and visibility now. */
 function capture(nodes) {
@@ -126,6 +142,11 @@ export async function exportModel(name, all) {
     return r;
   });
 
+  // A model fitted to its sprite's cells: its view from its height in the first cell.
+  if (m.fit) {
+    model.pose(m.frames[0] ?? {});
+    m.view = fitView(root, m.fit);
+  }
   // The model at rest in its first pose, with everything visible (hidden parts are scaled to nothing instead).
   model.pose(m.frames[Object.values(animations)[0].frames[0]] ?? {});
   nodes.forEach((o, i) => {

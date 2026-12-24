@@ -11,6 +11,7 @@
       0.9848
     ]
   },
+  "model": "assets/models/wisp.glb",
   "animations": {
     "idle": "idle",
     "attack": "attack",

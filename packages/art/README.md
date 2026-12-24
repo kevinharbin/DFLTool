@@ -120,7 +120,13 @@ things), a keyframe per sheet frame. Every actor and pickup built in code has on
 that uses them has them: the soldiers, drones, crew, barrels, pickups (shotgun, grenade, health pack), the
 practice plate and don't-shoot board, Range Day's paper targets and popper, the midway's tin ducks and
 rabbits, bottle, pop-up cards and balloons, and Marsh Flight's birds (real and cartoon) and clay disc. The
-Freedoom monsters, items and their shots stay sprites, and the drone's bolt is a glow, not a model.
+Freedoom monsters, items and their shots are sprites, and the drone's bolt is a glow, not a model. As a
+try-out, four of Relay Station's monsters have our own 3D builds after their Freedoom sprites
+(`src/relay3d.js`): the husk trooper and gunner (the soldier rig in two new looks, `grunt.js`), the brute
+(a squat worm whose face opens into petals) and the wisp (hooded, with curling tentacles). Their models
+are fitted to the Freedoom cells (`fit` in `MODELS`: the view is worked out from the model's height). The
+hulk, crawler, barrel, valve, items and shots stay sprites only. Relay Station's manifest says
+`"actors_3d": false`, so it draws sprites unless the player turns 3D actors on for that pack.
 The plate, board and health pack were 2D sprites: `src/props3d.js` builds them in 3D at their sprites'
 sizes, colours and movements. The models are drawn live in world levels unless the play page's **3D actors** option
 is turned off. models.mjs also adds each file to core's manifest and `"model"` to the actors and
@@ -133,7 +139,7 @@ up) and effects painted over a frame in 2D (the barrel's blast).
 To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
 actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
 
-With **3D actors** on (the default; Options on the play page, shown for packs with models), a world level
+With **3D actors** on (Options on the play page, shown for packs with models; remembered for each pack, and on unless the pack's manifest says `"actors_3d": false`), a world level
 draws each actor and pickup that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
 where its sprite stands, as tall as the sprite's box, facing the camera, playing the clip of the sprite's
 animation at the sprite's time, lit by the same lights as its sheet (turned with the camera), so it is as

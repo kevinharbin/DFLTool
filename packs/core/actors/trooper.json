@@ -11,6 +11,7 @@
       0.9153
     ]
   },
+  "model": "assets/models/trooper.glb",
   "animations": {
     "idle": "idle",
     "attack": "attack",

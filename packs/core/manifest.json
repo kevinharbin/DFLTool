@@ -999,6 +999,34 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/trooper.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relay3d.js, src/grunt.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/gunner.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relay3d.js, src/grunt.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/brute.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relay3d.js, src/grunt.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/wisp.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relay3d.js, src/grunt.js) after the Freedoom sprites of the same actor"
     }
   ]
 }
