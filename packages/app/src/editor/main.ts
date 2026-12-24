@@ -11,6 +11,7 @@ import { readMidi } from '../play/midi.ts';
 import { MusicPlayer } from '../play/music.ts';
 import { MapView, type StationJ, type WorldJ, type AreaLayer } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
+import { addWalkIn, arenaOf, dropWalkIn, moveFrom, movePoint, pointEnd, pushDepth, renameArena, setArena, startSurvival, survivalOf, type EnemyJ, type SPoint, type SurvJ } from './survival.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
 import { loadModel } from '../world/actors.ts';
@@ -75,18 +76,22 @@ let levelFile = '';
 let level: LevelJ | null = null;
 let sceneI = 0;
 
-type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 'cam'; key: CamKey } | { kind: 'barrier'; b: Barrier } | null;
+/** spoint: a survival arena's point in this scene, by its index. */
+type Sel = { kind: 'event'; ev: Ev; target?: number; point?: number } | { kind: 'cam'; key: CamKey } | { kind: 'barrier'; b: Barrier } | { kind: 'spoint'; i: number } | null;
 let sel: Sel = null;
 let playhead = 0;
 let playing = false;
 /** The camera's travel from one scene's station to another's playing in the picture (and on the map). */
 let travel: { from: number; to: number; route: Route; t: number } | null = null;
-let place: { type: 'spawn' | 'pickup' | 'barrier'; id: string; anim?: string } | null = null;
+/** What a click in the picture places; spoint places a survival point (id ground or air). */
+let place: { type: 'spawn' | 'pickup' | 'barrier' | 'spoint'; id: string; anim?: string } | null = null;
 
 const history = new Map<string, { undo: string[]; redo: string[] }>();
 const dirty = new Set<string>();
 
 const scene = () => level!.scenes[sceneI]!;
+/** This scene's survival points, when the level is a survival level and the scene one of its arenas. */
+const arenaPoints = (): SPoint[] => (level && arenaOf(level, scene().id)?.points) ?? [];
 const hist = () => {
   if (!history.has(levelFile)) history.set(levelFile, { undo: [], redo: [] });
   return history.get(levelFile)!;
@@ -284,6 +289,7 @@ function selIndex() {
   const s = scene();
   if (sel.kind === 'cam') return { cam: s.camera.indexOf(sel.key) };
   if (sel.kind === 'barrier') return { bar: (s.barriers ?? []).indexOf(sel.b) };
+  if (sel.kind === 'spoint') return { spt: sel.i };
   return { ev: s.events.indexOf(sel.ev), target: sel.target, point: sel.point };
 }
 function restoreSel(i: ReturnType<typeof selIndex>) {
@@ -292,6 +298,7 @@ function restoreSel(i: ReturnType<typeof selIndex>) {
   const s = scene();
   if ('cam' in i && i.cam !== undefined && s.camera[i.cam!]) sel = { kind: 'cam', key: s.camera[i.cam!]! };
   else if ('bar' in i && i.bar !== undefined && s.barriers?.[i.bar]) sel = { kind: 'barrier', b: s.barriers[i.bar]! };
+  else if ('spt' in i && i.spt !== undefined && arenaPoints()[i.spt]) sel = { kind: 'spoint', i: i.spt };
   else if ('ev' in i && i.ev !== undefined && s.events[i.ev]) sel = { kind: 'event', ev: s.events[i.ev]!, target: i.target, point: i.point };
 }
 
@@ -352,6 +359,10 @@ function deleteSelection() {
     edit(() => s.camera.splice(s.camera.indexOf(cur.key), 1));
     return select(null);
   }
+  if (cur.kind === 'spoint') {
+    edit(() => arenaPoints().splice(cur.i, 1));
+    return select(null);
+  }
   if (cur.kind === 'barrier') {
     edit(() => {
       s.barriers!.splice(s.barriers!.indexOf(cur.b), 1);
@@ -375,6 +386,13 @@ function deleteSelection() {
 }
 
 function duplicateSelection() {
+  if (sel?.kind === 'spoint') {
+    const pts = arenaPoints();
+    const copy = structuredClone(pts[sel.i]!);
+    movePoint(copy, structuredClone(copy), 0.06, 0);
+    edit(() => pts.push(copy));
+    return select({ kind: 'spoint', i: pts.length - 1 });
+  }
   if (sel?.kind === 'barrier') {
     const copy = structuredClone(sel.b);
     copy.at = [r3(clamp(copy.at[0] + 0.12, -0.5, 1.5)), copy.at[1]];
@@ -445,6 +463,7 @@ $('delScene').onclick = () => {
   if (!level || level.scenes.length < 2) return setStatus('A level needs at least one scene.');
   if (!confirm(`Delete scene ${scene().id} and its ${scene().events.length} events?`)) return;
   edit(() => {
+    renameArena(level!, scene().id, undefined);
     level!.scenes.splice(sceneI, 1);
     sceneI = Math.max(0, sceneI - 1);
     sel = null;
@@ -904,6 +923,8 @@ function drawView() {
   }
   vx.globalAlpha = 1;
 
+  drawArenaPoints(view);
+
   // Paths of every spawn and move, faint; the selected one strong with handles.
   for (const e of scene().events) {
     const path = e.path as PathPt[] | undefined;
@@ -991,6 +1012,7 @@ function drawView() {
     vx.fillText(name, X(b.left + b.w / 2), Y(b.top + b.h / 2) + 4);
   }
   vx.restore();
+  drawArenaHandles(view);
 
   vx.strokeStyle = place ? '#e8b04a' : '#2c333d';
   vx.lineWidth = place ? 2 : 1;
@@ -999,7 +1021,84 @@ function drawView() {
     vx.fillStyle = '#e8b04a';
     vx.font = '12px system-ui';
     vx.textAlign = 'left';
-    vx.fillText(`Click to place ${place.id} at ${playhead.toFixed(1)} s · Esc to stop`, P.x + 6, P.y - 2 > 12 ? P.y - 2 : P.y + 14);
+    vx.fillText(place.type === 'spoint' ? `Click to place a survival point (${place.id}) · Shift+click for several · Esc to stop` : `Click to place ${place.id} at ${playhead.toFixed(1)} s · Esc to stop`, P.x + 6, P.y - 2 > 12 ? P.y - 2 : P.y + 14);
+  }
+}
+
+/**
+ * A survival arena's points as the picture shows them: the first enemy that could come on there, faint,
+ * where it ends up (the end of its walk-in), and a handle where the walk-in starts.
+ */
+function arenaShapes(view: EView) {
+  const sv = level && survivalOf(level);
+  const pts = arenaPoints();
+  if (!sv || !pts.length) return [];
+  const flies = (id: string) => pack?.actors.get(id)?.movement?.type === 'fly';
+  const all = [...sv.enemies.map((e) => e.actor), ...(sv.bosses ?? [])];
+  const groundActor = all.find((a) => pack?.actors.has(a) && !flies(a)), airActor = all.find((a) => flies(a)) ?? groundActor;
+  return pts.map((p, i) => {
+    const end = pointEnd(p);
+    const def = pack?.actors.get((p.air ? airActor : groundActor) ?? '');
+    const sh = def && pack?.sheets.get(def.sprite.sheet);
+    const box = def && sh ? sbox(view, sh, end.x, end.y, end.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale) : markerBox(view, end.x, end.y - 0.06, end.depth, 0.12);
+    const s0 = p.path && p.path.length > 1 ? proj(view, p.path[0]!.x, p.path[0]!.y, p.path[0]!.depth ?? p.depth ?? 0.5) : null;
+    // A walk-in usually starts off the side of the picture: its handle is kept just inside the frame round it.
+    const mx = 10 / P.w, my = 10 / P.h;
+    const start = s0 && { x: clamp(s0.x, -mx, 1 + mx), y: clamp(s0.y, -my, 1 + my), off: s0.x < -mx || s0.x > 1 + mx || s0.y < -my || s0.y > 1 + my };
+    const stop = proj(view, end.x, end.y, end.depth);
+    return { i, p, box, depth: end.depth, start, stop, sheet: sh ? def!.sprite.sheet : undefined, anim: def ? firstAnim(def.animations.idle) : '' };
+  });
+}
+/** The walk-in handles, drawn after the picture's clip so one off the side still shows at its edge. */
+function drawArenaHandles(view: EView) {
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  for (const a of arenaShapes(view)) {
+    if (!a.start) continue;
+    const isSel = sel?.kind === 'spoint' && sel.i === a.i;
+    vx.strokeStyle = isSel ? '#e8b04a' : a.p.air ? '#ffd166' : '#6fe6ff';
+    vx.lineWidth = isSel ? 2 : 1;
+    vx.fillStyle = a.start.off ? vx.strokeStyle : '#14181e';
+    vx.beginPath();
+    vx.arc(X(a.start.x), Y(a.start.y), 6, 0, 7);
+    vx.fill();
+    vx.stroke();
+  }
+}
+function drawArenaPoints(view: EView) {
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  const shapes = arenaShapes(view).sort((a, b) => b.depth - a.depth);
+  for (const a of shapes) {
+    const isSel = sel?.kind === 'spoint' && sel.i === a.i;
+    const col = a.p.air ? '#ffd166' : '#6fe6ff';
+    const b = a.box;
+    vx.globalAlpha = isSel ? 0.85 : 0.5;
+    if (!a.sheet || !drawFrame(vx, a.sheet, a.anim, 0, X(b.left), Y(b.top), b.w * P.w, b.h * P.h)) {
+      vx.fillStyle = col + '55';
+      vx.fillRect(X(b.left), Y(b.top), b.w * P.w, b.h * P.h);
+    }
+    vx.globalAlpha = 1;
+    vx.strokeStyle = isSel ? '#e8b04a' : col;
+    vx.lineWidth = isSel ? 2 : 1;
+    vx.setLineDash(isSel ? [] : [4, 3]);
+    vx.strokeRect(X(b.left) - 1, Y(b.top) - 1, b.w * P.w + 2, b.h * P.h + 2);
+    vx.setLineDash([]);
+    if (a.start) {
+      vx.strokeStyle = col;
+      vx.setLineDash([5, 4]);
+      vx.beginPath();
+      vx.moveTo(X(a.start.x), Y(a.start.y));
+      vx.lineTo(X(a.stop.x), Y(a.stop.y));
+      vx.stroke();
+      vx.setLineDash([]);
+    }
+    vx.font = 'bold 12px system-ui';
+    vx.textAlign = 'center';
+    vx.lineWidth = 3;
+    vx.strokeStyle = '#05070a';
+    const label = `${a.i + 1}${a.p.air ? ' air' : ''}`;
+    vx.strokeText(label, X(b.left + b.w / 2), Y(b.top) - 4);
+    vx.fillStyle = col;
+    vx.fillText(label, X(b.left + b.w / 2), Y(b.top) - 4);
   }
 }
 
@@ -1007,7 +1106,8 @@ function drawView() {
 type Drag =
   | { kind: 'body'; ev: Ev; target?: number; orig: Ev; sx: number; sy: number; scale: number; before: string }
   | { kind: 'point'; ev: Ev; i: number; orig: PathPt; sx: number; sy: number; scale: number; before: string }
-  | { kind: 'bar'; b: Barrier; orig: [number, number]; sx: number; sy: number; scale: number; before: string };
+  | { kind: 'bar'; b: Barrier; orig: [number, number]; sx: number; sy: number; scale: number; before: string }
+  | { kind: 'spt'; p: SPoint; from: boolean; orig: SPoint; sx: number; sy: number; scale: number; before: string };
 let drag: Drag | null = null;
 
 function pictureXY(e: MouseEvent) {
@@ -1024,6 +1124,16 @@ vc.addEventListener('pointerdown', (e) => {
     const b: Barrier = { sprite: { sheet: place.id, animation: place.anim! }, at: [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))], depth: 0.45 };
     edit(() => (scene().barriers ??= []).push(b));
     select({ kind: 'barrier', b });
+    if (!e.shiftKey) setPlace(null);
+    return;
+  }
+  if (place?.type === 'spoint') {
+    const pts = arenaPoints();
+    const air = place.id === 'air';
+    const p = unproject(view, sx, sy, 0.5);
+    const pt: SPoint = { at: [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))], depth: 0.5, ...(air ? { air: true } : {}) };
+    edit(() => pts.push(pt));
+    select({ kind: 'spoint', i: pts.length - 1 });
     if (!e.shiftKey) setPlace(null);
     return;
   }
@@ -1045,6 +1155,16 @@ vc.addEventListener('pointerdown', (e) => {
   if (hit >= 0 && sel?.kind === 'event') {
     sel.point = hit;
     drag = { kind: 'point', ev: sel.ev, i: hit, orig: { ...hs[hit]!.k }, sx, sy, scale: dscale(view, hs[hit]!.depth), before };
+    vc.setPointerCapture(e.pointerId);
+    return refresh();
+  }
+  // Survival points first: they are drawn over the scene's own events (which a survival level does not use).
+  const shapes = arenaShapes(view);
+  const from = shapes.find((a) => a.start && Math.hypot((a.start.x - sx) * P.w, (a.start.y - sy) * P.h) < 9);
+  const spt = from ?? shapes.sort((a, b) => a.depth - b.depth).find((a) => inBox(a.box, sx, sy));
+  if (spt) {
+    sel = { kind: 'spoint', i: spt.i };
+    drag = { kind: 'spt', p: spt.p, from: !!from, orig: structuredClone(spt.p), sx, sy, scale: dscale(view, spt.depth), before };
     vc.setPointerCapture(e.pointerId);
     return refresh();
   }
@@ -1072,7 +1192,8 @@ vc.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const { sx, sy } = pictureXY(e);
   const dx = (sx - drag.sx) / drag.scale, dy = (sy - drag.sy) / drag.scale;
-  if (drag.kind === 'bar') drag.b.at = [r3(clamp(drag.orig[0] + dx, -0.5, 1.5)), r3(clamp(drag.orig[1] + dy, -0.5, 1.5))];
+  if (drag.kind === 'spt') (drag.from ? moveFrom : movePoint)(drag.p, drag.orig, dx, dy);
+  else if (drag.kind === 'bar') drag.b.at = [r3(clamp(drag.orig[0] + dx, -0.5, 1.5)), r3(clamp(drag.orig[1] + dy, -0.5, 1.5))];
   else if (drag.kind === 'point') {
     const k = (drag.ev.path as PathPt[])[drag.i]!;
     k.x = r3(clamp(drag.orig.x + dx, -0.5, 1.5));
@@ -1105,6 +1226,22 @@ vc.addEventListener(
   (e) => {
     if (!sel || sel.kind === 'cam' || !level) return;
     const cur = sel;
+    if (cur.kind === 'spoint') {
+      const p = arenaPoints()[cur.i];
+      if (!p) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (!wheelSnap || now - wheelSnap.at > 600) wheelSnap = { before: JSON.stringify(level), at: now };
+      wheelSnap.at = now;
+      pushDepth(p, e.deltaY > 0 ? 0.02 : -0.02);
+      const before = wheelSnap.before;
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => {
+        wheelSnap = null;
+        commit(before);
+      }, 600);
+      return setStatus(`Depth ${p.depth}`);
+    }
     const holder: { depth?: number } | null =
       cur.kind === 'barrier' ? cur.b : cur.target !== undefined ? (cur.ev.targets as Target[])[cur.target]! : ['spawn', 'pickup', 'effect', 'trigger'].includes(cur.ev.type) ? (cur.ev as { depth?: number }) : null;
     if (!holder) return;
@@ -1192,7 +1329,7 @@ const GUTTER = 78, RULER = 20, LANE = 33;
 const LANES = ['camera', 'actors', 'items', 'flow', 'text, sound'];
 const laneOf = (type: string) => ({ spawn: 1, move: 1, pickup: 2, effect: 2, checkpoint: 3, choice: 3, hold: 3, end_scene: 3, trigger: 3, message: 4, sound: 4 })[type] ?? 3;
 let tlHits: { x: number; y: number; w: number; h: number; sel: TimedSel }[] = [];
-type TimedSel = Exclude<Sel, null | { kind: 'barrier' }>;
+type TimedSel = Exclude<Sel, null | { kind: 'barrier' } | { kind: 'spoint' }>;
 let span = 10;
 const tX = (t: number) => GUTTER + (t / span) * (tc.clientWidth - GUTTER - 14);
 const xT = (x: number) => ((x - GUTTER) / (tc.clientWidth - GUTTER - 14)) * span;
@@ -1995,6 +2132,7 @@ function sceneForm(): Node[] {
               delete from[s.id];
             }
           }
+          renameArena(l, s.id, v);
           s.id = v;
         },
       ),
@@ -2004,6 +2142,7 @@ function sceneForm(): Node[] {
   out.push(field('duration (s)', num(() => s.duration, (v) => put(s, 'duration', v), { min: 0.1, optional: true, placeholder: 'until clear' })));
   out.push(field('shots', num(() => s.shots as number | undefined, (v) => put(s, 'shots', v === undefined ? undefined : Math.max(1, Math.round(v))), { min: 1, step: 1, optional: true, placeholder: 'the magazine' })));
   out.push(el('p', { className: 'hint' }, 'Rounds for this scene only, with no reloading; anything with an escape time flies off once they are spent.'));
+  out.push(...arenaForm(l, s));
   const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
   const setEnter = (k: 'type' | 'time', v: unknown) => {
     const n = { ...enter(), [k]: v };
@@ -2078,6 +2217,7 @@ function sceneForm(): Node[] {
   out.push(field('reload time (s)', num(() => pl().reload_time as number | undefined, (v) => setPl('reload_time', v), { min: 0.1, max: 5, step: 0.1, optional: true, placeholder: String(packPl?.reload_time ?? DEFAULT_RULES.player.reload_time) })));
   out.push(el('p', { className: 'hint' }, 'Empty uses the pack\'s rules.'));
   out.push(...worldForm(l));
+  out.push(...survivalForm(l));
   // What the player starts with.
   const I = ids();
   if (I.weapons.length || I.grenades) {
@@ -2096,6 +2236,159 @@ function sceneForm(): Node[] {
     }
     if (I.grenades) out.push(field('grenades', num(() => lo().grenades as number | undefined, (v) => setLo('grenades', v === undefined ? undefined : Math.round(v)), { min: 0, step: 1, optional: true, placeholder: '0' })));
   }
+  return out;
+}
+
+// ---------- Survival ----------
+
+/** This scene as a survival arena: on or off, and its points (placed in the picture). */
+function arenaForm(l: LevelJ, s: SceneJ): Node[] {
+  if (!survivalOf(l)) return [];
+  const a = arenaOf(l, s.id);
+  const on = el('input', { type: 'checkbox', checked: !!a });
+  on.onchange = () => {
+    edit(() => setArena(l, s.id, on.checked));
+    select(null);
+  };
+  const out: Node[] = [el('h3', {}, 'Survival arena'), field('an arena', on)];
+  if (!a) {
+    out.push(el('p', { className: 'hint' }, 'Tick to fight survival waves here. This is a survival level, so its scenes are places to fight, and their events are not used.'));
+    return out;
+  }
+  const ground = a.points.filter((p) => !p.air).length, air = a.points.length - ground;
+  const placing = (id: string) => place?.type === 'spoint' && place.id === id;
+  const toggle = (id: string) => () => {
+    setPlace(placing(id) ? null : { type: 'spoint', id });
+    refresh();
+  };
+  out.push(
+    el('p', { className: 'hint' }, `${ground} point${ground === 1 ? '' : 's'} on the ground, ${air} in the air. Enemies, crew and barrels come on at them; flyers use the air points when there are any. Drag a point to move it, its round handle to move where its walk-in starts; the wheel sets its depth.`),
+    el(
+      'div',
+      { className: 'row' },
+      btn(placing('ground') ? 'Placing… (Esc)' : 'Add ground point', toggle('ground'), 'Then click the picture; Shift+click to place several'),
+      btn(placing('air') ? 'Placing… (Esc)' : 'Add air point', toggle('air'), 'For flyers; then click the picture'),
+    ),
+  );
+  if (a.points.length < 2) out.push(el('p', { className: 'warnline' }, 'An arena needs at least two points.'));
+  else if (!a.points.some((p) => !p.air)) out.push(el('p', { className: 'warnline' }, 'An arena needs a point on the ground.'));
+  return out;
+}
+
+function spointForm(i: number): Node[] {
+  const p = arenaPoints()[i];
+  if (!p) return [];
+  const out: Node[] = [el('h3', { style: `color:${p.air ? '#ffd166' : '#6fe6ff'}` }, `Survival point ${i + 1}`)];
+  const air = el('input', { type: 'checkbox', checked: !!p.air });
+  air.onchange = () => edit(() => put(p, 'air', air.checked || undefined));
+  out.push(field('in the air', air), el('p', { className: 'hint' }, 'Air points are for flyers; the rest come on at the ground points.'));
+  const xy = { step: 0.01, min: -0.5, max: 1.5 };
+  if (p.path && p.path.length > 1) {
+    const k0 = p.path[0]!, k1 = p.path[p.path.length - 1]!;
+    out.push(
+      field('stands at x, y', num(() => k1.x, (v) => (k1.x = v!), xy), num(() => k1.y, (v) => (k1.y = v!), xy)),
+      field('depth', depthIn(() => p.depth, (v) => pushDepth(p, (v ?? 0.5) - (p.depth ?? 0.5)), '0.5')),
+      field('walks in from x, y', num(() => k0.x, (v) => ((k0.x = v!), (p.at = [k0.x, k0.y])), xy), num(() => k0.y, (v) => ((k0.y = v!), (p.at = [k0.x, k0.y])), xy)),
+      field('walk takes (s)', num(() => k1.t, (v) => (k1.t = Math.max(0.1, v!)), { step: 0.1, min: 0.1 })),
+      el('p', { className: 'hint' }, 'It appears where the walk-in starts (just off the side of the picture, or behind cover) and walks to where it stands.'),
+      el('div', { className: 'row' }, btn('No walk-in', () => edit(() => dropWalkIn(p)), 'It appears where it stands')),
+    );
+  } else {
+    out.push(
+      field('at x, y', ...vec(p as { at: [number, number] })),
+      field('depth', depthIn(() => p.depth, (v) => put(p, 'depth', v), '0.5')),
+      el('div', { className: 'row' }, btn('Add walk-in', () => edit(() => addWalkIn(p)), 'It comes on from the nearer side of the picture and walks here')),
+    );
+  }
+  out.push(el('div', { className: 'row', style: 'margin-top:10px' }, btn('Duplicate', duplicateSelection, 'Ctrl+D'), btn('Delete', deleteSelection, 'Del'), btn('Done', () => select(null), 'Esc')));
+  const a = survivalOf(level!)?.arenas.findIndex((x) => x.scene === scene().id) ?? -1;
+  for (const m of messages.filter((m) => m.file === levelFile && m.path.startsWith(`/survival/arenas/${a}/points/${i}`))) out.push(el('p', { className: m.severity === 'error' ? 'warnline' : 'hint' }, `${m.severity}: ${m.text}`));
+  return out;
+}
+
+/** A list of ids, each with a ✕, and a picker to add another. */
+function idList(options: string[], get: () => string[] | undefined, set: (v: string[] | undefined) => void, none: string) {
+  const cur = get() ?? [];
+  const box = el('span', { className: 'idlist' });
+  cur.forEach((id, i) =>
+    box.append(
+      el(
+        'span',
+        { className: 'item' },
+        options.includes(id) ? id : `${id} (missing)`,
+        btn('✕', () => edit(() => {
+          const n = cur.filter((_, j) => j !== i);
+          set(n.length ? n : undefined);
+        }), `Take ${id} out`),
+      ),
+    ),
+  );
+  const left = options.filter((o) => !cur.includes(o));
+  if (left.length) {
+    const s = el('select');
+    s.append(el('option', { value: '' }, cur.length ? '+ add' : none));
+    for (const o of left) s.append(el('option', { value: o }, o));
+    s.onchange = () => void (s.value && edit(() => set([...cur, s.value])));
+    box.append(s);
+  } else if (!cur.length) box.append(el('span', { className: 'hint' }, none));
+  return box;
+}
+
+/** The level's survival settings: who comes, how strong the waves get, bosses and supplies. */
+function survivalForm(l: LevelJ): Node[] {
+  const sv = survivalOf(l);
+  const out: Node[] = [el('h3', {}, 'Survival')];
+  const on = el('input', { type: 'checkbox', checked: !!sv });
+  const actors = [...(pack?.actors.values() ?? [])];
+  const of = (...kinds: string[]) => actors.filter((a) => kinds.includes(a.kind)).map((a) => a.id);
+  on.onchange = () => {
+    if (on.checked) return edit(() => startSurvival(l, scene().id, of('enemy')[0]));
+    if (!confirm('Make this an ordinary level again? Its survival settings and arena points go (Undo brings them back).')) return void (on.checked = true);
+    edit(() => delete l.survival);
+  };
+  out.push(field('survival level', on));
+  if (!sv) {
+    out.push(el('p', { className: 'hint' }, 'Waves made up as you play, stronger each time, until the player is down. The scenes become arenas: places to fight, each with points where enemies come on. Their events are not used.'));
+    return out;
+  }
+  const n = (k: keyof SurvJ, o: { min?: number; step?: number; int?: boolean; placeholder: string }) =>
+    num(() => sv[k] as number | undefined, (v) => put(sv, k as string, v === undefined ? undefined : o.int ? Math.round(v) : v), { min: o.min, step: o.step ?? 1, optional: true, placeholder: o.placeholder });
+  out.push(
+    el('p', { className: 'hint' }, `${sv.arenas.length} arena${sv.arenas.length === 1 ? '' : 's'}: ${sv.arenas.map((a) => a.scene).join(', ') || 'none'}. Tick "an arena" on a scene to add it.`),
+    field('waves per arena', n('arena_waves', { min: 1, int: true, placeholder: '3' })),
+    field('first wave strength', n('strength', { min: 0.5, step: 0.5, placeholder: '4' })),
+    field('added each wave', n('growth', { min: 0.1, step: 0.1, placeholder: '1.5' })),
+    el('p', { className: 'hint' }, 'Strength is counted in enemy costs: a wave of strength 4 is four enemies of cost 1, or two of cost 2.'),
+    field('last wave', n('waves', { min: 1, int: true, placeholder: '99' })),
+  );
+  const enemies = of('enemy', 'target');
+  const t = el('table', { className: 'pts' }, el('tr', {}, ...['enemy', 'often', 'cost', 'from wave', ''].map((h) => el('th', {}, h))));
+  sv.enemies.forEach((e: EnemyJ, i) => {
+    t.append(
+      el(
+        'tr',
+        {},
+        el('td', {}, pick(enemies, () => e.actor, (v) => (e.actor = v!))),
+        el('td', {}, num(() => e.weight, (v) => put(e, 'weight', v), { min: 0.1, step: 0.5, optional: true, placeholder: '1' })),
+        el('td', {}, num(() => e.cost, (v) => put(e, 'cost', v), { min: 0.1, step: 0.1, optional: true, placeholder: '1' })),
+        el('td', {}, num(() => e.from_wave, (v) => put(e, 'from_wave', v === undefined ? undefined : Math.max(1, Math.round(v))), { min: 1, step: 1, optional: true, placeholder: '1' })),
+        el('td', {}, sv.enemies.length > 1 ? btn('✕', () => edit(() => sv.enemies.splice(i, 1)), 'Take it out') : ''),
+      ),
+    );
+  });
+  out.push(el('h4', {}, 'Enemies'), t);
+  const unused = enemies.filter((a) => !sv.enemies.some((e) => e.actor === a));
+  if (unused.length) out.push(el('div', { className: 'row' }, btn('Add enemy', () => edit(() => sv.enemies.push({ actor: unused[0]!, weight: 1, cost: 1, from_wave: 2 })))));
+  out.push(el('p', { className: 'hint' }, 'Often: how often it is picked against the others. Cost: its share of a wave, so a tough one brings fewer with it. Flyers (movement fly) make the air raids.'));
+  out.push(
+    field('bosses', idList(of('boss', 'enemy'), () => sv.bosses, (v) => put(sv, 'bosses', v), 'none')),
+    field('boss every', n('boss_every', { min: 2, int: true, placeholder: '5' }), el('span', { className: 'hint' }, 'waves')),
+    field("don't shoot", idList(of('friendly'), () => sv.friendlies, (v) => put(sv, 'friendlies', v), 'none (no crowd waves)')),
+    field('barrels', idList(of('object'), () => sv.objects, (v) => put(sv, 'objects', v), 'none (no powder kegs)')),
+    field('supply', pick(ids().pickups, () => sv.supply, (v) => put(sv, 'supply', v), { optional: true })),
+    field('supply every', n('supply_every', { min: 1, int: true, placeholder: '3' }), el('span', { className: 'hint' }, 'waves')),
+    el('p', { className: 'hint' }, 'Play to try it: every run is different.'),
+  );
   return out;
 }
 
@@ -2414,6 +2707,7 @@ function fillInspector() {
     for (const m of mine) insp.append(el('p', { className: m.severity === 'error' ? 'warn' : 'hint', style: m.severity === 'error' ? 'color:#ff7a6b' : '' }, `${m.severity}: ${m.text}`));
   } else if (sel?.kind === 'cam') insp.append(...camForm(sel.key));
   else if (sel?.kind === 'barrier') insp.append(...barrierForm(sel.b));
+  else if (sel?.kind === 'spoint') insp.append(...spointForm(sel.i));
   else insp.append(...sceneForm());
 }
 
