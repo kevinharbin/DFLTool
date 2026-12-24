@@ -281,6 +281,121 @@ function wreck(r: () => number) {
   return g;
 }
 
+// ---------- Alien debris (the aliens' set: violet shell, pale bone, cyan and amber glows; never red or green) ----------
+
+/** A crashed alien pod: a ribbed violet shell half sunk in the ground, split open, a cyan glow inside, on scorched ground. */
+function alienPod(r: () => number) {
+  const g = new THREE.Group();
+  const shell = mat(0x4c3d70), bone = mat(0xd6cfc0), inner = mat(0x1e1628, { emissive: 0x0a3a48 }), burnt = mat(0x26222c);
+  const tilt = new THREE.Group();
+  tilt.rotation.set(rad(-18), rad(r() * 360), rad(12));
+  tilt.position.y = 0.55;
+  g.add(tilt);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), inner);
+  core.scale.set(1, 0.9, 1.5);
+  tilt.add(core);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), mat(0x4ae4ff, { emissive: 0x2ab4d8 }));
+  glow.position.set(0, 0.25, 0.1);
+  tilt.add(glow);
+  // Four shell plates round it, one peeled back, each with a bone rib along it.
+  for (let k = 0; k < 4; k++) {
+    const peel = k === 1 ? 55 : 6 + r() * 8;
+    const hinge = new THREE.Group();
+    hinge.rotation.z = (k / 4) * Math.PI * 2;
+    tilt.add(hinge);
+    const piv = new THREE.Group();
+    piv.position.y = 0.95;
+    piv.rotation.x = 0;
+    piv.rotation.z = rad(-peel);
+    hinge.add(piv);
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 10, Math.PI / 4 + 0.05, Math.PI / 2 - 0.1, 0, Math.PI), shell);
+    plate.material.side = THREE.DoubleSide;
+    plate.scale.set(1, 1, 1.55);
+    plate.rotation.z = -Math.PI / 2;
+    plate.position.y = -0.95;
+    piv.add(plate);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(1.07, 0.07, 5, 14, Math.PI), bone);
+    rib.scale.set(1, 1, 1.55);
+    rib.rotation.set(Math.PI / 2, 0, 0);
+    rib.position.y = -0.95;
+    piv.add(rib);
+  }
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(4.2, 12), burnt);
+  scorch.rotation.x = -Math.PI / 2;
+  scorch.position.y = 0.05;
+  scorch.userData.flat = true;
+  g.add(scorch);
+  for (let i = 0; i < 6; i++) {
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.15 + r() * 0.2, 0.5 + r() * 0.6, 5), r() < 0.5 ? shell : bone);
+    const a = r() * Math.PI * 2, d = 2 + r() * 2;
+    shard.position.set(Math.cos(a) * d, 0.15, Math.sin(a) * d);
+    shard.rotation.set(rad(60 + r() * 50), r() * 6, 0);
+    shard.userData.flat = true;
+    g.add(shard);
+  }
+  return g;
+}
+
+/** A cluster of tall violet crystals on a stone foot, their tips faintly lit. */
+function alienCrystals(r: () => number) {
+  const g = new THREE.Group();
+  const foot = rock(r, 0.9, 0x5a5462);
+  foot.scale.set(1, 0.5, 1);
+  g.add(foot);
+  const crystal = mat(0x6e58b8, { emissive: 0x1c1240 }), tip = mat(0x9ad8ff, { emissive: 0x2a7090 });
+  const n = 5 + Math.floor(r() * 3);
+  for (let i = 0; i < n; i++) {
+    const h = 1.2 + r() * 1.8 * (i === 0 ? 1.4 : 1), w = 0.16 + r() * 0.14;
+    const c = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(w, w * 1.1, h, 6), crystal);
+    shaft.position.y = h / 2;
+    const point = new THREE.Mesh(new THREE.ConeGeometry(w, w * 2.6, 6), tip);
+    point.position.y = h + w * 1.3;
+    c.add(shaft, point);
+    const a = r() * Math.PI * 2, d = i === 0 ? 0 : 0.25 + r() * 0.45;
+    c.position.set(Math.cos(a) * d, 0.2, Math.sin(a) * d);
+    c.rotation.set(Math.cos(a) * d * 0.7, r() * 3, -Math.sin(a) * d * 0.7);
+    g.add(c);
+  }
+  return g;
+}
+
+/** A hive mound: dark resin heaped up round a few openings, tubes over it, amber light deep inside. */
+function alienHive(r: () => number) {
+  const g = new THREE.Group();
+  const resin = mat(0x3a2e52), pale = mat(0x8a7aa0), lit = mat(0x24180c, { emissive: 0x6a3c10 });
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(1.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), resin);
+  mound.scale.set(1.1, 1.45, 1);
+  g.add(mound);
+  for (let i = 0; i < 4; i++) {
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(0.6 + r() * 0.4, 10, 8), resin);
+    const a = (i / 4) * Math.PI * 2 + r();
+    lump.position.set(Math.cos(a) * 1.2, 0.3 + r() * 0.5, Math.sin(a) * 1.1);
+    lump.scale.y = 0.7;
+    g.add(lump);
+  }
+  // Openings: dark rings with a faint amber glow in them.
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + r() * 0.5, y = 0.6 + r() * 1.1;
+    const o = new THREE.Group();
+    o.position.set(Math.cos(a) * 1.35, y, Math.sin(a) * 1.25);
+    o.lookAt(o.position.x * 2, y, o.position.z * 2);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.1, 6, 12), pale);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.3, 12), lit);
+    hole.position.z = -0.02;
+    o.add(ring, hole);
+    g.add(o);
+  }
+  // Tubes arching over it.
+  for (let i = 0; i < 3; i++) {
+    const tube = new THREE.Mesh(new THREE.TorusGeometry(1.1 + r() * 0.4, 0.09, 6, 14, Math.PI), pale);
+    tube.rotation.y = r() * Math.PI;
+    tube.position.y = 0.2;
+    g.add(tube);
+  }
+  return g;
+}
+
 /** Crate faces, painted once a page: boards with gaps and grain (one with a stencil), and a steel case. */
 let crateLooks: { boards: THREE.Material[]; frame: THREE.Material; caseBody: THREE.Material; caseFrame: THREE.Material } | null = null;
 function crateMaterials() {
@@ -698,7 +813,7 @@ export function propObject(type: Prop['type'], seed = 1): THREE.Object3D {
 
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
-    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'elevator' ? elevator(p.going, p.arrive) : tree(r);
+    p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'pod' ? alienPod(r) : p.type === 'crystal' ? alienCrystals(r) : p.type === 'hive' ? alienHive(r) : p.type === 'elevator' ? elevator(p.going, p.arrive) : tree(r);
   o.scale.setScalar(p.scale);
   o.userData.prop = true;
   return put(o, p.at[0], p.at[1], p.heading);

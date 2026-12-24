@@ -29,7 +29,7 @@ function bladeTexture() {
   });
 }
 
-/** A soft round glow on a flat card: additive, so it brightens what is behind it. */
+/** A soft round glow: additive, so it brightens what is behind it. */
 function glowCard(color, size) {
   const tex = paint(128, 128, (x, w, h) => {
     const g = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -40,8 +40,14 @@ function glowCard(color, size) {
     x.fillStyle = g;
     x.fillRect(0, 0, w, h);
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  return m;
+  // A sprite, as the drone's glows are: in the sheet, left out of the 3D model (where a flat card would show as
+  // an opaque disc). Held in a group so it scales with its parent and can be hidden by scale.
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  sprite.scale.set(size, size, 1);
+  const g = new THREE.Group();
+  g.add(sprite);
+  g.material = sprite.material;
+  return g;
 }
 
 /** A muzzle flash: crossed pale blades round a white core. */

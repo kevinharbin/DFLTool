@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "id": "skitter-sheet",
+  "image": "assets/sheets/skitter.png",
+  "grid": {
+    "cols": 8,
+    "rows": 5,
+    "frame_w": 320,
+    "frame_h": 240
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "attack": {
+      "frames": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "fps": 12
+    },
+    "hit": {
+      "frames": [
+        10,
+        11,
+        12
+      ],
+      "fps": 12
+    },
+    "die": {
+      "frames": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "fps": 12
+    },
+    "move-left": {
+      "frames": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "move-right": {
+      "frames": [
+        25,
+        26,
+        27,
+        28
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "move-toward": {
+      "frames": [
+        29,
+        30,
+        31,
+        32
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "move-away": {
+      "frames": [
+        33,
+        34,
+        35,
+        36
+      ],
+      "fps": 14,
+      "loop": true
+    }
+  }
+}

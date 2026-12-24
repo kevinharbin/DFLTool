@@ -82,6 +82,20 @@
       "points": 250,
       "collect_sfx": "weapon-up",
       "height": 0.1
+    },
+    {
+      "id": "lancer",
+      "model": "assets/models/lancer.glb",
+      "type": "weapon",
+      "weapon": "lancer",
+      "sprite": {
+        "sheet": "alien-items-sheet",
+        "animation": "lancer"
+      },
+      "lifetime": 14,
+      "points": 250,
+      "collect_sfx": "weapon-up",
+      "height": 0.1
     }
   ]
 }

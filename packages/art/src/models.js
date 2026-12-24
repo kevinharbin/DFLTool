@@ -17,6 +17,7 @@ import { buildCivilian } from './civilian.js';
 import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { buildGunship, gunshipFrames } from './gunship.js';
+import { buildDrifter, buildHiveMother, buildLancer, buildSkitter, buildSporePod, buildStalker, drifterFrames, hiveMotherFrames, lancerFrames, skitterFrames, sporePodFrames, stalkerFrames } from './aliens.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, wispFrames } from './relay3d.js';
@@ -51,6 +52,13 @@ export const MODELS = {
   tech: { build: () => buildCivilian('tech'), frames: civilianFrames, view: PERSON },
   drone: { build: buildDrone, frames: droneFrames, view: [-0.8, 0.8, -0.6, 0.6] },
   gunship: { build: buildGunship, frames: gunshipFrames, view: [-2.2, 2.2, -0.99, 0.99] },
+  // The aliens (aliens.js), at their sheets' views. Their spit is a glow, like the drone's bolt: no model.
+  skitter: { build: buildSkitter, frames: skitterFrames, view: [-1.4, 1.4, -0.05, 2.05] },
+  stalker: { build: buildStalker, frames: stalkerFrames, view: [-0.8667, 0.8667, -0.04, 2.56] },
+  drifter: { build: buildDrifter, frames: drifterFrames, view: [-1.1, 1.1, -1.1, 1.1] },
+  'spore-pod': { build: buildSporePod, frames: sporePodFrames, view: [-0.8, 0.8, -0.04, 1.96] },
+  'hive-mother': { build: buildHiveMother, frames: hiveMotherFrames, view: [-3, 3, -0.1, 4.9] },
+  lancer: { build: buildLancer, frames: lancerFrames, view: [-1, 1, -0.29, 0.694], anims: ['lancer'] },
   barrel: { build: buildBarrel, frames: barrelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
   // Pickups, turning as their sprites do.
   shotgun: { build: () => buildPowerup(0), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['shotgun'] },

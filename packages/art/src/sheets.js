@@ -6,6 +6,7 @@ import { buildGrunt } from './grunt.js';
 import { gruntFrames, riflemanFrames } from './grunt-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { buildGunship, gunshipFrames } from './gunship.js';
+import { buildDrifter, buildHiveMother, buildLancer, buildSkitter, buildSpit, buildSporePod, buildStalker, drifterFrames, hiveMotherFrames, lancerFrames, skitterFrames, spitFrames, sporePodFrames, stalkerFrames } from './aliens.js';
 import { buildCivilian } from './civilian.js';
 import { balloonFrames, BALLOONS, bottleFrames, buildBalloon, buildBottle, buildCard, buildCounter, buildTin, cardFrames, midwayAlley, midwayDucks, midwayShelves, midwaySky, paintPop, tinFrames } from './midway.js';
 import { civilianFrames } from './civilian-anims.js';
@@ -92,6 +93,14 @@ export const SHEETS = {
   drone: () => sheet({ cols: 8, rows: 6, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   // The gunship boss: the drone's frame order, a wider cell for its wings and fans.
   gunship: () => sheet({ cols: 8, rows: 7, w: 480, h: 216, view: [-2.2, 2.2, -0.99, 0.99], build: buildGunship, frames: gunshipFrames }),
+  // The aliens (aliens.js): the grunt's scale, 0.15 of the picture per meter where they stand alone.
+  skitter: () => sheet({ cols: 8, rows: 5, w: 320, h: 240, view: [-1.4, 1.4, -0.05, 2.05], build: buildSkitter, frames: skitterFrames }),
+  stalker: () => sheet({ cols: 10, rows: 5, w: 256, h: 384, view: [-0.8667, 0.8667, -0.04, 2.56], build: buildStalker, frames: stalkerFrames }),
+  drifter: () => sheet({ cols: 8, rows: 6, w: 320, h: 320, view: [-1.1, 1.1, -1.1, 1.1], build: buildDrifter, frames: drifterFrames }),
+  'spore-pod': () => sheet({ cols: 6, rows: 2, w: 256, h: 320, view: [-0.8, 0.8, -0.04, 1.96], build: buildSporePod, frames: sporePodFrames }),
+  'hive-mother': () => sheet({ cols: 8, rows: 7, w: 384, h: 320, view: [-3, 3, -0.1, 4.9], build: buildHiveMother, frames: hiveMotherFrames }),
+  spit: () => sheet({ cols: 4, rows: 2, w: 128, h: 128, view: [-0.5, 0.5, -0.5, 0.5], build: buildSpit, frames: spitFrames }),
+  'alien-items': () => sheet({ cols: 1, rows: 1, w: 244, h: 120, view: [-1, 1, -0.29, 0.694], build: buildLancer, frames: lancerFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
   // The barrel at the grunt's scale (2 m tall cells), so it stands as high as a drum next to him.

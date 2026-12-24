@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "id": "spore-pod",
+  "kind": "object",
+  "name": "Spore pod",
+  "sprite": {
+    "sheet": "spore-pod-sheet",
+    "height": 0.3,
+    "anchor": [
+      0.5,
+      0.97
+    ]
+  },
+  "model": "assets/models/spore-pod.glb",
+  "animations": {
+    "idle": "idle",
+    "hit": "hit",
+    "die": "die"
+  },
+  "tags": [
+    "alien",
+    "exploder"
+  ],
+  "health": 1,
+  "points": 25,
+  "zones": [
+    {
+      "name": "pod",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.6,
+        0.5,
+        0.62
+      ]
+    }
+  ],
+  "sounds": {
+    "die": "ember-burst"
+  },
+  "effects": {
+    "die": "motes"
+  },
+  "explode": {
+    "radius": 0.9,
+    "damage": 4,
+    "effect": "burst"
+  }
+}

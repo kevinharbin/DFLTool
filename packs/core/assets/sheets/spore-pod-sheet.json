@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "spore-pod-sheet",
+  "image": "assets/sheets/spore-pod.png",
+  "grid": {
+    "cols": 6,
+    "rows": 2,
+    "frame_w": 256,
+    "frame_h": 320
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hit": {
+      "frames": [
+        4,
+        5
+      ],
+      "fps": 12
+    },
+    "die": {
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "fps": 14
+    }
+  }
+}

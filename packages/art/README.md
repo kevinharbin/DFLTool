@@ -49,6 +49,16 @@ runs in headless Chromium through SwiftShader.
   left and right and dip toward or away from the camera, the pods tilted into the way it flies and
   the eye looking there.
 - `src/drone.js` is the drone and its frames, `src/bolt.js` the bolt.
+- The aliens (`src/aliens.js`), our own set for any pack, in violet shell, pale bone and cyan and amber
+  glows (never green or red, and no blood: they come apart in violet motes, core's `motes` effect):
+  the skitter (a six-legged runner that rears and lunges), the stalker (a tall biped on bird-like legs
+  with a bio-launcher), the drifter (a floating bell trailing tendrils, its cyan core the weak point),
+  the spore pod (a growth that bursts open when shot, hurting what is near it), the Hive Mother (their
+  boss: six spiked legs, an egg sac, scythe arms and a crowned head with a cyan crown eye), their spit
+  (a shootable glob) and the Lancer (their weapon: heavy single shots, as a pickup). Each has its own
+  sheet; all but the spit have models. Their debris is in the world builder (`packages/app/src/world/
+  build.ts`): props `pod` (a crashed pod split open), `crystal` (a crystal cluster) and `hive` (a hive
+  mound). The Hangar Demo's Crash Site level uses the lot.
 - The gunship (`src/gunship.js`, 8 x 7 frames in the drone's order) is the boss of the hangar, canyon and
   city levels: an armoured hover gunship with a cyan sensor visor across its nose (its weak point), a
   rotary cannon in a chin turret, a ducted fan at each wing tip, rocket pods and a twin-fin tail. It drops
