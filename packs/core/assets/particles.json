@@ -39,6 +39,25 @@
         0.3
       ],
       "additive": true
+    },
+    "motes": {
+      "image": "assets/images/mote.png",
+      "count": 18,
+      "lifetime": 0.9,
+      "speed": [
+        0.08,
+        0.45
+      ],
+      "angle": [
+        0,
+        360
+      ],
+      "gravity": -0.15,
+      "scale": [
+        1.2,
+        0.2
+      ],
+      "additive": true
     }
   }
 }

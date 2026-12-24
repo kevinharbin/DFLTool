@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "crash-site",
+  "name": "Crash Site",
+  "start": "c1",
+  "nodes": [
+    {
+      "id": "c1",
+      "level": "crash-site",
+      "end": true
+    }
+  ]
+}

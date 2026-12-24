@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "alien-items-sheet",
+  "image": "assets/sheets/alien-items.png",
+  "grid": {
+    "cols": 1,
+    "rows": 1,
+    "frame_w": 244,
+    "frame_h": 120
+  },
+  "animations": {
+    "lancer": {
+      "frames": [
+        0
+      ],
+      "fps": 1
+    }
+  }
+}

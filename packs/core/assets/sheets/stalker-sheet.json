@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "id": "stalker-sheet",
+  "image": "assets/sheets/stalker.png",
+  "grid": {
+    "cols": 10,
+    "rows": 5,
+    "frame_w": 256,
+    "frame_h": 384
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "attack": {
+      "frames": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "fps": 10
+    },
+    "hit": {
+      "frames": [
+        10,
+        11,
+        12
+      ],
+      "fps": 12
+    },
+    "die": {
+      "frames": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "fps": 10
+    },
+    "move-left": {
+      "frames": [
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "move-right": {
+      "frames": [
+        27,
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "move-toward": {
+      "frames": [
+        33,
+        34,
+        35,
+        36,
+        37,
+        38
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "move-away": {
+      "frames": [
+        39,
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "fps": 9,
+      "loop": true
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "drifter",
+  "kind": "enemy",
+  "name": "Drifter",
+  "sprite": {
+    "sheet": "drifter-sheet",
+    "height": 0.3
+  },
+  "model": "assets/models/drifter.glb",
+  "animations": {
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_left": "move-left",
+    "move_right": "move-right",
+    "move_toward": "move-toward",
+    "move_away": "move-away"
+  },
+  "tags": [
+    "alien"
+  ],
+  "health": 3,
+  "points": 200,
+  "zones": [
+    {
+      "name": "core",
+      "shape": "ellipse",
+      "box": [
+        0.46,
+        0.34,
+        0.14,
+        0.13
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "bell",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.32,
+        0.5,
+        0.32
+      ]
+    },
+    {
+      "name": "tendrils",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.62,
+        0.4,
+        0.36
+      ]
+    }
+  ],
+  "movement": {
+    "type": "fly",
+    "speed": 0.12
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 2.0,
+    "damage": 8,
+    "repeat": 3,
+    "projectile": {
+      "actor": "spit",
+      "speed": 0.45
+    },
+    "accuracy": 0.7,
+    "moving_accuracy": 0.5
+  },
+  "sounds": {
+    "spawn": "wisp-sight",
+    "hit": "hit",
+    "die": "wisp-die"
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "motes"
+  },
+  "die_fall": {
+    "pause": 0.25,
+    "speed": 0.4,
+    "burst": 0.6
+  }
+}

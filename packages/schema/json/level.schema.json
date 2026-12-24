@@ -680,7 +680,10 @@
                   "pillar",
                   "console",
                   "mainframe",
-                  "elevator"
+                  "elevator",
+                  "pod",
+                  "crystal",
+                  "hive"
                 ]
               },
               "at": {

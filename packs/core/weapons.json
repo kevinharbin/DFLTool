@@ -33,6 +33,16 @@
         "effect": "burst",
         "sfx": "breacher-explosion"
       }
+    },
+    {
+      "id": "lancer",
+      "name": "Lancer",
+      "hit_radius": 0.035,
+      "damage_mult": 3,
+      "duration_seconds": 45,
+      "duration_rounds": 12,
+      "fire_sfx": "wisp-throw",
+      "hit_effect": "motes"
     }
   ]
 }

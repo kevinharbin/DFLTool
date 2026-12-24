@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "id": "skitter",
+  "kind": "enemy",
+  "name": "Skitter",
+  "sprite": {
+    "sheet": "skitter-sheet",
+    "height": 0.315,
+    "anchor": [
+      0.5,
+      0.95
+    ]
+  },
+  "model": "assets/models/skitter.glb",
+  "animations": {
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_left": "move-left",
+    "move_right": "move-right",
+    "move_toward": "move-toward",
+    "move_away": "move-away"
+  },
+  "tags": [
+    "alien"
+  ],
+  "health": 2,
+  "points": 150,
+  "zones": [
+    {
+      "name": "eyes",
+      "shape": "ellipse",
+      "box": [
+        0.61,
+        0.74,
+        0.1,
+        0.09
+      ],
+      "damage_mult": 2,
+      "score_mult": 2,
+      "weak": true
+    },
+    {
+      "name": "body",
+      "shape": "rect",
+      "box": [
+        0.5,
+        0.72,
+        0.48,
+        0.4
+      ]
+    }
+  ],
+  "pose_zones": {
+    "move_left": [
+      {
+        "name": "eyes",
+        "shape": "ellipse",
+        "box": [
+          0.28,
+          0.7,
+          0.1,
+          0.09
+        ],
+        "damage_mult": 2,
+        "score_mult": 2,
+        "weak": true
+      },
+      {
+        "name": "body",
+        "shape": "rect",
+        "box": [
+          0.53,
+          0.74,
+          0.8,
+          0.32
+        ]
+      }
+    ],
+    "move_right": [
+      {
+        "name": "eyes",
+        "shape": "ellipse",
+        "box": [
+          0.75,
+          0.7,
+          0.1,
+          0.09
+        ],
+        "damage_mult": 2,
+        "score_mult": 2,
+        "weak": true
+      },
+      {
+        "name": "body",
+        "shape": "rect",
+        "box": [
+          0.47,
+          0.74,
+          0.8,
+          0.32
+        ]
+      }
+    ],
+    "move_away": [
+      {
+        "name": "body",
+        "shape": "rect",
+        "box": [
+          0.5,
+          0.72,
+          0.5,
+          0.4
+        ]
+      }
+    ]
+  },
+  "movement": {
+    "type": "run",
+    "speed": 0.35
+  },
+  "attack": {
+    "type": "telegraph",
+    "delay": 1.0,
+    "damage": 12,
+    "repeat": 2,
+    "telegraph_sfx": "brute-bite",
+    "accuracy": 0.85,
+    "moving_accuracy": 0.6
+  },
+  "sounds": {
+    "spawn": "brute-sight",
+    "hit": "brute-pain",
+    "die": "wisp-die"
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "motes"
+  }
+}

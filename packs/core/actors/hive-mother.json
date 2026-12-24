@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "id": "hive-mother",
+  "kind": "boss",
+  "name": "Hive Mother",
+  "sprite": {
+    "sheet": "hive-mother-sheet",
+    "height": 0.62,
+    "anchor": [
+      0.5,
+      0.96
+    ]
+  },
+  "model": "assets/models/hive-mother.glb",
+  "animations": {
+    "idle": "idle",
+    "attack": "attack",
+    "hit": "hit",
+    "die": "die",
+    "move_left": "move-left",
+    "move_right": "move-right",
+    "move_toward": "move-toward",
+    "move_away": "move-away"
+  },
+  "tags": [
+    "alien"
+  ],
+  "health": 60,
+  "points": 4000,
+  "zones": [
+    {
+      "name": "crown eye",
+      "shape": "ellipse",
+      "box": [
+        0.62,
+        0.27,
+        0.12,
+        0.1
+      ],
+      "damage_mult": 3,
+      "score_mult": 3,
+      "weak": true
+    },
+    {
+      "name": "torso",
+      "shape": "rect",
+      "box": [
+        0.6,
+        0.4,
+        0.3,
+        0.4
+      ]
+    },
+    {
+      "name": "body",
+      "shape": "ellipse",
+      "box": [
+        0.5,
+        0.62,
+        0.7,
+        0.42
+      ]
+    }
+  ],
+  "pose_zones": {
+    "move_left": [
+      {
+        "name": "crown eye",
+        "shape": "ellipse",
+        "box": [
+          0.32,
+          0.24,
+          0.12,
+          0.1
+        ],
+        "damage_mult": 3,
+        "score_mult": 3,
+        "weak": true
+      },
+      {
+        "name": "torso",
+        "shape": "rect",
+        "box": [
+          0.37,
+          0.4,
+          0.3,
+          0.45
+        ]
+      },
+      {
+        "name": "body",
+        "shape": "ellipse",
+        "box": [
+          0.55,
+          0.62,
+          0.75,
+          0.42
+        ]
+      }
+    ],
+    "move_right": [
+      {
+        "name": "crown eye",
+        "shape": "ellipse",
+        "box": [
+          0.76,
+          0.23,
+          0.12,
+          0.1
+        ],
+        "damage_mult": 3,
+        "score_mult": 3,
+        "weak": true
+      },
+      {
+        "name": "torso",
+        "shape": "rect",
+        "box": [
+          0.7,
+          0.4,
+          0.3,
+          0.45
+        ]
+      },
+      {
+        "name": "body",
+        "shape": "ellipse",
+        "box": [
+          0.5,
+          0.62,
+          0.75,
+          0.42
+        ]
+      }
+    ],
+    "move_away": [
+      {
+        "name": "torso",
+        "shape": "rect",
+        "box": [
+          0.45,
+          0.38,
+          0.3,
+          0.4
+        ]
+      },
+      {
+        "name": "body",
+        "shape": "ellipse",
+        "box": [
+          0.5,
+          0.6,
+          0.75,
+          0.5
+        ]
+      }
+    ]
+  },
+  "movement": {
+    "type": "walk",
+    "speed": 0.08
+  },
+  "attack": {
+    "type": "projectile",
+    "delay": 1.5,
+    "damage": 14,
+    "repeat": 1.9,
+    "projectile": {
+      "actor": "spit",
+      "speed": 0.55
+    },
+    "accuracy": 0.75,
+    "moving_accuracy": 0.5,
+    "telegraph_sfx": "hulk-fire"
+  },
+  "sounds": {
+    "spawn": "hulk-sight",
+    "hit": "hulk-pain",
+    "die": "crawler-die"
+  },
+  "effects": {
+    "hit": "spark",
+    "die": "motes"
+  },
+  "drops": [
+    {
+      "pickup": "health-pack",
+      "chance": 1,
+      "lifetime": 10
+    }
+  ]
+}

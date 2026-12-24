@@ -1,0 +1,1156 @@
+{
+  "schema": 1,
+  "id": "crash-site",
+  "name": "Crash Site",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "par_time": 150,
+  "about": {
+    "author": "DFLTool",
+    "description": "Something came down in the canyon. Skitters, stalkers and drifters pour out of the wreck; spore pods burst among them. Take their Lancer and walk into the hive to face the Hive Mother."
+  },
+  "world": {
+    "kit": "canyon",
+    "seed": 11,
+    "speed": 7,
+    "props": [
+      {
+        "type": "pod",
+        "at": [
+          4.5,
+          16
+        ],
+        "heading": 30,
+        "scale": 1.0
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -5,
+          12
+        ],
+        "heading": 0,
+        "scale": 1.0
+      },
+      {
+        "type": "rock",
+        "at": [
+          6,
+          9
+        ],
+        "scale": 1.0
+      },
+      {
+        "type": "pod",
+        "at": [
+          -6,
+          26
+        ],
+        "heading": 200,
+        "scale": 0.7
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -5,
+          52
+        ],
+        "heading": 40,
+        "scale": 1.2
+      },
+      {
+        "type": "crystal",
+        "at": [
+          5.5,
+          58
+        ],
+        "heading": 120,
+        "scale": 1.0
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -3.5,
+          64
+        ],
+        "heading": 200,
+        "scale": 0.8
+      },
+      {
+        "type": "rock",
+        "at": [
+          5,
+          48
+        ],
+        "scale": 1.1
+      },
+      {
+        "type": "hive",
+        "at": [
+          -4.5,
+          96
+        ],
+        "heading": 0,
+        "scale": 1.0
+      },
+      {
+        "type": "hive",
+        "at": [
+          7,
+          102
+        ],
+        "heading": 90,
+        "scale": 1.2
+      },
+      {
+        "type": "crystal",
+        "at": [
+          5,
+          92
+        ],
+        "heading": 10,
+        "scale": 0.9
+      },
+      {
+        "type": "hive",
+        "at": [
+          -6,
+          142
+        ],
+        "heading": 30,
+        "scale": 1.4
+      },
+      {
+        "type": "hive",
+        "at": [
+          7,
+          146
+        ],
+        "heading": 200,
+        "scale": 1.3
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -4,
+          136
+        ],
+        "heading": 0,
+        "scale": 1.3
+      },
+      {
+        "type": "crystal",
+        "at": [
+          5,
+          134
+        ],
+        "heading": 0,
+        "scale": 1.1
+      },
+      {
+        "type": "pod",
+        "at": [
+          1,
+          156
+        ],
+        "heading": 80,
+        "scale": 1.3
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "landing",
+      "name": "Landing zone",
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Something came down here",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.3,
+            0.628
+          ],
+          "depth": 0.7
+        },
+        {
+          "t": 0.7,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.7,
+            0.6136
+          ],
+          "depth": 0.78
+        },
+        {
+          "t": 1.2,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.95,
+            0.646
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.646,
+              "depth": 0.6
+            },
+            {
+              "t": 2,
+              "x": 0.62,
+              "y": 0.646,
+              "depth": 0.6,
+              "dwell": 1.5
+            }
+          ]
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.05,
+            0.655
+          ],
+          "depth": 0.55,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.05,
+              "y": 0.655,
+              "depth": 0.55
+            },
+            {
+              "t": 2,
+              "x": 0.4,
+              "y": 0.655,
+              "depth": 0.55,
+              "dwell": 1.5
+            }
+          ]
+        },
+        {
+          "t": 3.2,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.34,
+            0.6244
+          ],
+          "depth": 0.72
+        },
+        {
+          "t": 3.6,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.68,
+            0.61
+          ],
+          "depth": 0.8
+        },
+        {
+          "t": 4.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 5.0,
+          "type": "message",
+          "text": "Shoot the pods when they're near them",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 5.5,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.9,
+            0.628
+          ],
+          "depth": 0.7,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.628,
+              "depth": 0.7
+            },
+            {
+              "t": 2,
+              "x": 0.66,
+              "y": 0.628,
+              "depth": 0.7,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 6.2,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.1,
+            0.6352
+          ],
+          "depth": 0.66,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.1,
+              "y": 0.6352,
+              "depth": 0.66
+            },
+            {
+              "t": 2,
+              "x": 0.32,
+              "y": 0.6352,
+              "depth": 0.66,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 7,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.5,
+            0.5992
+          ],
+          "depth": 0.86
+        },
+        {
+          "t": 8.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 9.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ]
+    },
+    {
+      "id": "crystals",
+      "name": "Crystal field",
+      "station": {
+        "at": [
+          0,
+          42
+        ],
+        "heading": 6,
+        "via": [
+          [
+            0,
+            20
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "Crystal field",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.8,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.3,
+            0.6064
+          ],
+          "depth": 0.82
+        },
+        {
+          "t": 1.6,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.9,
+            0.6244
+          ],
+          "depth": 0.72,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.6244,
+              "depth": 0.72
+            },
+            {
+              "t": 3,
+              "x": 0.7,
+              "y": 0.6244,
+              "depth": 0.72,
+              "dwell": 3
+            }
+          ]
+        },
+        {
+          "t": 2.4,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.15,
+            0.3
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.15,
+              "y": 0.3
+            },
+            {
+              "t": 5,
+              "x": 0.6,
+              "y": 0.32999999999999996
+            }
+          ]
+        },
+        {
+          "t": 3.0,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.5,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16
+        },
+        {
+          "t": 3.1,
+          "type": "message",
+          "text": "Take the Lancer",
+          "duration": 2.4,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 4.5,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.55,
+            0.592
+          ],
+          "depth": 0.9
+        },
+        {
+          "t": 5.5,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.85,
+            0.28
+          ],
+          "depth": 0.62,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.85,
+              "y": 0.28
+            },
+            {
+              "t": 5,
+              "x": 0.4,
+              "y": 0.31000000000000005
+            }
+          ]
+        },
+        {
+          "t": 6.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 7,
+          "type": "message",
+          "text": "More of them",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 7.4,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.05,
+            0.6352
+          ],
+          "depth": 0.66,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.05,
+              "y": 0.6352,
+              "depth": 0.66
+            },
+            {
+              "t": 3,
+              "x": 0.3,
+              "y": 0.6352,
+              "depth": 0.66,
+              "dwell": 3
+            }
+          ]
+        },
+        {
+          "t": 8,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.62,
+            0.6172
+          ],
+          "depth": 0.76
+        },
+        {
+          "t": 8.4,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.95,
+            0.6208
+          ],
+          "depth": 0.74,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.6208,
+              "depth": 0.74
+            },
+            {
+              "t": 2,
+              "x": 0.6,
+              "y": 0.6208,
+              "depth": 0.74,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 9,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.5,
+            0.26
+          ],
+          "depth": 0.64
+        },
+        {
+          "t": 10.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 11.0,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ]
+    },
+    {
+      "id": "hive",
+      "name": "The hive",
+      "station": {
+        "at": [
+          2,
+          86
+        ],
+        "heading": 0,
+        "via": [
+          [
+            1,
+            64
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "The hive",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 0.5,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.35,
+            0.6028
+          ],
+          "depth": 0.84
+        },
+        {
+          "t": 0.6,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.66,
+            0.5992
+          ],
+          "depth": 0.86
+        },
+        {
+          "t": 1.0,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.5,
+            0.592
+          ],
+          "depth": 0.9,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.592,
+              "depth": 0.9
+            },
+            {
+              "t": 1.5,
+              "x": 0.42,
+              "y": 0.592,
+              "depth": 0.9,
+              "dwell": 0.5
+            }
+          ]
+        },
+        {
+          "t": 1.5,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.5,
+            0.592
+          ],
+          "depth": 0.9,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.592,
+              "depth": 0.9
+            },
+            {
+              "t": 1.5,
+              "x": 0.62,
+              "y": 0.592,
+              "depth": 0.9,
+              "dwell": 0.5
+            }
+          ]
+        },
+        {
+          "t": 2.0,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.5,
+            0.5956
+          ],
+          "depth": 0.88,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.5956,
+              "depth": 0.88
+            },
+            {
+              "t": 1.5,
+              "x": 0.5,
+              "y": 0.5956,
+              "depth": 0.88,
+              "dwell": 0.5
+            }
+          ]
+        },
+        {
+          "t": 2.8,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.18,
+            0.6136
+          ],
+          "depth": 0.78
+        },
+        {
+          "t": 3.4,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.82,
+            0.61
+          ],
+          "depth": 0.8
+        },
+        {
+          "t": 4.2,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.2,
+            0.3
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.2,
+              "y": 0.3
+            },
+            {
+              "t": 5,
+              "x": 0.8,
+              "y": 0.32999999999999996
+            }
+          ]
+        },
+        {
+          "t": 5.5,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 6,
+          "type": "message",
+          "text": "Last wave",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 6.3,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.95,
+            0.628
+          ],
+          "depth": 0.7,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.628,
+              "depth": 0.7
+            },
+            {
+              "t": 2,
+              "x": 0.6,
+              "y": 0.628,
+              "depth": 0.7,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 6.8,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.05,
+            0.628
+          ],
+          "depth": 0.7,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.05,
+              "y": 0.628,
+              "depth": 0.7
+            },
+            {
+              "t": 2,
+              "x": 0.4,
+              "y": 0.628,
+              "depth": 0.7,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 7.4,
+          "type": "spawn",
+          "actor": "stalker",
+          "at": [
+            0.5,
+            0.5884
+          ],
+          "depth": 0.92
+        },
+        {
+          "t": 8,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.75,
+            0.27
+          ],
+          "depth": 0.62,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.75,
+              "y": 0.27
+            },
+            {
+              "t": 5,
+              "x": 0.3,
+              "y": 0.30000000000000004
+            }
+          ]
+        },
+        {
+          "t": 8.5,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 12
+        },
+        {
+          "t": 10,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 25
+        },
+        {
+          "t": 10.5,
+          "type": "end_scene",
+          "goto": "next"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ]
+    },
+    {
+      "id": "mother",
+      "name": "Hive Mother",
+      "station": {
+        "at": [
+          2,
+          130
+        ],
+        "heading": 0,
+        "via": [
+          [
+            2,
+            108
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0.2,
+          "type": "message",
+          "text": "It's coming out",
+          "duration": 2.6,
+          "position": "center",
+          "color": "#ffd060"
+        },
+        {
+          "t": 1.4,
+          "type": "spawn",
+          "actor": "hive-mother",
+          "at": [
+            0.5,
+            0.583
+          ],
+          "depth": 0.95,
+          "loop": "cycle",
+          "fire_while_moving": false,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.583,
+              "depth": 0.95
+            },
+            {
+              "t": 4,
+              "x": 0.32,
+              "y": 0.61,
+              "depth": 0.8,
+              "dwell": 3
+            },
+            {
+              "t": 9,
+              "x": 0.68,
+              "y": 0.61,
+              "depth": 0.8,
+              "dwell": 3
+            },
+            {
+              "t": 14,
+              "x": 0.5,
+              "y": 0.5884,
+              "depth": 0.92,
+              "dwell": 2
+            },
+            {
+              "t": 17,
+              "x": 0.5,
+              "y": 0.583,
+              "depth": 0.95
+            }
+          ]
+        },
+        {
+          "t": 3,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.22,
+            0.6244
+          ],
+          "depth": 0.72
+        },
+        {
+          "t": 3.1,
+          "type": "spawn",
+          "actor": "spore-pod",
+          "at": [
+            0.78,
+            0.6208
+          ],
+          "depth": 0.74
+        },
+        {
+          "t": 6,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.95,
+            0.6352
+          ],
+          "depth": 0.66,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.95,
+              "y": 0.6352,
+              "depth": 0.66
+            },
+            {
+              "t": 2,
+              "x": 0.65,
+              "y": 0.6352,
+              "depth": 0.66,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 6.5,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.05,
+            0.6352
+          ],
+          "depth": 0.66,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.05,
+              "y": 0.6352,
+              "depth": 0.66
+            },
+            {
+              "t": 2,
+              "x": 0.35,
+              "y": 0.6352,
+              "depth": 0.66,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 9,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.5,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16
+        },
+        {
+          "t": 11,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.2,
+            0.3
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.2,
+              "y": 0.3
+            },
+            {
+              "t": 5,
+              "x": 0.7,
+              "y": 0.32999999999999996
+            }
+          ]
+        },
+        {
+          "t": 15,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.42,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 12
+        },
+        {
+          "t": 17,
+          "type": "spawn",
+          "actor": "skitter",
+          "at": [
+            0.9,
+            0.628
+          ],
+          "depth": 0.7,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.9,
+              "y": 0.628,
+              "depth": 0.7
+            },
+            {
+              "t": 2,
+              "x": 0.6,
+              "y": 0.628,
+              "depth": 0.7,
+              "dwell": 1
+            }
+          ]
+        },
+        {
+          "t": 20,
+          "type": "spawn",
+          "actor": "drifter",
+          "at": [
+            0.8,
+            0.28
+          ],
+          "depth": 0.6,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.8,
+              "y": 0.28
+            },
+            {
+              "t": 5,
+              "x": 0.3,
+              "y": 0.31000000000000005
+            }
+          ]
+        },
+        {
+          "t": 21,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 120
+        },
+        {
+          "t": 21.1,
+          "type": "message",
+          "text": "It's over",
+          "duration": 2.2,
+          "position": "top",
+          "color": "#ffd060"
+        },
+        {
+          "t": 23,
+          "type": "end_scene",
+          "goto": "end"
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ]
+    }
+  ]
+}

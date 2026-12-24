@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "spit-sheet",
+  "image": "assets/sheets/spit.png",
+  "grid": {
+    "cols": 4,
+    "rows": 2,
+    "frame_w": 128,
+    "frame_h": 128
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "die": {
+      "frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "fps": 16
+    }
+  }
+}

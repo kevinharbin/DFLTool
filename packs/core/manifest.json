@@ -1083,6 +1083,104 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/images/mote.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Drawn by code: a soft glow dot for the aliens' motes"
+    },
+    {
+      "file": "assets/sheets/skitter.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/stalker.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/drifter.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/spore-pod.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/hive-mother.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/spit.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/sheets/alien-items.png",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Rendered from code in packages/art (src/aliens.js)"
+    },
+    {
+      "file": "assets/models/skitter.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/stalker.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/drifter.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/spore-pod.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/hive-mother.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/lancer.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
     }
   ]
 }
