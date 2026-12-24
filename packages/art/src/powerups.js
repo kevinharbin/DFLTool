@@ -25,33 +25,33 @@ function shotgun() {
   const g = new THREE.Group();
   const s = steel(), wood = mat({ map: woodTex(), shininess: 20 });
   // Barrel and magazine tube under it, along x.
-  const barrel = limb(0.022, 0.022, 0.62, s, 12);
+  const barrel = limb(0.03, 0.03, 0.62, s, 12);
   barrel.rotation.z = deg(90);
   barrel.position.set(0.04, 0.05, 0);
-  const tube = limb(0.018, 0.018, 0.5, s, 12);
+  const tube = limb(0.025, 0.025, 0.5, s, 12);
   tube.rotation.z = deg(90);
-  tube.position.set(0.06, 0.0, 0);
+  tube.position.set(0.06, -0.01, 0);
   // Receiver, pump fore-end, stock and grip.
-  const receiver = box(0.24, 0.1, 0.06, s);
+  const receiver = box(0.26, 0.13, 0.075, s);
   receiver.position.set(-0.08, 0.03, 0);
-  const pump = box(0.2, 0.06, 0.07, wood);
-  pump.position.set(0.18, 0.0, 0);
-  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.05), wood);
+  const pump = box(0.2, 0.08, 0.085, wood);
+  pump.position.set(0.18, -0.01, 0);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.065), wood);
   stock.position.set(-0.36, -0.03, 0);
   stock.rotation.z = deg(-8);
-  const grip = box(0.06, 0.12, 0.05, wood);
+  const grip = box(0.07, 0.13, 0.06, wood);
   grip.position.set(-0.2, -0.06, 0);
   grip.rotation.z = deg(20);
   const guard = box(0.08, 0.015, 0.03, s);
   guard.position.set(-0.1, -0.04, 0);
-  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), mat({ color: 0xf0f0e0 }));
-  bead.position.set(0.65, 0.075, 0);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), mat({ color: 0xf0f0e0 }));
+  bead.position.set(0.65, 0.085, 0);
   g.add(barrel, tube, receiver, pump, stock, grip, guard, bead);
   // Centred on its middle, small enough to fit the cell at every angle, and tilted so its length reads.
   g.position.x = -0.06;
   const outer = new THREE.Group();
   outer.add(g);
-  outer.scale.setScalar(0.62);
+  outer.scale.setScalar(0.76);
   outer.rotation.z = deg(14);
   return outer;
 }

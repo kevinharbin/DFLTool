@@ -128,16 +128,32 @@ export function buildArmor() {
   vest.scale.z = 0.62;
   vest.position.y = 0.3;
   root.add(vest);
-  for (let k = 0; k < 3; k++) {
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.03), oliveDark);
-    p.position.set((k - 1) * 0.11, 0.1, 0.13);
-    root.add(p);
-  }
+  // The lower vest in segments, as the sprite's: two rows of three dark plates with teal studs.
+  for (let row = 0; row < 2; row++)
+    for (let k = 0; k < 3; k++) {
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.075, 0.03), oliveDark);
+      const x = (k - 1) * 0.105;
+      seg.position.set(x, 0.1 + row * 0.085, 0.125 + row * 0.012 - Math.abs(x) * 0.25);
+      seg.rotation.y = -x * 1.6;
+      root.add(seg);
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), teal);
+      stud.position.set(x, seg.position.y, seg.position.z + 0.017);
+      root.add(stud);
+    }
+  // Angular chest plates either side of the spine, bevelled, following the vest's curve.
+  const pec = new THREE.Shape([
+    new THREE.Vector2(0.012, 0.1),
+    new THREE.Vector2(0.15, 0.12),
+    new THREE.Vector2(0.19, 0.0),
+    new THREE.Vector2(0.14, -0.1),
+    new THREE.Vector2(0.012, -0.085),
+  ]);
+  const pecGeo = new THREE.ExtrudeGeometry(pec, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 2 });
   for (const s of [-1, 1]) {
-    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 10), teal);
-    plate.scale.set(0.95, 1, 0.45);
-    plate.position.set(s * 0.11, 0.38, 0.13);
-    plate.rotation.z = s * 0.2;
+    const plate = new THREE.Mesh(pecGeo, teal);
+    plate.scale.x = s;
+    plate.position.set(s * 0.01, 0.39, 0.15);
+    plate.rotation.set(-0.12, s * 0.42, 0);
     root.add(plate);
     const dish = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), grey);
     dish.material.side = THREE.DoubleSide;
