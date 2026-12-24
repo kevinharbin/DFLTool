@@ -1,3 +1,4 @@
+import { FLAT } from '../../schema/test/helpers.ts';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { laserTint, validatePack } from '@dfl/schema';
@@ -64,7 +65,7 @@ describe('editor model', () => {
 
   it('makes new levels and events that pass the pack check', () => {
     const dir = resolve(import.meta.dirname, '../../../packs/hangar-demo');
-    const files = readPackDir(dir);
+    const files = readPackDir(dir, { extra: FLAT });
     const r0 = validatePack(files);
     const pack = r0.pack!;
     const ids = {

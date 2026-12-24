@@ -1,4 +1,5 @@
 // Message banners: a preset position or a spot of their own, and an optional blink.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { fileURLToPath } from 'node:url';
 import { laserTint, validatePack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 function load(events: unknown[]) {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = readPackDir(dir);
+  const files = readPackDir(dir, { extra: FLAT });
   const level = { schema: 1, id: 'arena', name: 'Arena', scenes: [{ id: 'a', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [...events, { t: 0, type: 'hold', until: 'time', time: 5 }] }] };
   files.set('levels/arena.json', new TextEncoder().encode(JSON.stringify(level)));
   const r = validatePack(files);

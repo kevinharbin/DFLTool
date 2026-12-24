@@ -1,4 +1,5 @@
 // 3D world levels: scenes laid out in front of stations, the camera travelling the route between them.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
@@ -8,7 +9,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
   const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
-  const files = readPackDir(dir);
+  const files = readPackDir(dir, { extra: FLAT });
   for (const [f, v] of Object.entries(extra)) files.set(f, new TextEncoder().encode(JSON.stringify(v)));
   const r = validatePack(files);
   return { pack: r.pack, messages: r.messages };

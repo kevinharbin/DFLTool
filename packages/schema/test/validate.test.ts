@@ -182,7 +182,7 @@ describe('other checks', () => {
         ],
       }),
     );
-    const campaign = (nodes: unknown[]) => edited('strings/hangar-campaign.json', (j) => (j.nodes = nodes), base);
+    const campaign = (nodes: unknown[]) => edited('strings/flat-test.json', (j) => (j.nodes = nodes), base);
     const ok = validatePack(
       campaign([
         { id: 'n1', level: 'level-1', next: [{ to: 'n2', when: { all: [{ choice: { id: 'exit', target: 'left' } }, { flag: 'went-left' }] } }, { to: 'n3' }] },

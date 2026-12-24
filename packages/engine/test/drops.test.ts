@@ -1,4 +1,5 @@
 // Enemies dropping pickups: an actor's drops (each with a chance, at most one), and a spawn's drop.
+import { FLAT } from '../../schema/test/helpers.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,7 @@ import { readPackDir } from '@dfl/schema/node';
 
 const dir = fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url));
 function files(extra: Record<string, unknown> = {}) {
-  const f = readPackDir(dir);
+  const f = readPackDir(dir, { extra: FLAT });
   for (const [k, v] of Object.entries(extra)) f.set(k, new TextEncoder().encode(JSON.stringify(v)));
   return f;
 }
