@@ -105,6 +105,24 @@ describe('flying targets', () => {
     expect(g.summary!.tally).toEqual({ hits: 1, total: 1, quota: 1 });
   });
 
+  it('with a burst, drop a short way, then burst in their die effect and are gone', () => {
+    const { pack } = load([wave(1)], 1);
+    pack.actors.set('bird', { ...pack.actors.get('bird')!, die_fall: { pause: 0.1, speed: 1, burst: 0.4 }, effects: { die: 'burst' } });
+    const g = new Game(pack, 'marsh');
+    run(g, 0.5);
+    const b = birds(g)[0]!.box;
+    g.strike(b.left + b.w / 2, b.top + b.h / 2);
+    g.drain();
+    run(g, 0.35);
+    expect(birds(g)[0]!.box.top).toBeGreaterThan(b.top + 0.03);
+    expect(g.drain().some((e) => e.type === 'effect')).toBe(false);
+    run(g, 0.2);
+    expect(birds(g)).toEqual([]);
+    const fx = g.drain().filter((e) => e.type === 'effect');
+    expect(fx).toHaveLength(1);
+    expect((fx[0] as { y: number }).y).toBeGreaterThan(b.top + b.h / 2 + 0.03);
+  });
+
   it('get only the scene\'s shots, with no reloading; the rest fly off when they run out', () => {
     const { pack } = load([wave(2, 2), { events: [{ t: 0, type: 'hold', until: 'time', time: 1 }] }]);
     const g = new Game(pack, 'marsh');

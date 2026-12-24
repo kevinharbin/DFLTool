@@ -66,6 +66,11 @@
     "hit": "hit",
     "die": "explosion"
   },
+  "die_fall": {
+    "pause": 0.15,
+    "speed": 0.45,
+    "burst": 0.55
+  },
   "effects": {
     "hit": "spark",
     "die": "burst"

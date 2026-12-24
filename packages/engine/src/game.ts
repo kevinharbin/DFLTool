@@ -997,7 +997,7 @@ export class Game {
     this.left = this.left.filter((a) => {
       if (!gone(a) && this.time - a.leftAt! >= LEFT_FADE) return false;
       if (!this.inView(this.boxOf(a))) return false;
-      return this.stillShown(a);
+      return this.keep(a);
     });
   }
 
@@ -1006,8 +1006,20 @@ export class Game {
     if (a.fled) return this.time - a.fled.at < FLEE_TIME;
     if (a.dying === null) return true;
     const die = a.anims.die, fall = a.def.die_fall;
+    if (fall?.burst !== undefined) return this.time - a.dying < fall.pause + fall.burst;
     const len = Math.max(die ? this.animLength(a.def.sprite.sheet, die) : 0.3, fall ? fall.pause + 1.2 / fall.speed : 0);
     return this.time - a.dying < len;
+  }
+
+  /** Whether it is still shown; one that falls and then bursts goes in its die effect, where it is now. */
+  private keep(a: ActorInst): boolean {
+    if (this.stillShown(a)) return true;
+    if (a.dying !== null && !a.fled && a.def.die_fall?.burst !== undefined) {
+      const b = this.boxOf(a);
+      if (a.def.effects?.die) this.outbox.push({ type: 'effect', particle: a.def.effects.die, x: b.left + b.w / 2, y: b.top + b.h / 2 });
+      if (a.def.sounds?.die) this.outbox.push({ type: 'sound', sfx: a.def.sounds.die });
+    }
+    return false;
   }
 
   private updateActors(dt: number) {
@@ -1058,7 +1070,7 @@ export class Game {
       }
     }
     // Remove actors whose death animation (or a short fade, or a fall) has finished, and those that flew off.
-    this.actors = this.actors.filter((a) => this.stillShown(a));
+    this.actors = this.actors.filter((a) => this.keep(a));
   }
 
   /**
