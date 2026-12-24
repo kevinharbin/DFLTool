@@ -2,7 +2,9 @@
 // made by packages/art/models.mjs) is drawn as that model, playing the clip of the sprite's animation at
 // the sprite's time, standing where the sprite stands and exactly as tall on the screen. The sprite itself
 // is still what the game uses (where it can be hit, its zones and frames); only the picture changes. Props
-// in front hide a model by the depth buffer, as they hide the set.
+// in front hide a model by the depth buffer, as they hide the set, and an enemy that ducks behind one sinks
+// out of sight behind it. Pickups (in over) are drawn over the set: one floats where it was put, its lower
+// half often under the floor there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -87,6 +89,8 @@ function merge(root: THREE.Object3D, moving: Set<string>) {
 /** The live actors of one world: a model copy for each sprite drawn that way, kept while the sprite lives. */
 export class LiveActors {
   readonly group = new THREE.Group();
+  /** Pickups: drawn over the set, not cut by its depth. */
+  readonly over = new THREE.Group();
   private live = new Map<number, Live>();
   /** Models by actor id, and by pickup:<id> for pickups. */
   models = new Map<string, LiveModel>();
@@ -120,7 +124,7 @@ export class LiveActors {
       let l = this.live.get(s.uid);
       if (!l || l.model !== model) {
         if (l) this.drop(s.uid);
-        l = this.make(model);
+        l = this.make(model, s.kind === 'pickup');
         this.live.set(s.uid, l);
       }
       l.seen = true;
@@ -135,7 +139,7 @@ export class LiveActors {
       const k = (s.box.h * 2 * d * tan) / (vt - vb);
       // Facing the camera across the floor, as the sheet's camera sees it.
       const yaw = Math.atan2(camPos.x - at.x, camPos.z - at.z);
-      const local = new THREE.Vector3(vl + ax * (vr - vl), vt - ay * (vt - vb), 0).multiplyScalar(k).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+      const local = new THREE.Vector3(vl + ax * (vr - vl), vt - ay * (vt - vb), 0).multiplyScalar(k).applyAxisAngle(UP, yaw);
       l.root.position.copy(at).sub(local);
       l.root.rotation.set(0, yaw, 0);
       l.root.scale.setScalar(k);
@@ -144,7 +148,7 @@ export class LiveActors {
     for (const [uid, l] of this.live) if (!l.seen) this.drop(uid);
   }
 
-  private make(model: LiveModel): Live {
+  private make(model: LiveModel, over = false): Live {
     const root = model.template.clone(true);
     // Its own materials, for a hit flash or a fade that is its alone.
     const mats: THREE.Material[] = [];
@@ -160,7 +164,7 @@ export class LiveActors {
       }
       o.material = c;
     });
-    this.group.add(root);
+    (over ? this.over : this.group).add(root);
     return { model, root, mixer: new THREE.AnimationMixer(root), action: null, anim: '', mats, glow: mats.map((m) => (m instanceof THREE.MeshStandardMaterial ? m.emissive.clone() : null)), seen: true };
   }
 
@@ -181,7 +185,9 @@ export class LiveActors {
     l.mats.forEach((m, i) => {
       // Its own fade on top of a material that is see-through anyway (a pickup's ring).
       const own = (m.userData.opacity ??= m.opacity) as number;
-      const see = fade || own < 1;
+      // One see-through as made (a soft glow, a cut-out texture) stays so, whatever its opacity.
+      const made = (m.userData.transparent ??= m.transparent) as boolean;
+      const see = fade || own < 1 || made;
       if (m.transparent !== see) {
         m.transparent = see;
         m.needsUpdate = true;
@@ -195,7 +201,7 @@ export class LiveActors {
 
   private drop(uid: number) {
     const l = this.live.get(uid)!;
-    this.group.remove(l.root);
+    l.root.removeFromParent();
     l.mixer.stopAllAction();
     for (const m of l.mats) m.dispose();
     this.live.delete(uid);
@@ -217,3 +223,4 @@ export class LiveActors {
 }
 
 const FLASH = new THREE.Color(0x8a8a8a);
+const UP = new THREE.Vector3(0, 1, 0);

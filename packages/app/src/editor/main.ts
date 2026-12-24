@@ -146,12 +146,14 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   buildPalette();
 }
 
+/** Text from a pack (file names, ids), which may be anyone's, made safe to put in HTML. */
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const levelFiles = () => [...files.keys()].filter((f) => /^levels\/[^/]+\.json$/.test(f)).sort();
 
 function fillLevels() {
   const s = $<HTMLSelectElement>('levelSel');
   s.innerHTML = levelFiles()
-    .map((f) => `<option value="${f}">${f.slice(7, -5)}${dirty.has(f) ? ' •' : ''}</option>`)
+    .map((f) => `<option value="${esc(f)}">${esc(f.slice(7, -5))}${dirty.has(f) ? ' •' : ''}</option>`)
     .join('');
   s.value = levelFile;
 }
@@ -221,7 +223,7 @@ async function initOpen() {
   $('openMsg').textContent = 'Loading the core library…';
   core = await fetchCore({ media: true }).catch(() => new Map());
   $('openMsg').textContent = '';
-  $<HTMLSelectElement>('hosted').innerHTML = index.map((p) => `<option>${p.id}</option>`).join('');
+  $<HTMLSelectElement>('hosted').innerHTML = index.map((p) => `<option>${esc(p.id)}</option>`).join('');
   const want = new URLSearchParams(location.search).get('pack');
   if (want && index.some((p) => p.id === want)) {
     $<HTMLSelectElement>('hosted').value = want;

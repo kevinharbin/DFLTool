@@ -94,23 +94,23 @@ function capsule(r, len, material, radial = 16) {
 /** A thin wiry feeler: a few bent segments with a forked tip. */
 function feeler(material, s, seed) {
   const g = new THREE.Group();
-  let at = g, r = 0.022;
+  let at = g, r = 0.032;
   const rr = rng(seed);
   for (let i = 0; i < 3; i++) {
     const j = new THREE.Group();
-    j.position.y = i === 0 ? 0 : 0.12;
+    j.position.y = i === 0 ? 0 : 0.16;
     j.rotation.z = -s * deg(i === 0 ? 70 : 25 - rr() * 40);
     j.rotation.x = deg(rr() * 30 - 15);
     at.add(j);
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, 0.13, 5), material);
-    m.position.y = 0.06;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, 0.17, 5), material);
+    m.position.y = 0.08;
     j.add(m);
     at = j;
     r *= 0.8;
   }
   for (const k of [-1, 1]) {
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 4), material);
-    tip.position.set(k * 0.02, 0.16, 0);
+    tip.position.set(k * 0.02, 0.21, 0);
     tip.rotation.z = -k * deg(35);
     at.add(tip);
   }
@@ -127,7 +127,7 @@ function feeler(material, s, seed) {
 export function buildBrute() {
   const skin = mat({ map: hide(), shininess: 34, specular: 0x3a4248 });
   const dark = mat({ color: 0x2e363e, shininess: 20 });
-  const pink = mat({ color: 0xd6a0aa, shininess: 30 });
+  const pink = mat({ color: 0xe8aab6, shininess: 30 });
   const bone = mat({ color: 0xb8ab90, shininess: 40 });
   const rust = mat({ color: 0x6a3a22, shininess: 10 });
   const throatM = mat({ color: 0x140e0c, shininess: 0 });
@@ -164,11 +164,11 @@ export function buildBrute() {
   const joints = chain(base, N, L, (i, j) => {
     j.add(capsule(radius(i), L, skin));
     // Pink marks down the belly, in a ragged column.
-    if (i < 4)
-      for (let k = 0; k < 2; k++) {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), pink);
-        m.scale.set(k ? 1.2 : 0.8, k ? 0.7 : 1.5, 0.3);
-        m.position.set((k ? 0.05 : -0.04) + (i % 2) * 0.03, L * (0.3 + k * 0.45), radius(i) - 0.005);
+    if (i < 5)
+      for (let k = 0; k < 3; k++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pink);
+        m.scale.set(k === 1 ? 1.3 : 0.8, k === 1 ? 0.7 : 1.6, 0.3);
+        m.position.set([-0.06, 0.05, -0.01][k] + (i % 2) * 0.03, L * (0.2 + k * 0.32), radius(i) - 0.005);
         j.add(m);
       }
     // Wiry feelers off its sides.
@@ -199,6 +199,8 @@ export function buildBrute() {
   }
   const mouth = new THREE.Group();
   mouth.position.set(0, 0.17, 0.3);
+  // Its maw fills most of its face, front on (the sprite's front and attack views).
+  mouth.scale.setScalar(1.35);
   mouth.rotation.x = deg(-8);
   head.add(mouth);
   // The mouth: a dark six-pointed star hole, rust-brown gums and teeth along its points.
@@ -333,6 +335,37 @@ function finGeometry() {
   return g;
 }
 
+/** The wisp's tail coil: back along the floor from the foot, then a shrinking loop up and forward over itself. */
+const COIL = { cy: 0.47, cz: -0.85, r: 0.45 };
+function coilAt(t) {
+  // The first fifth runs straight back along the floor; the rest goes round one and a half times, closing in.
+  if (t < 0.2) return new THREE.Vector3(0, 0.02 + COIL.r * 0.0, -0.05 - (t / 0.2) * (-COIL.cz - 0.05));
+  const u = (t - 0.2) / 0.8, a = -Math.PI / 2 - u * Math.PI * 1.5, r = COIL.r * (1 - 0.45 * u);
+  return new THREE.Vector3(0, COIL.cy + Math.sin(a) * r, COIL.cz + Math.cos(a) * r);
+}
+/** The coil as a tube that tapers from r0 at the foot to r1 at its tip, its ribs in the shell's texture. */
+function tailCoil(r0, r1) {
+  class C extends THREE.Curve {
+    getPoint(t, out = new THREE.Vector3()) {
+      return out.copy(coilAt(t));
+    }
+  }
+  const TS = 40, RS = 10;
+  const g = new THREE.TubeGeometry(new C(), TS, 1, RS, false);
+  // Each ring of the tube round its point on the curve, scaled to the radius there.
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i <= TS; i++) {
+    const c = coilAt(i / TS), r = r0 + (r1 - r0) * (i / TS);
+    for (let k = 0; k <= RS; k++) {
+      const n = i * (RS + 1) + k;
+      v.fromBufferAttribute(p, n).sub(c).multiplyScalar(r).add(c);
+      p.setXYZ(n, v.x, v.y, v.z);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /**
  * The wisp: a ribbed body, narrow at the top and broad at the bottom, yellow claw marks slanting down its
  * sides and a fringe of yellow claws round its foot; a head under a crest of two blue-grey fins swept back,
@@ -344,7 +377,7 @@ export function buildWisp() {
   const shell = mat({ map: chitin(), shininess: 40, specular: 0x3a3020 });
   const brown = mat({ color: 0x4a3828, shininess: 30, specular: 0x2a2218 });
   const ridge = mat({ color: 0x8a6448, shininess: 30 });
-  const crest = mat({ color: 0x55718a, shininess: 45, specular: 0x4a5a6a, side: THREE.DoubleSide });
+  const crest = mat({ color: 0x6a8aa6, shininess: 45, specular: 0x4a5a6a, side: THREE.DoubleSide });
   const gold = mat({ color: 0xc29a2e, shininess: 50, specular: 0x5a4a20 });
   const black = mat({ color: 0x120e0a, shininess: 60, specular: 0x333333 });
   const all = [shell, brown, ridge, crest, gold, black];
@@ -364,6 +397,21 @@ export function buildWisp() {
     c.position.set(Math.sin(a) * 0.44, 0.06, Math.cos(a) * 0.44);
     c.rotation.set(Math.cos(a) * deg(150), 0, -Math.sin(a) * deg(150));
     base.add(c);
+  }
+  // The tail: its foot runs back and curls up over itself in a ribbed coil, gold claws along the outside
+  // of the curl (the side views' loop, the back views' spiral).
+  const tail = new THREE.Mesh(tailCoil(0.2, 0.05), shell);
+  tail.position.set(0, 0.04, -0.12);
+  base.add(tail);
+  for (let k = 0; k < 9; k++) {
+    const t = 0.08 + k * 0.1, q = coilAt(t), out = q.clone().sub(new THREE.Vector3(0, COIL.cy, COIL.cz)).normalize();
+    for (const sd of [-1, 1]) {
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2 * (1 - t * 0.5), 5), gold);
+      c.position.set(sd * 0.11 * (1 - t * 0.6), q.y + out.y * 0.1 + 0.04, q.z + out.z * 0.1 - 0.12);
+      c.lookAt(c.position.x + sd * 0.8, c.position.y + out.y, c.position.z + out.z);
+      c.rotateX(Math.PI / 2);
+      base.add(c);
+    }
   }
   const joints = chain(base, N, L, (i, j) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(radius(i + 1), radius(i), L * 1.05, 16), shell);
@@ -406,7 +454,7 @@ export function buildWisp() {
   }
   const head = new THREE.Group();
   head.position.y = L + 0.02;
-  head.scale.setScalar(1.3);
+  head.scale.setScalar(1.45);
   top.add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), brown);
   skull.scale.set(1.3, 0.85, 1);
@@ -441,7 +489,8 @@ export function buildWisp() {
     head.add(cheek);
     const fin = new THREE.Mesh(finGeometry(), crest);
     fin.position.set(0, 0.2, 0.14);
-    fin.scale.set(sd * 1.1, 0.8, 1);
+    // Broad: from the front its crest spreads wider than the head (every view of its sprite).
+    fin.scale.set(sd * 1.5, 1.05, 1.25);
     fin.rotation.x = deg(-12);
     head.add(fin);
   }
@@ -451,15 +500,17 @@ export function buildWisp() {
   head.add(brow);
   // Tentacles from under the head: three a side, thin, in short capsules so they curve smoothly.
   const arms = [];
-  const SEG = 12, SL = 0.13;
+  // Seven segments each: every one is drawn on its own (they move), so fewer and longer keeps it cheap.
+  const SEG = 7, SL = 0.22;
   for (const sd of [-1, 1])
     for (let k = 0; k < 3; k++) {
       const holder = new THREE.Group();
       holder.position.set(sd * 0.2, L * 0.85, (k - 1) * 0.16 + 0.02);
       top.add(holder);
       const segs = chain(holder, SEG, SL, (i, j) => {
-        const r = 0.046 - i * 0.003;
-        const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, SL, 3, 7), brown);
+        // Thick at the root, tapering: its sprite's tentacles are heavy ropes, not wires.
+        const r = Math.max(0.026, 0.078 - i * 0.008);
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, SL, 3, 8), i % 2 ? brown : shell);
         m.position.y = -SL / 2;
         j.add(m);
       });
@@ -477,12 +528,15 @@ export function buildWisp() {
       for (const a of arms) {
         // Out from the body, then each joint curling in toward the tip: loops when it strikes.
         // Fanned front to back, so from the side they loop out before and behind it.
-        a.holder.rotation.set(deg((a.k - 1) * -34 - reach * 30), 0, deg(a.s * (30 + reach * 85 + (a.k - 1) * 9) * (1 - c * 0.6)));
+        // Flared well out from the body, then hanging: from the front they spread wider than the crest.
+        a.holder.rotation.set(deg((a.k - 1) * -34 - reach * 30), 0, deg(a.s * (55 + reach * 65 + (a.k - 1) * 9) * (1 - c * 0.6)));
         a.segs.forEach((j, i) => {
           if (i === 0) return;
-          const sw = Math.sin((p.phase ?? 0) + a.k + i * 0.6) * (p.wave ?? 2) * 1.4;
+          // Per joint as much again as the twelve short segments it had (12 / 7), so the whole bends as far.
+          const K = 12 / SEG;
+          const sw = Math.sin((p.phase ?? 0) + a.k + i * 0.6 * K) * (p.wave ?? 2) * 1.4 * K;
           // The front and back ones bend back down as they go, into hooks.
-          j.rotation.set(deg(c * 5 + (a.k - 1) * (7 + curl * 4)), 0, deg(a.s * (-(curl * i * 6) + sw - c * 7)));
+          j.rotation.set(deg((c * 5 + (a.k - 1) * (7 + curl * 4)) * K), 0, deg(a.s * (-(curl * i * K * 6) + sw - c * 7) * K));
         });
       }
       const g = p.eyes ?? 1;

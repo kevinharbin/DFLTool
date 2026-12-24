@@ -58,7 +58,7 @@ export class WorldView {
     this.scene.updateMatrixWorld(true);
     this.key = WorldView.keyOf(level);
     this.camera.rotation.order = 'YXZ';
-    this.actorScene.add(this.actors.group, this.actorLights);
+    this.actorScene.add(this.actors.group, this.actors.over, this.actorLights);
     // As packages/art/src/kit.js lights a model facing its camera (+z toward the camera).
     this.actorLights.add(new THREE.HemisphereLight(0xb8c4d6, 0x3a332c, 0.9));
     for (const [c, i, p] of [[0xfff0dc, 2.4, [-3, 5, 6]], [0x9fd8ff, 1.6, [4, 3, -5]], [0xd8e0ff, 0.5, [5, 1, 4]]] as const) {
@@ -114,10 +114,17 @@ export class WorldView {
       this.actorLights.position.copy(c.position);
       this.actorLights.rotation.set(0, c.rotation.y, 0);
       this.renderer.autoClear = false;
-      // Over the set, as sprites are: they stand where their sprites would (a pickup floats where it was put,
-      // its lower half often under the floor there), so the set's depth must not cut them.
-      this.renderer.clearDepth();
+      // In the set: its props hide them, as they hide what is behind them (and an enemy ducking behind one).
+      this.actors.over.visible = false;
       this.renderer.render(this.actorScene, c);
+      // Pickups over it, as sprites are: one floats where it was put, its lower half often under the floor.
+      if (this.actors.over.children.length) {
+        this.actors.over.visible = true;
+        this.actors.group.visible = false;
+        this.renderer.clearDepth();
+        this.renderer.render(this.actorScene, c);
+        this.actors.group.visible = true;
+      }
       this.renderer.autoClear = true;
     }
     this.draws++;
@@ -125,15 +132,15 @@ export class WorldView {
     return this.canvas;
   }
 
-  /**
-   * A 160 x 90 copy of the picture, for the laser's content mask. Call it in the same frame as a render
-   * that drew: the copy is made then and kept while the picture stays the same.
-   */
   /** Whether small() would need the picture drawn again (it has not been copied since it was drawn). */
   get smallStale(): boolean {
     return !this.smallOk;
   }
 
+  /**
+   * A 160 x 90 copy of the picture, for the laser's content mask. Call it in the same frame as a render
+   * that drew: the copy is made then and kept while the picture stays the same.
+   */
   small(): HTMLCanvasElement {
     if (!this.smallCv) {
       this.smallCv = document.createElement('canvas');

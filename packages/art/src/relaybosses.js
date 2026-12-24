@@ -381,16 +381,17 @@ export function buildCrawler() {
     const sh = new THREE.Group();
     sh.position.set(s * 0.46, 0.38, 0.32);
     body.add(sh);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.32, 4, 8).translate(0, -0.2, 0), armM);
+    // Its arms are plain to see from the front and side: stout, with big claws.
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.32, 4, 8).translate(0, -0.2, 0), armM);
     sh.add(upper);
     const elbow = new THREE.Group();
     elbow.position.y = -0.4;
     sh.add(elbow);
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.26, 4, 8).translate(0, -0.17, 0), armM);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.26, 4, 8).translate(0, -0.17, 0), armM);
     elbow.add(fore);
     for (let k = 0; k < 3; k++) {
-      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.12, 5), armM);
-      claw.position.set((k - 1) * 0.035, -0.38, 0.02);
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 5), armM);
+      claw.position.set((k - 1) * 0.05, -0.42, 0.02);
       claw.rotation.set(Math.PI + 0.3, 0, (k - 1) * 0.4);
       elbow.add(claw);
     }
@@ -406,8 +407,13 @@ export function buildCrawler() {
     body.add(hip);
     const thigh = new THREE.Group();
     hip.add(thigh);
-    const tm = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, THIGH - 0.1, 4, 10).rotateZ(-Math.PI / 2).translate(THIGH / 2, 0, 0), legM);
+    // Heavy and banded, as the sprite's legs are, with an armour plate along the top of the thigh.
+    const tm = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, THIGH - 0.12, 4, 10).rotateZ(-Math.PI / 2).translate(THIGH / 2, 0, 0), legM);
     thigh.add(tm);
+    const plate = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32), shell);
+    plate.scale.set(0.95, 0.5, 0.36);
+    plate.position.set(THIGH * 0.48, 0.02, 0);
+    thigh.add(plate);
     const knee = new THREE.Group();
     knee.position.x = THIGH;
     thigh.add(knee);
@@ -419,9 +425,14 @@ export function buildCrawler() {
       pin.position.z = z;
       knee.add(pin);
     }
-    const sm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.07, SHIN - 0.25, 10).rotateZ(-Math.PI / 2).translate((SHIN - 0.25) / 2, 0, 0), legM);
+    const sm = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.09, SHIN - 0.25, 10).rotateZ(-Math.PI / 2).translate((SHIN - 0.25) / 2, 0, 0), legM);
     knee.add(sm);
-    const point = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 8).rotateZ(-Math.PI / 2).translate(SHIN - 0.12, 0, 0), legM);
+    // Two raised bands down the shin: it reads as segmented.
+    for (const x of [0.3, 0.55]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.125 - x * 0.05, 0.03, 5, 12).rotateY(Math.PI / 2).translate(x, 0, 0), metalDark);
+      knee.add(band);
+    }
+    const point = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 8).rotateZ(-Math.PI / 2).translate(SHIN - 0.1, 0, 0), legM);
     knee.add(point);
     legs.push({ s, front, hip, thigh, knee, yaw: hip.rotation.y });
   }
