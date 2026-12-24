@@ -43,6 +43,15 @@
     {
       "id": "n4",
       "level": "city-blocks",
+      "next": [
+        {
+          "to": "n5"
+        }
+      ]
+    },
+    {
+      "id": "n5",
+      "level": "crash-site",
       "end": true
     }
   ]
