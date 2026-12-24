@@ -549,6 +549,12 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
             need(file, `${ep}/actor`, 'actor', e.actor, actors, 'actors/', 'actor');
             if (e.drop) need(file, `${ep}/drop`, 'pickup', e.drop, pickups, 'pickups.json');
             if (e.path) pathOk(e.path, `${ep}/path`);
+            if (e.placed) {
+              const kind = actors.get(e.actor)?.v.kind;
+              if (!lv.world || !s.station) warn(file, `${ep}/placed`, 'spawn/placed-flat', 'placed is for 3D world levels; here it appears at its time as usual');
+              else if (kind && kind !== 'object') err(file, `${ep}/placed`, 'spawn/placed-kind', `only objects (barrels, crates) can be placed in the world; ${e.actor} is a${kind === 'enemy' ? 'n' : ''} ${kind}`);
+              if (e.path) err(file, `${ep}/path`, 'spawn/placed-path', 'a placed spawn stands where it is; it cannot have a path');
+            }
             if (e.tag) {
               if (tags.has(e.tag)) err(file, `${ep}/tag`, 'id/duplicate', `tag "${e.tag}" is used twice in this scene`);
               tags.set(e.tag, e.t);

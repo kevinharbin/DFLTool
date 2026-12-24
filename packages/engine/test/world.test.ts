@@ -524,3 +524,71 @@ describe('branching ways', () => {
     expect(codes2).not.toContain('world/branch-runs-on');
   });
 });
+
+describe('placed actors', () => {
+  const f2 = station(0, 30);
+  /** Two scenes 30 m apart; a barrel placed at the second, 10 m past its station. */
+  const level = (more: Record<string, unknown> = {}) => {
+    const q = sceneOfWorld(f2, [0, 0, 40])!;
+    return {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [] },
+      scenes: [
+        { id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 3 }, { t: 3, type: 'end_scene' }] },
+        { id: 'b', station: { at: [0, 30] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0.5, type: 'spawn', actor: 'barrel', at: [q.x, q.y], depth: q.depth, placed: true, ...more }, { t: 0, type: 'hold', until: 'time', time: 30 }] },
+      ],
+    };
+  };
+  const run = (g: Game, s: number) => {
+    for (let k = 0; k < s * 60; k++) g.update(1 / 60);
+  };
+
+  it('stand in the world from the start: seen far ahead before the camera gets there, and still there when it does', () => {
+    const { pack, messages } = loadDemo({ 'levels/w.json': level() });
+    expect(messages.filter((m) => m.severity === 'error')).toEqual([]);
+    const g = new Game(pack!, 'w');
+    run(g, 0.1);
+    expect(g.sceneIndex).toBe(0);
+    const far = g.sprites().find((s) => s.id === 'barrel')!;
+    // 40 m off, small, straight ahead.
+    expect(far.dist).toBeCloseTo(40, 0);
+    expect(far.box.left + far.box.w / 2).toBeCloseTo(0.5, 2);
+    run(g, 12);
+    expect(g.sceneIndex).toBe(1);
+    const near = g.sprites().filter((s) => s.id === 'barrel');
+    expect(near).toHaveLength(1);
+    expect(near[0]!.uid).toBe(far.uid);
+    expect(near[0]!.dist).toBeCloseTo(10, 0);
+  });
+
+  it('can be shot from afar, before its scene, and is gone when the camera gets there', () => {
+    const { pack } = loadDemo({ 'levels/w.json': level() });
+    const g = new Game(pack!, 'w');
+    run(g, 0.1);
+    const b = g.sprites().find((s) => s.id === 'barrel')!;
+    expect(g.strike(b.box.left + b.box.w / 2, b.box.top + 0.755 * b.box.h)).toBe('kill');
+    run(g, 2);
+    expect(g.sprites().filter((s) => s.id === 'barrel')).toEqual([]);
+    run(g, 12);
+    expect(g.sceneIndex).toBe(1);
+    expect(g.sprites().filter((s) => s.id === 'barrel')).toEqual([]);
+  });
+
+  it('behind a wall (the built set, seen from above) it does not show, and cannot be shot', () => {
+    const { pack } = loadDemo({ 'levels/w.json': level() });
+    const g = new Game(pack!, 'w');
+    run(g, 0.1);
+    expect(g.sprites().some((s) => s.id === 'barrel')).toBe(true);
+    // A wall across the way, 20 m out; one against the barrel's back does not hide it.
+    g.setOccluders([[[-5, 20], [5, 20]]]);
+    expect(g.sprites().some((s) => s.id === 'barrel')).toBe(false);
+    g.setOccluders([[[-5, 40.2], [5, 40.2]]]);
+    expect(g.sprites().some((s) => s.id === 'barrel')).toBe(true);
+  });
+
+  it('the pack check: objects only, no path, and only in world levels', () => {
+    const bad = loadDemo({ 'levels/w.json': level({ actor: 'grunt', path: [{ t: 0, x: 0.5, y: 0.5 }] }) });
+    expect(bad.messages.filter((m) => m.code.startsWith('spawn/placed')).map((m) => m.code).sort()).toEqual(['spawn/placed-kind', 'spawn/placed-path']);
+    const flat = { schema: 1, id: 'w', name: 'W', scenes: [{ id: 'a', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'barrel', at: [0.5, 0.7], placed: true }] }] };
+    expect(loadDemo({ 'levels/w.json': flat }).messages.map((m) => m.code)).toContain('spawn/placed-flat');
+  });
+});

@@ -11,6 +11,7 @@ import { readMidi } from '../play/midi.ts';
 import { MusicPlayer } from '../play/music.ts';
 import { MapView, type StationJ, type WorldJ, type AreaLayer } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
+import { carryScene } from './restation.ts';
 import { addWalkIn, arenaOf, dropWalkIn, moveFrom, movePoint, pointEnd, pushDepth, renameArena, setArena, startSurvival, survivalOf, type EnemyJ, type SPoint, type SurvJ } from './survival.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
@@ -693,7 +694,8 @@ function items(view: EView): Item[] {
     if (e.type === 'spawn') {
       const def = pack?.actors.get(e.actor as string);
       const pos = spawnPos(s, e, Math.max(playhead, e.t));
-      const ghost = playhead < e.t;
+      // Placed in the world: there all along.
+      const ghost = playhead < e.t && !e.placed;
       if (def && pack?.sheets.get(def.sprite.sheet)) {
         const box = sbox(view, pack.sheets.get(def.sprite.sheet)!, pos.x, pos.y, pos.depth, def.sprite.height, def.sprite.anchor, def.sprite.depth_scale);
         // While it moves, the animation for its direction, as the game shows it.
@@ -1142,7 +1144,7 @@ vc.addEventListener('pointerdown', (e) => {
     const at: [number, number] = [r3(clamp(p.x, -0.5, 1.5)), r3(clamp(p.y, -0.5, 1.5))];
     const ev: Ev =
       place.type === 'spawn'
-        ? { t: r3(playhead), type: 'spawn', actor: place.id, at, tag: freeTag(scene(), place.id.slice(0, 1)) }
+        ? { t: r3(playhead), type: 'spawn', actor: place.id, at, tag: freeTag(scene(), place.id.slice(0, 1)), ...(placeable(place.id) && pack?.actors.get(place.id)?.explode ? { placed: true } : {}) }
         : { t: r3(playhead), type: 'pickup', pickup: place.id, at };
     edit(() => scene().events.push(ev));
     select({ kind: 'event', ev });
@@ -1704,6 +1706,11 @@ function pathTable(e: Ev) {
   );
 }
 
+/** Whether an actor can be placed in the world from the start (a spawn's placed): an object, in a world level with stations. */
+function placeable(actor: string) {
+  return !!level?.world && !!scene().station && pack?.actors.get(actor)?.kind === 'object';
+}
+
 function fireMoving(e: Ev) {
   const c = el('input', { type: 'checkbox', checked: !!e.fire_while_moving });
   c.onchange = () => edit(() => put(e, 'fire_while_moving', c.checked || undefined));
@@ -1758,6 +1765,11 @@ function eventForm(e: Ev): Node[] {
             el('span', { className: 'hint' }, 'Stands it on the floor of the world at its depth.'),
           ),
         );
+      }
+      if (placeable(e.actor as string) || e.placed) {
+        const c = el('input', { type: 'checkbox', checked: !!e.placed });
+        c.onchange = () => edit(() => put(e, 'placed', c.checked || undefined));
+        out.push(field('placed in the world', c), el('p', { className: 'hint' }, 'There from the start of the level: seen, and shootable, while the camera is still on its way here, instead of appearing at its time. Barrels set to go off ahead of you.'));
       }
       out.push(field('tag', idTxt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
       out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
@@ -1905,6 +1917,26 @@ function stationAhead(st: StationJ | undefined, m: number): StationJ {
 }
 
 /** Where this scene's camera stands in the world, and how it gets there. */
+/**
+ * After scene i's station moved (before: the level as it was), everything the scene places keeps its
+ * place in the world: rewritten from before, so a drag never adds up rounding.
+ */
+function keepInWorld(i: number, before: LevelJ) {
+  const s = level!.scenes[i], was = before.scenes[i];
+  if (!s || !was) return;
+  const from = frameOf3(was), to = frameOf3(s);
+  if (!from || !to) return;
+  const arenas = { dst: (survivalOf(level!)?.arenas ?? []) as unknown as Record<string, unknown>[], src: (survivalOf(before)?.arenas ?? []) as unknown as Record<string, unknown>[] };
+  const lost = carryScene(s as unknown as Record<string, unknown>, was as unknown as Record<string, unknown>, from, to, arenas);
+  if (lost) setStatus(`${lost} thing${lost === 1 ? '' : 's'} in this scene ${lost === 1 ? 'is' : 'are'} out of the new station's view (behind it, or nearer or farther than depth reaches), so ${lost === 1 ? 'it stays' : 'they stay'} put on screen instead.`);
+}
+/** A change to the scene's station (from the station form): its things stay where they are in the world. */
+const restation = (s: SceneJ, change: () => void) => () => {
+  const i = level!.scenes.indexOf(s), before = structuredClone(level!);
+  change();
+  keepInWorld(i, before);
+};
+
 function stationForm(s: SceneJ): Node[] {
   const st = s.station as StationJ | undefined;
   const out: Node[] = [el('h3', {}, 'Station')];
@@ -1915,12 +1947,13 @@ function stationForm(s: SceneJ): Node[] {
   out.push(
     field(
       'at (x, z) m',
-      num(() => st.at[0], (v) => (st.at = [v ?? 0, st.at[1]]), { step: 1 }),
-      num(() => st.at[1], (v) => (st.at = [st.at[0], v ?? 0]), { step: 1 }),
+      num(() => st.at[0], (v) => restation(s, () => (st.at = [v ?? 0, st.at[1]]))(), { step: 1 }),
+      num(() => st.at[1], (v) => restation(s, () => (st.at = [st.at[0], v ?? 0]))(), { step: 1 }),
     ),
-    field('heading (°)', num(() => st.heading, (v) => put(st, 'heading', v === undefined ? undefined : ((Math.round(v) % 360) + 360) % 360 || undefined), { step: 15, optional: true, placeholder: '0 north' }), el('span', { className: 'hint' }, '90 east, 180 south')),
-    field('pitch (°)', num(() => st.pitch, (v) => put(st, 'pitch', v || undefined), { step: 2, min: -60, max: 60, optional: true, placeholder: '0 level' })),
-    field('eye height (m)', num(() => st.eye, (v) => put(st, 'eye', v), { step: 0.1, min: 0.2, max: 50, optional: true, placeholder: String((level!.world as WorldJ).eye ?? 1.7) })),
+    field('heading (°)', num(() => st.heading, (v) => restation(s, () => put(st, 'heading', v === undefined ? undefined : ((Math.round(v) % 360) + 360) % 360 || undefined))(), { step: 15, optional: true, placeholder: '0 north' }), el('span', { className: 'hint' }, '90 east, 180 south')),
+    field('pitch (°)', num(() => st.pitch, (v) => restation(s, () => put(st, 'pitch', v || undefined))(), { step: 2, min: -60, max: 60, optional: true, placeholder: '0 level' })),
+    field('eye height (m)', num(() => st.eye, (v) => restation(s, () => put(st, 'eye', v))(), { step: 0.1, min: 0.2, max: 50, optional: true, placeholder: String((level!.world as WorldJ).eye ?? 1.7) })),
+    el('p', { className: 'hint' }, 'Moving or turning the station leaves what this scene places where it is in the world: the picture from here changes, not the place.'),
   );
   // Every scene that leads here (the next scene in the list, or a goto) is a way in, with its own via points and speed.
   const links = sceneLinks(level!.scenes as unknown as Parameters<typeof sceneLinks>[0]);
@@ -3082,6 +3115,7 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     refresh();
   },
   snapshot: () => JSON.stringify(level),
+  stationMoved: (i, before) => keepInWorld(i, JSON.parse(before) as LevelJ),
   commit: (before) => {
     commit(before);
     if (mapMode) buildMapBar();

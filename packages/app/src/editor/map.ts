@@ -66,6 +66,8 @@ export interface MapHost {
   /** The level as JSON before a change, and the change made: one undo step. */
   snapshot(): string;
   commit(before: string): void;
+  /** Scene i's station moved since before (the level as JSON then): its things keep their place in the world. */
+  stationMoved(i: number, before: string): void;
   refresh(): void;
   /** The current scene's camera at the playhead, to show where it looks now. */
   camNow(): Cam3 | null;
@@ -1049,6 +1051,7 @@ export class MapView {
         break;
       case 'station':
         sts[g.i]!.at = moved(g);
+        this.host.stationMoved(g.i, g.before);
         break;
       case 'via':
         this.viaOf(g.src, g.i)![g.j] = moved(g);
@@ -1058,6 +1061,7 @@ export class MapView {
         const h = norm360(Math.round(deg(Math.atan2(p[0] - s.at[0], p[1] - s.at[1])) / step) * step);
         if (h) s.heading = h;
         else delete s.heading;
+        this.host.stationMoved(g.i, g.before);
         break;
       }
       case 'prop': {
