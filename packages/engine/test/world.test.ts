@@ -643,6 +643,70 @@ describe('placed actors', () => {
     expect(g.sprites().filter((s) => s.id === 'barrel')).toEqual([]);
   });
 
+  it('a placed enemy waits where its path starts, does nothing until its spawn time, then acts as just appeared', () => {
+    const q = sceneOfWorld(f2, [0, 0, 40])!;
+    const path = [{ t: 0, x: q.x, y: q.y }, { t: 1, x: q.x + 0.15, y: q.y }];
+    const lv = level({ actor: 'grunt', t: 4, path });
+    // Its scene's clock runs on to the spawn time (a hold would stop it).
+    lv.scenes[1]!.events[1] = { t: 6, type: 'hold', until: 'time', time: 30 };
+    const { pack, messages } = loadDemo({ 'levels/w.json': lv });
+    expect(messages.filter((m) => m.severity === 'error')).toEqual([]);
+    const g = new Game(pack!, 'w', { random: () => 0.1 });
+    const out: Outgoing[] = [];
+    const step = (sec: number) => {
+      for (let k = 0; k < sec * 60; k++) {
+        g.update(1 / 60);
+        out.push(...g.drain());
+      }
+    };
+    const grunt = () => g.sprites().find((x) => x.id === 'grunt')!;
+    const fired = () => out.filter((o) => o.type === 'damage' || o.type === 'near_miss' || (o.type === 'tone' && o.name === 'whiz')).length;
+    step(0.1);
+    const uid = grunt().uid;
+    // Seen from the first station, far ahead; it stands still and holds its fire there and all the way over.
+    const mid = () => grunt().box.left + grunt().box.w / 2;
+    const x0 = mid();
+    step(2);
+    expect(mid()).toBeCloseTo(x0, 6);
+    while (g.sceneIndex === 0 || (g as unknown as { trans: unknown }).trans) step(0.25);
+    step(3.5); // its scene's clock: up to just before its spawn time
+    expect(fired()).toBe(0);
+    const before = mid();
+    step(1.5); // woken at 4 s: it walks its path
+    expect(grunt().uid).toBe(uid);
+    expect(mid()).toBeGreaterThan(before + 0.05);
+    expect(fired()).toBe(0);
+    step(6); // and attacks after its delay, as one that had just appeared
+    expect(fired()).toBeGreaterThan(0);
+  });
+
+  it('a hold until clear before its spawn time does not wait for a placed enemy still waiting', () => {
+    const lv = level({ actor: 'grunt', t: 2 });
+    (lv.scenes[1]!.events as unknown[])[1] = { t: 0, type: 'hold', until: 'clear', max_hold: 30 };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w', { random: () => 0.1 });
+    while (g.sceneIndex === 0 || (g as unknown as { trans: unknown }).trans) run(g, 0.25);
+    // Woken at 2 s (not after the 30 s max_hold): it attacks after its delay.
+    run(g, 8);
+    expect(g.health).toBeLessThan(g.rules.player.health);
+  });
+
+  it('a placed enemy shot before its scene is a kill, scored as fast as can be', () => {
+    const { pack } = loadDemo({ 'levels/w.json': level({ actor: 'grunt', t: 4 }) });
+    const g = new Game(pack!, 'w');
+    for (let k = 0; k < 6; k++) g.update(1 / 60);
+    g.drain();
+    const s = g.sprites().find((x) => x.id === 'grunt')!;
+    let r = '';
+    for (let n = 0; n < 5 && r !== 'kill'; n++) r = g.strike(s.box.left + s.box.w / 2, s.box.top + 0.6 * s.box.h);
+    expect(r).toBe('kill');
+    expect(g.kills).toBe(1);
+    expect(g.drain().find((o) => o.type === 'points')).toMatchObject({ label: expect.stringContaining('fast') });
+    run(g, 20);
+    expect(g.sceneIndex).toBe(1);
+    expect(g.sprites().filter((x) => x.id === 'grunt' && !x.animation.startsWith('die'))).toEqual([]);
+  });
+
   it('behind a wall (the built set, seen from above) it does not show, and cannot be shot', () => {
     const { pack } = loadDemo({ 'levels/w.json': level() });
     const g = new Game(pack!, 'w');
@@ -674,9 +738,11 @@ describe('placed actors', () => {
     expect(seen()).toBe(true);
   });
 
-  it('the pack check: objects only, no path, and only in world levels', () => {
-    const bad = loadDemo({ 'levels/w.json': level({ actor: 'grunt', path: [{ t: 0, x: 0.5, y: 0.5 }] }) });
-    expect(bad.messages.filter((m) => m.code.startsWith('spawn/placed')).map((m) => m.code).sort()).toEqual(['spawn/placed-kind', 'spawn/placed-path']);
+  it('the pack check: anything but a projectile, path or not, and only in world levels', () => {
+    const ok = loadDemo({ 'levels/w.json': level({ actor: 'grunt', path: [{ t: 0, x: 0.5, y: 0.5 }] }) });
+    expect(ok.messages.filter((m) => m.code.startsWith('spawn/placed'))).toEqual([]);
+    const bad = loadDemo({ 'levels/w.json': level({ actor: 'bolt' }) });
+    expect(bad.messages.filter((m) => m.code.startsWith('spawn/placed')).map((m) => m.code)).toEqual(['spawn/placed-kind']);
     const flat = { schema: 1, id: 'w', name: 'W', scenes: [{ id: 'a', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'barrel', at: [0.5, 0.7], placed: true }] }] };
     expect(loadDemo({ 'levels/w.json': flat }).messages.map((m) => m.code)).toContain('spawn/placed-flat');
   });

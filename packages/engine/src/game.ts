@@ -186,6 +186,13 @@ interface ActorInst {
   leftAt?: number;
   /** Placed in the world from the start of the level (a spawn with placed, world levels): its scene's index. */
   placedIn?: number;
+  /**
+   * Placed, and its scene's spawn time not come yet: it stands at the start of its path and does nothing (no
+   * attack, no escape; crouched behind cover). Its spawn event, when it comes, wakes it as if it had just appeared.
+   */
+  waiting?: Extract<LevelEvent, { type: 'spawn' }>;
+  /** A placed friendly not yet counted among those to save: counted when it wakes or is shot. */
+  uncounted?: boolean;
 }
 
 interface Anims {
@@ -778,12 +785,12 @@ export class Game {
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
     this.events = this.scene.events.map((e, k) => [e, k] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
-    // Placed spawns are in the world already (placeAll), not spawned as the scene plays.
-    if (this.level.world && this.scene.station) this.events = this.events.filter((e) => !(e.type === 'spawn' && e.placed));
     // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
-    // What was placed in the world stays there, as it is, for the camera to pass or come back to.
-    for (const a of this.actors) if (a.placedIn !== undefined && !gone(a)) this.placed.push(a);
-    this.actors = this.actors.filter((a) => a.placedIn === undefined || gone(a));
+    // What was placed in the world stays there, as it is, for the camera to pass or come back to: objects, and
+    // actors whose spawn time never came. One that woke is left behind like any other.
+    const stay = (a: ActorInst) => a.placedIn !== undefined && !gone(a) && (!!a.waiting || a.def.kind === 'object');
+    for (const a of this.actors) if (stay(a)) this.placed.push(a);
+    this.actors = this.actors.filter((a) => !stay(a));
     if (this.trans?.kind === 'travel' && fromFrame) {
       for (const a of this.actors) {
         if (a.impact) continue;
@@ -862,14 +869,37 @@ export class Game {
       for (const e of sc.events) {
         if (e.type !== 'spawn' || !e.placed) continue;
         const a = this.newActor(e);
-        // There already: no spawn animation, shootable at once.
+        // There already: no spawn animation, shootable at once, and nothing more until its spawn time.
         a.born = a.shootable = this.time;
         a.nextAttack = Infinity;
+        a.escapeAt = Infinity;
         a.frame = frame;
         a.placedIn = i;
+        a.waiting = e;
+        if (a.def.kind === 'friendly') {
+          this.friendliesSpawned--;
+          a.uncounted = true;
+        }
         this.placed.push(a);
       }
     });
+  }
+
+  /** A placed actor's spawn time has come: from now it acts as one that has just appeared (its path, attacks and escape). */
+  private wake(a: ActorInst, e: Extract<LevelEvent, { type: 'spawn' }>) {
+    a.waiting = undefined;
+    a.born = this.time;
+    const atk = a.def.attack;
+    a.nextAttack = atk && a.def.kind !== 'object' ? this.time + atk.delay * a.delayMult : Infinity;
+    a.escapeAt = e.escape !== undefined ? this.time + e.escape * this.diff.timer_mult : Infinity;
+    this.count(a);
+  }
+
+  /** A placed friendly is one to save from when it wakes or is shot. */
+  private count(a: ActorInst) {
+    if (!a.uncounted) return;
+    a.uncounted = false;
+    this.friendliesSpawned++;
   }
 
   /** Sets off every blast still on its fuse at once, and any it sets off in turn. */
@@ -984,6 +1014,12 @@ export class Game {
   private run(e: LevelEvent) {
     switch (e.type) {
       case 'spawn': {
+        // Placed in the world: it is there already (placeAll), and wakes now, unless it is gone.
+        if (e.placed && this.level.world && this.scene.station) {
+          const w = this.actors.find((q) => q.waiting === e);
+          if (w && !gone(w)) this.wake(w, e);
+          break;
+        }
         const a = this.newActor(e), def = a.def;
         this.actors.push(a);
         if (def.sounds?.spawn) this.outbox.push({ type: 'sound', sfx: def.sounds.spawn });
@@ -1080,7 +1116,8 @@ export class Game {
 
   private pathPos(a: ActorInst, at: number) {
     if (!a.route) return { x: a.x, y: a.y, depth: a.depth, dwelling: false, crouch: false };
-    return pathAt(a.route, at - a.born, a.x, a.y, a.depth);
+    // Waiting for its spawn time: at the start of its path.
+    return pathAt(a.route, a.waiting ? 0 : at - a.born, a.x, a.y, a.depth);
   }
 
   /**
@@ -1213,7 +1250,7 @@ export class Game {
    */
   private duck(a: ActorInst, box: Box, dist: number): Duck | null {
     if (!this.level.world?.props.length || !a.def.attack || (a.def.kind !== 'enemy' && a.def.kind !== 'boss')) return null;
-    if (gone(a) || a.impact || !Number.isFinite(a.nextAttack) || this.moving(a)) return null;
+    if (gone(a) || a.impact || (!Number.isFinite(a.nextAttack) && !a.waiting) || this.moving(a)) return null;
     const top = this.coverTop(box, dist);
     if (top === null) return null;
     const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -1737,7 +1774,7 @@ export class Game {
       const pts = Math.round(a.def.points * scoreMult * this.multOf(p) * this.diff.score_mult);
       if (a.def.kind !== 'object') {
         p.kills++;
-        p.reactions.push(this.time - a.shootable);
+        if (!a.waiting) p.reactions.push(this.time - a.shootable);
         if (a.def.kind === 'target') this.tally.push('hit');
       }
       if (!pts) continue;
@@ -1857,6 +1894,7 @@ export class Game {
     const def = a.def;
     if (def.kind === 'friendly') {
       a.dying = this.time;
+      this.count(a);
       p.friendliesShot++;
       p.score = Math.max(0, p.score - this.rules.score.friendly_penalty);
       this.outbox.push({ type: 'points', x, y, points: -this.rules.score.friendly_penalty, label: this.match ? 'no-shoot' : 'friendly', player: p.index });
@@ -1900,7 +1938,7 @@ export class Game {
       this.died(a, p);
       p.kills++;
       this.tally.push('hit');
-      p.reactions.push(this.time - a.shootable);
+      if (!a.waiting) p.reactions.push(this.time - a.shootable);
       if (def.effects?.die) this.outbox.push({ type: 'effect', particle: def.effects.die, x, y });
       if (def.sounds?.die) this.outbox.push({ type: 'sound', sfx: def.sounds.die });
       return 'kill';
@@ -1919,8 +1957,9 @@ export class Game {
       return 'projectile';
     }
     p.kills++;
-    const killTime = this.time - a.shootable;
-    p.reactions.push(killTime);
+    // Shot before its spawn time (placed, waiting): as fast as can be, and not a reaction to time.
+    const killTime = a.waiting ? 0 : this.time - a.shootable;
+    if (!a.waiting) p.reactions.push(killTime);
     let pts = def.points * zone.score_mult;
     let label = zone.score_mult > 1 ? zone.name : undefined;
     if (def.attack && !a.attacked) {
@@ -2139,6 +2178,8 @@ interface Duck {
 
 /** Out of play and not still on its way off the picture (flying away or falling), which a scene waits for. */
 function settled(a: ActorInst): boolean {
+  // A placed actor still waiting for its spawn time does not hold the scene up, as one not spawned yet would not.
+  if (a.waiting && !gone(a)) return true;
   return gone(a) && !a.fled && !(a.dying !== null && a.def.die_fall);
 }
 

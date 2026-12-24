@@ -1336,7 +1336,7 @@
                       "pattern": "^[a-z0-9_-]{1,48}$"
                     },
                     "placed": {
-                      "description": "World levels: it stands in the world from the start of the level, seen (and shootable, and caught in blasts) before the camera gets to this scene, instead of appearing at its time. For objects such as barrels; no path",
+                      "description": "World levels: it stands in the world from the start of the level, seen (and shootable, and caught in blasts) before the camera gets to this scene, instead of appearing at its time. Until its time comes it stands at the start of its path and does nothing (an enemy does not attack, and stays down behind cover); then it acts as if it had just appeared. Not for projectiles",
                       "type": "boolean"
                     },
                     "escape": {
