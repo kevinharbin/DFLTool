@@ -76,6 +76,132 @@ pnpm replay laser-suite-A-1796269262683.webm --log laser-log.json --signal red,l
 
 `pnpm replay --help` lists every option.
 
+## Make and share your own levels
+
+Anyone can make levels for the game and share them. Levels come in a **pack**: a folder with a manifest, one or more campaigns, the levels, and any art or sound of your own. The game's shared library (`packs/core`: enemies, targets, birds, barrels, pickups, weapons, backgrounds, wall and floor textures, songs) can be used by any pack without copying it.
+
+### 1. Start a pack
+
+The quickest start is a copy of a pack that is close to what you want: open it in the editor (`editor.html`, **Open pack…**), press **Download pack (.zip)**, unzip it, and give it a new `id` and `name` in `manifest.json`.
+
+Or make one from nothing. Three files are enough:
+
+`my-pack/manifest.json`:
+
+```json
+{
+  "schema": 1,
+  "id": "my-pack",
+  "name": "My Pack",
+  "version": "0.1.0",
+  "author": "Your name",
+  "description": "What the pack is, in a sentence or two.",
+  "engine_min": "0.1.0",
+  "modes": ["one"],
+  "strings": ["main"],
+  "assets": []
+}
+```
+
+`my-pack/strings/main.json` (the campaign: which levels play, in what order):
+
+```json
+{
+  "schema": 1,
+  "id": "main",
+  "name": "My Pack",
+  "start": "first",
+  "nodes": [
+    { "id": "first", "level": "level-1", "end": true }
+  ]
+}
+```
+
+`my-pack/levels/level-1.json` (one scene in the core hangar picture, one enemy):
+
+```json
+{
+  "schema": 1,
+  "id": "level-1",
+  "name": "Level 1",
+  "scenes": [
+    {
+      "id": "start",
+      "background": [{ "image": "assets/images/hangar-far.png" }],
+      "camera": [{ "t": 0, "x": 0.5, "y": 0.5 }],
+      "events": [
+        { "t": 0.5, "type": "spawn", "actor": "grunt", "at": [0.5, 0.7] },
+        { "t": 1, "type": "hold", "until": "clear", "max_hold": 30 }
+      ]
+    }
+  ]
+}
+```
+
+Ids are lowercase letters, digits, hyphens and underscores. A pack's `id` should be its own, not one of the packs already on the site.
+
+### 2. Build levels in the editor
+
+Open `editor.html` and **Open pack… → Open folder…**, and pick the pack folder. In Chrome and Edge, **Save to folder** (Ctrl+S) writes your changes back into it; other browsers download the level or a zip instead.
+
+- **New level** adds a level; **Add** under Scenes adds a scene. Every scene has a background picture (or, in a 3D world level, a station where the camera stands) and a timeline of events.
+- Pick an enemy, target or pickup in the **palette** and click the picture to place it at the playhead. Drag things to move them, use the mouse wheel to change how far away they are, and drag markers along the **timeline** to change when they happen. The **inspector** on the right edits everything about what is selected.
+- A **hold until clear** keeps the camera in a scene until its enemies are down; **end scene** moves on, or jumps to another scene.
+- For a **3D world level**, open the **World** section under Level and pick a set: canyon, hangar, street or base. Every scene then gets a station. **Map** (M) shows the level from above, where you drag stations, walls and props, and **▶ Play** under a station shows the camera travelling there. **Check scene** finds enemies that cannot be shot from the station. Tick **placed in the world** on a barrel or an enemy to have it standing there before the camera arrives.
+- **Play-test from this scene** opens the game on your pack at that scene, with hit zones and other test tools.
+- The **pack check** panel lists problems as you work. Click one to go to it. Errors stop the pack from loading; warnings do not.
+
+The rest of this README and `docs/spec.md` describe every field, for anything the editor does not cover.
+
+### 3. Add levels to the campaign
+
+The editor does not edit campaigns yet: a new level plays only once a campaign names it. Add a node for it in `strings/main.json` and link to it from the one before. For example, for two levels in a row:
+
+```json
+"nodes": [
+  { "id": "first", "level": "level-1", "next": [{ "to": "second" }] },
+  { "id": "second", "level": "level-2", "end": true }
+]
+```
+
+A link can also have a condition, such as a score or a choice made in a level, to branch (spec 6.11.8). A pack can have several campaigns: list each in the manifest's `strings`.
+
+### 4. Your own pictures and sounds (optional)
+
+Put them in the pack's `assets/` folder. Add each file to the manifest's `assets` with its licence, for example:
+
+```json
+{ "file": "assets/images/my-background.png", "license": "CC0-1.0", "author": "Your name", "origin": "human" }
+```
+
+- **Pictures** (PNG) go in `assets/images/`, and a level names them by path, as `"image": "assets/images/my-background.png"`.
+- **Sounds** (OGG) go in `assets/audio/`, each with an id in `assets/audio.json` that actors, weapons and sound events use. The core sounds stay available beside them:
+
+  ```json
+  {
+    "schema": 1,
+    "id": "audio",
+    "sfx": {
+      "my-boom": { "file": "assets/audio/my-boom.ogg" }
+    }
+  }
+  ```
+
+- A file at the same path as a core file, or an actor, pickup or sound with the same id, replaces the core one for this pack only.
+
+Use only art and sound you made or have the right to share, and name its source and licence. Keep strong reds and greens off the screen: the laser detector reads red as a shot, and the pack check warns about strong red or green in message and status-bar colours. Keep the picture dark enough that players need not turn their screen down. Keep the pack under about 50 MB, counting the core items it uses. `packages/art/loudness.py` levels sounds to the game's loudness.
+
+### 5. Check and play it
+
+- In the editor, the pack check should show no errors.
+- From a copy of this repository, `pnpm check-pack packs/my-pack` checks it the same way. Put the pack folder under `packs/`, beside `packs/core`, so the core items it uses are found.
+- To play it, open the game (`play.html`), shoot or click **Load pack**, and pick its folder (**Folder…**) or a zip of it (**Zip file…**, or drop the zip on the menu). Nothing is uploaded. The game keeps it on that device, so it is in the pack list from then on, also offline.
+
+### 6. Share it
+
+- **Send the zip.** In the editor, **Download for sharing (.zip)** writes the pack with the core items it uses, so it works on its own in any copy of the game, now and after the core library changes. Anyone can load that zip with **Load pack**.
+- **Put it on the game's site.** Every folder under `packs/` in this repository is listed on the site. Open a pull request that adds your pack folder there. Its checks load every pack with the pack check and fail on any error or warning, and once it is merged the site lists it.
+
 ## Level packs
 A pack is a folder of JSON files and assets, laid out as in spec 6.10. `pnpm check-pack` validates one and lists errors and warnings by file, with a JSON pointer to each problem:
 
