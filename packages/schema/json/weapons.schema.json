@@ -91,7 +91,12 @@
               "radius": {
                 "type": "number",
                 "exclusiveMinimum": 0,
-                "description": "How far the burst reaches from where the round lands, as a share of the picture height"
+                "description": "Flat-picture levels: how far the burst reaches across the picture from where the round lands, as a share of the picture height"
+              },
+              "radius_m": {
+                "description": "3D world levels: how far the burst reaches, in meters all round, from where the round lands (the first thing in its way, else the ground). When not given, radius at depth 0.5",
+                "type": "number",
+                "exclusiveMinimum": 0
               },
               "damage": {
                 "type": "number",
@@ -139,6 +144,12 @@
           "maximum": 9007199254740991
         },
         "radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Flat-picture levels: how far the blast reaches across the picture from where it lands, as a share of the picture height"
+        },
+        "radius_m": {
+          "description": "3D world levels: how far the blast reaches, in meters all round, from where it lands (the first thing in its way, else the ground). When not given, radius at depth 0.5",
           "type": "number",
           "exclusiveMinimum": 0
         },

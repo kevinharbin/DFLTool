@@ -282,7 +282,8 @@ function build(strict: boolean) {
       .optional()
       .describe('Pickups it may leave on the ground where it dies (killed, not escaped). Each has its chance in turn and the first that comes up drops: at most one drop. A spawn\'s drop overrides these'),
     explode: obj({
-      radius: positive.describe("How far the blast reaches from the middle of the actor, in the actor's own heights on screen"),
+      radius: positive.describe("Flat-picture levels: how far the blast reaches across the picture from the middle of the actor, in the actor's own heights on screen (and only actors at about its depth)"),
+      radius_m: positive.optional().describe('3D world levels: how far the blast reaches from the middle of the actor, in meters, all round (nearer and farther as well as to the sides). When not given, radius in its own heights'),
       damage: positive.describe('Damage to every actor it reaches, cover or not; another actor that explodes goes off too'),
       delay: z.number().min(0).max(5).default(0.15).describe('Seconds from its death to the blast'),
       score_mult: z.number().min(0).default(1).describe("Points for what the blast kills, times their own points"),
@@ -312,7 +313,8 @@ function build(strict: boolean) {
     fire_sfx: ref.optional(),
     hit_effect: ref.optional(),
     blast: obj({
-      radius: positive.describe('How far the burst reaches from where the round lands, as a share of the picture height'),
+      radius: positive.describe('Flat-picture levels: how far the burst reaches across the picture from where the round lands, as a share of the picture height'),
+      radius_m: positive.optional().describe('3D world levels: how far the burst reaches, in meters all round, from where the round lands (the first thing in its way, else the ground). When not given, radius at depth 0.5'),
       damage: positive.describe('Damage to every actor it reaches, cover or not, besides what the round itself does'),
       score_mult: z.number().min(0).default(1).describe('Points for what the burst kills, times their own points'),
       effect: ref.optional().describe('Particle effect of the burst'),
@@ -328,7 +330,8 @@ function build(strict: boolean) {
     weapons: z.array(weapon).default([]),
     grenade: obj({
       max_carried: count.default(3),
-      radius: positive,
+      radius: positive.describe('Flat-picture levels: how far the blast reaches across the picture from where it lands, as a share of the picture height'),
+      radius_m: positive.optional().describe('3D world levels: how far the blast reaches, in meters all round, from where it lands (the first thing in its way, else the ground). When not given, radius at depth 0.5'),
       damage: z.number().min(0),
       score_mult: z.number().min(0).default(0.75),
       arm_sfx: ref.optional(),
