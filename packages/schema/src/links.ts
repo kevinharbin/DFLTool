@@ -22,7 +22,9 @@ export function sceneLinks(scenes: readonly SceneLike[]): number[][] {
     let ends = false;
     for (const e of s.events) {
       if (e.type === 'end_scene') ends = true;
-      if (e.type === 'end_scene' || e.type === 'trigger') to(e.goto);
+      // An end_scene without goto (as written, before defaults) goes to the next scene.
+      if (e.type === 'end_scene') to(e.goto ?? 'next');
+      if (e.type === 'trigger') to(e.goto);
       if (e.type === 'choice') for (const t of e.targets ?? []) to(t.goto);
     }
     to(s.timer?.goto);

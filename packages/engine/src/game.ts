@@ -8,7 +8,7 @@ import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type 
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, frameAspect, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, zonesFor, type Box, type View } from './view.ts';
 import { expandSurvival, waveOf } from './survival.ts';
-import { BLAST_DEPTH, distToBody, landingPoint, legOf, makeRoute, projectScene, projectWorld, propCoverAt, routeCam, sceneCam, sceneMeters, scenePoint, spriteBox3, stationCam, type Cam3, type Route, type V3 } from './world.ts';
+import { axes, BLAST_DEPTH, crossesLine, distToBody, landingPoint, propBlocks, wallAlong, legOf, makeRoute, projectScene, projectWorld, propCoverAt, routeCam, sceneCam, sceneMeters, scenePoint, spriteBox3, stationCam, type Cam3, type Route, type V3 } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -452,9 +452,7 @@ export class Game {
     const dx = f[0] - cam.x, dz = f[2] - cam.z, len = Math.hypot(dx, dz);
     if (len < 0.6) return false;
     const k = (len - 0.5) / len, bx = cam.x + dx * k, bz = cam.z + dz * k;
-    for (const line of lines)
-      for (let i = 1; i < line.length; i++) if (crosses(cam.x, cam.z, bx, bz, line[i - 1]!, line[i]!)) return true;
-    return false;
+    return lines.some((line) => crossesLine(cam.x, cam.z, bx, bz, line));
   }
   private nextEvent = 0;
   private events: LevelEvent[] = [];
@@ -1585,7 +1583,69 @@ export class Game {
     let dist = Infinity;
     for (const s of this.sprites())
       if (s.dist !== undefined && s.alpha > 0.5 && s.kind !== 'pickup' && s.kind !== 'choice' && s.kind !== 'trigger' && s.kind !== 'projectile' && inBox(s.box, x, y)) dist = Math.min(dist, s.dist);
+    // The set's walls stop it too.
+    for (const line of [...this.liftLines(), ...this.occluders]) dist = Math.min(dist, wallAlong(cam, line, x, y));
     return landingPoint(cam, this.level.world?.props ?? [], x, y, dist);
+  }
+
+  /**
+   * World levels: whether walls, props (columns, crates, a lift's walls) or the scene's blocking barriers
+   * stand between a blast at `at` and an actor's body: every line from it to the body's nearest point, its
+   * middle and its top is stopped. A body half behind a low crate still takes it over the top.
+   */
+  private shielded3(at: V3, b: { foot: V3; y0: number; y1: number }, f: Cam3): boolean {
+    const props = this.level.world?.props ?? [], walls = [...this.liftLines(), ...this.occluders];
+    const lo = b.foot[1] + b.y0, hi = b.foot[1] + b.y1;
+    const ys = [Math.max(lo, Math.min(at[1], hi)), (lo + hi) / 2, hi - 0.1];
+    const bars = this.barrierPlanes(f);
+    return ys.every((y) => {
+      const to: V3 = [b.foot[0], y, b.foot[2]];
+      // A little short of each end: the blast against a wall's face, or an actor's back to one, is not behind it.
+      const len = Math.hypot(to[0] - at[0], to[2] - at[2]);
+      if (len > 0.3) {
+        const k0 = 0.12 / len, k1 = 1 - 0.12 / len;
+        const ax = at[0] + (to[0] - at[0]) * k0, az = at[2] + (to[2] - at[2]) * k0, bx = at[0] + (to[0] - at[0]) * k1, bz = at[2] + (to[2] - at[2]) * k1;
+        if (walls.some((l) => crossesLine(ax, az, bx, bz, l))) return true;
+      }
+      if (propBlocks(props, at, to)) return true;
+      return bars.some((q) => q(at, to));
+    });
+  }
+
+  /** World levels: the scene's blocking barriers as upright panels facing its station, each a test of whether a line passes through it. */
+  private barrierPlanes(f: Cam3): ((a: V3, b: V3) => boolean)[] {
+    const out: ((a: V3, b: V3) => boolean)[] = [];
+    const { f: fw, r } = axes(f);
+    // Facing the station, level: its forward along the ground.
+    const nl = Math.hypot(fw[0], fw[2]) || 1, n: V3 = [fw[0] / nl, 0, fw[2] / nl];
+    const m = sceneMeters(f.fov);
+    for (const bar of this.scene.barriers) {
+      if (!bar.blocks) continue;
+      const sheet = this.pack.sheets.get(bar.sprite.sheet);
+      const c = scenePoint(f, bar.at[0], bar.at[1], bar.depth), h = bar.height * m, w = sheet ? h * frameAspect(sheet) : h;
+      out.push((a, b) => {
+        const da = (a[0] - c[0]) * n[0] + (a[2] - c[2]) * n[2], db = (b[0] - c[0]) * n[0] + (b[2] - c[2]) * n[2];
+        if (da * db >= 0) return false;
+        const t = da / (da - db), p: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+        const across = (p[0] - c[0]) * r[0] + (p[2] - c[2]) * r[2], up = p[1] - c[1];
+        return Math.abs(across) <= w / 2 && up >= 0 && up <= h;
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Flat-picture levels: whether a blocking barrier shields an actor from a blast: it stands in front of the
+   * actor and covers the middle of it, and the blast is not behind it too (an actor's blast deeper than it).
+   */
+  private shieldedFlat(s: Sprite, x: number, y: number, depth?: number): boolean {
+    const cx = s.box.left + s.box.w / 2, cy = s.box.top + s.box.h / 2;
+    return this.sprites().some((q) => {
+      if (q.kind !== 'barrier' || q.depth >= s.depth || !inBox(q.box, cx, cy)) return false;
+      const bar = this.scene.barriers[-2 - q.uid];
+      if (!bar?.blocks) return false;
+      return depth === undefined ? true : depth <= q.depth || inBox(q.box, x, y);
+    });
   }
 
   /** World levels: an actor's upright body in the world, in meters: its foot point, its span above it and its girth. */
@@ -1634,11 +1694,13 @@ export class Game {
       if (world) {
         const b = this.body3(a, world.f);
         if (distToBody(world.at, b.foot, b.y0, b.y1, b.r) > world.rm) continue;
+        if (this.shielded3(world.at, b, world.f)) continue;
       } else {
         // Distance to the nearest point of its box, in picture heights.
         const nx = Math.max(s.box.left, Math.min(x, s.box.left + s.box.w)), ny = Math.max(s.box.top, Math.min(y, s.box.top + s.box.h));
         if (Math.hypot((nx - x) * ASPECT, ny - y) > radius) continue;
         if (own.depth !== undefined && Math.abs(this.actorPos(a).depth - own.depth) > BLAST_DEPTH) continue;
+        if (this.shieldedFlat(s, x, y, own.depth)) continue;
       }
       const cx = s.box.left + s.box.w / 2, cy = s.box.top + s.box.h / 2;
       if (a.def.kind === 'friendly') {
@@ -2043,20 +2105,10 @@ export class Game {
   }
 }
 
-/** Dead, dying or flown off: no longer in play. */
 /** Seconds a lift's doors wait, once the camera is inside, before they open (a car it arrives in) or close. */
 export const ELEVATOR_WAIT = 1.2;
 
-/** Whether the segment (ax, az)-(bx, bz) crosses the segment p-q (seen from above). */
-function crosses(ax: number, az: number, bx: number, bz: number, p: readonly [number, number], q: readonly [number, number]): boolean {
-  const d1x = bx - ax, d1z = bz - az, d2x = q[0] - p[0], d2z = q[1] - p[1];
-  const den = d1x * d2z - d1z * d2x;
-  if (Math.abs(den) < 1e-12) return false;
-  const ex = p[0] - ax, ez = p[1] - az;
-  const t = (ex * d2z - ez * d2x) / den, u = (ex * d1z - ez * d1x) / den;
-  return t > 0 && t < 1 && u >= 0 && u <= 1;
-}
-
+/** Dead, dying or flown off: no longer in play. */
 function gone(a: ActorInst): boolean {
   return a.dying !== null || a.fled !== null;
 }

@@ -256,6 +256,34 @@ describe('world levels', () => {
     expect(g.kills).toBe(spots.filter((s) => s[2]).length);
   });
 
+  it('a blast does not go through walls, columns or barriers', () => {
+    const f = station(0, 0);
+    const at = (x: number, z: number) => sceneOfWorld(f, [x, 0, z])!;
+    const spawn = (actor: string, x: number, z: number, tag?: string) => {
+      const q = at(x, z);
+      return { t: 0, type: 'spawn', actor, at: [q.x, q.y], depth: q.depth, ...(tag ? { tag } : {}) };
+    };
+    // The barrel 12 m out; grunts 1.8 m off it: in the open, behind a column, behind a wall, behind a barrier.
+    const bar = at(-0.9, 13.1);
+    const lv = {
+      schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [{ type: 'pillar', at: [0.9, 12], heading: 0, scale: 1 }] },
+      scenes: [{
+        id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }],
+        barriers: [{ sprite: { sheet: 'barriers-sheet', animation: 'concrete' }, at: [bar.x, bar.y], depth: bar.depth, height: 0.3 }],
+        events: [spawn('barrel', 0, 12), spawn('grunt', -1.7, 11, 'open'), spawn('grunt', 1.8, 12, 'column'), spawn('grunt', 0.9, 13.5, 'wall'), spawn('grunt', -1.6, 14, 'barrier'), { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }],
+      }],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w', { random: () => 0.99 });
+    g.setOccluders([[[0.3, 13], [1.5, 13]]]);
+    for (let k = 0; k < 30; k++) g.update(1 / 60);
+    const b = g.sprites().find((s) => s.id === 'barrel')!;
+    expect(g.strike(b.box.left + b.box.w / 2, b.box.top + 0.755 * b.box.h)).toBe('kill');
+    for (let k = 0; k < 60; k++) g.update(1 / 60);
+    // Only the one in the open.
+    expect(g.kills).toBe(1);
+  });
+
   it('a grenade bursts on what it lands on and reaches round it in meters, not whatever is behind it on screen', () => {
     const f = station(0, 0);
     const at = (x: number, z: number) => sceneOfWorld(f, [x, 0, z])!;
@@ -443,6 +471,11 @@ describe('branching ways', () => {
 
   it('scenes lead on by running into the next, and by every goto', () => {
     expect(sceneLinks(fork as never)).toEqual([[1, 2], [3], [3], []]);
+  });
+
+  it('an end_scene without a goto leads to the next scene, as the game plays it', () => {
+    const run = [sc('a', [0, 0], [{ t: 1, type: 'end_scene' }]), sc('b', [0, 20], [{ t: 1, type: 'end_scene', goto: 'end' }]), sc('c', [0, 40], [])];
+    expect(sceneLinks(run as never)).toEqual([[1], [], []]);
   });
 
   it('each way has its own via points: arrive_from for a branch, via from the scene before in the list, else straight', () => {

@@ -194,6 +194,19 @@ describe('grenades', () => {
     expect(g.strike(...spot())).toBe('ignored');
   });
 
+  it('a barrier in front of an enemy shields it from the blast', () => {
+    const lv = arena([grunt([0.45, 0.65], { depth: 0.6 }), grunt([0.56, 0.65], { depth: 0.6 })], { loadout: { grenades: 1 } });
+    // A concrete block in front of the right one, covering its middle.
+    (lv['levels/arena.json'].scenes[0] as Record<string, unknown>).barriers = [{ sprite: { sheet: 'barriers-sheet', animation: 'concrete' }, at: [0.65, 0.66], depth: 0.4, height: 0.2 }];
+    const g = new Game(loadSample(lv), 'arena', { random: () => 0.99 });
+    run(g, 1);
+    expect(g.strike(...spot())).toBe('arm');
+    const [a] = enemies(g).sort((p, q) => p.box.left - q.box.left).map(body);
+    expect(g.strike(a![0] + 0.02, a![1])).toBe('grenade');
+    run(g, GRENADE_FUSE + 0.05);
+    expect(g.kills).toBe(1);
+  });
+
   it('a second tap on the button disarms; a grenade pickup adds one', () => {
     const g = new Game(two, 'arena', { random: () => 0.99 });
     run(g, 1);

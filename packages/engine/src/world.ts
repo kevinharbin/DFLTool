@@ -575,7 +575,69 @@ export function landingPoint(cam: Cam3, props: readonly PropDef[], sx: number, s
   let t = Math.min(dist, props.length ? propCoverAt(cam, props, sx, sy) : Infinity);
   if (d[1] < -1e-6) t = Math.min(t, -cam.y / d[1]);
   if (!Number.isFinite(t)) t = FAR_LANDING;
+  // A little short of what it met: on its near side, not inside it.
+  t = Math.max(0, t - 0.08);
   return [cam.x + d[0] * t, cam.y + d[1] * t, cam.z + d[2] * t];
+}
+
+/** Whether the straight line from a to b passes through a prop's cover box (a column, a crate, a lift's walls). */
+export function propBlocks(props: readonly PropDef[], a: V3, b: V3): boolean {
+  const dir: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  for (const p of props) {
+    const boxes = PROP_COVER[p.type];
+    if (!boxes) continue;
+    // Into the prop's own frame, as propCoverAt.
+    const h = rad(p.heading), c = Math.cos(h), s = Math.sin(h), k = 1 / p.scale;
+    const local = (x: number, y: number, z: number): V3 => [(x * c - z * s) * k, y * k, (-x * s - z * c) * k];
+    const o = local(a[0] - p.at[0], a[1], a[2] - p.at[1]);
+    const d = local(dir[0], dir[1], dir[2]);
+    for (const [cx, cy, cz, w, hh, l] of boxes) {
+      let t0 = 0, t1 = 1;
+      const half = [w / 2, hh / 2, l / 2], ctr = [cx, cy, cz];
+      for (let i = 0; i < 3 && t0 <= t1; i++) {
+        const lo = ctr[i]! - half[i]! - o[i]!, hi = ctr[i]! + half[i]! - o[i]!;
+        if (Math.abs(d[i]!) < 1e-9) {
+          if (lo > 0 || hi < 0) t0 = Infinity;
+          continue;
+        }
+        const ta = lo / d[i]!, tb = hi / d[i]!;
+        t0 = Math.max(t0, Math.min(ta, tb));
+        t1 = Math.min(t1, Math.max(ta, tb));
+      }
+      if (t0 <= t1) return true;
+    }
+  }
+  return false;
+}
+
+/** Whether a segment (ax, az)-(bx, bz) crosses a line of [x, z] points, seen from above. */
+export function crossesLine(ax: number, az: number, bx: number, bz: number, line: readonly (readonly [number, number])[]): boolean {
+  for (let i = 1; i < line.length; i++) {
+    const p = line[i - 1]!, q = line[i]!;
+    const d1x = bx - ax, d1z = bz - az, d2x = q[0] - p[0], d2z = q[1] - p[1];
+    const den = d1x * d2z - d1z * d2x;
+    if (Math.abs(den) < 1e-12) continue;
+    const ex = p[0] - ax, ez = p[1] - az;
+    const t = (ex * d2z - ez * d2x) / den, u = (ex * d1z - ez * d1x) / den;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+  }
+  return false;
+}
+
+/** How far along the view (as projectWorld's dist) a shot through a screen point meets a line of walls seen from above; Infinity for none. */
+export function wallAlong(cam: Cam3, line: readonly (readonly [number, number])[], sx: number, sy: number): number {
+  const d = viewRay(cam, sx, sy);
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const p = line[i - 1]!, q = line[i]!;
+    const d2x = q[0] - p[0], d2z = q[1] - p[1];
+    const den = d[0] * d2z - d[2] * d2x;
+    if (Math.abs(den) < 1e-12) continue;
+    const ex = p[0] - cam.x, ez = p[1] - cam.z;
+    const t = (ex * d2z - ez * d2x) / den, u = (ex * d[2] - ez * d[0]) / den;
+    if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t);
+  }
+  return best;
 }
 
 /** Distance (m) from a point to an upright body: from y0 to y1 above its foot point (x, z), r round; 0 inside it. */

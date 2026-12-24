@@ -258,7 +258,7 @@ Decisions made so far and what each means for the build.
 
 - **Menus:** every menu works both by shooting on-screen buttons and by touch or keyboard on the phone or computer.
 - **Animation format:** sprite sheets (PNG plus JSON) plus simple particle effects in v1. Alpha video clips and skeletal animation are later options, so the actor schema keeps the animation source type as a field.
-- **Pack size:** hosted packs aim for about 50 MB. The pack validator warns when a pack goes over.
+- **Pack size:** hosted packs aim for about 50 MB, counting the pack's own files and the core items it uses (what the game loads and a shared zip holds), not the whole core library. The pack validator, and the editor as you type, warn when a pack goes over.
 
 * **Audio:** packs carry sound effects and music. Music is a Standard MIDI File, played by the game's own General MIDI synth (oscillator patches per instrument family and a drum kit worked out in code, no samples), so a song is a few tens of kilobytes and a pack needs nothing but its own files. Each level names its song; it loops through the level, pauses with the game (also when the page is hidden) and stops at the end. Songs sit about 10 dB under the sound effects. Music can be turned off on the level picker (Options), kept per device. Voice lines are for later.
 * **Two-player reload:** both two-player modes have two reload spots, one per player, each in its own screen corner.
@@ -573,7 +573,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | sounds | {spawn, hit, die, escape} sfx refs |  |
 | die\_fall | {pause (s, default 0.35), speed (picture heights per second, default 1.6)} | optional: when killed it stops, hangs for pause, then drops off the picture (birds, clays). A scene waits for it to fall away |
 | effects | {hit, die} particle refs |  |
-| explode | {radius (req, in the actor's own sprite heights on screen), damage (req), delay (s, default 0.15), score\_mult (default 1), effect (particle ref), sfx (sfx ref)} | optional: it explodes when it dies, shot or caught in another blast. The blast comes from the middle of its first zone and hurts every actor whose box is within radius and within 0.2 of its depth, cover or not, as a grenade does (shooting a friendly that way is the usual penalty). Another actor that explodes goes off in turn. What it kills scores points × score\_mult, labelled blast. The player is not hurt |
+| explode | {radius (req, in the actor's own sprite heights on screen), radius\_m (meters), damage (req), delay (s, default 0.15), score\_mult (default 1), effect (particle ref), sfx (sfx ref)} | optional: it explodes when it dies, shot or caught in another blast. The blast comes from the middle of its first zone. In a 3D world level it hurts every actor whose body is within radius\_m meters all round, nearer and farther as well as to the sides (without radius\_m, radius converted at depth 0.5). In a flat level it hurts every actor whose box is within radius on screen and within 0.2 of its depth. Walls, props (columns, crates, a lift's walls) and blocking barriers stop it: an actor is spared when every line from the blast to its body (its nearest point, middle and top) is stopped, so one half behind a low crate is still caught over the top. In a flat level a blocking barrier in front of an actor, covering its middle, shields it from a blast in front of the barrier. Shooting a friendly that way is the usual penalty. Another actor that explodes goes off in turn. What it kills scores points × score\_mult, labelled blast. The player is not hurt |
 | difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult} | optional per-actor overrides |
 
 Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false), points\_down (int; points down for a hit here, for time-plus match scoring). Zones are tested in order; the first hit counts.
@@ -584,9 +584,9 @@ Projectile actors use kind projectile with health and points (default 50 (propos
 
 #### 6.11.5 weapons.json, pickups.json
 
-**Weapon** (list under weapons): id, name, icon (file), hit\_radius (fraction of scene height, default 0.02), damage\_mult (default 1), pellets (int, default 1), pellet\_spread (default 0), magazine\_bonus (int, default 0), free\_rounds (int, default 0), duration\_seconds or duration\_rounds (at least one req), fire\_sfx, hit\_effect, blast ({radius (share of the picture height), damage, score\_mult (default 1), effect, sfx}: a launcher, each round bursting where it lands 0.12 s after the shot and hurting every actor in reach, cover or not, besides what the round itself does; a round that lands on a pickup, a switch or a choice does not burst). This is the mix of hit area, damage and ammo effects.
+**Weapon** (list under weapons): id, name, icon (file), hit\_radius (fraction of scene height, default 0.02), damage\_mult (default 1), pellets (int, default 1), pellet\_spread (default 0), magazine\_bonus (int, default 0), free\_rounds (int, default 0), duration\_seconds or duration\_rounds (at least one req), fire\_sfx, hit\_effect, blast ({radius (share of the picture height, flat levels), radius\_m (meters all round, world levels; without it, radius at depth 0.5), damage, score\_mult (default 1), effect, sfx}: a launcher, each round bursting where it lands 0.12 s after the shot (in a world level, on the first actor, prop, barrier or wall in its way, else the ground) and hurting every actor in reach besides what the round itself does, stopped by walls, props and barriers as an actor's explode is; a round that lands on a pickup, a switch or a choice does not burst). This is the mix of hit area, damage and ammo effects.
 
-**Grenade** (single object under grenade): max\_carried (int, default 3 (proposal)), radius (number), damage (number), score\_mult (default 0.75), arm\_sfx, explode\_sfx, effect.
+**Grenade** (single object under grenade): max\_carried (int, default 3 (proposal)), radius (number: share of the picture height, flat levels), radius\_m (meters all round, world levels; without it, radius at depth 0.5), damage (number), score\_mult (default 0.75), arm\_sfx, explode\_sfx, effect. It bursts where the shot lands, as a launcher round does, and walls, props and barriers stop its blast the same way.
 
 **Pickup** (list under pickups): id, type (health, armor, weapon, grenade or score; req), value (health or armor amount, grenade count or score points), weapon (ref, req when type is weapon), sprite ({sheet, animation}), height (size on screen as a share of the picture height, default 0.08), lifetime (time, default 8 (proposal)), points (int, default 100), collect\_sfx, effect.
 
@@ -636,7 +636,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 
 | Type | Fields |
 | --- | --- |
-| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), escape (seconds after it appears: if not killed by then it escapes (a flyer flies up and away, anything else runs off sideways out of the nearer side of the picture), is no longer shootable and counts as escaped) |
+| spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), placed (bool, world levels, objects only, no path: it stands in the world from the start of the level, laid out from its scene's station, and can be seen, shot and caught in blasts before the camera gets there, wherever the camera sees it past the walls, buildings and lift cars, instead of appearing at its time; the pack check errs on a placed actor that is not an object or has a path, and warns about placed in a flat level), escape (seconds after it appears: if not killed by then it escapes (a flyer flies up and away, anything else runs off sideways out of the nearer side of the picture), is no longer shootable and counts as escaped) |
 | move | target (a tag, req), path (list of PathPoint, req) |
 | pickup | pickup (ref, req), at, depth, lifetime |
 | checkpoint | id (req); the players restart at the latest checkpoint when all of them are down |
@@ -664,7 +664,7 @@ Choice rules: goto names a scene in the same level. In two-player the first vali
 
 | Item | Warn | Error |
 | --- | --- | --- |
-| Pack size | 50 MB | 200 MB |
+| Pack size (its own files and the core items it uses) | 50 MB | 200 MB |
 | Image | 4 MB or 4096 pixels on a side | 16 MB |
 | Audio file | 1 MB | 5 MB |
 | JSON file | 1 MB | 5 MB |
