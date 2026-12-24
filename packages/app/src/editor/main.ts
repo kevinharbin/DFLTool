@@ -3,8 +3,8 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, DEFAULT_RULES, withCore, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
-import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, sceneMeters, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
+import { BAR_PANELS, DEFAULT_RULES, LIMITS, withCore, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, sceneMeters, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, crossesLine, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { readMidi } from '../play/midi.ts';
@@ -65,6 +65,20 @@ let files: PackFiles = new Map();
 let core: PackFiles = new Map();
 /** The pack as the editor shows and checks it: its own files with every core item it does not have itself. */
 const view = (): PackFiles => withCore(files, core, { all: true });
+/**
+ * The pack check, of the pack with the whole core library (so the palette offers all of it), but its size
+ * counted as the game loads it: its own files and only the core items it uses.
+ */
+function checkPack(): ReturnType<typeof validatePack> {
+  const r = validatePack(view());
+  const used = withCore(files, core);
+  let total = 0;
+  for (const b of used.values()) total += b.length;
+  const MB = 1024 * 1024, [aim, max] = LIMITS.packBytes;
+  const size = total > max ? { severity: 'error' as const, text: `pack is ${(total / MB).toFixed(0)} MB; the limit is ${max / MB} MB` } : total > aim ? { severity: 'warning' as const, text: `pack is ${(total / MB).toFixed(0)} MB; hosted packs aim for ${aim / MB} MB or less` } : null;
+  r.messages = [...r.messages.filter((m) => m.code !== 'limit/pack-size'), ...(size ? [{ file: '(pack)', path: '', code: 'limit/pack-size', ...size }] : [])];
+  return r;
+}
 let packId = '';
 /** The folder the pack came from, when the browser lets us write to it. */
 let dir: FileSystemDirectoryHandle | null = null;
@@ -131,7 +145,7 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   hudMode = false;
   manifestHist.undo.length = manifestHist.redo.length = 0;
   images = (await decodeImages(view())).images;
-  const r = validatePack(view());
+  const r = checkPack();
   pack = r.pack;
   messages = r.messages;
   try {
@@ -625,6 +639,48 @@ function liveSprite(ev: object, box: Box & { dist?: number }, sheet: string, ani
   return { uid, sheet, animation, time: Math.max(0, time), box, depth: 0, alpha: 1, flash: false, threat: null, kind, id, dist: box.dist, crouched };
 }
 
+/**
+ * World levels: what other scenes than `except` place in the world (placed spawns), seen from cam, as the
+ * game shows them on the way: not where the set's walls or buildings stand between, in front of the camera.
+ */
+function placedSeen(cam: Cam3, wv: WorldView, except: number): { box: Box & { dist: number }; sheet: string; anim: string; live: Sprite }[] {
+  if (!level?.world || !pack) return [];
+  const lines = [...wv.plan.edges, ...wv.plan.blocks.map((b) => [...b, b[0]!])];
+  const out: { box: Box & { dist: number }; sheet: string; anim: string; live: Sprite }[] = [];
+  level.scenes.forEach((sc, i) => {
+    const f = i === except ? null : frameOf3(sc);
+    if (!f) return;
+    for (const e of sc.events) {
+      if (e.type !== 'spawn' || !e.placed || !Array.isArray(e.at)) continue;
+      const def = pack!.actors.get(e.actor as string), sheet = def && pack!.sheets.get(def.sprite.sheet);
+      if (!def || !sheet) continue;
+      const at = e.at as [number, number], d = (e.depth as number | undefined) ?? 0.5;
+      const box = spriteBox3(cam, f, sheet, at[0], at[1], d, def.sprite.height, def.sprite.anchor);
+      if (box.dist < 0.3 || box.left > 1 || box.left + box.w < 0) continue;
+      const foot = scenePoint(f, at[0], at[1], d), dx = foot[0] - cam.x, dz = foot[2] - cam.z, len = Math.hypot(dx, dz);
+      const k = len > 0.6 ? (len - 0.5) / len : 0;
+      if (lines.some((l) => crossesLine(cam.x, cam.z, cam.x + dx * k, cam.z + dz * k, l))) continue;
+      const anim = firstAnim(def.animations.idle);
+      out.push({ box, sheet: def.sprite.sheet, anim, live: liveSprite(e, box, def.sprite.sheet, anim, 0, def.kind, def.id) });
+    }
+  });
+  return out;
+}
+/** Draws placedSeen's things as sprites (those not drawn as models), cut where props in front hide them. */
+function drawPlaced(cam: Cam3, wv: WorldView, list: ReturnType<typeof placedSeen>, models: boolean) {
+  const X = (x: number) => P.x + x * P.w, Y = (y: number) => P.y + y * P.h;
+  for (const it of [...list].sort((a, b) => b.box.dist - a.box.dist)) {
+    if (models && wv.actors.drawn.has(it.live.uid)) continue;
+    const { box } = it, cover = coverOver(cam, wv.props, box.dist, box);
+    const cw = Math.max(1, Math.ceil(box.w * P.w)), ch = Math.max(1, Math.ceil(box.h * P.h));
+    if (coverCv.width < cw || coverCv.height < ch) [coverCv.width, coverCv.height] = [Math.max(coverCv.width, cw), Math.max(coverCv.height, ch)];
+    coverCtx.clearRect(0, 0, coverCv.width, coverCv.height);
+    if (!drawFrame(coverCtx, it.sheet, it.anim, 0, 0, 0, cw, ch)) continue;
+    if (cover) cutCover(coverCtx, cover, box, cw, ch);
+    vx.drawImage(coverCv, 0, 0, cw, ch, X(box.left), Y(box.top), box.w * P.w, box.h * P.h);
+  }
+}
+
 /** The 3D sets whose models are loaded (or loading). */
 const modelsIn = new WeakSet<WorldView>();
 /** Loads the 3D models of the pack's actors and pickups into a world level's set, once. */
@@ -890,8 +946,13 @@ function drawView() {
   // The camera travelling between stations: the set alone, as the player sees it on the way.
   const tw = travel && worldView();
   if (travel && tw) {
-    const t = Math.min(travel.t, travel.route.time);
-    vx.drawImage(tw.render(routeCam(travel.route, t), P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
+    const t = Math.min(travel.t, travel.route.time), cam = routeCam(travel.route, t);
+    // What is placed in the world shows on the way, as in the game: the destination's own included.
+    const models = $<HTMLInputElement>('models3d').checked;
+    if (models) loadModels(tw);
+    const placed = placedSeen(cam, tw, -1);
+    vx.drawImage(tw.render(cam, P.w * dpr, P.h * dpr, true, undefined, models ? placed.map((p) => p.live) : undefined), P.x, P.y, P.w, P.h);
+    drawPlaced(cam, tw, placed, models);
     const name = (i: number) => `${i + 1}. ${level!.scenes[i]!.id}`;
     const label = `Travelling ${name(travel.from)} → ${name(travel.to)}   ${t.toFixed(1)} / ${travel.route.time.toFixed(1)} s   (Esc stops)`;
     vx.font = '13px system-ui';
@@ -915,8 +976,11 @@ function drawView() {
     wv.actors.dispose();
     modelsIn.delete(wv);
   }
-  const live = models3d ? list.filter((it) => it.live && !it.ghost).map((it) => it.live!) : undefined;
+  // Other scenes' placed things, in view from here.
+  const others = wv && view.cam ? placedSeen(view.cam, wv, sceneI) : [];
+  const live = models3d ? [...list.filter((it) => it.live && !it.ghost).map((it) => it.live!), ...others.map((p) => p.live)] : undefined;
   if (wv && view.cam) vx.drawImage(wv.render(view.cam, P.w * dpr, P.h * dpr, true, undefined, live), P.x, P.y, P.w, P.h);
+  if (wv && view.cam && others.length) drawPlaced(view.cam, wv, others, models3d);
   list.sort((a, b) => b.depth - a.depth + (a.box ? 1e-6 : 0) - (b.box ? 1e-6 : 0));
   for (const it of list) {
     if (models3d && it.live && !it.ghost && wv!.actors.drawn.has(it.live.uid)) continue;
@@ -2550,7 +2614,7 @@ async function addSong(f: File) {
     if (!list.some((x) => x.file === file)) list.push({ file, attribution: `Music "${title}" by ${author.trim()}`, license: license.trim(), author: author.trim(), origin: 'human' } as { file: string });
     writeJson('manifest.json', manifestJ);
   }
-  pack = validatePack(view()).pack ?? pack;
+  pack = checkPack().pack ?? pack;
   edit(() => put(level!, 'music', id));
   setStatus(`Added ${file} (${Math.round(len)} s). Set its volume and start point under Level.`);
 }
@@ -2750,7 +2814,7 @@ let vTimer: ReturnType<typeof setTimeout> | undefined;
 function validateSoon() {
   clearTimeout(vTimer);
   vTimer = setTimeout(() => {
-    const r = validatePack(view());
+    const r = checkPack();
     messages = r.messages;
     if (r.pack) {
       const had = !!pack;
