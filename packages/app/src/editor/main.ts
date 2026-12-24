@@ -682,7 +682,10 @@ function placedSeen(cam: Cam3, wv: WorldView, except: number): { box: Box & { di
       if (e.type !== 'spawn' || !e.placed || !Array.isArray(e.at)) continue;
       const def = pack!.actors.get(e.actor as string), sheet = def && pack!.sheets.get(def.sprite.sheet);
       if (!def || !sheet) continue;
-      const at = e.at as [number, number], d = (e.depth as number | undefined) ?? 0.5;
+      // Where it waits: the start of its path when the path starts at once, else its spawn point.
+      const p0 = (e.path as PathPt[] | undefined)?.[0], start = p0 && p0.t <= 0 ? p0 : null;
+      const at: [number, number] = start ? [start.x ?? (e.at as number[])[0]!, start.y ?? (e.at as number[])[1]!] : (e.at as [number, number]);
+      const d = start?.depth ?? (e.depth as number | undefined) ?? 0.5;
       const box = spriteBox3(cam, f, sheet, at[0], at[1], d, def.sprite.height, def.sprite.anchor);
       if (box.dist < 0.3 || box.left > 1 || box.left + box.w < 0) continue;
       const foot = scenePoint(f, at[0], at[1], d), dx = foot[0] - cam.x, dz = foot[2] - cam.z, len = Math.hypot(dx, dz);
@@ -1798,9 +1801,10 @@ function pathTable(e: Ev) {
   );
 }
 
-/** Whether an actor can be placed in the world from the start (a spawn's placed): an object, in a world level with stations. */
+/** Whether an actor can be placed in the world from the start (a spawn's placed): anything but a projectile, in a world level with stations. */
 function placeable(actor: string) {
-  return !!level?.world && !!scene().station && pack?.actors.get(actor)?.kind === 'object';
+  const kind = pack?.actors.get(actor)?.kind;
+  return !!level?.world && !!scene().station && !!kind && kind !== 'projectile';
 }
 
 function fireMoving(e: Ev) {
@@ -1861,7 +1865,7 @@ function eventForm(e: Ev): Node[] {
       if (placeable(e.actor as string) || e.placed) {
         const c = el('input', { type: 'checkbox', checked: !!e.placed });
         c.onchange = () => edit(() => put(e, 'placed', c.checked || undefined));
-        out.push(field('placed in the world', c), el('p', { className: 'hint' }, 'There from the start of the level: seen, and shootable, while the camera is still on its way here, instead of appearing at its time. Barrels set to go off ahead of you.'));
+        out.push(field('placed in the world', c), el('p', { className: 'hint' }, 'There from the start of the level: seen, and shootable, while the camera is still on its way here, instead of appearing at its time. Until its time it stands where its path starts and does nothing (an enemy holds its fire and stays down behind cover); then it acts as if it had just appeared. Barrels set to go off ahead of you, or a sentry already in the next room.'));
       }
       out.push(field('tag', idTxt(() => e.tag as string | undefined, (v) => put(e, 'tag', v), { optional: true, placeholder: 'for move events' })));
       out.push(field('escapes after (s)', num(() => e.escape as number | undefined, (v) => put(e, 'escape', v), { min: 0.1, step: 0.5, optional: true, placeholder: 'stays' })));
