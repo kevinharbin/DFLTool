@@ -736,7 +736,7 @@
       "additionalProperties": false
     },
     "die_fall": {
-      "description": "When killed it stops, hangs a moment, then drops down off the picture (birds, clays)",
+      "description": "When killed it stops, hangs a moment, then drops (birds, clays: off the picture; drones: a short way, then bursts)",
       "type": "object",
       "properties": {
         "pause": {
@@ -748,6 +748,11 @@
         "speed": {
           "default": 1.6,
           "description": "How fast it drops, in picture heights per second",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "burst": {
+          "description": "Seconds after it starts to drop that it bursts in its die effect (and die sound) and is gone; without it, it drops off the picture",
           "type": "number",
           "exclusiveMinimum": 0
         }
