@@ -737,6 +737,10 @@ export class Game {
   }
 
   private startScene(i: number, enter = false) {
+    // A grenade, round or barrel still on its fuse: where the camera travels on through the world, it goes off on
+    // the way where it landed; otherwise (a cut, a fade, a flat level) it goes off now, in the scene it was thrown in.
+    const travels = enter && !!this.level.world && !!this.scene.station && !!this.level.scenes[i]?.station && !['cut', 'fade'].includes(this.level.scenes[i]!.enter?.type ?? '');
+    if (enter && !travels) this.burstAll();
     const fromIndex = this.sceneIndex;
     const from = this.scene, fromView = this.view(), fromCam = this.cam3(), fromFrame = this.frame();
     this.trans = null;
@@ -866,6 +870,15 @@ export class Game {
         this.placed.push(a);
       }
     });
+  }
+
+  /** Sets off every blast still on its fuse at once, and any it sets off in turn. */
+  private burstAll() {
+    for (let n = 0; this.blasts.length && n < 100; n++) {
+      const b = this.blasts.shift()!;
+      this.explode(b.by, b.x, b.y, b.spec, b.at3);
+    }
+    this.blasts = [];
   }
 
   private goto(target: string) {
@@ -1675,21 +1688,25 @@ export class Game {
     const damage = own.damage, scoreMult = own.scoreMult, effect = own.effect, sfx = own.sfx;
     const cam = this.cam3(), f = this.frame();
     const world = at3 && cam && f ? { at: at3, cam, f, rm: own.rm ?? own.r * sceneMeters(f.fov) } : null;
+    // Its ring and effect show where it bursts on screen now; one behind the camera (passed on the way) is only heard.
+    let seen = true;
     if (world) {
-      // Where it bursts on screen now, and its reach there.
       const q = projectWorld(cam!, at3!);
-      if (q.k > 0) {
+      seen = q.k > 0;
+      if (seen) {
         x = q.x;
         y = q.y;
         radius = (world.rm * q.k) / sceneMeters(cam!.fov);
       }
     }
-    this.outbox.push({ type: 'blast', x, y, r: radius }, { type: 'tone', name: 'explode' });
+    if (seen) this.outbox.push({ type: 'blast', x, y, r: radius });
+    this.outbox.push({ type: 'tone', name: 'explode' });
     if (sfx) this.outbox.push({ type: 'sound', sfx });
-    if (effect) this.outbox.push({ type: 'effect', particle: effect, x, y });
+    if (effect && seen) this.outbox.push({ type: 'effect', particle: effect, x, y });
     let any = false;
     for (const s of this.sprites()) {
-      const a = this.inst(s.uid);
+      // Also the actors a scene left behind: a blast set off before the camera moved on still reaches them.
+      const a = this.inst(s.uid) ?? (world ? this.left.find((q) => q.uid === s.uid) : undefined);
       if (!a || gone(a) || this.time < a.shootable) continue;
       if (world) {
         const b = this.body3(a, world.f);

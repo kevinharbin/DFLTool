@@ -2,10 +2,6 @@
 
 Planned work not started yet. Each item says what it is and what to look into first; move it to a pull request when work starts. Play-testing with a laser is not listed here.
 
-## Small fixes
-
-- **Grenades across a scene change.** A grenade thrown just before a scene ends can go off in the next scene: `blasts` are cleared on a restart but not in `Game.startScene`. Decide whether a pending grenade should burst on the way (a world level) or be dropped (a cut, a fade, a flat level).
-
 ## Editor
 
 - **Remember the 3D models box.** The **3D models** checkbox under the picture goes back to off on every visit; keep it in the browser with the editor's other settings.
