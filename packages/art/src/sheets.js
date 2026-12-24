@@ -88,7 +88,7 @@ export const SHEETS = {
   // The civilians (don't-shoot people): the grunt's cells and frame order, hands up, no weapon.
   worker: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('worker'), frames: civilianFrames }),
   tech: () => sheet({ cols: 10, rows: 7, w: 256, h: 384, view: [-0.6667, 0.6667, -0.04, 1.96], build: () => buildCivilian('tech'), frames: civilianFrames }),
-  drone: () => sheet({ cols: 4, rows: 7, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
+  drone: () => sheet({ cols: 8, rows: 6, w: 320, h: 240, view: [-0.8, 0.8, -0.6, 0.6], build: buildDrone, frames: droneFrames }),
   bolt: () => boltSheet(),
   barriers: () => sheet({ cols: 2, rows: 2, w: 512, h: 256, view: [-1.2, 1.2, -0.05, 1.15], build: buildBarriers, frames: barrierFrames }),
   // The barrel at the grunt's scale (2 m tall cells), so it stands as high as a drum next to him.
