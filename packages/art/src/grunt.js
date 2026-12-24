@@ -271,6 +271,22 @@ export function buildGrunt(kind = 'grunt') {
       collar.rotation.set(Math.PI / 2 + 0.35, 0, Math.PI * 0.1);
       collar.position.set(0, 0.3, 0.02);
       chest.add(collar);
+      // From behind: a high rounded hump of armour up the back of the neck, four blue lights on the back,
+      // and one on each side of the chest, as the sprite's back and side views show.
+      const hump = new THREE.Mesh(new THREE.SphereGeometry(0.17 * B, 16, 10), armour);
+      hump.scale.set(1.15, 0.95, 0.75);
+      hump.position.set(0, 0.3, -0.09);
+      chest.add(hump);
+      for (const [px, py] of [[-0.06, 0.2], [0.06, 0.2], [-0.06, 0.1], [0.06, 0.1]]) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), glow);
+        l.position.set(px * B, py, -0.165 * B);
+        chest.add(l);
+      }
+      for (const sx of [-1, 1]) {
+        const l = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), glow);
+        l.position.set(sx * 0.27 * B, 0.18, 0.03);
+        chest.add(l);
+      }
     }
   }
   if (!husk) {
@@ -319,15 +335,30 @@ export function buildGrunt(kind = 'grunt') {
   gaiter.position.y = -0.01;
   neck.add(gaiter);
   if (st.bare) {
-    // The trooper's hood: a cowl round the neck, hanging down the back.
-    const cowl = new THREE.Mesh(new THREE.TorusGeometry(0.11 * B, 0.05, 8, 16), hood);
-    cowl.rotation.x = Math.PI / 2 - 0.25;
-    cowl.position.set(0, 0.01, -0.02);
-    neck.add(cowl);
-    const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * B, 0.2 * B, 0.36, 12, 1, true, Math.PI * 0.6, Math.PI * 0.8), hood);
-    drape.material.side = THREE.DoubleSide;
-    drape.position.set(0, 0.14, -0.04);
-    chest.add(drape);
+    // The trooper's air hoses, seen from the back and side in its sprite: ribbed blue-grey tubes from the
+    // sides of the mask, over the shoulders and down the back to a pack on the belt with four blue lights.
+    const ribbed = paint(64, 16, (x, w, h) => {
+      x.fillStyle = '#4a6680';
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = 'rgba(10,16,24,0.6)';
+      for (let i = 0; i < w; i += 4) x.fillRect(i, 0, 2, h);
+    }, [12, 1]);
+    const hose = mat({ map: ribbed, shininess: 30, specular: 0x333a40 });
+    all.push(hose);
+    for (const sx of [-1, 1]) {
+      const path = new THREE.CatmullRomCurve3([
+        [sx * 0.06, 0.4, 0.11], [sx * 0.16, 0.42, 0.0], [sx * 0.2, 0.46, -0.12], [sx * 0.25 * B, 0.33, -0.17], [sx * 0.2 * B, 0.15, -0.21], [sx * 0.11, -0.02, -0.2], [sx * 0.06, -0.1, -0.17],
+      ].map((v) => new THREE.Vector3(...v)));
+      chest.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.04, 8), hose));
+    }
+    const pack = box(0.22, 0.13, 0.08, metalDark);
+    pack.position.set(0, -0.13, -0.15);
+    chest.add(pack);
+    for (const [px, py] of [[-0.04, -0.1], [0.04, -0.1], [-0.04, -0.15], [0.04, -0.15]]) {
+      const l = box(0.022, 0.022, 0.01, glow);
+      l.position.set(px, py, -0.19);
+      chest.add(l);
+    }
   }
   const head = new THREE.Group();
   head.position.y = 0.06;

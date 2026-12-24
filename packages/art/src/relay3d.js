@@ -135,21 +135,25 @@ export function buildBrute() {
   const root = new THREE.Group();
   const turn = new THREE.Group();
   root.add(turn);
-  // The foot: a fat capsule lying along the floor, out to its left, and a swell where the body meets it.
-  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.55, 8, 18), skin);
-  foot.rotation.z = Math.PI / 2;
-  foot.scale.set(0.95, 1, 1.15);
-  foot.position.set(0.3, 0.29, 0.02);
+  // The foot: a fat capsule lying along the floor, trailing behind it and a little to its left (the
+  // sprite's side views), and a swell where the body meets it.
+  // Seen from behind it is twice the body's width; from the side, long.
+  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.6, 8, 18), skin);
+  foot.rotation.set(Math.PI / 2, 0, 0);
+  foot.rotation.order = 'YXZ';
+  foot.rotation.y = deg(-20);
+  foot.scale.set(1.55, 1, 0.95);
+  foot.position.set(0.12, 0.29, -0.28);
   turn.add(foot);
   const swell = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), skin);
   swell.scale.set(1, 0.72, 1);
   swell.position.set(0, 0.36, 0);
   turn.add(swell);
-  for (const [x, z, a] of [[0.45, 0.24, 0.2], [0.62, 0.2, -0.1], [0.75, 0.12, 0.3]]) {
+  for (const [x, z, a] of [[0.24, -0.45, 0.2], [0.3, -0.64, -0.1], [0.36, -0.8, 0.3]]) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), pink);
-    m.scale.set(1.6, 0.6, 0.4);
-    m.position.set(x, 0.5, z);
-    m.rotation.set(-0.9, 0, a);
+    m.scale.set(0.6, 0.4, 1.6);
+    m.position.set(x, 0.56, z);
+    m.rotation.set(0, deg(-35) + a, 0);
     turn.add(m);
   }
   const base = new THREE.Group();
@@ -184,10 +188,13 @@ export function buildBrute() {
   skull.scale.set(1, 0.95, 0.92);
   skull.position.y = 0.18;
   head.add(skull);
-  for (const [x, y] of [[-0.08, 0.5], [0.1, 0.52], [0.02, 0.46]]) {
+  // Pink dashes over the top of the head and down the back of it.
+  for (let k = 0; k < 7; k++) {
+    const a = deg(-30 + k * 22);
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), pink);
-    m.scale.set(1.5, 0.4, 0.8);
-    m.position.set(x, y, 0.05);
+    m.scale.set(0.5, 0.35, 1.5);
+    m.position.set((k % 2 ? 0.05 : -0.05), 0.18 + Math.cos(a) * 0.335, Math.sin(a) * 0.325);
+    m.rotation.x = a;
     head.add(m);
   }
   const mouth = new THREE.Group();
@@ -252,7 +259,10 @@ export function buildBrute() {
       const c = p.collapse ?? 0;
       turn.rotation.y = deg(p.ry ?? 0);
       bend(joints, { rx: (p.lean ?? 0) + c * 170, rz: (p.sway ?? 0) + c * 50, wave: p.wave ?? 0, phase: p.phase ?? 0, waveX: c * 4 });
-      head.rotation.set(deg(-(p.lean ?? 0) * 0.3 - (p.mouth ?? 0) * 12 + c * 20), 0, 0);
+      // Arch: the top half curls over on top of the lean, so it rises and then bends its head right over.
+      const arch = p.arch ?? 0;
+      joints.forEach((j, i) => i >= N / 2 && (j.rotation.x += deg((arch * (i - N / 2 + 1)) / 6)));
+      head.rotation.set(deg(-(p.lean ?? 0) * 0.3 - (p.mouth ?? 0) * 12 + c * 20 + arch * 0.15), 0, 0);
       const o = p.mouth ?? 0;
       petals.forEach((h) => {
         // Opening fast, so half open is already well out.
@@ -280,8 +290,9 @@ export const bruteFrames = (() => {
   // Toward the camera: frame 11 on (its first frame is the idle).
   for (let i = 0; i < 3; i++) f[11 + i] = { wave: 9, phase: ((i + 1) / 4) * Math.PI * 2, lean: 10 };
   crawl(14, 180);
-  crawl(18, -90, { lean: 30 });
-  crawl(22, 90, { lean: 30 });
+  // Side on it arches right over, head forward, as its side views show.
+  crawl(18, -90, { lean: -14, arch: 130 });
+  crawl(22, 90, { lean: -14, arch: 130 });
   return f;
 })();
 
@@ -310,12 +321,13 @@ function finGeometry() {
   sh.quadraticCurveTo(0.4, 0.07, 0.38, 0.13);
   sh.quadraticCurveTo(0.26, 0.1, 0.03, 0.08);
   sh.lineTo(0.02, 0);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.34, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 10 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2, curveSegments: 10 });
   // Taper it to a blade toward the back, rising as it goes.
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const z = p.getZ(i), t = Math.max(0, Math.min(1, z / 0.34));
-    p.setXYZ(i, p.getX(i) * (1 - t * 0.35), p.getY(i) * (1 - t * 0.6) + t * 0.12, -z);
+    const z = p.getZ(i), t = Math.max(0, Math.min(1, z / 0.5));
+    // From the side a blade rising toward the back, as the side views show.
+    p.setXYZ(i, p.getX(i) * (1 - t * 0.35), p.getY(i) * (1 - t * 0.45) + t * t * 0.5, -z * 1.25);
   }
   g.computeVertexNormals();
   return g;
@@ -343,12 +355,13 @@ export function buildWisp() {
   const base = new THREE.Group();
   base.position.y = 0.02;
   turn.add(base);
-  const radius = (i) => 0.3 - i * 0.022;
+  // Broad, as all its sprite's views show: near half as wide as it is tall at the foot.
+  const radius = (i) => 0.44 - i * 0.036;
   // The fringe of claws round the foot.
   for (let k = 0; k < 11; k++) {
     const a = ((k - 5) / 5) * deg(80);
     const c = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.13, 5), gold);
-    c.position.set(Math.sin(a) * 0.3, 0.06, Math.cos(a) * 0.3);
+    c.position.set(Math.sin(a) * 0.44, 0.06, Math.cos(a) * 0.44);
     c.rotation.set(Math.cos(a) * deg(150), 0, -Math.sin(a) * deg(150));
     base.add(c);
   }
@@ -373,6 +386,15 @@ export function buildWisp() {
           j.add(c);
         }
   });
+  // On its back, a coiled relief: an oval ring with a knot in it (the back views).
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 6, 18), brown);
+  coil.scale.set(0.85, 1.5, 1);
+  coil.position.set(0, L * 0.9, -radius(1) + 0.02);
+  joints[1].add(coil);
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), shell);
+  knot.scale.set(1, 1.5, 0.6);
+  knot.position.set(0.02, L * 0.8, -radius(1) + 0.01);
+  joints[1].add(knot);
   const top = joints[N - 1];
   // The throat: ribs down the front from the head to the chest.
   for (let k = 0; k < 6; k++) {
@@ -384,11 +406,23 @@ export function buildWisp() {
   }
   const head = new THREE.Group();
   head.position.y = L + 0.02;
+  head.scale.setScalar(1.3);
   top.add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), brown);
   skull.scale.set(1.3, 0.85, 1);
   skull.position.y = 0.14;
   head.add(skull);
+  // The hood swept up and back over it, a pale stripe down its middle (the back and side views).
+  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), brown);
+  hoodBack.scale.set(1.05, 1.05, 1.55);
+  hoodBack.position.set(0, 0.24, -0.17);
+  hoodBack.rotation.x = deg(-18);
+  head.add(hoodBack);
+  const stripe = new THREE.Mesh(new THREE.SphereGeometry(0.224, 16, 12, -0.18, 0.36, 0, Math.PI * 0.75), ridge);
+  stripe.scale.copy(hoodBack.scale);
+  stripe.position.copy(hoodBack.position);
+  stripe.rotation.set(deg(-18), Math.PI, 0);
+  head.add(stripe);
   // The dark band across the face, with two yellow eyes; a ridge up the middle of the brow.
   const band = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 8, -Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.36, Math.PI * 0.22), black);
   band.scale.set(1.5, 0.95, 1.18);
@@ -407,7 +441,7 @@ export function buildWisp() {
     head.add(cheek);
     const fin = new THREE.Mesh(finGeometry(), crest);
     fin.position.set(0, 0.2, 0.14);
-    fin.scale.x = sd;
+    fin.scale.set(sd * 1.1, 0.8, 1);
     fin.rotation.x = deg(-12);
     head.add(fin);
   }
@@ -417,14 +451,14 @@ export function buildWisp() {
   head.add(brow);
   // Tentacles from under the head: three a side, thin, in short capsules so they curve smoothly.
   const arms = [];
-  const SEG = 12, SL = 0.115;
+  const SEG = 12, SL = 0.13;
   for (const sd of [-1, 1])
     for (let k = 0; k < 3; k++) {
       const holder = new THREE.Group();
-      holder.position.set(sd * 0.16, L * 0.85, (k - 1) * 0.08 + 0.04);
+      holder.position.set(sd * 0.2, L * 0.85, (k - 1) * 0.16 + 0.02);
       top.add(holder);
       const segs = chain(holder, SEG, SL, (i, j) => {
-        const r = 0.038 - i * 0.0024;
+        const r = 0.046 - i * 0.003;
         const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, SL, 3, 7), brown);
         m.position.y = -SL / 2;
         j.add(m);
@@ -442,11 +476,13 @@ export function buildWisp() {
       head.rotation.set(deg(-(p.lean ?? 0) * 0.4 + c * 25), 0, 0);
       for (const a of arms) {
         // Out from the body, then each joint curling in toward the tip: loops when it strikes.
-        a.holder.rotation.set(deg((a.k - 1) * 12 - reach * 30), 0, deg(a.s * (30 + reach * 85 + (a.k - 1) * 9) * (1 - c * 0.6)));
+        // Fanned front to back, so from the side they loop out before and behind it.
+        a.holder.rotation.set(deg((a.k - 1) * -34 - reach * 30), 0, deg(a.s * (30 + reach * 85 + (a.k - 1) * 9) * (1 - c * 0.6)));
         a.segs.forEach((j, i) => {
           if (i === 0) return;
           const sw = Math.sin((p.phase ?? 0) + a.k + i * 0.6) * (p.wave ?? 2) * 1.4;
-          j.rotation.set(deg(c * 5), 0, deg(a.s * (-(curl * i * 6) + sw - c * 7)));
+          // The front and back ones bend back down as they go, into hooks.
+          j.rotation.set(deg(c * 5 + (a.k - 1) * (7 + curl * 4)), 0, deg(a.s * (-(curl * i * 6) + sw - c * 7)));
         });
       }
       const g = p.eyes ?? 1;
