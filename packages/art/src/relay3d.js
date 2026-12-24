@@ -7,6 +7,19 @@ import * as THREE from 'three';
 import { deg, mat, paint } from './kit.js';
 import { gruntFrames, merge } from './grunt-anims.js';
 
+/** A standing pose hunched and wide-legged, like the husks' sprites: angles added to the soldier's. */
+function hunch(p) {
+  const add = (o = {}, d) => Object.fromEntries([...new Set([...Object.keys(o), ...Object.keys(d)])].map((k) => [k, (o[k] ?? 0) + (d[k] ?? 0)]));
+  const legs = p.legs ?? {};
+  return {
+    ...p,
+    spine: add(p.spine, { rx: 9 }),
+    chest: add(p.chest, { rx: 5 }),
+    head: add(p.head, { rx: -10 }),
+    legs: { L: add(legs.L, { rz: 7 }), R: add(legs.R, { rz: -7 }) },
+  };
+}
+
 /** The husks' frames, in the order of their sheets: idle 0, attack 1-2, hit 3, die 4-8, then walks. */
 export const huskFrames = (() => {
   const f = { 0: gruntFrames[4], 1: gruntFrames[9], 2: gruntFrames[10], 3: gruntFrames[12] };
@@ -14,6 +27,8 @@ export const huskFrames = (() => {
   // toward 0, 9-11; away 12-15; left 16-19; right 20-23 (every other frame of the soldier's 8-frame walks).
   [53, 55, 57].forEach((g, i) => (f[9 + i] = gruntFrames[g]));
   for (const [first, walk] of [[12, 59], [16, 35], [20, 43]]) for (let i = 0; i < 4; i++) f[first + i] = gruntFrames[walk + 2 * i];
+  // Standing and walking hunched; the falls as they are.
+  for (const k of Object.keys(f)) if (+k < 4 || +k > 8) f[k] = hunch(f[k]);
   return f;
 })();
 
