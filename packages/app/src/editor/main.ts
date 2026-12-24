@@ -135,6 +135,30 @@ function ids(): Ids {
 
 // ---------- Opening ----------
 
+/**
+ * The 3D models box: your last choice for this pack, kept in the browser, else the pack's own default
+ * (manifest actors_3d, on unless it says otherwise), as the game starts its 3D actors option.
+ */
+const MODELS_KEY = 'dfl-editor-models3d';
+function models3dFor(id: string, actors3d: boolean): boolean {
+  const own = settings()?.getItem(`${MODELS_KEY}:${id}`);
+  return own ? own === 'on' : actors3d;
+}
+function settings(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+$<HTMLInputElement>('models3d').addEventListener('change', (e) => {
+  try {
+    settings()?.setItem(`${MODELS_KEY}:${packId}`, (e.target as HTMLInputElement).checked ? 'on' : 'off');
+  } catch {
+    // Storage full or blocked: it is only forgotten.
+  }
+});
+
 async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHandle | null) {
   if (!f.has('manifest.json')) throw new Error('No manifest.json here: pick the pack folder itself, or a zip of it.');
   files = f;
@@ -148,11 +172,15 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   const r = checkPack();
   pack = r.pack;
   messages = r.messages;
+  let actors3d = true;
   try {
-    packId = JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).id ?? id;
+    const m = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+    packId = m.id ?? id;
+    actors3d = m.actors_3d !== false;
   } catch {
     packId = id;
   }
+  $<HTMLInputElement>('models3d').checked = models3dFor(packId, actors3d);
   $('packName').textContent = `${packId}${dir ? ' (folder)' : ''}`;
   $('open').hidden = true;
   $('closeOpen').hidden = false;
