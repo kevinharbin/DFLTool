@@ -11,6 +11,7 @@
       0.9359
     ]
   },
+  "model": "assets/models/hulk.glb",
   "animations": {
     "idle": "idle",
     "attack": "attack",

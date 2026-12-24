@@ -1027,6 +1027,48 @@
       "author": "DFLTool, after sprites by contributors to the Freedoom project",
       "origin": "ai",
       "attribution": "3D build in packages/art (src/relay3d.js, src/grunt.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/hulk.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relaybosses.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/crawler.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relaybosses.js) after the Freedoom sprites of the same actor"
+    },
+    {
+      "file": "assets/models/valve.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same control panel"
+    },
+    {
+      "file": "assets/models/medkit.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/armor.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/breacher.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
     }
   ]
 }

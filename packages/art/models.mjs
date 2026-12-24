@@ -50,6 +50,12 @@ const TARGETS = {
   gunner: { sheet: 'gunner', actors: ['gunner'] },
   brute: { sheet: 'brute', actors: ['brute'] },
   wisp: { sheet: 'wisp', actors: ['wisp'] },
+  hulk: { sheet: 'hulk', actors: ['hulk'] },
+  crawler: { sheet: 'crawler', actors: ['crawler'] },
+  valve: { sheet: 'switch', actors: ['valve'] },
+  medkit: { sheet: 'items', pickups: ['medkit'] },
+  armor: { sheet: 'items', pickups: ['armor'] },
+  breacher: { sheet: 'items', pickups: ['breacher'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
