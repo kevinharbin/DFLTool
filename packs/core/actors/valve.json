@@ -3,6 +3,7 @@
   "id": "valve",
   "kind": "target",
   "name": "Valve control",
+  "tags": ["switch"],
   "sprite": {
     "sheet": "switch-sheet",
     "height": 0.07

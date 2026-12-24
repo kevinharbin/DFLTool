@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { coreEntry, fetchIndex, isModel } from '../packio.ts';
+import type { Actor, Pickups } from '@dfl/schema';
+import { coreEntry, fetchIndex, isModel, type IndexEntry } from '../packio.ts';
+import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage');
@@ -102,7 +104,38 @@ const index = [...(core ? [core] : []), ...(await fetchIndex())];
 const found = index.flatMap((p) => p.files.filter(isModel).map((f) => ({ name: f.replace(/^.*\//, '').replace(/\.glb$/, ''), url: p.path + f, pack: p.id })));
 // A pack's own version of a core model is named with its pack.
 const models = found.map((m) => (m.pack !== 'core' && found.some((o) => o !== m && o.name === m.name) ? { ...m, name: `${m.name} (${m.pack})` } : m));
-buttons($('models'), models.map((m) => m.name), (n) => void open(models.find((m) => m.name === n)!.url));
+
+/** The tags of the actors and pickups in a pack that are drawn with each of its models (by file). */
+async function tagsByModel(p: IndexEntry): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const json = async (f: string) => (await fetch(p.path + f)).json().catch(() => null);
+  const put = (file: string | undefined, tags: string[]) => file && out.set(file, [...new Set([...(out.get(file) ?? []), ...tags])]);
+  await Promise.all([
+    ...p.files.filter((f) => /^actors\/.*\.json$/.test(f)).map(async (f) => {
+      const a = (await json(f)) as Actor | null;
+      if (a?.model) put(a.model, actorTags(a));
+    }),
+    ...(p.files.includes('pickups.json') ? [json('pickups.json').then((j: Pickups | null) => j?.pickups?.forEach((k) => put(k.model, pickupTags(k))))] : []),
+  ]);
+  return out;
+}
+const tagMaps = new Map(await Promise.all(index.map(async (p) => [p.id, await tagsByModel(p)] as const)));
+const tagged = models.map((m) => {
+  const file = m.url.slice(index.find((p) => p.id === m.pack)!.path.length);
+  return { ...m, tags: tagMaps.get(m.pack)?.get(file) ?? [] };
+});
+
+/** The model list, as the filter chips leave it. */
+function list(picked: Set<string>) {
+  const keep = tagged.filter((m) => shows(m.tags, picked));
+  const was = $('models').querySelector('button.on')?.textContent;
+  buttons($('models'), keep.map((m) => m.name), (n) => void open(tagged.find((m) => m.name === n)!.url));
+  // Keep the model shown if it is still in the list.
+  if (was) [...$('models').children].find((b) => b.textContent === was && !b.classList.contains('on'))?.dispatchEvent(new Event('click'));
+  $('count').textContent = `${keep.length} of ${tagged.length}`;
+}
+const picked = filterChips($('filter'), tagged.map((m) => m.tags), list);
+list(picked);
 if (!models.length) $('info').textContent = 'No 3D models in the packs.';
 
 size();

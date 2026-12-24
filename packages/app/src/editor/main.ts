@@ -13,6 +13,9 @@ import { MapView, type StationJ, type WorldJ, type AreaLayer } from './map.ts';
 import { checkScene, type SceneIssue } from './scene-check.ts';
 import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type BarConfig } from '../play/statusbar.ts';
 
+import { loadModel } from '../world/actors.ts';
+import type { Sprite } from '@dfl/engine';
+import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -556,6 +559,8 @@ interface Item {
   ghost: boolean;
   /** A spawn's animation now and whether it is crouched, for its hit zones. */
   pose?: { animation: string; crouched: boolean };
+  /** A spawn or pickup as the game would draw it, for its 3D model when the 3D models box is ticked. */
+  live?: Sprite;
   draw: () => void;
 }
 
@@ -586,6 +591,33 @@ const msgFont = (e: Ev) => bannerFont(e as { font?: string; bold?: boolean; size
 
 function pickupDef(id: string) {
   return pack?.pickups?.pickups.find((p) => p.id === id);
+}
+
+/** A number for each event drawn with a model, kept while it lives, so its model copy is kept too. */
+const liveUids = new WeakMap<object, number>();
+let liveUid = 0;
+/** A spawn or pickup as the engine's sprite, for drawing it with its 3D model. */
+function liveSprite(ev: object, box: Box & { dist?: number }, sheet: string, animation: string, time: number, kind: Sprite['kind'], id: string, crouched = false): Sprite {
+  let uid = liveUids.get(ev);
+  if (uid === undefined) liveUids.set(ev, (uid = ++liveUid));
+  return { uid, sheet, animation, time: Math.max(0, time), box, depth: 0, alpha: 1, flash: false, threat: null, kind, id, dist: box.dist, crouched };
+}
+
+/** The 3D sets whose models are loaded (or loading). */
+const modelsIn = new WeakSet<WorldView>();
+/** Loads the 3D models of the pack's actors and pickups into a world level's set, once. */
+function loadModels(wv: WorldView) {
+  if (modelsIn.has(wv) || !pack) return;
+  modelsIn.add(wv);
+  const all = view();
+  const wanted: [string, string, readonly [number, number]][] = [
+    ...[...pack.actors.values()].filter((a) => a.model).map((a) => [a.id, a.model!, a.sprite.anchor] as [string, string, readonly [number, number]]),
+    ...(pack.pickups?.pickups ?? []).filter((p) => p.model).map((p) => [`pickup:${p.id}`, p.model!, [0.5, 0.5]] as [string, string, readonly [number, number]]),
+  ];
+  for (const [key, file, anchor] of wanted) {
+    const bytes = all.get(file);
+    if (bytes) loadModel(bytes, anchor).then((m) => wv.actors.models.set(key, m)).catch((e) => console.warn(`3D model ${file}: ${(e as Error).message}`));
+  }
 }
 
 function items(view: EView): Item[] {
@@ -647,7 +679,9 @@ function items(view: EView): Item[] {
         const q = spawnPos(s, e, Math.max(playhead, e.t) - 0.1);
         const named = Object.fromEntries(Object.entries(def.animations).filter(([, v]) => v !== undefined).map(([k, v]) => [k, firstAnim(v!)]));
         const anim = (playhead >= e.t && pos.crouch && named.crouch) || (playhead > e.t && moveAnimation(named, moveDirection(pos.x - q.x, pos.y - q.y, pos.depth - q.depth, 0.1))) || firstAnim(def.animations.idle);
-        push({ depth: pos.depth, box, ev: e, ghost, pose: { animation: anim, crouched: !!(playhead >= e.t && pos.crouch && named.crouch) }, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
+        const crouched = !!(playhead >= e.t && pos.crouch && named.crouch);
+        const live = liveSprite(e, box, def.sprite.sheet, anim, playhead - e.t, def.kind, def.id, crouched);
+        push({ depth: pos.depth, box, ev: e, ghost, pose: { animation: anim, crouched }, live, draw: sprite(box, def.sprite.sheet, anim, playhead - e.t, COLORS.spawn!, String(e.actor)) });
       } else {
         const box = markerBox(view, pos.x, pos.y - 0.06, pos.depth, 0.12);
         push({ depth: pos.depth, box, ev: e, ghost, draw: sprite(box, undefined, '', 0, COLORS.spawn!, String(e.actor)) });
@@ -659,7 +693,8 @@ function items(view: EView): Item[] {
       const life = (e.lifetime as number | undefined) ?? def?.lifetime ?? 8;
       const sh = def?.sprite && pack?.sheets.get(def.sprite.sheet);
       const box = sh ? sbox(view, sh, x, y, d, def?.height ?? 0.08, [0.5, 0.5], 1) : markerBox(view, x, y, d, def?.height ?? 0.08);
-      push({ depth: d, box, ev: e, ghost: playhead < e.t || playhead > e.t + life, draw: sprite(box, def?.sprite?.sheet, def?.sprite?.animation ?? '', playhead - e.t, COLORS.pickup!, String(e.pickup)) });
+      const live = def?.sprite ? liveSprite(e, box, def.sprite.sheet, def.sprite.animation, playhead - e.t, 'pickup', def.id) : undefined;
+      push({ depth: d, box, ev: e, ghost: playhead < e.t || playhead > e.t + life, live, draw: sprite(box, def?.sprite?.sheet, def?.sprite?.animation ?? '', playhead - e.t, COLORS.pickup!, String(e.pickup)) });
     } else if (e.type === 'choice') {
       const timeout = e.timeout as number | undefined;
       ((e.targets as Target[] | undefined) ?? []).forEach((t, i) => {
@@ -847,10 +882,21 @@ function drawView() {
     return;
   }
   const wv = view.cam && worldView();
-  if (wv && view.cam) vx.drawImage(wv.render(view.cam, P.w * dpr, P.h * dpr), P.x, P.y, P.w, P.h);
   const list = items(view);
+  // With 3D models ticked, the spawns and pickups that have one are drawn as it in the set (not those still
+  // to come, which stay faint sprites).
+  const models3d = !!wv && $<HTMLInputElement>('models3d').checked;
+  if (models3d) loadModels(wv);
+  else if (wv && modelsIn.has(wv)) {
+    // Unticked: back to sprites, and the models loaded again if it is ticked again.
+    wv.actors.dispose();
+    modelsIn.delete(wv);
+  }
+  const live = models3d ? list.filter((it) => it.live && !it.ghost).map((it) => it.live!) : undefined;
+  if (wv && view.cam) vx.drawImage(wv.render(view.cam, P.w * dpr, P.h * dpr, true, undefined, live), P.x, P.y, P.w, P.h);
   list.sort((a, b) => b.depth - a.depth + (a.box ? 1e-6 : 0) - (b.box ? 1e-6 : 0));
   for (const it of list) {
+    if (models3d && it.live && !it.ghost && wv!.actors.drawn.has(it.live.uid)) continue;
     vx.globalAlpha = it.ghost ? 0.35 : 1;
     it.draw();
   }
@@ -1084,15 +1130,21 @@ function setPlace(p: typeof place) {
   for (const b of $('palette').querySelectorAll('button')) b.classList.toggle('on', !!p && b.dataset.id === `${p.type}:${p.id}:${p.anim ?? ''}`);
 }
 
+/** The tags picked over the palette: only what has all of them is shown. */
+const paletteTags = new Set<string>();
+
 function buildPalette() {
   const box = $('palette');
   box.innerHTML = '';
+  const tagsOf: string[][] = [];
   if (!pack) {
     box.innerHTML = '<p class="hint">The pack has errors; fix them to place actors.</p>';
     return;
   }
-  const add = (type: 'spawn' | 'pickup' | 'barrier', id: string, sheet: string | undefined, anim: string) => {
+  const add = (type: 'spawn' | 'pickup' | 'barrier', id: string, sheet: string | undefined, anim: string, tags: string[]) => {
     const b = document.createElement('button');
+    b.dataset.tags = tags.join('|');
+    tagsOf.push(tags);
     const want = type === 'barrier' ? anim : undefined;
     b.dataset.id = `${type}:${id}:${want ?? ''}`;
     const c = document.createElement('canvas');
@@ -1111,8 +1163,8 @@ function buildPalette() {
     b.onclick = () => setPlace(place?.id === id && place.type === type && place.anim === want ? null : { type, id, anim: want });
     box.append(b);
   };
-  for (const a of pack.actors.values()) if (a.kind !== 'projectile') add('spawn', a.id, a.sprite.sheet, firstAnim(a.animations.idle));
-  for (const p of pack.pickups?.pickups ?? []) add('pickup', p.id, p.sprite?.sheet, p.sprite?.animation ?? '');
+  for (const a of pack.actors.values()) if (a.kind !== 'projectile') add('spawn', a.id, a.sprite.sheet, firstAnim(a.animations.idle), actorTags(a));
+  for (const p of pack.pickups?.pickups ?? []) add('pickup', p.id, p.sprite?.sheet, p.sprite?.animation ?? '', pickupTags(p));
   // Barriers: every frame of the sheets no actor, pickup or choice uses (prop sheets), and any sheet a barrier uses already.
   const used = new Set<string>([...pack.actors.values()].map((a) => a.sprite.sheet));
   for (const p of pack.pickups?.pickups ?? []) if (p.sprite) used.add(p.sprite.sheet);
@@ -1122,7 +1174,12 @@ function buildPalette() {
       for (const b of sc.barriers) barrierSheets.add(b.sprite.sheet);
       for (const e of sc.events) if (e.type === 'choice') for (const t of e.targets) used.add(t.sprite.sheet);
     }
-  for (const sh of pack.sheets.values()) if (barrierSheets.has(sh.id) || !used.has(sh.id)) for (const anim of Object.keys(sh.animations)) add('barrier', sh.id, sh.id, anim);
+  for (const sh of pack.sheets.values()) if (barrierSheets.has(sh.id) || !used.has(sh.id)) for (const anim of Object.keys(sh.animations)) add('barrier', sh.id, sh.id, anim, ['barrier']);
+  const filter = () => {
+    for (const b of box.querySelectorAll<HTMLButtonElement>('button')) b.hidden = !shows((b.dataset.tags ?? '').split('|'), paletteTags);
+  };
+  filterChips($('paletteFilter'), tagsOf, filter, paletteTags);
+  filter();
 }
 
 // ---------- Timeline ----------

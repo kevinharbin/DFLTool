@@ -225,6 +225,11 @@ function build(strict: boolean) {
     model: file
       .optional()
       .describe("A 3D model of the actor (glTF binary, .glb), with a clip for each animation the actor uses, of the same name. In world levels, with the 3D actors option on, the actor is drawn as this model in the set. The sprite still decides its size, where it can be hit and its frames"),
+    tags: z
+      .array(z.string().regex(/^[a-z][a-z0-9 -]{0,19}$/, { message: 'must be a short lower-case word or two' }))
+      .max(8)
+      .optional()
+      .describe("Extra words to find it by in the editor and the 3D models page (switch, crate, ...), besides those worked out from it (enemy, boss, flying, exploder, ...)"),
     // Each state names an animation in the sheet, or a list of them: one is picked at random per actor.
     animations: obj({
       idle: animName,
