@@ -71,7 +71,7 @@ const vw=video.videoWidth,vh=video.videoHeight,ww=+$('wres').value;work=[ww,Math
 $('stage').style.aspectRatio=vw+'/'+vh;ov.width=960;ov.height=Math.round(960*vh/vw);
 const s=track.getSettings();$('act').textContent=vw+'x'+vh+' at '+(s.frameRate?Math.round(s.frameRate):'?')+' fps';
 caps=track.getCapabilities?track.getCapabilities():{};$('caps').textContent=JSON.stringify({settings:s,capabilities:caps},null,1);
-const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),cs=$('cam');if(cs.options.length!=ds.length){cs.innerHTML=ds.map((d,i)=>'<option value="'+d.deviceId+'">'+(d.label||'Camera '+(i+1))+'</option>').join('')}
+const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind=='videoinput'),cs=$('cam');if(cs.options.length!=ds.length){cs.innerHTML=ds.map((d,i)=>'<option value="'+esc(d.deviceId)+'">'+esc(d.label||'Camera '+(i+1))+'</option>').join('')}
 if(s.deviceId)cs.value=s.deviceId;
 const ex=caps.exposureTime;$('expo').hidden=!(ex&&caps.exposureMode&&caps.exposureMode.includes('manual'));
 if(ex){const sl=$('es');sl.min=ex.min;sl.max=ex.max;sl.step=ex.step||1;sl.value=s.exposureTime||ex.min;expText()}

@@ -127,6 +127,16 @@ describe('weapons', () => {
     expect(t.weapon).toBeNull();
   });
 
+  it('shooting a weapon pickup with the last round of a weapon keeps the new one', () => {
+    // The shotgun from the loadout with one round left; its last shot takes another shotgun pickup.
+    const q = loadSample(arena([grunt([0.5, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.2, 0.4], lifetime: 30 }], { loadout: { weapon: 'shotgun', weapon_rounds: 1 } }));
+    const g = new Game(q, 'arena', { random: () => 0 });
+    run(g, 1);
+    expect(g.hud().weapon?.rounds).toBe(1);
+    expect(g.strike(...centre(pickup(g)))).toBe('pickup');
+    expect(g.hud().weapon).toEqual(expect.objectContaining({ name: 'Shotgun', rounds: 8 }));
+  });
+
   it('a loadout weapon is in hand from the start', () => {
     const q = loadSample(arena([grunt([0.5, 0.65])], { loadout: { weapon: 'shotgun' } }));
     expect(new Game(q, 'arena').hud().weapon?.name).toBe('Shotgun');

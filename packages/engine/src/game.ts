@@ -12,7 +12,6 @@ import { BLAST_DEPTH, legOf, makeRoute, projectScene, propCoverAt, routeCam, sce
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
-/** The on-screen reload spot, bottom right, at the size from spec 6.4 (17% of width, 18% of height). */
 /** A message showing on screen. Style fields left out draw the default banner: bold white sans with a black outline. */
 export interface Banner {
   text: string;
@@ -175,7 +174,6 @@ interface ActorInst {
   lastAttackAt: number;
   /** Game time it flies off if still alive (spawn escape); Infinity when it stays. */
   escapeAt: number;
-  /** Flying up and away: when it went and where from. Not shootable; gone when off the top. */
   /** Escaped: when and where from, its scale there, and for one on foot the screen speed it runs off sideways at (- left, + right). */
   fled: { at: number; x: number; y: number; depth: number; s: number; run?: number } | null;
   /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
@@ -1299,9 +1297,6 @@ export class Game {
     return out.sort((a, b) => (a.dist !== undefined && b.dist !== undefined ? b.dist - a.dist : b.depth - a.depth));
   }
 
-  /**
-   * A laser strike or test click at a screen point (0 to 1 across and down the picture). Returns what it did.
-   */
   /** A shot at the picture (shares across and down) by a player (0 for player 1, the default). */
   strike(x: number, y: number, player = 0): StrikeResult {
     const p = this.players[player];
@@ -1394,7 +1389,8 @@ export class Game {
     const bl = w?.def.blast;
     if (bl && this.phase === 'playing' && this.sceneIndex === sceneBefore && best !== 'pickup' && best !== 'trigger' && best !== 'choice')
       this.blasts.push({ x, y, at: this.time + ROUND_FLIGHT, by: p, spec: { r: bl.radius, damage: bl.damage, scoreMult: bl.score_mult, effect: bl.effect, sfx: bl.sfx, label: 'blast' } });
-    if (w && w.rounds !== null && --w.rounds <= 0) this.unequip(p);
+    // Only the weapon this round came from: the shot may have picked up another, which keeps its rounds.
+    if (w && p.weapon === w && w.rounds !== null && --w.rounds <= 0) this.unequip(p);
     return best;
   }
 
@@ -1783,7 +1779,7 @@ export class Game {
     const shots = m.shots.filter((t) => t >= m.beepAt);
     const time = shots.length ? shots[shots.length - 1]! - m.beepAt : 0;
     // Each target needs as many hits as its health; what is left is misses (steel left standing too).
-    const misses = m.targets.reduce((n, a) => n + Math.max(0, Math.ceil(a.def.health - a.hitsTaken)), 0);
+    const misses = m.targets.reduce((n, a) => n + Math.max(0, Math.ceil((a.healthMax ?? a.def.health) - a.hitsTaken)), 0);
     const noShoots = this.players[0]!.friendliesShot;
     const hf = r.style === 'hit_factor';
     const penalties = hf ? (misses * r.miss_penalty + noShoots * r.no_shoot_penalty) : 0;
@@ -1870,11 +1866,6 @@ function gone(a: ActorInst): boolean {
   return a.dying !== null || a.fled !== null;
 }
 
-/**
- * Par score when the level gives none (spec 6.11.7: the analyzer estimates it). A good run: every
- * enemy killed with a weak-point shot halfway through its attack delay at a x2 combo, every pickup
- * taken, 90% accuracy, no damage.
- */
 /** An actor behind a world prop: how far down it is drawn, and whether it is down, rising, up or sinking (since at). */
 interface Duck {
   by: number;
@@ -1887,6 +1878,11 @@ function settled(a: ActorInst): boolean {
   return gone(a) && !a.fled && !(a.dying !== null && a.def.die_fall);
 }
 
+/**
+ * Par score when the level gives none (spec 6.11.7: the analyzer estimates it). A good run: every
+ * enemy killed with a weak-point shot halfway through its attack delay at a x2 combo, every pickup
+ * taken, 90% accuracy, no damage.
+ */
 export function estimatePar(pack: Pack, level: Level, rules: ResolvedRules): number {
   const sc = rules.score;
   let pts = 0;

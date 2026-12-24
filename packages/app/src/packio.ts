@@ -363,8 +363,10 @@ export async function unzip(bytes: Uint8Array): Promise<PackFiles> {
     at += 46 + nameLen + extraLen + commentLen;
     if (skipName(name)) continue;
     if (flags & 1) throw new Error(`${name} is encrypted.`);
-    if (v.getUint32(local, true) !== 0x04034b50) throw new Error('This zip is damaged.');
+    if (local + 30 > bytes.length || v.getUint32(local, true) !== 0x04034b50) throw new Error('This zip is damaged.');
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    // A cut-off file would otherwise come out short, and fail later as a broken image or bad JSON.
+    if (start + size > bytes.length) throw new Error(`This zip is damaged (${name} is cut off).`);
     const data = bytes.subarray(start, start + size);
     if (method === 0) files.set(name, data.slice());
     else if (method === 8) files.set(name, new Uint8Array(await new Response(new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));

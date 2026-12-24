@@ -370,7 +370,7 @@ async function openSetup() {
   try {
     const cams = await laser.cameras();
     const sel = $<HTMLSelectElement>('lcam');
-    sel.innerHTML = '<option value="">Rear camera</option>' + cams.map((c, i) => `<option value="${c.deviceId}">${escape(c.label || `Camera ${i + 1}`)}</option>`).join('');
+    sel.innerHTML = '<option value="">Rear camera</option>' + cams.map((c, i) => `<option value="${escape(c.deviceId)}">${escape(c.label || `Camera ${i + 1}`)}</option>`).join('');
     sel.value = laser.settings.deviceId;
     if (sel.value !== laser.settings.deviceId) sel.value = '';
   } catch {

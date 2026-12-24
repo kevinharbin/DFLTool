@@ -952,8 +952,9 @@ function draw() {
 
   if (hurtFlash > 0) {
     const grd = ctx.createRadialGradient(X(0.5), Y(0.5), P.h * 0.3, X(0.5), Y(0.5), P.w * 0.7);
-    grd.addColorStop(0, 'rgba(255,0,0,0)');
-    grd.addColorStop(1, `rgba(255,0,0,${0.55 * hurtFlash})`);
+    // The edges darken to a cold blue: never a red flash, which the detector would read as strikes.
+    grd.addColorStop(0, 'rgba(10,20,40,0)');
+    grd.addColorStop(1, `rgba(10,20,40,${0.7 * hurtFlash})`);
     ctx.fillStyle = grd;
     ctx.fillRect(P.x, P.y, P.w, P.h);
   }
@@ -1095,7 +1096,8 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   ctx.globalAlpha = 1;
   ctx.restore();
   if (s.kind === 'projectile') {
-    ctx.strokeStyle = '#ff9a3c';
+    // Gold, not orange: the detector reads strong red (and green) as laser strikes, and this ring moves where the player aims.
+    ctx.strokeStyle = '#ffd23f';
     ctx.lineWidth = 2;
     ctx.setLineDash([4, 4]);
     ctx.beginPath();
@@ -1104,7 +1106,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.setLineDash([]);
   }
   if (showZones) {
-    ctx.strokeStyle = '#30ff9a';
+    ctx.strokeStyle = '#6fe6ff';
     ctx.lineWidth = 1;
     ctx.strokeRect(bx, by, bw, bh);
     const def = s.kind === 'barrier' ? undefined : pack!.actors.get(s.id);
@@ -1114,7 +1116,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
       else if (z.shape === 'rect') ctx.rect(bx + (z.box![0] - z.box![2] / 2) * bw, by + (z.box![1] - z.box![3] / 2) * bh, z.box![2] * bw, z.box![3] * bh);
       else ctx.ellipse(bx + z.box![0] * bw, by + z.box![1] * bh, (z.box![2] / 2) * bw, (z.box![3] / 2) * bh, 0, 0, 7);
       ctx.closePath();
-      ctx.strokeStyle = z.weak ? '#ffd23f' : '#30ff9a';
+      ctx.strokeStyle = z.weak ? '#ffd23f' : '#6fe6ff';
       ctx.stroke();
     }
   }
@@ -1195,7 +1197,8 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   if (h.showHealth && !bar) {
   ctx.fillStyle = '#000a';
   ctx.fillRect(X(0.015), Y(0.025), hw + 0.8 * u, 3.6 * u);
-  ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#3fd16b' : '#ff4d4d';
+  // Cyan, then gold when low: no strong red or green on screen (the detector looks for them).
+  ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#6fe6ff' : '#ffd060';
   ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 0.4 * u, (hw * h.health) / h.healthMax, 2.8 * u);
   if (h.armor > 0) {
     ctx.fillStyle = '#5ab0ff';
@@ -1325,7 +1328,7 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
     ctx.fillStyle = '#e8b04a55';
     ctx.fillRect(X(R.left), Y(R.top), R.w * P.w * h.reloadProgress, R.h * P.h);
   }
-  ctx.strokeStyle = h.ammo === 0 ? `rgba(255,80,80,${0.6 + 0.4 * pulse})` : h.low ? '#e8b04a' : '#ffffff66';
+  ctx.strokeStyle = h.ammo === 0 ? `rgba(255,208,96,${0.6 + 0.4 * pulse})` : h.low ? '#e8b04a' : '#ffffff66';
   ctx.lineWidth = Math.max(2, 0.5 * u);
   ctx.strokeRect(X(R.left), Y(R.top), R.w * P.w, R.h * P.h);
   ctx.textAlign = 'center';
@@ -1343,7 +1346,10 @@ function drawEmptyAndMessages(g: Game, h: ReturnType<Game['hud']>, X: (x: number
   ctx.textBaseline = 'middle';
   if (!h.shotsOnly && (h.empty || (h.ammo === 0 && !h.reloading))) {
     ctx.font = `900 ${7 * u}px system-ui, sans-serif`;
-    ctx.fillStyle = h.empty ? '#ff4d4d' : '#ff4d4d99';
+    ctx.fillStyle = h.empty ? '#ffd060' : '#ffd06099';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = Math.max(3, 0.6 * u);
+    ctx.strokeText('EMPTY', X(0.5), Y(0.82));
     ctx.fillText('EMPTY', X(0.5), Y(0.82));
   }
 
@@ -1482,7 +1488,8 @@ function showSummary(g: Game) {
     );
     $('rank').textContent = m.style === 'hit_factor' ? (m.hitFactor ?? 0).toFixed(2) : `${(m.final ?? 0).toFixed(1)}s`;
   }
-  $('sum').innerHTML = rows.map(([a, b], i) => `<tr${i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('');
+  // Zone names and the level's own text come from the pack, which may be anyone's: escaped.
+  $('sum').innerHTML = rows.map(([a, b], i) => `<tr${i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
   // Kept in the stats (not play-tests from the editor), and set against the best before it.
   const best = $('dbest');
   best.hidden = true;
