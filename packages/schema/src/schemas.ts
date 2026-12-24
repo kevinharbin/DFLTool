@@ -254,9 +254,10 @@ function build(strict: boolean) {
     die_fall: obj({
       pause: z.number().min(0).default(0.35).describe('Seconds it hangs where it was hit'),
       speed: positive.default(1.6).describe('How fast it drops, in picture heights per second'),
+      burst: positive.optional().describe('Seconds after it starts to drop that it bursts in its die effect (and die sound) and is gone; without it, it drops off the picture'),
     })
       .optional()
-      .describe('When killed it stops, hangs a moment, then drops down off the picture (birds, clays)'),
+      .describe('When killed it stops, hangs a moment, then drops (birds, clays: off the picture; drones: a short way, then bursts)'),
     effects: obj({ hit: ref.optional(), die: ref.optional() }).optional(),
     drops: z
       .array(
