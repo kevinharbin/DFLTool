@@ -11,6 +11,7 @@
       0.9104
     ]
   },
+  "model": "assets/models/brute.glb",
   "animations": {
     "idle": "idle",
     "attack": "attack",

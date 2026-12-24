@@ -86,6 +86,10 @@ function build(strict: boolean) {
     strings: z.array(ref).min(1),
     preview: file.optional(),
     changes: z.string().max(500).optional(),
+    actors_3d: z
+      .boolean()
+      .default(true)
+      .describe("Whether its world levels draw actors that have 3D models as those models when the player hasn't chosen: false draws the sprites until the player turns 3D actors on for this pack"),
     hud: z
       .enum(['overlay', 'status_bar'])
       .default('overlay')
