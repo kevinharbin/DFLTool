@@ -18,7 +18,8 @@
   "strings": [
     "hangar-campaign",
     "hangar-survival",
-    "crash-site"
+    "crash-site",
+    "alien-survival"
   ],
   "preview": "assets/images/preview.png",
   "assets": [

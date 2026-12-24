@@ -1,4 +1,4 @@
-// Survival: waves made up as you play (Last Stand in the Hangar Demo, Holdout in the Relay Station).
+// Survival: waves made up as you play (Last Stand and Swarm in the Hangar Demo, Holdout in the Relay Station).
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ function load(name: string): Pack {
   const files = readPackDir(dir);
   const r = validatePack(files);
   if (!r.pack) throw new Error(`${name} does not load`);
-  expect(r.messages.filter((m) => m.file.includes('last-stand') || m.file.includes('holdout'))).toEqual([]);
+  expect(r.messages.filter((m) => m.file.includes('last-stand') || m.file.includes('holdout') || m.file.includes('swarm'))).toEqual([]);
   return r.pack;
 }
 const hangar = load('hangar-demo');
@@ -120,6 +120,13 @@ describe('a survival run', () => {
     expect(g.summary!.survival).toEqual({ waves: cleared });
     expect(g.summary!.rank).toBe(cleared >= 6 ? 'C' : 'D');
     expect(g.summary!.par).toBe(0);
+  });
+
+  it('Swarm: through the Hive Mother, with spore pods and drifters on the way', () => {
+    const g = run(hangar, 'swarm', 300);
+    expect(g.waves().cleared).toBeGreaterThanOrEqual(5);
+    const actors = new Set(g.level.scenes.flatMap((s) => s.events.flatMap((e) => (e.type === 'spawn' ? [e.actor] : []))));
+    for (const a of ['skitter', 'stalker', 'drifter', 'hive-mother']) expect(actors).toContain(a);
   });
 
   it('Holdout: through the first boss', () => {

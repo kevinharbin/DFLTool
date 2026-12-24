@@ -1,0 +1,611 @@
+{
+  "schema": 1,
+  "id": "swarm",
+  "name": "Swarm",
+  "modes": [
+    "one",
+    "color",
+    "split"
+  ],
+  "about": {
+    "author": "DFLTool",
+    "description": "Survival against the aliens, in the canyon where their pod came down: skitters rushing in, stalkers spitting, drifters overhead, spore pods to burst among them, and the Hive Mother every fifth wave. A stalker sometimes drops their Lancer. Health every third wave."
+  },
+  "world": {
+    "kit": "canyon",
+    "seed": 13,
+    "clutter": false,
+    "speed": 6,
+    "turn_rate": 90,
+    "props": [
+      {
+        "type": "pod",
+        "at": [
+          1.5,
+          17
+        ],
+        "heading": 40,
+        "scale": 1.2
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -4.5,
+          11
+        ],
+        "heading": 0
+      },
+      {
+        "type": "rock",
+        "at": [
+          4.2,
+          10
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crystal",
+        "at": [
+          5.5,
+          15
+        ],
+        "heading": 60,
+        "scale": 0.8
+      },
+      {
+        "type": "crystal",
+        "at": [
+          3.5,
+          -10
+        ],
+        "heading": 200,
+        "scale": 1.2
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -3.8,
+          -12
+        ],
+        "heading": 280
+      },
+      {
+        "type": "crystal",
+        "at": [
+          1,
+          -16
+        ],
+        "heading": 20,
+        "scale": 0.9
+      },
+      {
+        "type": "rock",
+        "at": [
+          -5.5,
+          -16
+        ],
+        "heading": 180
+      },
+      {
+        "type": "hive",
+        "at": [
+          -5,
+          46
+        ],
+        "heading": 0,
+        "scale": 1.3
+      },
+      {
+        "type": "hive",
+        "at": [
+          5.4,
+          48
+        ],
+        "heading": 90,
+        "scale": 1.4
+      },
+      {
+        "type": "crystal",
+        "at": [
+          -2.5,
+          41
+        ],
+        "heading": 0
+      },
+      {
+        "type": "crystal",
+        "at": [
+          3,
+          40.5
+        ],
+        "heading": 50,
+        "scale": 0.8
+      }
+    ]
+  },
+  "survival": {
+    "arenas": [
+      {
+        "scene": "pod",
+        "points": [
+          {
+            "at": [
+              0.23,
+              0.6361
+            ],
+            "depth": 0.639,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.23,
+                "y": 0.6361,
+                "depth": 0.639
+              },
+              {
+                "t": 1.625,
+                "x": 0.347,
+                "y": 0.6361,
+                "depth": 0.639
+              }
+            ]
+          },
+          {
+            "at": [
+              0.759,
+              0.6306
+            ],
+            "depth": 0.667,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.759,
+                "y": 0.6306,
+                "depth": 0.667
+              },
+              {
+                "t": 1.625,
+                "x": 0.647,
+                "y": 0.6306,
+                "depth": 0.667
+              }
+            ]
+          },
+          {
+            "at": [
+              0.435,
+              0.6633
+            ],
+            "depth": 0.5
+          },
+          {
+            "at": [
+              0.564,
+              0.621
+            ],
+            "depth": 0.716
+          },
+          {
+            "at": [
+              0.423,
+              0.6053
+            ],
+            "depth": 0.796
+          },
+          {
+            "at": [
+              0.5,
+              0.5883
+            ],
+            "depth": 0.883
+          },
+          {
+            "at": [
+              0.341,
+              0.596
+            ],
+            "depth": 0.843,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.341,
+                "y": 0.596,
+                "depth": 0.843
+              },
+              {
+                "t": 1.875,
+                "x": 0.307,
+                "y": 0.6166,
+                "depth": 0.738
+              }
+            ]
+          },
+          {
+            "at": [
+              0.682,
+              0.5859
+            ],
+            "depth": 0.895,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.682,
+                "y": 0.5859,
+                "depth": 0.895
+              },
+              {
+                "t": 1.601,
+                "x": 0.653,
+                "y": 0.596,
+                "depth": 0.843
+              }
+            ]
+          },
+          {
+            "at": [
+              0.365,
+              0.3639
+            ],
+            "depth": 0.639,
+            "air": true
+          },
+          {
+            "at": [
+              0.623,
+              0.2992
+            ],
+            "depth": 0.576,
+            "air": true
+          },
+          {
+            "at": [
+              0.5,
+              0.3259
+            ],
+            "depth": 0.813,
+            "air": true
+          }
+        ]
+      },
+      {
+        "scene": "crystals",
+        "points": [
+          {
+            "at": [
+              0.225,
+              0.6484
+            ],
+            "depth": 0.576,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.225,
+                "y": 0.6484,
+                "depth": 0.576
+              },
+              {
+                "t": 2.25,
+                "x": 0.402,
+                "y": 0.6484,
+                "depth": 0.576
+              }
+            ]
+          },
+          {
+            "at": [
+              0.798,
+              0.6555
+            ],
+            "depth": 0.54,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.798,
+                "y": 0.6555,
+                "depth": 0.54
+              },
+              {
+                "t": 2.25,
+                "x": 0.613,
+                "y": 0.6555,
+                "depth": 0.54
+              }
+            ]
+          },
+          {
+            "at": [
+              0.521,
+              0.6256
+            ],
+            "depth": 0.692
+          },
+          {
+            "at": [
+              0.322,
+              0.6166
+            ],
+            "depth": 0.738
+          },
+          {
+            "at": [
+              0.612,
+              0.6053
+            ],
+            "depth": 0.796
+          },
+          {
+            "at": [
+              0.482,
+              0.5907
+            ],
+            "depth": 0.87
+          },
+          {
+            "at": [
+              0.542,
+              0.5837
+            ],
+            "depth": 0.906,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.542,
+                "y": 0.5837,
+                "depth": 0.906
+              },
+              {
+                "t": 1.875,
+                "x": 0.549,
+                "y": 0.599,
+                "depth": 0.828
+              }
+            ]
+          },
+          {
+            "at": [
+              0.396,
+              0.3448
+            ],
+            "depth": 0.692,
+            "air": true
+          },
+          {
+            "at": [
+              0.635,
+              0.2839
+            ],
+            "depth": 0.639,
+            "air": true
+          }
+        ]
+      },
+      {
+        "scene": "hive",
+        "points": [
+          {
+            "at": [
+              0.36,
+              0.596
+            ],
+            "depth": 0.843,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.36,
+                "y": 0.596,
+                "depth": 0.843
+              },
+              {
+                "t": 2.187,
+                "x": 0.4,
+                "y": 0.6166,
+                "depth": 0.738
+              }
+            ]
+          },
+          {
+            "at": [
+              0.625,
+              0.5859
+            ],
+            "depth": 0.895,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.625,
+                "y": 0.5859,
+                "depth": 0.895
+              },
+              {
+                "t": 2.693,
+                "x": 0.601,
+                "y": 0.6089,
+                "depth": 0.778
+              }
+            ]
+          },
+          {
+            "at": [
+              0.5,
+              0.6361
+            ],
+            "depth": 0.639
+          },
+          {
+            "at": [
+              0.475,
+              0.596
+            ],
+            "depth": 0.843
+          },
+          {
+            "at": [
+              0.539,
+              0.5837
+            ],
+            "depth": 0.906
+          },
+          {
+            "at": [
+              0.234,
+              0.6256
+            ],
+            "depth": 0.692,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.234,
+                "y": 0.6256,
+                "depth": 0.692
+              },
+              {
+                "t": 1.201,
+                "x": 0.256,
+                "y": 0.642,
+                "depth": 0.609
+              }
+            ]
+          },
+          {
+            "at": [
+              0.738,
+              0.6126
+            ],
+            "depth": 0.759,
+            "path": [
+              {
+                "t": 0,
+                "x": 0.738,
+                "y": 0.6126,
+                "depth": 0.759
+              },
+              {
+                "t": 1.458,
+                "x": 0.725,
+                "y": 0.6306,
+                "depth": 0.667
+              }
+            ]
+          },
+          {
+            "at": [
+              0.41,
+              0.3479
+            ],
+            "depth": 0.639,
+            "air": true
+          },
+          {
+            "at": [
+              0.58,
+              0.3079
+            ],
+            "depth": 0.716,
+            "air": true
+          },
+          {
+            "at": [
+              0.5,
+              0.3239
+            ],
+            "depth": 0.87,
+            "air": true
+          }
+        ]
+      }
+    ],
+    "arena_waves": 3,
+    "enemies": [
+      {
+        "actor": "skitter",
+        "weight": 5,
+        "cost": 0.8
+      },
+      {
+        "actor": "stalker",
+        "weight": 2.5,
+        "cost": 1.6,
+        "from_wave": 2
+      },
+      {
+        "actor": "drifter",
+        "weight": 1.5,
+        "cost": 1.4,
+        "from_wave": 3
+      }
+    ],
+    "objects": [
+      "spore-pod"
+    ],
+    "bosses": [
+      "hive-mother"
+    ],
+    "boss_every": 5,
+    "supply": "health-pack",
+    "supply_every": 3,
+    "strength": 3,
+    "growth": 1.25
+  },
+  "scenes": [
+    {
+      "id": "pod",
+      "name": "The pod",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 0
+      },
+      "enter": {
+        "type": "fade",
+        "time": 1
+      },
+      "events": []
+    },
+    {
+      "id": "crystals",
+      "name": "Crystal field",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          0
+        ],
+        "heading": 180
+      },
+      "events": []
+    },
+    {
+      "id": "hive",
+      "name": "The hive",
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5
+        }
+      ],
+      "station": {
+        "at": [
+          0,
+          30
+        ],
+        "heading": 0
+      },
+      "events": []
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 // Builds the survival levels, and a campaign string for each so they show on the level picker:
 //   packs/hangar-demo/levels/last-stand.json   Last Stand: the middle of the hangar, three ways to face
 //   packs/relay-station/levels/holdout.json    Holdout: a square control room on the relay station
+//   packs/hangar-demo/levels/swarm.json         Swarm: the aliens, in the canyon where their pod came down
 //
 //     node packages/art/survival-levels.mjs
 //
@@ -164,8 +165,60 @@ function arena(world, props, id, name, at, heading, extra = {}) {
   write('relay-station/strings/relay-survival.json', { schema: 1, id: 'relay-survival', name: 'Survival', start: 's1', nodes: [{ id: 's1', level: 'holdout', end: true }] });
 }
 
+// ---------- Swarm (Hangar Demo): the aliens ----------
+{
+  const world = { kit: 'canyon', seed: 13, clutter: false, speed: 6, turn_rate: 90 };
+  const props = [];
+  // Down the canyon toward the crashed pod, back up it past the crystals, and on at the hive mounds.
+  const pod = arena(world, props, 'pod', 'The pod', [0, 0], 0, { enter: { type: 'fade', time: 1 } })
+    .prop('pod', 1.5, 17, 40, { scale: 1.2 }).prop('crystal', -4.5, 11).prop('rock', 4.2, 10).prop('crystal', 5.5, 15, 60, { scale: 0.8 })
+    .ground(-3.4, 12, [-6, 12]).ground(3.4, 12.5, [6, 12.5]).ground(-1.2, 10).ground(1.6, 13.5).ground(-2.2, 15.5).ground(0, 18.5)
+    .ground(-5, 14, [-5, 17]).ground(4.8, 17, [6.4, 19])
+    .air(-3, 12, 3.4).air(2.5, 11, 4).air(0, 16, 4.6);
+  const crystals = arena(world, props, 'crystals', 'Crystal field', [0, 0], 180)
+    .prop('crystal', -3.5, 10, 20, { scale: 1.2 }).prop('crystal', 3.8, 12, 100).prop('crystal', -1, 16, 200, { scale: 0.9 }).prop('rock', 5.5, 16)
+    .ground(-2, 11, [-5.6, 11]).ground(2.2, 10.5, [5.8, 10.5]).ground(0.5, 13).ground(-4.6, 14).ground(3.2, 15.5).ground(-0.6, 18)
+    .ground(1.5, 16.5, [1.5, 19.5])
+    .air(-2.5, 13, 3.8).air(3, 12, 4.4);
+  const hive = arena(world, props, 'hive', 'The hive', [0, 30], 0)
+    .prop('hive', -5, 16, 0, { scale: 1.3 }).prop('hive', 5.4, 18, 90, { scale: 1.4 }).prop('crystal', -2.5, 11).prop('crystal', 3, 10.5, 50, { scale: 0.8 })
+    .ground(-2.6, 14, [-4.4, 17]).ground(2.8, 15, [4.4, 19]).ground(0, 12).ground(-0.8, 17).ground(1.4, 19.5).ground(-5.2, 11.5, [-6.4, 13])
+    .ground(5.2, 12.5, [6.4, 14.5])
+    .air(-2, 12, 3.6).air(2, 13.5, 4.4).air(0, 18, 5);
+  const arenas = [pod, crystals, hive];
+  write('hangar-demo/levels/swarm.json', {
+    schema: 1,
+    id: 'swarm',
+    name: 'Swarm',
+    modes: ['one', 'color', 'split'],
+    about: {
+      author: 'DFLTool',
+      description: 'Survival against the aliens, in the canyon where their pod came down: skitters rushing in, stalkers spitting, drifters overhead, spore pods to burst among them, and the Hive Mother every fifth wave. A stalker sometimes drops their Lancer. Health every third wave.',
+    },
+    world: { ...world, props },
+    survival: {
+      arenas: arenas.map((a) => ({ scene: a.scene.id, points: a.points })),
+      arena_waves: 3,
+      enemies: [
+        { actor: 'skitter', weight: 5, cost: 0.8 },
+        { actor: 'stalker', weight: 2.5, cost: 1.6, from_wave: 2 },
+        { actor: 'drifter', weight: 1.5, cost: 1.4, from_wave: 3 },
+      ],
+      objects: ['spore-pod'],
+      bosses: ['hive-mother'],
+      boss_every: 5,
+      supply: 'health-pack',
+      supply_every: 3,
+      strength: 3,
+      growth: 1.25,
+    },
+    scenes: arenas.map((a) => a.scene),
+  });
+  write('hangar-demo/strings/alien-survival.json', { schema: 1, id: 'alien-survival', name: 'Swarm', start: 's1', nodes: [{ id: 's1', level: 'swarm', end: true }] });
+}
+
 // The packs list their strings in their manifests.
-for (const [p, sid] of [['hangar-demo', 'hangar-survival'], ['relay-station', 'relay-survival']]) {
+for (const [p, sid] of [['hangar-demo', 'hangar-survival'], ['relay-station', 'relay-survival'], ['hangar-demo', 'alien-survival']]) {
   const m = JSON.parse(readFileSync(packs(`${p}/manifest.json`), 'utf8'));
   if (!m.strings.includes(sid)) {
     m.strings.push(sid);

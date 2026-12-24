@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "alien-survival",
+  "name": "Swarm",
+  "start": "s1",
+  "nodes": [
+    {
+      "id": "s1",
+      "level": "swarm",
+      "end": true
+    }
+  ]
+}
