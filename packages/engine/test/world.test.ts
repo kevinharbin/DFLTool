@@ -217,18 +217,25 @@ describe('world levels', () => {
     expect(inside).toBeLessThan(n * 0.95);
   });
 
-  it("a barrel's blast zone on the map is where its blast hurts", () => {
+  it("a barrel's blast reaches its radius in meters all round, and its zone on the map is that circle", () => {
     const f = station(0, 0);
-    // A barrel in the middle, grunts around it: near and far across the screen, nearer and farther away.
-    const spots: [number, number, boolean][] = [[0.58, 0.42, true], [0.44, 0.58, true], [0.4, 0.5, true], [0.2, 0.5, false], [0.8, 0.5, false], [0.63, 0.12, false], [0.5, 0.9, false]];
-    const spawn = (actor: string, x: number, d: number) => ({ t: 0, type: 'spawn', actor, at: [x, groundY(f, d)], depth: d });
+    // The barrel 10 m ahead; grunts around it at spots in the world ([x, z] m): beside it, in front, and
+    // out of reach to the side and straight behind it (where, on screen, it is right over the barrel).
+    const at = (x: number, z: number) => sceneOfWorld(f, [x, 0, z])!;
+    const spots: [number, number, boolean][] = [[1.5, 10, true], [-1.2, 11, true], [1, 8.6, true], [4.5, 10, false], [0, 16, false], [-3.2, 12.5, false]];
+    const spawn = (actor: string, x: number, z: number) => {
+      const q = at(x, z);
+      return { t: 0, type: 'spawn', actor, at: [q.x, q.y], depth: q.depth };
+    };
     const lv = {
       schema: 1, id: 'w', name: 'W', world: { kit: 'canyon', props: [] },
-      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [spawn('barrel', 0.5, 0.5), ...spots.map(([x, d]) => spawn('grunt', x, d)), { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
+      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [spawn('barrel', 0, 10), ...spots.map(([x, z]) => spawn('grunt', x, z)), { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
     };
     const { pack } = loadDemo({ 'levels/w.json': lv });
     const def = pack!.actors.get('barrel')!;
-    const zone = blastZone(f, 0.5, groundY(f, 0.5), 0.5, def.sprite.height, def.explode!.radius);
+    expect(def.explode!.radius_m).toBe(2.5);
+    const b0 = at(0, 10);
+    const zone = blastZone(f, b0.x, b0.y, b0.depth, def.explode!.radius_m!);
     const inside = (p: [number, number]) => {
       let c = false;
       for (let i = 0, j = zone.length - 1; i < zone.length; j = i++) {
@@ -237,18 +244,51 @@ describe('world levels', () => {
       }
       return c;
     };
-    // Where each grunt stands on the ground: inside the zone or not, as meant.
-    for (const [x, d, hit] of spots) {
-      const p = scenePoint(f, x, groundY(f, d), d);
-      expect([x, d, inside([p[0], p[2]])]).toEqual([x, d, hit]);
-    }
+    // The zone on the map: the circle round it, the near grunts' feet inside, the far ones' outside.
+    for (const [x, z, hit] of spots) expect([x, z, inside([x, z])]).toEqual([x, z, hit && Math.hypot(x, z - 10) < 2.5]);
     const g = new Game(pack!, 'w', { random: () => 0.99 });
     for (let k = 0; k < 30; k++) g.update(1 / 60);
     const b = g.sprites().find((s) => s.id === 'barrel')!;
     expect(g.strike(b.box.left + b.box.w / 2, b.box.top + 0.755 * b.box.h)).toBe('kill');
     for (let k = 0; k < 60; k++) g.update(1 / 60);
-    // The grunts inside it died; the ones outside did not.
+    // The grunts in reach died; the ones out of reach did not, the one behind it on screen included.
     expect(g.kills).toBe(spots.filter((s) => s[2]).length);
+  });
+
+  it('a grenade bursts on what it lands on and reaches round it in meters, not whatever is behind it on screen', () => {
+    const f = station(0, 0);
+    const at = (x: number, z: number) => sceneOfWorld(f, [x, 0, z])!;
+    const spawn = (tag: string, x: number, z: number) => {
+      const q = at(x, z);
+      return { t: 0, type: 'spawn', actor: 'grunt', tag, at: [q.x, q.y], depth: q.depth };
+    };
+    // A grunt 10 m out, one 1.6 m beside it, and one 9 m straight behind it: on screen, just above it.
+    const lv = {
+      schema: 1, id: 'w', name: 'W', loadout: { grenades: 2 }, world: { kit: 'canyon', props: [] },
+      scenes: [{ id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [spawn('near', 0, 10), spawn('side', 1.6, 10), spawn('back', 0, 19), { t: 0.1, type: 'hold', until: 'clear', max_hold: 30 }] }],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w', { random: () => 0.99 });
+    for (let k = 0; k < 30; k++) g.update(1 / 60);
+    const sp = g.sprites().filter((s) => s.id === 'grunt').sort((a, b) => a.depth - b.depth);
+    const near = sp[0]!, back = sp[2]!;
+    // On screen the one behind overlaps the near one's box, or nearly: the old rule would have caught it.
+    expect(Math.abs(back.box.left + back.box.w / 2 - (near.box.left + near.box.w / 2))).toBeLessThan(0.02);
+    expect(g.press('grenade', 0.05, 0.95)).toBe('arm');
+    expect(g.strike(near.box.left + near.box.w / 2, near.box.top + near.box.h * 0.4)).toBe('grenade');
+    const out: { type: string; r?: number }[] = [];
+    for (let k = 0; k < 60; k++) {
+      g.update(1 / 60);
+      out.push(...(g.drain() as { type: string; r?: number }[]));
+    }
+    expect(g.kills).toBe(2);
+    // Once the two have fallen and gone, the one behind is the one left.
+    for (let k = 0; k < 240; k++) g.update(1 / 60);
+    const left = g.sprites().filter((s) => s.id === 'grunt' && s.alpha > 0.9);
+    expect(left.map((s) => Math.round(s.depth * 100) / 100)).toEqual([Math.round(back.depth * 100) / 100]);
+    // Its ring on screen: 3 m at 10 m off, about 0.29 of the picture's height.
+    const ring = out.find((o) => o.type === 'blast')!;
+    expect(ring.r).toBeCloseTo(3 / (2 * 10 * Math.tan((55 * Math.PI) / 360)), 1);
   });
 
   it('an enemy behind a prop stays down out of sight and pops up to shoot', () => {

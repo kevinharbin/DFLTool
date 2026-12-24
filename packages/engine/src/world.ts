@@ -550,28 +550,46 @@ export function inPoly(poly: CoverPoly, x: number, y: number): boolean {
   return true;
 }
 
-/** How much nearer or farther (in scene depth) an actor can be and still be caught in an actor's blast. */
+/** Flat-picture levels: an exploding actor's blast reaches only actors within this much depth of it. */
 export const BLAST_DEPTH = 0.2;
 
+/** The meters a scene's picture height spans at depth 0.5 (D0 away), for a vertical field of view in degrees: a sprite's height in meters is its height (share of the scene) times this. */
+export const sceneMeters = (fov: number) => 2 * D0 * Math.tan((fov * Math.PI) / 360);
+
+/** The ray from a camera through a screen point; its forward part is 1, so t along it is the view distance. */
+export function viewRay(cam: Cam3, sx: number, sy: number): V3 {
+  const { f, r, u } = axes(cam);
+  const tv = tanV(cam), th = tv * ASPECT;
+  return [0, 1, 2].map((i) => f[i]! + r[i]! * (sx - 0.5) * 2 * th + u[i]! * (0.5 - sy) * 2 * tv) as V3;
+}
+
+/** How far off a shot that meets nothing lands (m, along the view): a grenade thrown at the sky comes down there. */
+export const FAR_LANDING = 60;
+
 /**
- * Where an exploding actor's blast reaches, seen from above (world [x, z] points, a closed outline): the
- * actor at (x, y, depth) in the scene laid out in front of frame, its sprite height in scene heights, and
- * its explode radius in those heights. The blast reaches across the screen by its radius, and only actors
- * within BLAST_DEPTH of its depth, so on the ground it is a slice of the view: wider farther out.
+ * Where a shot through a screen point lands in the world: at the view distance dist of what it hit when given,
+ * else on the first prop in the way, else on the ground (y 0), else FAR_LANDING away.
  */
-export function blastZone(frame: Cam3, x: number, y: number, depth: number, height: number, radius: number): [number, number][] {
-  // Its sprite's height on screen at the station, and the blast's half-width across the screen (shares of the width).
-  const h = height * depthSize(depth) * frame.zoom, half = (radius * h) / ASPECT;
-  const lo = Math.max(0, depth - BLAST_DEPTH), hi = Math.min(1, depth + BLAST_DEPTH), n = 8;
-  const at = (sx: number, d: number): [number, number] => {
-    const p = scenePoint(frame, sx, y, d);
-    return [p[0], p[2]];
-  };
-  const left: [number, number][] = [], right: [number, number][] = [];
-  for (let i = 0; i <= n; i++) {
-    const d = lo + ((hi - lo) * i) / n;
-    left.push(at(x - half, d));
-    right.push(at(x + half, d));
-  }
-  return [...left, ...right.reverse()];
+export function landingPoint(cam: Cam3, props: readonly PropDef[], sx: number, sy: number, dist = Infinity): V3 {
+  const d = viewRay(cam, sx, sy);
+  let t = Math.min(dist, props.length ? propCoverAt(cam, props, sx, sy) : Infinity);
+  if (d[1] < -1e-6) t = Math.min(t, -cam.y / d[1]);
+  if (!Number.isFinite(t)) t = FAR_LANDING;
+  return [cam.x + d[0] * t, cam.y + d[1] * t, cam.z + d[2] * t];
+}
+
+/** Distance (m) from a point to an upright body: from y0 to y1 above its foot point (x, z), r round; 0 inside it. */
+export function distToBody(p: V3, foot: V3, y0: number, y1: number, r: number): number {
+  const y = Math.max(foot[1] + y0, Math.min(p[1], foot[1] + y1));
+  return Math.max(0, Math.hypot(p[0] - foot[0], p[1] - y, p[2] - foot[2]) - r);
+}
+
+/**
+ * Where an exploding actor's blast reaches on the ground, seen from above (world [x, z] points, a closed
+ * outline): a circle of its radius in meters round the actor at (x, y, depth) in the scene laid out in front
+ * of frame. In a world level a blast reaches that far all round, nearer and farther as well as to the sides.
+ */
+export function blastZone(frame: Cam3, x: number, y: number, depth: number, radiusM: number): [number, number][] {
+  const c = scenePoint(frame, x, y, depth), n = 24;
+  return Array.from({ length: n }, (_, i) => [c[0] + Math.cos((i / n) * Math.PI * 2) * radiusM, c[2] + Math.sin((i / n) * Math.PI * 2) * radiusM] as [number, number]);
 }

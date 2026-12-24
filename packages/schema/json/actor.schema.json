@@ -830,7 +830,12 @@
         "radius": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "How far the blast reaches from the middle of the actor, in the actor's own heights on screen"
+          "description": "Flat-picture levels: how far the blast reaches across the picture from the middle of the actor, in the actor's own heights on screen (and only actors at about its depth)"
+        },
+        "radius_m": {
+          "description": "3D world levels: how far the blast reaches from the middle of the actor, in meters, all round (nearer and farther as well as to the sides). When not given, radius in its own heights",
+          "type": "number",
+          "exclusiveMinimum": 0
         },
         "damage": {
           "type": "number",

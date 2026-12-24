@@ -30,6 +30,7 @@
   },
   "explode": {
     "radius": 0.9,
+    "radius_m": 2.5,
     "damage": 4
   }
 }

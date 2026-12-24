@@ -16,6 +16,7 @@
   "grenade": {
     "max_carried": 3,
     "radius": 0.14,
+    "radius_m": 3,
     "damage": 3,
     "score_mult": 0.75,
     "effect": "burst",
