@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sceneLinks, validatePack, type Pack, type Sheet } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { blastZone, coverPolys, Game, sceneOfWorld, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3 } from '../src/index.ts';
+import { blastZone, coverPolys, Game, sceneOfWorld, scenePoint, groundY, inPoly, legOf, levelPaths, levelRoute, makeRoute, project, projectScene, projectWorld, propCoverAt, RELOAD_SPOT, routeCam, sceneCam, spriteBox, spriteBox3, stationCam, unprojectScene, type Cam3, type Outgoing } from '../src/index.ts';
 import { readPackDir } from '@dfl/schema/node';
 
 function loadDemo(extra: Record<string, unknown> = {}): { pack: Pack | null; messages: { code: string; severity: string }[] } {
@@ -282,6 +282,43 @@ describe('world levels', () => {
     for (let k = 0; k < 60; k++) g.update(1 / 60);
     // Only the one in the open.
     expect(g.kills).toBe(1);
+  });
+
+  it('a grenade still on its fuse as the camera travels on goes off on the way, where it landed', () => {
+    const f = station(0, 0);
+    const q = sceneOfWorld(f, [0, 0, 10])!;
+    // The next station is 30 m behind, facing the other way: its own grunt stands at the same spot on the picture.
+    const lv = {
+      schema: 1, id: 'w', name: 'W', loadout: { grenades: 1 }, world: { kit: 'canyon', props: [] },
+      scenes: [
+        { id: 'a', station: { at: [0, 0] }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'grunt', at: [q.x, q.y], depth: q.depth }, { t: 1.2, type: 'end_scene' }] },
+        { id: 'b', station: { at: [0, -30], heading: 180 }, camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'spawn', actor: 'grunt', at: [q.x, q.y], depth: q.depth, escape: 30 }, { t: 0.5, type: 'hold', until: 'clear', max_hold: 30 }] },
+      ],
+    };
+    const { pack } = loadDemo({ 'levels/w.json': lv });
+    const g = new Game(pack!, 'w', { random: () => 0.99 });
+    const travelling = () => (g as unknown as { trans: { kind: string } | null }).trans?.kind === 'travel';
+    const out: Outgoing[] = [];
+    const step = (n: number) => {
+      for (let k = 0; k < n; k++) {
+        g.update(1 / 60);
+        out.push(...g.drain());
+      }
+    };
+    step(60);
+    expect(g.press('grenade', 0.1, 1.08)).toBe('arm');
+    const s = g.sprites().find((x) => x.id === 'grunt')!;
+    expect(g.strike(s.box.left + s.box.w / 2, s.box.top + 0.6 * s.box.h)).toBe('grenade');
+    step(18); // the scene ends; the camera sets off
+    expect(travelling()).toBe(true);
+    expect(g.kills).toBe(0);
+    step(30); // the fuse runs out on the way
+    expect(g.kills).toBe(1);
+    expect(out.filter((o) => o.type === 'tone' && o.name === 'explode')).toHaveLength(1);
+    step(600); // at the next station, its grunt is untouched
+    expect(travelling()).toBe(false);
+    expect(g.kills).toBe(1);
+    expect(g.sprites().filter((x) => x.id === 'grunt' && !x.animation.startsWith('die'))).toHaveLength(1);
   });
 
   it('a grenade bursts on what it lands on and reaches round it in meters, not whatever is behind it on screen', () => {

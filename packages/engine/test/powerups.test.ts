@@ -207,6 +207,33 @@ describe('grenades', () => {
     expect(g.kills).toBe(1);
   });
 
+  it('a grenade still on its fuse when the scene ends goes off in that scene, not the next', () => {
+    const bg = [{ image: 'assets/images/hangar-far.png' }], cam = [{ t: 0, x: 0.5, y: 0.5 }];
+    const lv = {
+      'levels/arena.json': {
+        schema: 1, id: 'arena', name: 'Arena', loadout: { grenades: 1 },
+        scenes: [
+          { id: 'a', background: bg, camera: cam, events: [grunt([0.5, 0.65]), { t: 1.2, type: 'end_scene' }] },
+          // The next scene has a grunt in the same spot on the picture, which the old grenade must not touch.
+          { id: 'b', background: bg, camera: cam, events: [grunt([0.5, 0.65], { escape: 30 }), { t: 0.5, type: 'hold', until: 'clear', max_hold: 30 }] },
+        ],
+      },
+    };
+    const g = new Game(loadSample(lv), 'arena', { random: () => 0.99 });
+    run(g, 1);
+    expect(g.strike(...spot())).toBe('arm');
+    const [a] = enemies(g).map(body);
+    expect(g.strike(a![0], a![1])).toBe('grenade');
+    // The scene ends 0.2 s later, before the fuse: the grenade goes off then, on the grunt it was thrown at.
+    const o = run(g, 0.3);
+    expect(o.filter((x) => x.type === 'blast')).toHaveLength(1);
+    expect(g.kills).toBe(1);
+    const after = run(g, 2);
+    expect(after.some((x) => x.type === 'blast')).toBe(false);
+    expect(g.kills).toBe(1);
+    expect(enemies(g)).toHaveLength(1);
+  });
+
   it('a second tap on the button disarms; a grenade pickup adds one', () => {
     const g = new Game(two, 'arena', { random: () => 0.99 });
     run(g, 1);
