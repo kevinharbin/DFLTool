@@ -48,7 +48,8 @@ const MUSIC_LEVEL = 0.35;
 const MUSIC_KEY = 'dfl-music';
 /** Actors with 3D models drawn live in world levels (a test): on or off. */
 const LIVE3D_KEY = 'dfl-live3d';
-const live3d = () => store().getItem(LIVE3D_KEY) === 'on';
+// 3D models for the actors in world levels: on unless turned off (sprites instead).
+const live3d = () => store().getItem(LIVE3D_KEY) !== 'off';
 const musicOn = () => store().getItem(MUSIC_KEY) !== 'off';
 let audio: AudioContext | null = null;
 /** Where every sound goes: the limiter in front of the speakers. */
@@ -331,7 +332,7 @@ function optionButtons() {
   toggle('fsBtn', 'Full screen', () => opts.fullScreen, (v) => (opts.fullScreen = v));
   toggle('musicBtn', 'Music', musicOn, (v) => store().setItem(MUSIC_KEY, v ? 'on' : 'off'));
   toggle('zonesBtn', 'Hit zones', () => opts.zones, (v) => (opts.zones = v));
-  toggle('live3dBtn', '3D actors (test)', live3d, (v) => {
+  toggle('live3dBtn', '3D actors', live3d, (v) => {
     store().setItem(LIVE3D_KEY, v ? 'on' : 'off');
     if (!world) return;
     if (v) void liveModels(world);

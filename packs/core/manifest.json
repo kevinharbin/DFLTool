@@ -845,6 +845,160 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Rendered from code in packages/art"
+    },
+    {
+      "file": "assets/models/paper-classic.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/paper-defensive.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/no-shoot-classic.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/no-shoot-defensive.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/popper.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/duck.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/duck-gold.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/rabbit.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/bottle.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/bandit.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/pal.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/balloon-blue.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/balloon-silver.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/balloon-violet.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/balloon-yellow.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/bird-slate.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/bird-brown.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/bird-gold.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/toon-bird-sky.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/toon-bird-violet.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/toon-bird-sunny.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/clay.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
     }
   ]
 }

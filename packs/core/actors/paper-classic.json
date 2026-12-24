@@ -7,6 +7,7 @@
     "sheet": "targets-sheet",
     "height": 0.3
   },
+  "model": "assets/models/paper-classic.glb",
   "animations": {
     "idle": "classic",
     "die": "classic-turn",

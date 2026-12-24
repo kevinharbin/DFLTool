@@ -31,6 +31,21 @@ const TARGETS = {
   'health-pack': { sheet: 'pack', pickups: ['health-pack'] },
   plate: { sheet: 'practice', actors: ['plate'] },
   board: { sheet: 'practice', actors: ['no-shoot'] },
+  'paper-classic': { sheet: 'targets', actors: ['paper-classic'] },
+  'paper-defensive': { sheet: 'targets', actors: ['paper-defensive'] },
+  'no-shoot-classic': { sheet: 'targets', actors: ['no-shoot-classic'] },
+  'no-shoot-defensive': { sheet: 'targets', actors: ['no-shoot-defensive'] },
+  popper: { sheet: 'targets', actors: ['popper'] },
+  duck: { sheet: 'duck', actors: ['duck', 'duck-left'] },
+  'duck-gold': { sheet: 'duck-gold', actors: ['duck-gold', 'duck-gold-left'] },
+  rabbit: { sheet: 'rabbit', actors: ['rabbit', 'rabbit-left'] },
+  bottle: { sheet: 'bottle', actors: ['bottle'] },
+  bandit: { sheet: 'bandit', actors: ['bandit'] },
+  pal: { sheet: 'pal', actors: ['pal'] },
+  ...Object.fromEntries(['blue', 'silver', 'violet', 'yellow'].map((k) => [`balloon-${k}`, { sheet: `balloon-${k}`, actors: [`balloon-${k}`] }])),
+  ...Object.fromEntries(['slate', 'brown', 'gold'].map((k) => [`bird-${k}`, { sheet: `bird-${k}`, actors: [`bird-${k}`] }])),
+  ...Object.fromEntries(['sky', 'violet', 'sunny'].map((k) => [`toon-bird-${k}`, { sheet: `toon-bird-${k}`, actors: [`toon-bird-${k}`] }])),
+  clay: { sheet: 'clay', actors: ['clay'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };

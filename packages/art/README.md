@@ -111,16 +111,19 @@ sprite and in its 3D model (`src/props3d.js`).
 ## 3D models
 
 ```bash
-node packages/art/models.mjs [grunt rifleman worker tech drone barrel shotgun grenade health-pack plate board]   # packs/core/assets/models/*.glb
+node packages/art/models.mjs            # every model, or name some: grunt drone duck ...   # packs/core/assets/models/*.glb
 ```
 
 `src/models.js` exports an actor's or a pickup's build as a glTF binary (`.glb`), with a clip for every
 animation of its sprite sheet (or the ones it is drawn with, where the sheet holds several
-things), a keyframe per sheet frame. The soldiers, drones, crew, barrels, pickups (shotgun, grenade, health pack),
-the practice plate and the don't-shoot board have one, in core, so every pack that uses them has them.
+things), a keyframe per sheet frame. Every actor and pickup built in code has one, in core, so every pack
+that uses them has them: the soldiers, drones, crew, barrels, pickups (shotgun, grenade, health pack), the
+practice plate and don't-shoot board, Range Day's paper targets and popper, the midway's tin ducks and
+rabbits, bottle, pop-up cards and balloons, and Marsh Flight's birds (real and cartoon) and clay disc. The
+Freedoom monsters, items and their shots stay sprites, and the drone's bolt is a glow, not a model.
 The plate, board and health pack were 2D sprites: `src/props3d.js` builds them in 3D at their sprites'
-sizes, colours and movements. The models are drawn live in world levels with the play page's **3D actors
-(test)** option. models.mjs also adds each file to core's manifest and `"model"` to the actors and
+sizes, colours and movements. The models are drawn live in world levels unless the play page's **3D actors** option
+is turned off. models.mjs also adds each file to core's manifest and `"model"` to the actors and
 pickups drawn with it (`TARGETS` in models.mjs). A model stands with its feet at y 0 facing +z (a pickup's
 middle at the origin), in meters; its root's extras (`dfl`) hold
 the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
@@ -130,12 +133,12 @@ up) and effects painted over a frame in 2D (the barrel's blast).
 To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
 actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips.
 
-With **3D actors (test)** on (Options on the play page, shown for packs with models), a world level
+With **3D actors** on (the default; Options on the play page, shown for packs with models), a world level
 draws each actor and pickup that has a model as that model in the 3D set (`packages/app/src/world/actors.ts`):
 where its sprite stands, as tall as the sprite's box, facing the camera, playing the clip of the sprite's
 animation at the sprite's time, lit by the same lights as its sheet (turned with the camera), so it is as
 bright as its sprite. Props hide it by depth. The sprite still decides where it can be hit,
-so play is the same either way. The play page fetches a pack's models only when the option is on.
+so play is the same either way. The play page fetches a pack's models only when the option is on. Turned off, the sprites are drawn as before (for a slow phone or TV). Levels drawn on a flat background (the midway, Marsh Flight, Range Day) draw sprites either way; their models are ready for 3D sets.
 
 ## Survival: Last Stand and Holdout
 

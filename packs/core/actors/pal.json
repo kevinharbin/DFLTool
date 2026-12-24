@@ -12,6 +12,7 @@
     "height": 0.36,
     "depth_scale": 0
   },
+  "model": "assets/models/pal.glb",
   "animations": {
     "idle": "wobble",
     "move_toward": "wobble",
