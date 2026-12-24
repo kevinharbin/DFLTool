@@ -51,12 +51,16 @@ function glowCard(color, size) {
 }
 
 /** A muzzle flash: crossed pale blades round a white core. */
+// Shared by every flash, hole and glow of a kind: one material each keeps the live model's draws down.
+const FLASH_BLADE = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+const FLASH_CORE = new THREE.MeshBasicMaterial({ color: 0xfff8e8 });
+const HOLE = new THREE.MeshBasicMaterial({ color: 0x08090a });
+const EXHAUST = new THREE.MeshBasicMaterial({ color: 0x9ae8ff, side: THREE.DoubleSide });
 function flash(size) {
   const g = new THREE.Group();
-  const blade = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
-  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(size * 0.35, 0), new THREE.MeshBasicMaterial({ color: 0xfff8e8 })));
+  g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(size * 0.35, 0), FLASH_CORE));
   for (let k = 0; k < 5; k++) {
-    const b = new THREE.Mesh(new THREE.ConeGeometry(size * 0.16, size * 1.4, 4), blade);
+    const b = new THREE.Mesh(new THREE.ConeGeometry(size * 0.16, size * 1.4, 4), FLASH_BLADE);
     b.rotation.x = Math.PI / 2;
     b.rotation.y = (k - 2) * 0.35;
     b.rotation.z = k * 1.3;
@@ -166,7 +170,7 @@ export function buildGunship() {
     n.rotation.x = Math.PI / 2;
     n.position.set(s * 0.22, 0.05, -1.08);
     body.add(n);
-    const g = new THREE.Mesh(new THREE.CircleGeometry(0.11, 14), new THREE.MeshBasicMaterial({ color: 0x9ae8ff, side: THREE.DoubleSide }));
+    const g = new THREE.Mesh(new THREE.CircleGeometry(0.11, 14), EXHAUST);
     g.position.set(s * 0.22, 0.05, -1.04);
     body.add(g);
     exhausts.push(g);
@@ -190,6 +194,7 @@ export function buildGunship() {
   body.add(stab);
   // Stub wings, a rocket pod under each, and a ducted fan at each tip that tilts with the way it flies.
   const pods = [], tilts = [], rotors = [], rocketFlashes = [];
+  const bladeM = new THREE.MeshBasicMaterial({ map: bladeTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
   for (const s of [-1, 1]) {
     const wing = box(0.75, 0.08, 0.55, armor);
     wing.position.set(s * 0.72, 0.08, 0.05);
@@ -205,7 +210,7 @@ export function buildGunship() {
     body.add(rband);
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + 0.6;
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), new THREE.MeshBasicMaterial({ color: 0x08090a }));
+      const hole = new THREE.Mesh(new THREE.CircleGeometry(0.035, 8), HOLE);
       hole.position.set(s * 0.7 + Math.cos(a) * 0.065, -0.12 + Math.sin(a) * 0.065, 0.435);
       body.add(hole);
     }
@@ -237,7 +242,7 @@ export function buildGunship() {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.14, 12), dark);
     hub.position.x = s * 0.4;
     tilt.add(hub);
-    const blade = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), new THREE.MeshBasicMaterial({ map: bladeTexture(), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const blade = new THREE.Mesh(new THREE.CircleGeometry(0.38, 28), bladeM);
     blade.rotation.x = -Math.PI / 2;
     blade.position.set(s * 0.4, 0.03, 0);
     tilt.add(blade);
