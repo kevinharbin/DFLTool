@@ -96,14 +96,18 @@ const STYLES = {
   rifleman: { camo: ['#a08e68', '#7f6d4c', '#c2b38e', '#5d5340'], vest: '#6b5e44', pouch: '#7d6f50', strap: '#3a3427', hat: ['#9c8a62', '#7b6a4a', '#b9a982'] },
   // Relay Station's husks, after their sprites: the trooper bare-chested in dark camo trousers and big grey
   // boots with a short gun, the gunner in black armour with a rifle; both with a dark mask and a blue visor.
-  husk: { camo: ['#3c4a2c', '#2c3620', '#4f5a36', '#20281a'], vest: '#3c4232', pouch: '#2c2a24', strap: '#2a2620', hat: ['#3a4c5c', '#2c3a48', '#46586a'], bare: true, boots: '#8c9094' },
-  gunner: { camo: ['#2a3324', '#1c2218', '#36402c', '#141a12'], vest: '#1d1f22', pouch: '#232528', strap: '#151618', hat: ['#3a4c5c', '#2c3a48', '#46586a'], armour: '#24262a', boots: '#1a1b1d' },
+  husk: { camo: ['#3c4a2c', '#2c3620', '#4f5a36', '#20281a'], vest: '#3c4232', pouch: '#2c2a24', strap: '#2a2620', hat: ['#3a4c5c', '#2c3a48', '#46586a'], bare: true, boots: '#8c9094', bulk: 1.32 },
+  gunner: { camo: ['#2a3324', '#1c2218', '#36402c', '#141a12'], vest: '#1d1f22', pouch: '#232528', strap: '#151618', hat: ['#3a4c5c', '#2c3a48', '#46586a'], armour: '#24262a', boots: '#1a1b1d', bulk: 1.36 },
 };
 
 export function buildGrunt(kind = 'grunt') {
   const st = STYLES[kind];
   const rifleman = kind === 'rifleman';
   const husk = kind === 'husk' || kind === 'gunner';
+  // Bulk: the husks are heavier built, as their sprites are: a broad chest and shoulders, thick arms and
+  // legs (B on widths and depths, a little more on the arms); the grunt is 1.
+  const B = st.bulk ?? 1, BA = 1 + (B - 1) * 1.25;
+  const SH = [SHOULDER[0] * (1 + (B - 1) * 0.75), SHOULDER[1], SHOULDER[2]];
   const fatiguesColors = st.camo;
   const fatigues = mat({ map: camo(fatiguesColors, 11, 0.45) });
   const fatiguesLegs = mat({ map: camo(fatiguesColors, 12, 0.45) });
@@ -133,10 +137,10 @@ export function buildGrunt(kind = 'grunt') {
   holder.add(rig);
   const hips = new THREE.Group();
   rig.add(hips);
-  const pelvis = box(0.34, 0.2, 0.22, fatiguesLegs);
+  const pelvis = box(0.34 * B, 0.2, 0.22 * B, fatiguesLegs);
   pelvis.position.y = -0.02;
   hips.add(pelvis);
-  const belt = box(0.36, 0.06, 0.24, strap);
+  const belt = box(0.36 * B, 0.06, 0.24 * B, strap);
   belt.position.y = 0.06;
   hips.add(belt);
   for (const s of [-1, 1]) {
@@ -151,17 +155,30 @@ export function buildGrunt(kind = 'grunt') {
   const spine = new THREE.Group();
   spine.position.y = 0.08;
   hips.add(spine);
-  const abdomen = box(0.3, 0.2, 0.2, upperWear);
+  const abdomen = husk ? new THREE.Mesh(new THREE.CylinderGeometry(0.17 * B, 0.16 * B, 0.22, 14), upperWear) : box(0.3, 0.2, 0.2, upperWear);
+  if (husk) abdomen.scale.z = 0.66;
   abdomen.position.y = 0.08;
   spine.add(abdomen);
   const chest = new THREE.Group();
   chest.position.y = 0.2;
   spine.add(chest);
-  const torso = box(0.4, 0.34, 0.24, upperWear);
+  // The husks' chest is a rounded V, broad at the shoulders; the grunt's a block under its vest.
+  const torso = husk ? new THREE.Mesh(new THREE.CylinderGeometry(0.25 * B, 0.17 * B, 0.36, 16), upperWear) : box(0.4, 0.34, 0.24, upperWear);
+  if (husk) torso.scale.z = 0.62;
   torso.position.y = 0.12;
   chest.add(torso);
+  if (husk) {
+    // Heavy trapezius muscles (or the armour's collar) sloping from the neck to the shoulders.
+    for (const sx of [-1, 1]) {
+      const trap = box(0.16 * B, 0.09, 0.16 * B, upperWear);
+      trap.position.set(sx * 0.1 * B, 0.29, -0.01);
+      trap.rotation.z = -sx * 0.35;
+      chest.add(trap);
+    }
+  }
   if (!st.bare) {
-    const vestBody = box(0.44, 0.36, 0.29, vest);
+    const vestBody = husk ? new THREE.Mesh(new THREE.CylinderGeometry(0.27 * B, 0.19 * B, 0.37, 16), vest) : box(0.44, 0.36, 0.29, vest);
+    if (husk) vestBody.scale.z = 0.66;
     vestBody.position.set(0, 0.1, 0.005);
     chest.add(vestBody);
   }
@@ -169,16 +186,16 @@ export function buildGrunt(kind = 'grunt') {
     // Bare chest: pecs and a rib line; armour: a raised chest plate with a blue light.
     if (st.bare)
       for (const sx of [-1, 1]) {
-        const pec = box(0.17, 0.1, 0.04, bodySkin);
-        pec.position.set(sx * 0.09, 0.2, 0.125);
+        const pec = box(0.17 * B, 0.11, 0.05, bodySkin);
+        pec.position.set(sx * 0.09 * B, 0.2, 0.125 * B);
         chest.add(pec);
       }
     else {
-      const plate = box(0.34, 0.24, 0.05, armour);
-      plate.position.set(0, 0.14, 0.16);
+      const plate = box(0.34 * B, 0.24, 0.05, armour);
+      plate.position.set(0, 0.14, 0.15 * B);
       chest.add(plate);
       const light = new THREE.Mesh(new THREE.CircleGeometry(0.022, 10), new THREE.MeshBasicMaterial({ color: 0x4a78ff }));
-      light.position.set(0, 0.16, 0.186);
+      light.position.set(0, 0.16, 0.15 * B + 0.026);
       chest.add(light);
     }
   }
@@ -204,7 +221,7 @@ export function buildGrunt(kind = 'grunt') {
     chest.add(st);
     const pad = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), fatigues);
     pad.scale.set(1, 0.7, 1.1);
-    pad.position.set(s * SHOULDER[0], SHOULDER[1] - 0.01, 0);
+    pad.position.set(s * SH[0], SH[1] - 0.01, 0);
     chest.add(pad);
   }
   const pack = box(0.3, 0.3, 0.12, pouch);
@@ -212,16 +229,16 @@ export function buildGrunt(kind = 'grunt') {
   chest.add(pack);
   } else if (!st.bare)
     for (const s of [-1, 1]) {
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), armour);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.11 * BA, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), armour);
       pad.scale.set(1, 0.75, 1.1);
-      pad.position.set(s * SHOULDER[0], SHOULDER[1] - 0.01, 0);
+      pad.position.set(s * SH[0], SH[1] - 0.01, 0);
       chest.add(pad);
     }
 
   const neck = new THREE.Group();
   neck.position.y = 0.27;
   chest.add(neck);
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 8), neckSkin);
+  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * B, 0.06 * B, 0.1, 8), st.bare ? bodySkin : neckSkin);
   neckMesh.position.y = 0.02;
   neck.add(neckMesh);
   const gaiter = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.07, 10), strap);
@@ -230,6 +247,8 @@ export function buildGrunt(kind = 'grunt') {
   const head = new THREE.Group();
   head.position.y = 0.06;
   neck.add(head);
+  // A husk's head is big on its shoulders, as in its sprite.
+  if (husk) head.scale.setScalar(1.2);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), skin);
   skull.scale.set(0.92, 1.08, 1);
   skull.position.y = 0.12;
@@ -313,9 +332,9 @@ export function buildGrunt(kind = 'grunt') {
   const legs = {};
   for (const [side, s] of [['L', 1], ['R', -1]]) {
     const thigh = new THREE.Group();
-    thigh.position.set(s * 0.1, -0.04, 0);
+    thigh.position.set(s * 0.1 * B, -0.04, 0);
     hips.add(thigh);
-    thigh.add(limb(0.085, 0.07, THIGH, fatiguesLegs));
+    thigh.add(limb(0.085 * B, 0.07 * B, THIGH, fatiguesLegs));
     const cargo = box(0.05, 0.12, 0.1, fatiguesLegs);
     cargo.position.set(s * 0.08, -0.22, 0.01);
     thigh.add(cargo);
@@ -327,17 +346,17 @@ export function buildGrunt(kind = 'grunt') {
       kneePad.position.set(0, -0.02, 0.07);
       knee.add(kneePad);
     }
-    knee.add(limb(0.068, 0.055, SHIN - 0.08, fatiguesLegs));
-    const bootTop = limb(st.bare ? 0.085 : 0.065, st.bare ? 0.08 : 0.065, st.bare ? 0.2 : 0.1, boots);
+    knee.add(limb(0.068 * B, 0.055 * B, SHIN - 0.08, fatiguesLegs));
+    const bootTop = limb((st.bare ? 0.085 : 0.065) * B, (st.bare ? 0.08 : 0.065) * B, st.bare ? 0.2 : 0.1, boots);
     bootTop.position.y = -(SHIN - 0.12);
     knee.add(bootTop);
     const ankle = new THREE.Group();
     ankle.position.y = -SHIN;
     knee.add(ankle);
-    const foot = box(st.bare ? 0.15 : 0.12, st.bare ? 0.11 : 0.09, st.bare ? 0.3 : 0.27, boots);
+    const foot = box((st.bare ? 0.15 : 0.12) * B, st.bare ? 0.11 : 0.09, (st.bare ? 0.3 : 0.27) * (1 + (B - 1) * 0.5), boots);
     foot.position.set(0, -ANKLE / 2, 0.06);
     ankle.add(foot);
-    const sole = box(0.13, 0.025, 0.28, metalDark);
+    const sole = box(0.13 * B, 0.025, 0.28 * (1 + (B - 1) * 0.5), metalDark);
     sole.position.set(0, -ANKLE + 0.012, 0.06);
     ankle.add(sole);
     legs[side] = { thigh, knee, ankle };
@@ -347,14 +366,14 @@ export function buildGrunt(kind = 'grunt') {
   const arms = {};
   for (const side of ['L', 'R']) {
     const upper = new THREE.Group();
-    upper.add(limb(0.06, 0.05, UPPER, upperWear));
+    upper.add(limb(0.06 * BA, 0.05 * BA, UPPER, upperWear));
     const fore = new THREE.Group();
-    fore.add(limb(0.05, 0.042, FORE - 0.04, upperWear));
-    const cuff = limb(0.047, 0.047, 0.05, handWear);
+    fore.add(limb(0.05 * BA, 0.042 * BA, FORE - 0.04, upperWear));
+    const cuff = limb(0.047 * BA, 0.047 * BA, 0.05, handWear);
     cuff.position.y = -(FORE - 0.06);
     fore.add(cuff);
     const hand = new THREE.Group();
-    const palm = box(0.07, 0.1, 0.04, handWear);
+    const palm = box(0.07 * BA, 0.1, 0.04 * BA, handWear);
     palm.position.y = -0.04;
     hand.add(palm);
     rig.add(upper, fore, hand);
@@ -471,7 +490,7 @@ export function buildGrunt(kind = 'grunt') {
     holder.updateMatrixWorld(true);
 
     for (const [side, s] of [['L', 1], ['R', -1]]) {
-      const S = inRig(chest, new THREE.Vector3(s * SHOULDER[0], SHOULDER[1], SHOULDER[2]));
+      const S = inRig(chest, new THREE.Vector3(s * SH[0], SH[1], SH[2]));
       const a = p.arms?.[side];
       let E, H;
       if (!a || a.ik) {
