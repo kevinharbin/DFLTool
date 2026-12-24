@@ -32,6 +32,20 @@ export const huskFrames = (() => {
   return f;
 })();
 
+/**
+ * The trooper's frames: the husks' poses, but standing, walking and shooting with its pistol held out at
+ * arm's length in the right hand and the left arm hanging, as its sprite holds it (the soldier's poses
+ * hug a rifle to the chest). The falls are as they are.
+ */
+export const trooperFrames = (() => {
+  const f = {};
+  for (const [k, v] of Object.entries(huskFrames)) {
+    const n = +k;
+    f[k] = n >= 4 && n <= 8 ? v : { ...v, rifle: { pos: [-0.17, 0.17, 0.5], rx: -14 + (v.flash ? -5 : 0), ry: 0, rz: 0 }, arms: { L: { rx: 6, rz: 12, elbow: 16 } } };
+  }
+  return f;
+})();
+
 /** Grey-blue hide, mottled darker, with a few pale pink marks. */
 function hide() {
   return paint(256, 256, (x, w, h) => {
@@ -292,9 +306,10 @@ export const bruteFrames = (() => {
   // Toward the camera: frame 11 on (its first frame is the idle).
   for (let i = 0; i < 3; i++) f[11 + i] = { wave: 9, phase: ((i + 1) / 4) * Math.PI * 2, lean: 10 };
   crawl(14, 180);
-  // Side on it arches right over, head forward, as its side views show.
-  crawl(18, -90, { lean: -14, arch: 130 });
-  crawl(22, 90, { lean: -14, arch: 130 });
+  // Side on, an S as its side views show: rising back and up from the front of its foot, then curling over
+  // forward at the top, head out ahead and standing as tall as from the front (not hunched over).
+  crawl(18, -90, { lean: -22, arch: 92 });
+  crawl(22, 90, { lean: -22, arch: 92 });
   return f;
 })();
 
@@ -328,8 +343,9 @@ function finGeometry() {
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const z = p.getZ(i), t = Math.max(0, Math.min(1, z / 0.5));
-    // From the side a blade rising toward the back, as the side views show.
-    p.setXYZ(i, p.getX(i) * (1 - t * 0.35), p.getY(i) * (1 - t * 0.45) + t * t * 0.5, -z * 1.25);
+    // From the side a wedge, thick over the brow and thinning to a point at the back, rising a little as it
+    // goes (the side views); not steeply, or from the front its back ends stand up like wings.
+    p.setXYZ(i, p.getX(i) * (1 - t * 0.5), p.getY(i) * 1.6 * (1 - t * 0.75) + t * t * 0.3, -z * 1.55);
   }
   g.computeVertexNormals();
   return g;
@@ -488,10 +504,11 @@ export function buildWisp() {
     cheek.rotation.set(deg(-15), 0, sd > 0 ? deg(-110) : deg(-34));
     head.add(cheek);
     const fin = new THREE.Mesh(finGeometry(), crest);
-    fin.position.set(0, 0.2, 0.14);
-    // Broad: from the front its crest spreads wider than the head (every view of its sprite).
-    fin.scale.set(sd * 1.5, 1.05, 1.25);
-    fin.rotation.x = deg(-12);
+    // On the head, not over it: from the front the crest caps the skull and droops at the sides over the
+    // eyes, a little wider than the head; from the side it sweeps back from the brow (its sprite's views).
+    fin.position.set(sd * 0.01, 0.2, 0.17);
+    fin.scale.set(sd * 1.0, 1.15, 1.15);
+    fin.rotation.set(deg(-6), 0, sd * deg(-20));
     head.add(fin);
   }
   const brow = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.06), ridge);

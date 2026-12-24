@@ -20,7 +20,7 @@ import { buildGunship, gunshipFrames } from './gunship.js';
 import { buildDrifter, buildHiveMother, buildLancer, buildSkitter, buildSporePod, buildStalker, drifterFrames, hiveMotherFrames, lancerFrames, skitterFrames, sporePodFrames, stalkerFrames } from './aliens.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
-import { bruteFrames, buildBrute, buildWisp, huskFrames, wispFrames } from './relay3d.js';
+import { bruteFrames, buildBrute, buildWisp, huskFrames, trooperFrames, wispFrames } from './relay3d.js';
 import { buildCrawler, buildHulk, crawlerFrames, hulkFrames } from './relaybosses.js';
 import { armorFrames, breacherFrames, buildArmor, buildBreacher, buildMedkit, buildValve, medkitFrames, valveFrames } from './relayitems.js';
 import { buildTargets, targetFrames } from './targets.js';
@@ -89,7 +89,7 @@ export const MODELS = {
   // Relay Station's monsters, drawn over their Freedoom sprites' cells: fit says where the figure stands in
   // the cell (its top and its feet, as fractions of the cell height; the anchor across; width over height),
   // and the view is worked out from the model's height in its first pose.
-  trooper: { build: () => buildGrunt('husk'), frames: huskFrames, fit: { top: 0.017, feet: 0.983, x: 0.5085, aspect: 1 } },
+  trooper: { build: () => buildGrunt('husk'), frames: trooperFrames, fit: { top: 0.017, feet: 0.983, x: 0.5085, aspect: 1 } },
   gunner: { build: () => buildGrunt('gunner'), frames: huskFrames, fit: { top: 0.04, feet: 0.983, x: 0.5, aspect: 216 / 236 } },
   brute: { build: buildBrute, frames: bruteFrames, fit: { top: 0.09, feet: 0.97, x: 0.5, aspect: 240 / 268 } },
   wisp: { build: buildWisp, frames: wispFrames, fit: { top: 0.076, feet: 0.985, x: 0.4932, aspect: 292 / 264 } },

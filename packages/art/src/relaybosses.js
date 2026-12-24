@@ -113,7 +113,8 @@ export function buildHulk() {
     const hand = blob(0.28, 1.3, 0.6, 1.1, s * 0.88, 0.28, 1.08, 0.03, 11 + s);
     hand.rotation.y = s * 0.3;
   }
-  // The mouth, on the front of the hump: dark, a blue tongue, a fat lip and two tusks up from the jaw.
+  // The mouth, on the front of the hump: dark, a blue tongue, a fat lip and two teeth up from the lower jaw,
+  // inside the lip at its corners (as the sprite's white fangs).
   const mouth = new THREE.Group();
   mouth.position.set(0, 1.12, 0.98);
   mouth.scale.setScalar(1.5);
@@ -130,9 +131,9 @@ export function buildHulk() {
   mouth.add(lip);
   const tusks = [];
   for (const s of [-1, 1]) {
-    const t = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 6), tusk);
-    t.position.set(s * 0.15, -0.16, 0.08);
-    t.rotation.z = -s * 0.25;
+    const t = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.15, 6), tusk);
+    t.position.set(s * 0.1, -0.075, 0.04);
+    t.rotation.set(0.25, 0, -s * 0.2);
     mouth.add(t);
     tusks.push(t);
     // Heavy folds over the mouth, where the brows would be.
@@ -187,7 +188,8 @@ export function buildHulk() {
       hole.scale.set(1, 0.5 + o * 1.1, 0.55);
       lip.scale.set(1, 0.7 + o * 0.9, 0.8);
       tng.position.y = -0.05 - o * 0.08;
-      tusks.forEach((t) => (t.position.y = -0.16 - o * 0.1));
+      // The teeth ride the lower jaw down as it opens.
+      tusks.forEach((t) => (t.position.y = -0.075 - o * 0.1));
       for (const k of cannons) {
         k.mount.rotation.set(deg(-18 - (p.recoil ?? 0) * 10), deg(k.s * 10), deg(-k.s * 34));
         k.c.position.z = -(p.recoil ?? 0) * 0.12;
@@ -455,9 +457,10 @@ export function buildCrawler() {
       });
       const up = p.arms ?? 0;
       for (const a of arms) {
-        // Out to the sides at shoulder height, claws hanging (its sprite's front and back views).
-        a.sh.rotation.set(deg(-10 - up * 40 + c * 30), 0, deg(a.s * (85 + up * 15 - c * 40)));
-        a.elbow.rotation.set(deg(-20 - up * 30), 0, deg(-a.s * 80));
+        // Out from beside the face and forward, bent at the elbow, the forearm reaching down and toward you so
+        // the claws hang in front (its sprite's front and side views), not held straight out like a rail.
+        a.sh.rotation.set(deg(-38 - up * 40 + c * 30), 0, deg(a.s * (72 + up * 15 - c * 35)));
+        a.elbow.rotation.set(deg(-55 - up * 30), 0, deg(-a.s * 62));
       }
       flashes.forEach((f) => f.scale.setScalar(Math.max(0.001, p.fire ?? 0)));
       for (const m of all) m.emissive.setScalar((p.tint ?? 0) * 0.08);
