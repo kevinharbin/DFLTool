@@ -7,6 +7,7 @@
     "sheet": "targets-sheet",
     "height": 0.3
   },
+  "model": "assets/models/no-shoot-defensive.glb",
   "animations": {
     "idle": "no-shoot-defensive",
     "die": "no-shoot-defensive-turn",

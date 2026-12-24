@@ -12,6 +12,7 @@
     "height": 0.09,
     "depth_scale": 0
   },
+  "model": "assets/models/clay.glb",
   "animations": {
     "idle": "spin",
     "die": "break"

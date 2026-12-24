@@ -12,6 +12,7 @@
     "height": 0.18,
     "depth_scale": 0
   },
+  "model": "assets/models/duck-gold.glb",
   "animations": {
     "idle": "bob",
     "move_left": "bob",

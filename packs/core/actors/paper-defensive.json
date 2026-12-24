@@ -7,6 +7,7 @@
     "sheet": "targets-sheet",
     "height": 0.3
   },
+  "model": "assets/models/paper-defensive.glb",
   "animations": {
     "idle": "defensive",
     "die": "defensive-turn",

@@ -18,9 +18,23 @@ import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
+import { buildTargets, targetFrames } from './targets.js';
+import { BALLOONS, balloonFrames, bottleFrames, buildBalloon, buildBottle, buildCard, buildTin, cardFrames, tinFrames } from './midway.js';
+import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
 import { boardFrames, buildBoard, buildHealthPack, buildPlate, healthPackFrames, plateFrames } from './props3d.js';
 
 const PERSON = [-0.6667, 0.6667, -0.04, 1.96];
+
+/** One of the range targets on its own (the sheet holds them all; a pose shows one). */
+function target(i) {
+  const t = buildTargets();
+  t.object.children.filter((_, k) => k !== i).forEach((c) => t.object.remove(c));
+  return t;
+}
+const TARGET = (i, anims) => ({ build: () => target(i), frames: targetFrames, view: PERSON, anims });
+const TIN = [-0.3, 0.3, -0.02, 0.58];
+const CARD = [-0.4, 0.4, -0.02, 0.98];
+const BIRD = [-0.5, 0.5, -0.5, 0.5];
 
 /**
  * The models: what builds each, its frames (by the sheet's cell numbers), the sheet's view, and, where the
@@ -40,6 +54,25 @@ export const MODELS = {
   // Basic Training's targets: practice.py draws their sprites, 2 m cells standing on their bottom edge.
   plate: { build: buildPlate, frames: plateFrames, view: [-1, 1, 0, 2], anims: ['plate', 'plate-hit', 'plate-fall'] },
   board: { build: buildBoard, frames: boardFrames, view: [-1, 1, 0, 2], anims: ['board', 'board-fall'] },
+  // Range Day's targets.
+  'paper-classic': TARGET(0, ['classic', 'classic-turn', 'classic-show']),
+  'paper-defensive': TARGET(1, ['defensive', 'defensive-turn', 'defensive-show']),
+  'no-shoot-classic': TARGET(2, ['no-shoot-classic', 'no-shoot-classic-turn', 'no-shoot-classic-show']),
+  'no-shoot-defensive': TARGET(3, ['no-shoot-defensive', 'no-shoot-defensive-turn', 'no-shoot-defensive-show']),
+  popper: TARGET(4, ['popper', 'popper-fall']),
+  // The midway: tin ducks and rabbits, the bottle, the pop-up cards and the balloons (the pop is painted on
+  // the sprite, not in the model).
+  duck: { build: () => buildTin('duck'), frames: tinFrames(), view: TIN },
+  'duck-gold': { build: () => buildTin('gold'), frames: tinFrames(), view: TIN },
+  rabbit: { build: () => buildTin('rabbit'), frames: tinFrames(), view: TIN },
+  bottle: { build: buildBottle, frames: bottleFrames(), view: [-0.12, 0.12, -0.34, 0.3] },
+  bandit: { build: () => buildCard('bandit'), frames: cardFrames(), view: CARD },
+  pal: { build: () => buildCard('pal'), frames: cardFrames(), view: CARD },
+  ...Object.fromEntries(Object.entries(BALLOONS).map(([k, c]) => [`balloon-${k}`, { build: () => buildBalloon(c), frames: balloonFrames(c), view: [-0.2, 0.2, -0.4, 0.2] }])),
+  // Marsh Flight: the birds, real and cartoon, and the clay disc.
+  ...Object.fromEntries(['slate', 'brown', 'gold'].map((k) => [`bird-${k}`, { build: () => buildBird(k), frames: birdFrames(), view: BIRD }])),
+  ...Object.fromEntries(['sky', 'violet', 'sunny'].map((k) => [`toon-bird-${k}`, { build: () => buildBird(k, 'cartoon'), frames: birdFrames(), view: BIRD }])),
+  clay: { build: buildClay, frames: clayFrames(), view: [-0.2, 0.2, -0.2, 0.2] },
 };
 
 /** Each node's transform and visibility now. */

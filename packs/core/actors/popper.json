@@ -7,6 +7,7 @@
     "sheet": "targets-sheet",
     "height": 0.3
   },
+  "model": "assets/models/popper.glb",
   "animations": {
     "idle": "popper",
     "die": "popper-fall"

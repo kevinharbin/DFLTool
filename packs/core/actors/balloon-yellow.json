@@ -12,6 +12,7 @@
     "height": 0.2,
     "depth_scale": 0
   },
+  "model": "assets/models/balloon-yellow.glb",
   "animations": {
     "idle": "sway",
     "move_left": "sway",
