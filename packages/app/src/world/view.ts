@@ -114,6 +114,9 @@ export class WorldView {
       this.actorLights.position.copy(c.position);
       this.actorLights.rotation.set(0, c.rotation.y, 0);
       this.renderer.autoClear = false;
+      // Over the set, as sprites are: they stand where their sprites would (a pickup floats where it was put,
+      // its lower half often under the floor there), so the set's depth must not cut them.
+      this.renderer.clearDepth();
       this.renderer.render(this.actorScene, c);
       this.renderer.autoClear = true;
     }

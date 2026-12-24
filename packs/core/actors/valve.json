@@ -8,6 +8,7 @@
     "sheet": "switch-sheet",
     "height": 0.07
   },
+  "model": "assets/models/valve.glb",
   "animations": {
     "idle": "idle"
   },

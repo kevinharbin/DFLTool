@@ -19,6 +19,8 @@ import { buildDrone, droneFrames } from './drone.js';
 import { barrelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, wispFrames } from './relay3d.js';
+import { buildCrawler, buildHulk, crawlerFrames, hulkFrames } from './relaybosses.js';
+import { armorFrames, breacherFrames, buildArmor, buildBreacher, buildMedkit, buildValve, medkitFrames, valveFrames } from './relayitems.js';
 import { buildTargets, targetFrames } from './targets.js';
 import { BALLOONS, balloonFrames, bottleFrames, buildBalloon, buildBottle, buildCard, buildTin, cardFrames, tinFrames } from './midway.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
@@ -81,6 +83,13 @@ export const MODELS = {
   gunner: { build: () => buildGrunt('gunner'), frames: huskFrames, fit: { top: 0.04, feet: 0.983, x: 0.5, aspect: 216 / 236 } },
   brute: { build: buildBrute, frames: bruteFrames, fit: { top: 0.09, feet: 0.97, x: 0.5, aspect: 240 / 268 } },
   wisp: { build: buildWisp, frames: wispFrames, fit: { top: 0.076, feet: 0.985, x: 0.4932, aspect: 292 / 264 } },
+  hulk: { build: buildHulk, frames: hulkFrames, fit: { top: 0.1154, feet: 0.9359, x: 0.4952, aspect: 420 / 312 } },
+  crawler: { build: buildCrawler, frames: crawlerFrames, fit: { top: 0.055, feet: 0.9908, x: 0.4957, aspect: 460 / 436 } },
+  // The valve's panel fills its cell but for a thin margin; the pickups stand in the items sheet's cells.
+  valve: { build: buildValve, frames: valveFrames, view: [-0.532, 0.532, -0.532, 0.532] },
+  medkit: { build: buildMedkit, frames: medkitFrames, fit: { top: 0.3, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['medkit'] },
+  armor: { build: buildArmor, frames: armorFrames, fit: { top: 0.0333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor'] },
+  breacher: { build: buildBreacher, frames: breacherFrames, fit: { top: 0.3, feet: 0.9667, x: 0.52, aspect: 244 / 120 }, anims: ['breacher'] },
 };
 
 /** A model's sheet view from its fit: the cell that puts its first pose where its sprite's figure stands. */

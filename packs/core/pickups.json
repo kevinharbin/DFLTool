@@ -44,6 +44,7 @@
     },
     {
       "id": "medkit",
+      "model": "assets/models/medkit.glb",
       "type": "health",
       "value": 25,
       "sprite": {
@@ -56,6 +57,7 @@
     },
     {
       "id": "armor",
+      "model": "assets/models/armor.glb",
       "type": "armor",
       "value": 50,
       "sprite": {
@@ -69,6 +71,7 @@
     },
     {
       "id": "breacher",
+      "model": "assets/models/breacher.glb",
       "type": "weapon",
       "weapon": "breacher",
       "sprite": {
