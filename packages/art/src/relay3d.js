@@ -33,15 +33,17 @@ export const huskFrames = (() => {
 })();
 
 /**
- * The trooper's frames: the husks' poses, but standing, walking and shooting with its pistol held out at
- * arm's length in the right hand and the left arm hanging, as its sprite holds it (the soldier's poses
- * hug a rifle to the chest). The falls are as they are.
+ * The trooper's frames, as its sprite holds itself: standing and walking with its gun hanging low and out
+ * in the right hand and the left arm reaching out to the side and forward; shooting and hit with the gun
+ * held out at arm's length (the soldier's poses hug a rifle to the chest). The falls are as they are.
  */
+const TROOPER_LOW = { rifle: { pos: [-0.36, -0.2, 0.14], rx: 62, ry: -28, rz: -10 }, arms: { L: { rx: -38, rz: 72, elbow: 18 } } };
+const TROOPER_AIM = (v) => ({ rifle: { pos: [-0.17, 0.17, 0.5], rx: -14 + (v.flash ? -5 : 0), ry: 0, rz: 0 }, arms: { L: { rx: -20, rz: 58, elbow: 22 } } });
 export const trooperFrames = (() => {
   const f = {};
   for (const [k, v] of Object.entries(huskFrames)) {
     const n = +k;
-    f[k] = n >= 4 && n <= 8 ? v : { ...v, rifle: { pos: [-0.17, 0.17, 0.5], rx: -14 + (v.flash ? -5 : 0), ry: 0, rz: 0 }, arms: { L: { rx: 6, rz: 12, elbow: 16 } } };
+    f[k] = n >= 4 && n <= 8 ? v : { ...v, ...(n >= 1 && n <= 3 ? TROOPER_AIM(v) : TROOPER_LOW) };
   }
   return f;
 })();
