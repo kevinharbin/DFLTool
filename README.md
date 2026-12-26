@@ -187,6 +187,7 @@ Put them in the pack's `assets/` folder. Add each file to the manifest's `assets
   }
   ```
 
+- **3D models** of your own enemies, drawn in world levels in place of their sprites: see [docs/enemy-models.md](docs/enemy-models.md).
 - A file at the same path as a core file, or an actor, pickup or sound with the same id, replaces the core one for this pack only.
 
 Use only art and sound you made or have the right to share, and name its source and licence. Keep strong reds and greens off the screen: the laser detector reads red as a shot, and the pack check warns about strong red or green in message and status-bar colours. Keep the picture dark enough that players need not turn their screen down. Keep the pack under about 50 MB, counting the core items it uses. `packages/art/loudness.py` levels sounds to the game's loudness.
