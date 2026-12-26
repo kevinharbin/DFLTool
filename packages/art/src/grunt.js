@@ -142,7 +142,7 @@ const STYLES = {
   rifleman: { camo: ['#a08e68', '#7f6d4c', '#c2b38e', '#5d5340'], vest: '#6b5e44', pouch: '#7d6f50', strap: '#3a3427', hat: ['#9c8a62', '#7b6a4a', '#b9a982'] },
   // Relay Station's husks, after their sprites: the trooper bare-chested in dark camo trousers and big grey
   // boots with a short gun, the gunner in black armour with a rifle; both with a dark mask and a blue visor.
-  husk: { camo: ['#3c4a2c', '#2c3620', '#4f5a36', '#20281a'], vest: '#3c4232', pouch: '#2c2a24', strap: '#2a2620', hat: ['#5a5c3e', '#3a3e28', '#7a6c4a', '#2a2c1e'], bare: true, boots: '#8c9094', bulk: 1.32 },
+  husk: { camo: ['#3b4126', '#2a2e1b', '#7a6e4c', '#1d2115'], vest: '#3c4232', pouch: '#2c2a24', strap: '#2a2620', hat: ['#5a5c3e', '#3a3e28', '#7a6c4a', '#2a2c1e'], bare: true, boots: '#8c9094', bulk: 1.32 },
   gunner: { camo: ['#2a3324', '#1c2218', '#36402c', '#141a12'], vest: '#1d1f22', pouch: '#232528', strap: '#151618', hat: ['#3a4c5c', '#2c3a48', '#46586a'], armour: '#24262a', boots: '#1a1b1d', bulk: 1.36 },
 };
 
@@ -175,10 +175,14 @@ export function buildGrunt(kind = 'grunt') {
   const neckSkin = mat({ color: 0x96684d, shininess: 8 });
   const helmet = mat({ map: camo(st.hat, 21, 0.7), shininess: rifleman ? 6 : 30, specular: rifleman ? 0x0 : 0x2a2a2a });
   const metal = mat({ color: 0x2b2d30, shininess: 70, specular: 0x666666 });
+  // The trooper's: a smooth grey steel helmet, a dark grey belt, a black respirator.
+  const steel = mat({ map: cloth('#6c6f6c', 44, 6), shininess: 60, specular: 0x5a5a5a });
+  const beltGrey = mat({ map: cloth('#3a3c3d', 45, 8), shininess: 30 });
+  const rubber = mat({ map: cloth('#1a1b1e', 46, 6), shininess: 35, specular: 0x333333 });
   const metalDark = mat({ color: 0x18191b, shininess: 50, specular: 0x444444 });
   const polymer = mat({ color: 0x3b3a34, shininess: 25 });
   const lens = mat({ color: 0x1e2a2c, shininess: 90, specular: 0x8a9a9a });
-  const all = [fatigues, fatiguesLegs, vest, pouch, strap, boots, gloves, skin, jawSkin, neckSkin, helmet, metal, metalDark, polymer, lens, bodySkin, armour, hood, ...(torsoSkin ? [torsoSkin] : [])];
+  const all = [fatigues, fatiguesLegs, vest, pouch, strap, boots, gloves, skin, jawSkin, neckSkin, helmet, metal, metalDark, polymer, lens, bodySkin, armour, hood, steel, beltGrey, rubber, ...(torsoSkin ? [torsoSkin] : [])];
 
   // holder stays still; rig is the body, which falls. A dropped rifle belongs to holder.
   const holder = new THREE.Group();
@@ -189,9 +193,18 @@ export function buildGrunt(kind = 'grunt') {
   const pelvis = box(0.34 * B, 0.2, 0.22 * B, fatiguesLegs);
   pelvis.position.y = -0.02;
   hips.add(pelvis);
-  const belt = box(0.36 * B, 0.06, 0.24 * B, strap);
+  const belt = box(0.36 * B, st.bare ? 0.075 : 0.06, 0.24 * B, st.bare ? beltGrey : strap);
   belt.position.y = 0.06;
   hips.add(belt);
+  if (st.bare)
+    // Its belt is wide and dark grey, in plates round the front.
+    for (let k = 0; k < 5; k++) {
+      const a = ((k - 2) / 2) * 0.9;
+      const plate = box(0.075, 0.06, 0.02, metal);
+      plate.position.set(Math.sin(a) * 0.19 * B, 0.06, Math.cos(a) * 0.125 * B);
+      plate.rotation.y = a;
+      hips.add(plate);
+    }
   for (const s of [-1, 1]) {
     const p = box(0.08, 0.1, 0.06, pouch);
     p.position.set(s * 0.15, 0.01, 0.1);
@@ -326,7 +339,8 @@ export function buildGrunt(kind = 'grunt') {
     }
 
   const neck = new THREE.Group();
-  neck.position.y = 0.27;
+  // The trooper's head stands clear of its heavy shoulders, so its mask shows from the front.
+  neck.position.y = st.bare ? 0.33 : 0.27;
   chest.add(neck);
   const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * B, 0.06 * B, 0.1, 8), st.bare ? bodySkin : neckSkin);
   neckMesh.position.y = 0.02;
@@ -345,12 +359,22 @@ export function buildGrunt(kind = 'grunt') {
     }, [12, 1]);
     const hose = mat({ map: ribbed, shininess: 30, specular: 0x333a40 });
     all.push(hose);
+    // From the front they lie round the neck like a thick collar; from the back and side they loop out
+    // behind the shoulders and down to the pack.
+    const tube = (pts, r) => chest.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(...v))), 40, r, 8), hose));
     for (const sx of [-1, 1]) {
-      const path = new THREE.CatmullRomCurve3([
-        [sx * 0.06, 0.4, 0.11], [sx * 0.16, 0.42, 0.0], [sx * 0.2, 0.46, -0.12], [sx * 0.25 * B, 0.33, -0.17], [sx * 0.2 * B, 0.15, -0.21], [sx * 0.11, -0.02, -0.2], [sx * 0.06, -0.1, -0.17],
-      ].map((v) => new THREE.Vector3(...v)));
-      chest.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.04, 8), hose));
+      tube([[sx * 0.07, 0.4, 0.1], [sx * 0.13, 0.35, 0.05], [sx * 0.22 * B, 0.32, -0.06], [sx * 0.29 * B, 0.25, -0.15], [sx * 0.24 * B, 0.1, -0.2], [sx * 0.12, -0.03, -0.2], [sx * 0.06, -0.1, -0.17]], 0.04);
     }
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.1 * B, 0.042, 8, 24), hose);
+    collar.rotation.x = Math.PI / 2 + 0.25;
+    collar.scale.set(1, 0.8, 1);
+    collar.position.set(0, 0.4, 0.02);
+    chest.add(collar);
+    // A dark strap from the right shoulder across the chest to the left hip.
+    const across = new THREE.CatmullRomCurve3([[-0.17 * B, 0.34, 0.1], [-0.08 * B, 0.25, 0.205], [0.04 * B, 0.12, 0.19], [0.14 * B, 0.0, 0.155], [0.19 * B, -0.12, 0.12]].map((v) => new THREE.Vector3(...v)));
+    const sash = new THREE.Mesh(new THREE.TubeGeometry(across, 32, 0.018, 6), strap);
+    sash.scale.z = 1.04;
+    chest.add(sash);
     const pack = box(0.22, 0.13, 0.08, metalDark);
     pack.position.set(0, -0.13, -0.15);
     chest.add(pack);
@@ -374,39 +398,42 @@ export function buildGrunt(kind = 'grunt') {
   jaw.position.set(0, 0.06, 0.03);
   head.add(jaw);
   if (husk && st.bare) {
-    // The trooper: a camo helmet, blue goggles over the eyes and a dark respirator over the lower face.
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), helmet);
-    shell.scale.set(1, 0.95, 1.08);
+    // The trooper: a grey steel helmet with a ridge, a wide blue visor over the eyes and a black ribbed
+    // respirator over the lower face.
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.125, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), steel);
+    shell.scale.set(1, 0.98, 1.08);
     shell.position.y = 0.145;
     head.add(shell);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.011, 6, 20), helmet);
+    const ridge = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.012, 6, 24, Math.PI), steel);
+    ridge.rotation.y = Math.PI / 2;
+    ridge.scale.set(1, 0.98, 1.08);
+    ridge.position.y = 0.145;
+    head.add(ridge);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.011, 6, 20), steel);
     rim.rotation.x = Math.PI / 2;
     rim.scale.set(1, 1.08, 1);
     rim.position.y = 0.125;
     head.add(rim);
     const frame = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.02, 6, 16, Math.PI * 0.8), metalDark);
     frame.rotation.set(Math.PI / 2, 0, Math.PI * 0.1);
-    frame.position.set(0, 0.118, 0.005);
+    frame.position.set(0, 0.1, 0.005);
     head.add(frame);
-    for (const sx of [-1, 1]) {
-      const g = box(0.05, 0.026, 0.02, glow);
-      g.position.set(sx * 0.04, 0.118, 0.106);
-      g.rotation.y = sx * 0.35;
-      head.add(g);
-    }
-    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 8, -Math.PI * 0.6, Math.PI * 1.2, Math.PI * 0.42, Math.PI * 0.45), hood);
-    mask.position.set(0, 0.085, 0.028);
+    // One wide visor band across both eyes, wrapping round the front.
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.127, 0.125, 0.026, 20, 1, true, -Math.PI * 0.3, Math.PI * 0.6), glow);
+    visor.position.set(0, 0.1, 0.004);
+    head.add(visor);
+    // The respirator: black, over the mouth and jaw, with a snout of ribs down the middle to the chin.
+    const mask = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 10, -Math.PI * 0.62, Math.PI * 1.24, Math.PI * 0.4, Math.PI * 0.5), rubber);
+    mask.position.set(0, 0.085, 0.026);
     head.add(mask);
-    for (const sx of [-1, 1]) {
-      const line = box(0.008, 0.05, 0.01, glow);
-      line.position.set(sx * 0.03, 0.06, 0.108);
-      line.rotation.z = sx * 0.2;
-      head.add(line);
+    for (let k = 0; k < 4; k++) {
+      const rib = box(0.07 - k * 0.008, 0.012, 0.03, rubber);
+      rib.position.set(0, 0.085 - k * 0.019, 0.108 - k * 0.004);
+      head.add(rib);
     }
-    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.035, 10), polymer);
-    filter.rotation.x = Math.PI / 2;
-    filter.position.set(0, 0.045, 0.108);
-    head.add(filter);
+    const snout = box(0.05, 0.08, 0.03, rubber);
+    snout.position.set(0, 0.058, 0.098);
+    head.add(snout);
   } else if (husk) {
     // The gunner: bald, a metal plate over half the skull, dark eyes and a blue grille over the mouth.
     const plate = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI, 0, Math.PI * 0.62), mat({ color: 0x4c5c6c, shininess: 70, specular: 0x667788 }));
@@ -510,11 +537,19 @@ export function buildGrunt(kind = 'grunt') {
       const bootTop = limb((st.bare ? 0.1 : 0.085) * B, (st.bare ? 0.088 : 0.075) * B, bt, st.bare ? boots : armour);
       bootTop.position.y = -(SHIN - bt + 0.02);
       knee.add(bootTop);
-      for (let k = 0; k < (st.bare ? 3 : 0); k++) {
-        const fold = new THREE.Mesh(new THREE.TorusGeometry((0.096 - k * 0.003) * B, 0.013, 5, 14), boots);
-        fold.rotation.x = Math.PI / 2;
-        fold.position.y = -(SHIN - bt + 0.1 + k * 0.1);
-        knee.add(fold);
+      if (st.bare) {
+        // The trooper's: a big domed knee pad, a rounded shin guard down the front and a cuff at the ankle.
+        const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.085 * B, 14, 10), boots);
+        kneeCap.scale.set(1, 1.05, 0.8);
+        kneeCap.position.set(0, -0.01, 0.05);
+        knee.add(kneeCap);
+        const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.075 * B, 0.065 * B, 0.24, 12, 1, false, -Math.PI * 0.42, Math.PI * 0.84), boots);
+        guard.position.set(0, -0.2, 0.035);
+        knee.add(guard);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.088 * B, 0.016, 6, 16), boots);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -(SHIN - 0.06);
+        knee.add(cuff);
       }
     } else {
     const bootTop = limb((st.bare ? 0.085 : 0.065) * B, (st.bare ? 0.08 : 0.065) * B, st.bare ? 0.2 : 0.1, boots);
@@ -604,21 +639,24 @@ export function buildGrunt(kind = 'grunt') {
   rifle.add(flashLight);
   const grips = { R: new THREE.Vector3(0, -0.04, 0.0), L: new THREE.Vector3(0, -0.05, 0.33) };
   if (st.bare) {
-    // The trooper's pistol, held in both hands: the rifle's parts swapped for a slide, frame and grip.
+    // The trooper's short submachine gun, held in one hand: the rifle's parts swapped for a chunky black
+    // receiver, a magazine and a grip.
     for (const c of [...rifle.children]) if (c !== flash && c !== flashLight) rifle.remove(c);
     for (const [w, h, d, y, z, m, rx] of [
-      [0.042, 0.045, 0.21, 0.06, 0.07, metal, 0], // slide
-      [0.036, 0.03, 0.17, 0.025, 0.065, metalDark, 0], // frame
-      [0.036, 0.12, 0.055, -0.025, -0.005, polymer, -0.25], // grip
-      [0.012, 0.035, 0.05, 0.0, 0.07, metalDark, 0], // trigger guard
+      [0.055, 0.085, 0.27, 0.06, 0.08, metalDark, 0], // receiver
+      [0.04, 0.03, 0.12, 0.115, 0.06, metalDark, 0], // top rail
+      [0.04, 0.12, 0.05, -0.03, -0.005, polymer, -0.25], // grip
+      [0.035, 0.15, 0.05, -0.04, 0.13, metalDark, 0.12], // magazine
+      [0.012, 0.035, 0.05, 0.0, 0.06, metalDark, 0], // trigger guard
+      [0.03, 0.03, 0.1, 0.07, 0.26, metal, 0], // barrel shroud
     ]) {
       const b = box(w, h, d, m);
       b.position.set(0, y, z);
       b.rotation.x = rx;
       rifle.add(b);
     }
-    flash.position.set(0, 0.06, 0.24);
-    flashLight.position.set(0, 0.06, 0.27);
+    flash.position.set(0, 0.07, 0.33);
+    flashLight.position.set(0, 0.07, 0.36);
     flash.scale.set(0.22, 0.22, 1);
     grips.L.set(0.01, -0.075, 0.03);
   }
