@@ -2977,7 +2977,9 @@ $('dlShare').onclick = () => {
 $('playtest').onclick = async () => {
   if (!level) return;
   // Open the window now, while the click still allows it, and point it at the play page once the pack is stored.
-  const w = window.open('', 'dfl-playtest');
+  // Its own browser window, not a tab beside the editor, as big as the screen allows: it can go on another
+  // monitor or the projector's screen. A later play-test uses the same window.
+  const w = window.open('', 'dfl-playtest', `popup,width=${screen.availWidth},height=${screen.availHeight},left=0,top=0`);
   try {
     await savePlaytest({ files: [...files], level: level.id, scene: sceneI, label: `${level.name}, from scene ${scene().name ?? scene().id}` });
     const url = new URL('play.html?playtest', location.href).href;
