@@ -7,7 +7,7 @@ import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts,
 import { LaserInput } from '../laser/input.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
-import { addGun, currentGun, loadGuns, saveGuns } from '../laser/guns.ts';
+import { addGun, currentGun, loadGuns, playerGun, saveGuns } from '../laser/guns.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -31,6 +31,9 @@ export let zeroShots: [number, number][] = [];
 let zeroResult: ReturnType<typeof computeZero> | null = null;
 /** Set while zeroing before the session's first play: called when the zero is used or skipped, instead of reopening setup. */
 let zeroThen: (() => void) | null = null;
+/** Whose gun is being zeroed (0 for player 1), and where its target is: the middle, or the player's own half in two-player play (spec 7.4.1). */
+let zeroPlayer = 0;
+let zeroTarget: [number, number] = [0.5, 0.5];
 
 /**
  * Set when the phone may have moved since its camera found the screen's corners: a jolt, a quick turn, or a
@@ -116,7 +119,12 @@ let hooks: {
   picture: () => Picture;
   /** How far down strikes count, in picture shares: 1, or more with a status bar under the picture. */
   bottom: () => number;
-  onShot: (x: number, y: number) => void;
+  /** A strike in play, corrected by its player's zero (player 0 is player 1). */
+  onShot: (x: number, y: number, player: number) => void;
+  /** Whose strike it is, from where it landed before any zero (picture shares across): 0 with one player. */
+  ownerOf: (x: number) => number;
+  /** The half of the picture a player's strikes stay in after their zero (split screen), or null where they reach the whole picture. */
+  half: (player: number) => [number, number] | null;
   playing: () => boolean;
   menu: () => void;
   /** A strike while a menu or card shows, in CSS pixels on the page: it presses what it lands on. */
@@ -127,6 +135,11 @@ let hooks: {
 
 export function gun() {
   return currentGun(guns);
+}
+
+/** A player's gun profile (0 for player 1). */
+export function gunOf(player: number) {
+  return playerGun(guns, player);
 }
 
 /** A point in display shares (what the camera mapping gives) as game picture shares. */
@@ -164,13 +177,19 @@ export async function resumeCamera(): Promise<boolean> {
  * The zero screen before the session's first play (spec 7.2): resolves once the new zero is used, or the
  * player skips and keeps the one they have.
  */
-export function zeroBeforePlay(): Promise<void> {
+export function zeroBeforePlay(players: 1 | 2 = 1): Promise<void> {
   return new Promise((res) => {
-    zeroThen = res;
-    $('start').hidden = true;
-    $('zskipB').textContent = gun().zero ? 'Skip: keep the current zero' : 'Skip: play without a zero';
-    $('zskip').hidden = false;
-    void startZero();
+    const one = (player: number, target: [number, number], then: () => void) => {
+      zeroThen = then;
+      $('start').hidden = true;
+      const who = players === 2 ? `player ${player + 1}'s` : 'the current';
+      $('zskipB').textContent = gunOf(player).zero ? `Skip: keep ${who} zero` : `Skip: ${players === 2 ? `player ${player + 1} plays` : 'play'} without a zero`;
+      $('zskip').hidden = false;
+      void startZero(player, target);
+    };
+    // Two players zero one after the other, each at a target in their own half (spec 7.4.1).
+    if (players === 1) one(0, [0.5, 0.5], res);
+    else one(0, [0.25, 0.5], () => one(1, [0.75, 0.5], res));
   });
 }
 
@@ -223,7 +242,7 @@ export function initLaser(h: typeof hooks) {
     if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) {
       // Before the first play, the Skip bar along the bottom is shot like a menu (through the current zero).
       if (zeroThen) {
-        const [zx, zy] = applyZero(gun().zero, x, y);
+        const [zx, zy] = applyZero(gunOf(zeroPlayer).zero, x, y);
         const P = hooks.picture();
         const px = P.x + zx * P.w, py = P.y + zy * P.h;
         if (document.elementFromPoint(px, py)?.closest('#zskip button')) return hooks.menuShot(px, py);
@@ -242,7 +261,8 @@ export function initLaser(h: typeof hooks) {
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
       if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'white' || screen === 'quiet') return;
-      const [zx, zy] = applyZero(gun().zero, x, y);
+      // With two players, whoever shoots a menu does it through their own zero.
+      const [zx, zy] = applyZero(gunOf(hooks.ownerOf(x)).zero, x, y);
       const P = hooks.picture();
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
     }
@@ -251,8 +271,13 @@ export function initLaser(h: typeof hooks) {
       if (masked.length > 50) masked.shift();
       return;
     }
-    const [zx, zy] = applyZero(gun().zero, x, y);
-    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) hooks.onShot(zx, zy);
+    // Split screen (spec 6.7.1): the half it lands in says whose it is, judged before any zero; that player's
+    // zero then moves it, and it stays in their half.
+    const player = hooks.ownerOf(x);
+    const [cx, zy] = applyZero(gunOf(player).zero, x, y);
+    const half = hooks.half(player);
+    const zx = half ? Math.min(half[1] - 1e-6, Math.max(half[0], cx)) : cx;
+    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) hooks.onShot(zx, zy, player);
   };
   laser.onFrame = (spot) => (lastSpot = spot ? { ...spot, at: performance.now() } : lastSpot);
 
@@ -300,10 +325,16 @@ export function initLaser(h: typeof hooks) {
     saveGuns(guns);
     refresh();
   };
-  $('lzero').onclick = () => void withCamera(startZero);
+  $('lzero').onclick = () => void withCamera(() => startZero());
+  $('lzero2').onclick = () => void withCamera(() => startZero(1, [0.75, 0.5]));
+  $<HTMLSelectElement>('lguns2').onchange = () => {
+    guns.second = $<HTMLSelectElement>('lguns2').value;
+    saveGuns(guns);
+    refresh();
+  };
   $('zok').onclick = () => {
     if (zeroResult?.zero) {
-      gun().zero = zeroResult.zero;
+      gunOf(zeroPlayer).zero = zeroResult.zero;
       saveGuns(guns);
     }
     endZero();
@@ -346,6 +377,12 @@ function refresh() {
   const opts = guns.guns.map((x) => `<option value="${x.id}">${escape(x.name)}</option>`).join('');
   if (sel.innerHTML !== opts) sel.innerHTML = opts;
   sel.value = g.id;
+  const g2 = gunOf(1);
+  const sel2 = $<HTMLSelectElement>('lguns2');
+  const opts2 = guns.guns.filter((x) => x.id !== g.id).map((x) => `<option value="${x.id}">${escape(x.name)}</option>`).join('');
+  if (sel2.innerHTML !== opts2) sel2.innerHTML = opts2;
+  sel2.value = g2.id;
+  $('lzst2').textContent = g2.zero ? `Zeroed ${new Date(g2.zero.at).toLocaleDateString()}` : 'Not zeroed yet.';
   $('lzst').textContent = g.zero ? `Zeroed ${new Date(g.zero.at).toLocaleDateString()}: ${describeZero(g.zero)}` : 'Not zeroed yet.';
   $('lthv').textContent = String(laser.settings.threshold);
   if (document.activeElement !== $('lthr')) $<HTMLInputElement>('lthr').value = String(laser.settings.threshold);
@@ -471,9 +508,11 @@ async function findCorners() {
   }
 }
 
-async function startZero() {
+async function startZero(player = 0, target: [number, number] = [0.5, 0.5]) {
   $('setup').hidden = true;
   await fullscreen();
+  zeroPlayer = player;
+  zeroTarget = target;
   zeroShots = [];
   screen = 'zero';
   laser.resetBackground();
@@ -483,11 +522,12 @@ async function startZero() {
 }
 
 function showZeroResult() {
-  zeroResult = computeZero(zeroShots);
+  zeroResult = computeZero(zeroShots, zeroTarget);
   const ok = zeroResult.ok && zeroResult.zero;
-  $('zrt').textContent = ok ? 'Zero found' : 'No zero';
+  const who = zeroTarget[0] !== 0.5 ? `Player ${zeroPlayer + 1}: ` : '';
+  $('zrt').textContent = `${who}${ok ? 'Zero found' : 'No zero'}`;
   $('zrx').textContent = ok
-    ? `Your shots ${describeZero(zeroResult.zero!)}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.${Math.hypot((zeroResult.zero!.dx * 16) / 9, zeroResult.zero!.dy) > LARGE_ZERO_OFFSET ? ' That is a large offset: if the red dot itself was on the centre dot, the corners are wrong, so find them again.' : ''}`
+    ? `Your shots ${describeZero(zeroResult.zero!).replace(/^hits/, 'hit')}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.${Math.hypot((zeroResult.zero!.dx * 16) / 9, zeroResult.zero!.dy) > LARGE_ZERO_OFFSET ? ' That is a large offset: if the red dot itself was on the centre dot, the corners are wrong, so find them again.' : ''}`
     : (zeroResult.reason ?? 'Try again.');
   $<HTMLButtonElement>('zok').hidden = !ok;
   $('zcancel').textContent = zeroThen ? 'Skip' : 'Cancel';
@@ -524,7 +564,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     ctx.fillRect(0, 0, innerWidth, innerHeight);
     return true;
   }
-  drawTarget(ctx, P);
+  drawTarget(ctx, P, screen === 'zero' ? zeroTarget : undefined);
   const cx = P.x + P.w / 2, u = P.h / 100;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
@@ -533,7 +573,14 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     return true;
   }
   ctx.font = `700 ${4 * u}px system-ui, sans-serif`;
-  ctx.fillText(`Aim at the black centre dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
+  if (zeroTarget[0] !== 0.5) {
+    // Two players: each zeroes at a target in their own half, with only their own gun firing.
+    ctx.fillText(`Player ${zeroPlayer + 1}: aim at the black dot on the ${zeroTarget[0] < 0.5 ? 'left' : 'right'} and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
+    ctx.font = `600 ${2.6 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#9aa4b1';
+    ctx.fillText(`Player ${2 - zeroPlayer} holds fire.`, cx, P.y + 17 * u);
+    ctx.fillStyle = '#fff';
+  } else ctx.fillText(`Aim at the black centre dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
   ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
   ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
   if (zeroIgnored.length) {
@@ -561,12 +608,12 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
  * filled light: on a TV, a laser dot shows against dark areas but is lost against light ones (TV sessions,
  * 2026-12-23), and zeroing shots land all round the dot.
  */
-function drawTarget(ctx: CanvasRenderingContext2D, P: Picture) {
+function drawTarget(ctx: CanvasRenderingContext2D, P: Picture, at: [number, number] = [0.5, 0.5]) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
   ctx.fillStyle = '#2a2f36';
   ctx.fillRect(P.x, P.y, P.w, P.h);
-  const cx = P.x + P.w / 2, cy = P.y + P.h / 2, u = P.h / 100;
+  const cx = P.x + P.w * at[0], cy = P.y + P.h * at[1], u = P.h / 100;
   ctx.strokeStyle = '#8c96a3';
   ctx.lineWidth = Math.max(2, 0.45 * u);
   for (const r of [12, 8, 4.5]) {

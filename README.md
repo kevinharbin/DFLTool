@@ -391,9 +391,20 @@ The pack: three plumages of one marsh bird (slate 500, russet 750, golden 1500, 
 - World props `pillar`, `console` and `mainframe` join the others (in the map editor's prop buttons too), with cover boxes like the rest.
 - World prop `elevator`: a lift car seen from inside, with steel walls, a handrail, a lit ceiling, a button panel and a floor display, behind a 4 m front wall (to close off a corridor) with a 1.8 m doorway facing its heading. Its doors stand open, and close by themselves 1.2 s after the camera comes inside (in the game; the editor shows them open), then the display's arrow lights: up, or down with `"going": "down"` on the prop (the map editor's prop table has a lift column for it). With `"arrive": true` it is the car a level starts in: its doors start shut with the arrow lit and open a moment after the camera is first inside, and stay open (the lift column's `arrive up` and `arrive down`). Its walls are cover; the doorway is not. The 3D view redraws while they move, and stays still otherwise.
 
-### Two players in the engine
+### Two players
 
-The engine can run two players in one game (spec 6.7.1 and 6.7.2). The play page does not offer it yet: picking a mode, telling whose strike is whose (by laser colour or by screen half), a second zero and the two-player HUD come next.
+Two players can play split screen (spec 6.7.1): matching lasers, player 1 on the left half of the picture and player 2 on the right.
+
+- **Picking it:** the start card's **Players** option (beside Full screen) switches between 1 and 2, kept on the device. It shows for packs whose manifest `modes` include `split`. A level whose own `modes` leave out `split`, or a match stage, plays one player; the level info says so.
+- **Zero:** each player has their own gun profile (Laser setup: **Player 2's gun**, made the first time it is needed) and zeroes it at a target in their own half, one after the other, before the session's first play. **Zero player 2** in setup does player 2's alone.
+- **Whose strike:** the half it lands in, judged before any zero; that player's zero then moves it, and it stays in their half. A click or tap goes by its half too. When one player is down, every strike is the other's, with their zero, anywhere on the screen. Menus between levels are shot through the zero of the half they land in.
+- **HUD:** each player's on their own side, as in wireframe 4: their tag, health and armour in the top outer corner, score and combo at the top beside the middle, rounds along the bottom beside their own RELOAD and grenade buttons, and EMPTY in their own half. A thin dashed gray line marks the middle while both are in. Only the hurt player's half darkens. A player who is down has DOWN and a wait note in their half and no buttons, and a banner tells the other to shoot the whole screen; another says when they are back. Timers, the boss bar, the tally and the level's messages are shared. A pack with a status bar (`hud: status_bar`) uses this HUD with two players: the bar is one player's.
+- **Keys:** R reloads player 1, L player 2.
+- **Level end:** a column per player, a rank each (each against half the par) and who leads. Shared bonuses are in both columns in full. A campaign branch reads the two scores together and the lower health (spec 6.8, proposal).
+- **Stats:** each player's run is kept, marked with their seat. The stats page lists them by seat; the level picker's bests and the pack cards count one-player runs only.
+- **Colour mode** (a red and a green laser, both shooting anywhere) is not offered yet: the detector has no green profile, which needs a green laser to make and test.
+
+The engine underneath:
 
 - `new Game(pack, level, { players: 2 })`. `game.players` holds each player's own health, armour, magazine and reload, score, combo, shots and hits, kills, grenades and weapon. The one-player fields (`game.health`, `game.score` and so on) are player 1's, so one-player code is unchanged.
 - `strike(x, y, player)` and `press(button, x, y, player)` say whose shot it is (0 for player 1, the default). Points, kills, pickups, choices and triggers go to the player who shot; a grenade's and a barrel's blast kills go to the player who threw it or set it off. Markers, points and damage events carry `player`.

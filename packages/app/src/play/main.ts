@@ -2,8 +2,8 @@
  * Play test page: loads a hosted pack, validates it, and plays its campaign with the engine, drawn in
  * Canvas 2D. Laser strikes come from the camera (laser-ui.ts); clicks and taps also shoot.
  */
-import { formatMessages, packRoot, validatePack, type Campaign, type Level, type Pack, type Sheet } from '@dfl/schema';
-import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, SURVIVAL_RANKS, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
+import { formatMessages, packRoot, resolveRules, validatePack, type Campaign, type Level, type Pack, type Sheet } from '@dfl/schema';
+import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn, messageY, nextNode, parallax, RELOAD_SPOT, spriteBox, spotsFor, SURVIVAL_RANKS, zonesFor, type Difficulty, type Outgoing, type Sprite, type Transition, type View, type Cam3, type CoverPoly } from '@dfl/engine';
 
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -16,7 +16,7 @@ import { readMidi, type Song } from './midi.ts';
 import { MusicPlayer } from './music.ts';
 import { drawStats, FrameStats } from './fps.ts';
 import { keepAwake, pageHost } from './wake.ts';
-import { addRun, byLevel, clearRuns, loadRuns, totals, versusBest, type Run } from './stats.ts';
+import { addRun, byLevel, clearRuns, loadRuns, solo, totals, versusBest, type Run } from './stats.ts';
 import { levelCount, levelFacts, levelRecord, packLine } from './levelinfo.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -77,7 +77,8 @@ let showZones = false;
 /** The test version of the page (play.html?dev, or a play-test from the editor): hit zones, keys, pack messages. */
 const dev = new URLSearchParams(location.search).has('dev') || new URLSearchParams(location.search).has('playtest');
 /** Choices on the start menu. */
-const opts = { difficulty: 'normal' as Difficulty, campaign: '', node: '', fullScreen: true, zones: false };
+const PLAYERS_KEY = 'dfl-players';
+const opts = { difficulty: 'normal' as Difficulty, campaign: '', node: '', fullScreen: true, zones: false, players: (store().getItem(PLAYERS_KEY) === '2' ? 2 : 1) as 1 | 2 };
 
 // ---------- Loading ----------
 
@@ -141,7 +142,7 @@ async function packTiles() {
 
 /** Each pack card's line: its levels and the player's best, from the stats (again after each level played). */
 function packRecords() {
-  const runs = loadRuns(store());
+  const runs = solo(loadRuns(store()));
   for (const t of $('packTiles').querySelectorAll<HTMLElement>('[data-pack], [data-levels]')) {
     const p = t.querySelector('p.rec');
     if (p) p.textContent = packLine(t.dataset.levels ? +t.dataset.levels : null, runs, t.dataset.pack ?? null, markText);
@@ -321,6 +322,35 @@ function choiceRow(box: HTMLElement, items: [string, string][], get: () => strin
   draw();
 }
 
+/** The players picked on the start card, where the pack plays split screen (spec 6.7.1); one otherwise. */
+function chosenPlayers(): 1 | 2 {
+  return opts.players === 2 && pack?.manifest.modes.includes('split') ? 2 : 1;
+}
+
+/**
+ * Players for a level: two where they were picked and the level plays split screen. A match stage is one
+ * shooter's, and color mode (red and green lasers) waits for a green laser profile (spec 6.7.1), so neither
+ * is offered.
+ */
+function playersFor(level: Level): 1 | 2 {
+  if (chosenPlayers() < 2 || !(level.modes ?? pack!.manifest.modes).includes('split')) return 1;
+  return resolveRules(pack!.rules, level).match ? 1 : 2;
+}
+
+/** The Players option: one, or two on a split screen; shown for packs that play split screen. */
+function playerButtons() {
+  const b = $('playersBtn');
+  b.hidden = !pack?.manifest.modes.includes('split') || !!playtest;
+  b.textContent = opts.players === 2 ? 'Players: 2, split screen' : 'Players: 1';
+  b.classList.toggle('on', opts.players === 2);
+  b.onclick = () => {
+    opts.players = opts.players === 2 ? 1 : 2;
+    store().setItem(PLAYERS_KEY, String(opts.players));
+    playerButtons();
+    levelButtons();
+  };
+}
+
 function optionButtons() {
   choiceRow($('diffTiles'), [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], () => opts.difficulty, (v) => {
     opts.difficulty = v as Difficulty;
@@ -416,6 +446,7 @@ async function loadFiles(own: PackFiles, id: string): Promise<boolean> {
   // A pack with more than one campaign (such as a second art style) lets the player pick.
   opts.campaign = m.strings[0]!;
   campButtons();
+  playerButtons();
   $('campGroup').hidden = playtest !== null || m.strings.length < 2;
   opts.node = '';
   levelButtons();
@@ -445,10 +476,15 @@ function levelButtons() {
   levelAbout();
   // Where the buttons are, in the help.
   const bar = statusBar();
-  $('helpReload').innerHTML = bar ? 'Shoot the <b>AMMO</b> panel on the bar under the picture to reload.' : 'Shoot <b>RELOAD</b> in the bottom right corner to reload.';
-  $('helpGrenade').textContent = bar
-    ? 'Grenades: shoot the GRENADE panel on the bar to arm one, then shoot where it should land. It goes over cover.'
-    : 'Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.';
+  const two = chosenPlayers() > 1;
+  $('helpReload').innerHTML = two
+    ? 'Two players: player 1 has the <b>left</b> half of the screen and player 2 the <b>right</b>, each with their own <b>RELOAD</b> in their bottom corner. When one is down, the other shoots the whole screen until the wave is cleared.'
+    : bar ? 'Shoot the <b>AMMO</b> panel on the bar under the picture to reload.' : 'Shoot <b>RELOAD</b> in the bottom right corner to reload.';
+  $('helpGrenade').textContent = two
+    ? 'Grenades: shoot your grenade button, beside your RELOAD, to arm one, then shoot where it should land. It goes over cover.'
+    : bar
+      ? 'Grenades: shoot the GRENADE panel on the bar to arm one, then shoot where it should land. It goes over cover.'
+      : 'Grenades: shoot the grenade button in the bottom left to arm one, then shoot where it should land. It goes over cover.';
 }
 
 /** The lit level's info: what it is and who made it, what is in it, and the player's best at this difficulty. */
@@ -459,8 +495,9 @@ function levelAbout() {
   if (!level) return void ($('lvlInfo').hidden = true);
   const a = level.about;
   $('lvlAbout').textContent = [a?.description, a?.author && `By ${a.author}.`].filter(Boolean).join(' ');
-  $('lvlFacts').textContent = `${level.name}: ${levelFacts(pack, level).join(', ')}.`;
-  const rec = levelRecord(loadRuns(store()), pack.manifest.id, level.id, opts.difficulty);
+  const single = chosenPlayers() > 1 && playersFor(level) < 2 ? ' One player only: a match stage, or a level not made for split screen.' : '';
+  $('lvlFacts').textContent = `${level.name}: ${levelFacts(pack, level).join(', ')}.${single}`;
+  const rec = levelRecord(solo(loadRuns(store())), pack.manifest.id, level.id, opts.difficulty);
   const diff = DIFF[opts.difficulty] ?? opts.difficulty;
   $('lvlBest').textContent = rec
     ? `Your best on ${diff}: ${markText(rec.best)}, ${rec.best.shots ? Math.round((100 * rec.best.hits) / rec.best.shots) : 0}% hits. Played ${rec.plays === 1 ? 'once' : `${rec.plays} times`}, most recently ${ago(rec.last.at)}.`
@@ -515,7 +552,10 @@ function startCampaign() {
 
 function startLevel() {
   const level = playtest ? playtest.level : campaign!.nodes.find((n) => n.id === nodeId)!.level;
-  game = new Game(pack!, level, { difficulty: opts.difficulty, startScene: playtest?.scene, spots: statusBar() ? 'bar' : 'picture' });
+  const lv = pack!.levels.get(level);
+  const players = lv ? playersFor(lv) : 1;
+  // Two players have the HUD over the picture, each on their own side: a status bar is one player's.
+  game = new Game(pack!, level, { difficulty: opts.difficulty, startScene: playtest?.scene, players, spots: statusBar(players) ? 'bar' : 'picture' });
   levelMusic(game.level);
   if (!game.level.world) {
     world?.dispose();
@@ -535,6 +575,8 @@ function startLevel() {
   floaters = [];
   markers = [];
   hurtFlash = 0;
+  hurtSide = [0, 0];
+  partnerNote = null;
   grinUntil = 0;
   for (const id of ['start', 'down', 'done', 'paused']) $(id).hidden = true;
   paused = false;
@@ -560,7 +602,7 @@ $('go').onclick = async () => {
   // was set up before. Without a camera, play is by touch or mouse and needs no zero.
   if (!zeroOffered && (await resumeCamera())) {
     zeroOffered = true;
-    await zeroBeforePlay();
+    await zeroBeforePlay(chosenPlayers());
   }
   // The phone moved since its camera found the screen: find the corners again first.
   await cornersBeforePlay();
@@ -628,7 +670,7 @@ $('next').onclick = async () => {
   await cornersBeforePlay();
   if (playtest) return startLevel();
   const g = game!;
-  const n = nextNode(campaign!, nodeId, { score: g.summary!.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
+  const n = nextNode(campaign!, nodeId, branchState(g));
   if (n) nodeId = n.id;
   else nodeId = campaign!.start;
   startLevel();
@@ -671,14 +713,43 @@ addEventListener('keydown', (e) => {
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setPaused(!paused);
   else if ((e.key === 'h' || e.key === 'H') && dev) showZones = !showZones;
   else if (e.key === 'f' || e.key === 'F') showFps = !showFps;
-  else if ((e.key === 'r' || e.key === 'R') && !paused) reloadKey();
+  else if ((e.key === 'r' || e.key === 'R') && !paused) reloadKey(0);
+  else if ((e.key === 'l' || e.key === 'L') && !paused && game.players.length > 1) reloadKey(1);
 });
 
 // ---------- Input: a click or tap is a strike ----------
 
-/** Whether the pack draws its HUD as a status bar under the picture (manifest hud). */
-function statusBar() {
-  return pack?.manifest.hud === 'status_bar';
+/** Whether the pack draws its HUD as a status bar under the picture (manifest hud): one player's only. */
+function statusBar(players = game ? game.players.length : chosenPlayers()) {
+  return pack?.manifest.hud === 'status_bar' && players < 2;
+}
+
+/**
+ * Whose strike it is, from where it landed (picture shares across, before any zero): with two players, the
+ * half it is in, or the one still in when the other is down (spec 6.7.1, 6.7.2). Menus between levels go
+ * by the half too, so each player shoots them through their own zero.
+ */
+function ownerOf(x: number): number {
+  const g = game;
+  if ((g ? g.players.length : chosenPlayers()) < 2) return 0;
+  const live = g?.players.filter((p) => !p.down) ?? [];
+  if (live.length === 1) return live[0]!.index;
+  return x < 0.5 ? 0 : 1;
+}
+
+/** A player's half while both are in (split screen); null when one plays alone, who reaches the whole picture. */
+function halfOf(player: number): [number, number] | null {
+  const g = game;
+  if (!g || g.players.length < 2 || g.players.some((p) => p.down)) return null;
+  return player === 0 ? [0, 0.5] : [0.5, 1];
+}
+
+/** What a campaign branch reads: with two players, their combined score and the lowest health (spec 6.8, proposal). */
+function branchState(g: Game) {
+  const max = g.rules.player.health;
+  const score = g.summaries.reduce((n, s) => n + s.total, 0);
+  const health = Math.min(...g.players.map((p) => p.health));
+  return { score, healthPct: (100 * health) / max, flags: g.flags, choices: g.choices };
 }
 
 /** The 16:9 picture inside the canvas, in CSS pixels; with a status bar, the bar is under it. */
@@ -710,7 +781,7 @@ cv.addEventListener('pointerdown', (e) => {
 });
 
 /** A strike at picture shares: on the status bar (below 1 down) it presses a panel, if that panel is a button. */
-function shoot(x: number, y: number) {
+function shoot(x: number, y: number, player = ownerOf(x)) {
   const g = game;
   if (!g) return;
   if (statusBar() && y > 1) {
@@ -718,12 +789,15 @@ function shoot(x: number, y: number) {
     if (b === 'reload' || b === 'grenade') g.press(b, x, y);
     return;
   }
-  g.strike(x, y);
+  g.strike(x, y, player);
 }
 
-/** The R key: the reload spot in the picture, or the status bar's reload (on its ammo panel when it has one). */
-function reloadKey() {
-  if (!statusBar()) return shoot(RELOAD_SPOT.left + RELOAD_SPOT.w / 2, RELOAD_SPOT.top + RELOAD_SPOT.h / 2);
+/** The R key (L for player 2): the reload spot in the picture, or the status bar's reload (on its ammo panel when it has one). */
+function reloadKey(player: number) {
+  if (!statusBar()) {
+    const R = spotsFor(player, game?.players.length ?? 1).reload;
+    return shoot(R.left + R.w / 2, R.top + R.h / 2, player);
+  }
   game?.press('reload', ...(panelPoint(barLayout(pack!.manifest.status_bar), 'ammo') ?? [0.5, 1 + BAR / 2]));
 }
 
@@ -752,6 +826,9 @@ let floaters: { x: number; y: number; text: string; born: number; good: boolean 
 let markers: { x: number; y: number; born: number; hit: boolean }[] = [];
 let blasts: { x: number; y: number; r: number; born: number }[] = [];
 let hurtFlash = 0;
+/** Two players: each half's own hurt flash, and the last player down or back in (for the banner). */
+let hurtSide = [0, 0];
+let partnerNote: { player: number; back: boolean; at: number } | null = null;
 /** The status bar's face grins until then, after a pickup. */
 let grinUntil = 0;
 let clock = 0;
@@ -788,7 +865,12 @@ function handle(o: Outgoing) {
       if (o.result !== 'reload' && o.result !== 'ignored') markers.push({ x: o.x, y: o.y, born: clock, hit: o.result !== 'miss' && o.result !== 'cover' && o.result !== 'empty' });
       break;
     case 'damage':
-      hurtFlash = 1;
+      if (game && game.players.length > 1) hurtSide[o.player ?? 0] = 1;
+      else hurtFlash = 1;
+      break;
+    case 'down':
+    case 'back':
+      partnerNote = { player: o.player, back: o.type === 'back', at: clock };
       break;
     case 'blast':
       blasts.push({ x: o.x, y: o.y, r: o.r, born: clock });
@@ -960,6 +1042,16 @@ function draw() {
     ctx.fillStyle = grd;
     ctx.fillRect(P.x, P.y, P.w, P.h);
   }
+  // Two players: only the hurt player's half darkens.
+  hurtSide.forEach((v, i) => {
+    if (v <= 0) return;
+    const cx = X(i ? 0.75 : 0.25);
+    const grd = ctx.createRadialGradient(cx, Y(0.5), P.h * 0.25, cx, Y(0.5), P.w * 0.4);
+    grd.addColorStop(0, 'rgba(10,20,40,0)');
+    grd.addColorStop(1, `rgba(10,20,40,${0.7 * v})`);
+    ctx.fillStyle = grd;
+    ctx.fillRect(X(i ? 0.5 : 0), P.y, P.w / 2, P.h);
+  });
   drawHud(g, X, Y, P);
   ctx.restore();
 }
@@ -1173,6 +1265,7 @@ function drawBossBar(b: { name: string; left: number }, X: (x: number) => number
 }
 
 function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
+  if (g.players.length > 1) return drawHud2(g, X, Y, P);
   const h = g.hud();
   const u = P.h / 100; // 1% of picture height
   ctx.textAlign = 'left';
@@ -1218,31 +1311,8 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.fillText(h.score.toLocaleString(), X(0.985) + 2, Y(0.02) + 2);
   ctx.fillStyle = '#fff';
   ctx.fillText(h.score.toLocaleString(), X(0.985), Y(0.02));
-  if (h.stageTime !== null) {
-    // Match stage clock, top centre, like a shot timer; any scene timer goes under it.
-    ctx.textAlign = 'center';
-    ctx.font = `800 ${4.4 * u}px ui-monospace, monospace`;
-    ctx.fillStyle = '#000';
-    ctx.fillText(h.stageTime.toFixed(2), X(0.5) + 2, Y(0.02) + 2);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(h.stageTime.toFixed(2), X(0.5), Y(0.02));
-    if (h.timeLeft !== null) {
-      ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
-      ctx.fillStyle = h.timeLeft < 5 ? '#ffe38a' : '#cfd6df';
-      ctx.fillText(`${h.timeLeft.toFixed(0)} s left`, X(0.5), Y(0.02) + 5.4 * u);
-    }
-    ctx.textAlign = 'right';
-  } else if (h.timeLeft !== null) {
-    // Scene timer, top centre. Not red: the laser detector looks for red.
-    const low = h.timeLeft < 5;
-    ctx.textAlign = 'center';
-    ctx.font = `800 ${4.4 * u}px system-ui, sans-serif`;
-    ctx.fillStyle = '#000';
-    ctx.fillText(h.timeLeft.toFixed(1), X(0.5) + 2, Y(0.02) + 2);
-    ctx.fillStyle = low && Math.floor(clock * 4) % 2 ? '#ffe38a' : '#fff';
-    ctx.fillText(h.timeLeft.toFixed(1), X(0.5), Y(0.02));
-    ctx.textAlign = 'right';
-  }
+  drawTimers(h, X, Y, u);
+  ctx.textAlign = 'right';
   if (h.boss) drawBossBar(h.boss, X, Y, u, h.timeLeft !== null || h.stageTime !== null);
   else bossTrail = 1;
   // No combo on a match stage: every hit scores the same.
@@ -1288,41 +1358,83 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   }
 
   // Grenade button, bottom left (spec 6.4): shoot it to arm, then shoot where the grenade should land.
-  if (h.grenadeMax) {
-    const G = GRENADE_SPOT;
-    const on = h.grenadeArmed, blink = on ? 0.5 + 0.5 * Math.sin(clock * 12) : 0;
-    ctx.fillStyle = on ? `rgba(70,60,20,${0.6 + 0.3 * blink})` : 'rgba(20,24,30,0.55)';
-    ctx.fillRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
-    ctx.strokeStyle = on ? '#ffd23f' : h.grenades ? '#ffffff66' : '#ffffff22';
-    ctx.lineWidth = Math.max(2, 0.5 * u);
-    ctx.strokeRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
-    // A little grenade, then the count.
-    const cx = X(G.left + G.w * 0.3), cy = Y(G.top + G.h * 0.55), r = 1.5 * u;
-    ctx.globalAlpha = h.grenades || on ? 1 : 0.35;
-    ctx.fillStyle = '#56643a';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, r * 0.85, r, 0, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = '#9aa0a6';
-    ctx.fillRect(cx - 0.3 * u, cy - r - 0.7 * u, 0.6 * u, 0.8 * u);
-    ctx.fillRect(cx + 0.2 * u, cy - r - 0.5 * u, 0.9 * u, 0.35 * u);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.font = `800 ${(on ? 1.6 : 2.4) * u}px system-ui, sans-serif`;
-    ctx.fillText(on ? 'ARMED' : `x${h.grenades}`, X(G.left + G.w * 0.68), Y(G.top + G.h * 0.55));
-    ctx.globalAlpha = 1;
-    if (on) {
-      ctx.font = `700 ${2.8 * u}px system-ui, sans-serif`;
-      ctx.fillStyle = '#ffd23f';
-      ctx.fillText('Shoot where it should land', X(0.5), Y(0.74));
-    }
-  }
+  if (h.grenadeMax) drawGrenadeSpot(h, GRENADE_SPOT, X, Y, P, 0.5);
 
   // A scene with its own shots has no reloading: no reload spot, and no EMPTY (what is left flies off).
   if (h.shotsOnly) return drawEmptyAndMessages(g, h, X, Y, u);
   // Reload spot, bottom right (spec 6.4).
-  const R = RELOAD_SPOT;
+  drawReloadSpot(h, RELOAD_SPOT, X, Y, P);
+
+  drawEmptyAndMessages(g, h, X, Y, u);
+}
+
+type Hud = ReturnType<Game['hud']>;
+type Box = { left: number; top: number; w: number; h: number };
+
+/** The stage clock of a match, or a scene timer, top centre. */
+function drawTimers(h: Hud, X: (x: number) => number, Y: (y: number) => number, u: number) {
+  if (h.stageTime !== null) {
+    // Match stage clock, top centre, like a shot timer; any scene timer goes under it.
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${4.4 * u}px ui-monospace, monospace`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(h.stageTime.toFixed(2), X(0.5) + 2, Y(0.02) + 2);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(h.stageTime.toFixed(2), X(0.5), Y(0.02));
+    if (h.timeLeft !== null) {
+      ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = h.timeLeft < 5 ? '#ffe38a' : '#cfd6df';
+      ctx.fillText(`${h.timeLeft.toFixed(0)} s left`, X(0.5), Y(0.02) + 5.4 * u);
+    }
+    ctx.textAlign = 'right';
+  } else if (h.timeLeft !== null) {
+    // Scene timer, top centre. Not red: the laser detector looks for red.
+    const low = h.timeLeft < 5;
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${4.4 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#000';
+    ctx.fillText(h.timeLeft.toFixed(1), X(0.5) + 2, Y(0.02) + 2);
+    ctx.fillStyle = low && Math.floor(clock * 4) % 2 ? '#ffe38a' : '#fff';
+    ctx.fillText(h.timeLeft.toFixed(1), X(0.5), Y(0.02));
+    ctx.textAlign = 'right';
+  }
+}
+
+/** Grenade button (spec 6.4): shoot it to arm, then shoot where the grenade should land; the hint goes at textX across. */
+function drawGrenadeSpot(h: Hud, G: Box, X: (x: number) => number, Y: (y: number) => number, P: { w: number; h: number }, textX: number) {
+  const u = P.h / 100;
+  const on = h.grenadeArmed, blink = on ? 0.5 + 0.5 * Math.sin(clock * 12) : 0;
+  ctx.fillStyle = on ? `rgba(70,60,20,${0.6 + 0.3 * blink})` : 'rgba(20,24,30,0.55)';
+  ctx.fillRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
+  ctx.strokeStyle = on ? '#ffd23f' : h.grenades ? '#ffffff66' : '#ffffff22';
+  ctx.lineWidth = Math.max(2, 0.5 * u);
+  ctx.strokeRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
+  // A little grenade, then the count.
+  const cx = X(G.left + G.w * 0.3), cy = Y(G.top + G.h * 0.55), r = 1.5 * u;
+  ctx.globalAlpha = h.grenades || on ? 1 : 0.35;
+  ctx.fillStyle = '#56643a';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r * 0.85, r, 0, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = '#9aa0a6';
+  ctx.fillRect(cx - 0.3 * u, cy - r - 0.7 * u, 0.6 * u, 0.8 * u);
+  ctx.fillRect(cx + 0.2 * u, cy - r - 0.5 * u, 0.9 * u, 0.35 * u);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.font = `800 ${(on ? 1.6 : 2.4) * u}px system-ui, sans-serif`;
+  ctx.fillText(on ? 'ARMED' : `x${h.grenades}`, X(G.left + G.w * 0.68), Y(G.top + G.h * 0.55));
+  ctx.globalAlpha = 1;
+  if (on) {
+    ctx.font = `700 ${2.8 * u}px system-ui, sans-serif`;
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillText('Shoot where it should land', X(textX), Y(0.74));
+  }
+}
+
+/** Reload spot: pulses when low or empty, and fills while reloading. */
+function drawReloadSpot(h: Hud, R: Box, X: (x: number) => number, Y: (y: number) => number, P: { w: number; h: number }) {
+  const u = P.h / 100;
   const pulse = h.low || h.ammo === 0 ? 0.5 + 0.5 * Math.sin(clock * 10) : 0;
   ctx.fillStyle = `rgba(20,24,30,${0.55 + 0.25 * pulse})`;
   ctx.fillRect(X(R.left), Y(R.top), R.w * P.w, R.h * P.h);
@@ -1338,12 +1450,149 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   ctx.font = `800 ${(h.reloading ? 1.7 : 2.2) * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#fff';
   ctx.fillText(h.reloading ? 'RELOADING' : 'RELOAD', X(R.left + R.w / 2), Y(R.top + R.h / 2));
+}
 
-  drawEmptyAndMessages(g, h, X, Y, u);
+/** Outlined text: dark under light, so it reads over any picture. */
+function label(text: string, x: number, y: number, fill: string, outline = 3) {
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = outline;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+}
+
+/**
+ * The two-player HUD (spec 10.2, wireframe 4): each player's on their own side. Health and armour in the top
+ * outer corner, score and combo at the top beside the middle, the rounds along the bottom next to their own
+ * reload and grenade buttons, and EMPTY in their own half. Split screen shows the halves with a thin dashed
+ * line down the middle while both are in. A player who is down has DOWN and a wait note in their half and no
+ * buttons; the other gets a banner (spec 6.7.2). Timers, the boss bar, the tally and messages are shared.
+ */
+function drawHud2(g: Game, X: (x: number) => number, Y: (y: number) => number, P: { x: number; y: number; w: number; h: number }) {
+  const u = P.h / 100;
+  const huds = g.players.map((_, i) => g.hud(i));
+  const both = huds.every((h) => !h.down);
+  if (both) {
+    // Gray, thin and dashed: it marks the halves without hiding what crosses them.
+    ctx.save();
+    ctx.strokeStyle = '#ffffff40';
+    ctx.lineWidth = Math.max(1, 0.25 * u);
+    ctx.setLineDash([1.6 * u, 1.6 * u]);
+    ctx.beginPath();
+    ctx.moveTo(X(0.5), Y(0.1));
+    ctx.lineTo(X(0.5), Y(0.9));
+    ctx.stroke();
+    ctx.restore();
+  }
+  const first = huds[0]!;
+  if (first.tally) drawTally(first.tally, X, Y, u);
+  drawTimers(first, X, Y, u);
+  if (first.boss) drawBossBar(first.boss, X, Y, u, first.timeLeft !== null);
+  else bossTrail = 1;
+
+  for (const h of huds) {
+    const left = h.player === 0;
+    const side = (x: number) => (left ? x : 1 - x);
+    const align: CanvasTextAlign = left ? 'left' : 'right';
+    const mid = left ? 0.25 : 0.75;
+    const spots = spotsFor(h.player, 2);
+    ctx.textBaseline = 'top';
+
+    // The player's tag, then health (and armour under it), from the outer edge in.
+    ctx.textAlign = align;
+    ctx.font = `800 ${2.6 * u}px system-ui, sans-serif`;
+    label(`P${h.player + 1}`, X(side(0.015)), Y(0.025), '#ffe9b0');
+    const hw = 18 * u, bx = left ? X(0.015) + 5 * u : X(0.985) - 5 * u - hw;
+    if (h.showHealth) {
+      ctx.fillStyle = '#000a';
+      ctx.fillRect(bx, Y(0.025), hw + 0.8 * u, 3.6 * u);
+      // Cyan, then gold when low: no strong red or green on screen (the detector looks for them).
+      const fw = (hw * h.health) / h.healthMax;
+      ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#6fe6ff' : '#ffd060';
+      ctx.fillRect(left ? bx + 0.4 * u : bx + 0.4 * u + hw - fw, Y(0.025) + 0.4 * u, fw, 2.8 * u);
+      if (h.armor > 0) {
+        const aw = (hw * h.armor) / g.rules.player.armor_max;
+        ctx.fillStyle = '#5ab0ff';
+        ctx.fillRect(left ? bx + 0.4 * u : bx + 0.4 * u + hw - aw, Y(0.025) + 4 * u, aw, 1.2 * u);
+      }
+      ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
+      label(`${Math.round(h.health)}`, left ? bx + hw + 2 * u : bx - 1.2 * u, Y(0.025) + 0.5 * u, '#fff', 2);
+    }
+
+    // Score and combo, at the top beside the middle.
+    ctx.textAlign = left ? 'right' : 'left';
+    ctx.font = `800 ${4.2 * u}px system-ui, sans-serif`;
+    const sx = X(left ? 0.455 : 0.545);
+    label(h.score.toLocaleString(), sx, Y(0.02), '#fff');
+    if (h.combo > 0 && h.stageTime === null && !h.standby) {
+      ctx.font = `700 ${2.4 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = h.comboMult > 1 ? '#ffd23f' : '#cfd6df';
+      ctx.fillText(`combo ${h.combo}${h.comboMult > 1 ? `  x${h.comboMult}` : ''}`, sx, Y(0.02) + 5 * u);
+    }
+
+    if (h.down) {
+      // Waiting for the other to clear the wave: no buttons, no rounds.
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${8 * u}px system-ui, sans-serif`;
+      label('DOWN', X(mid), Y(0.45), '#ffd060', Math.max(3, 0.6 * u));
+      ctx.font = `700 ${2.6 * u}px system-ui, sans-serif`;
+      label(`Player ${h.player + 1} is back when the wave is cleared`, X(mid), Y(0.53), '#cfd6df');
+      continue;
+    }
+
+    // Rounds along the bottom, from beside the buttons towards the middle; smaller where a big magazine would cross it.
+    const inner = h.grenadeMax ? spots.grenade : spots.reload;
+    const start = left ? inner.left + inner.w + 0.012 : inner.left - 0.012;
+    const room = (0.48 - (left ? start : 1 - start)) * P.w;
+    const step = Math.min(2 * u, room / Math.max(1, h.magazine));
+    const rw = step * 0.7, rh = 4.2 * u;
+    for (let i = 0; i < h.magazine; i++) {
+      ctx.fillStyle = i < h.ammo ? (h.holdFire ? '#8a8f96' : '#e8b04a') : h.holdFire ? '#ffffff14' : '#ffffff22';
+      ctx.fillRect(left ? X(start) + i * step : X(start) - i * step - rw, Y(0.99) - rh, rw, rh);
+    }
+    if (h.weapon) {
+      const wy = Y(0.99) - rh - 4.6 * u, bw = 14 * u, wx = left ? X(start) : X(start) - bw;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'bottom';
+      ctx.font = `800 ${2.4 * u}px system-ui, sans-serif`;
+      ctx.fillStyle = h.holdFire ? '#8a8f96' : '#6fe6ff';
+      ctx.fillText(h.weapon.name.toUpperCase() + (h.weapon.free ? `  +${h.weapon.free} free` : ''), left ? wx : wx + bw, wy);
+      ctx.fillStyle = '#000a';
+      ctx.fillRect(wx, wy + 0.4 * u, bw, 1.2 * u);
+      ctx.fillStyle = h.holdFire ? '#8a8f96' : '#6fe6ff';
+      ctx.fillRect(left ? wx : wx + bw * (1 - h.weapon.left), wy + 0.4 * u, bw * h.weapon.left, 1.2 * u);
+    }
+    if (h.grenadeMax) drawGrenadeSpot(h, spots.grenade, X, Y, P, mid);
+    if (!h.shotsOnly) drawReloadSpot(h, spots.reload, X, Y, P);
+    drawEmpty(h, X, Y, u, mid);
+  }
+
+  // A player down or back in: a banner for a few seconds (spec 6.7.2).
+  const n = partnerNote;
+  if (n && clock - n.at < 3.5) {
+    const other = 2 - n.player;
+    const text = n.back ? `Player ${n.player + 1} is back in` : huds.every((h) => h.down) ? '' : `Player ${n.player + 1} is down: player ${other}, shoot the whole screen`;
+    if (text) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `800 ${3.6 * u}px system-ui, sans-serif`;
+      ctx.globalAlpha = Math.min(1, 3.5 - (clock - n.at));
+      label(text, X(0.5), Y(0.2), '#ffe9b0', Math.max(3, 0.5 * u));
+      ctx.globalAlpha = 1;
+    }
+  }
+  drawMessages(g, X, Y, u);
 }
 
 /** EMPTY when the gun is, and the level's messages, over the picture. */
 function drawEmptyAndMessages(g: Game, h: ReturnType<Game['hud']>, X: (x: number) => number, Y: (y: number) => number, u: number) {
+  drawEmpty(h, X, Y, u, 0.5);
+  drawMessages(g, X, Y, u);
+}
+
+/** EMPTY under the picture's middle (x across: a player's own half with two players). */
+function drawEmpty(h: Hud, X: (x: number) => number, Y: (y: number) => number, u: number, x: number) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (!h.shotsOnly && (h.empty || (h.ammo === 0 && !h.reloading))) {
@@ -1351,11 +1600,15 @@ function drawEmptyAndMessages(g: Game, h: ReturnType<Game['hud']>, X: (x: number
     ctx.fillStyle = h.empty ? '#ffd060' : '#ffd06099';
     ctx.strokeStyle = '#000';
     ctx.lineWidth = Math.max(3, 0.6 * u);
-    ctx.strokeText('EMPTY', X(0.5), Y(0.82));
-    ctx.fillText('EMPTY', X(0.5), Y(0.82));
+    ctx.strokeText('EMPTY', X(x), Y(0.82));
+    ctx.fillText('EMPTY', X(x), Y(0.82));
   }
+}
 
-  // Messages.
+/** The level's messages, over the picture. */
+function drawMessages(g: Game, X: (x: number) => number, Y: (y: number) => number, u: number) {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (const m of g.messages) {
     if (!messageOn(m.blink, g.time - (m.from ?? 0))) continue;
     const [x, y] = m.at ?? [0.5, messageY(m.position)];
@@ -1377,6 +1630,7 @@ function frame(now: number) {
   last = now;
   clock += dt;
   hurtFlash = Math.max(0, hurtFlash - dt * 2.5);
+  hurtSide = hurtSide.map((v) => Math.max(0, v - dt * 2.5));
   stats.frame(now);
   const g = game;
   if (g && !paused) {
@@ -1386,7 +1640,7 @@ function frame(now: number) {
     stats.add('update', performance.now() - t0);
     if (g.phase === 'down' && $('down').hidden) {
       // Short of a quota, or shot down.
-      $('dhead').textContent = g.failed ? 'Round failed' : "You're down";
+      $('dhead').textContent = g.failed ? 'Round failed' : g.players.length > 1 ? "You're both down" : "You're down";
       $('dtext').textContent = g.failed ? `${g.failed} Try again from the last checkpoint.` : 'You go back to the last checkpoint with the score you had there. Each restart cuts the end-of-level bonuses by 25%.';
       $('cont').textContent = g.failed ? 'Try again' : 'Continue from checkpoint';
       $('down').hidden = false;
@@ -1454,9 +1708,10 @@ function drawTally(t: NonNullable<ReturnType<Game['hud']>['tally']>, X: (x: numb
 function showSummary(g: Game) {
   music?.stop();
   const s = g.summary!;
-  const more = !playtest && nextNode(campaign!, nodeId, { score: s.total, healthPct: (100 * g.health) / g.rules.player.health, flags: g.flags, choices: g.choices });
+  const more = !playtest && nextNode(campaign!, nodeId, branchState(g));
   $('dtitle').textContent = `${g.level.name} complete`;
   $('rank').textContent = s.rank;
+  if (g.players.length > 1) return showSummary2(g, !!more);
   const rows: [string, string][] = [
     ['Kills', `${s.kills}`],
     ['Shots and hits', `${s.shots} / ${s.hits}`],
@@ -1517,6 +1772,50 @@ function showSummary(g: Game) {
   $('done').hidden = false;
 }
 
+/**
+ * The level end with two players (spec 10.2, wireframe 6): a column each, a rank each and who leads. Shared
+ * bonuses (clear time, friendlies saved) are in both columns in full. Each player's run goes into the stats,
+ * marked as a two-player run, apart from one-player bests.
+ */
+function showSummary2(g: Game, more: boolean) {
+  const [a, b] = g.summaries as [NonNullable<Game['summary']>, NonNullable<Game['summary']>];
+  $('rank').textContent = `${a.rank} · ${b.rank}`;
+  if (a.survival) $('dtitle').textContent = `${g.level.name}: ${a.survival.waves} wave${a.survival.waves === 1 ? '' : 's'} cleared`;
+  // A bonus's name carries the player's own figure ("Accuracy 80%"): rows go by the name without it.
+  const kind = (name: string) => name.replace(/\s+\d+%?$/, '');
+  const bonus = (x: typeof a, k: string) => {
+    const y = x.bonuses.find((z) => kind(z.name) === k);
+    if (!y) return '-';
+    const detail = y.name.slice(k.length).trim();
+    return `+${y.points.toLocaleString()}${detail ? ` (${detail})` : ''}`;
+  };
+  const names = [...new Set([...a.bonuses, ...b.bonuses].map((x) => kind(x.name)))];
+  const rows: [string, string, string][] = [
+    ['', 'Player 1', 'Player 2'],
+    ['Rank', a.rank, b.rank],
+    ['Kills', `${a.kills}`, `${b.kills}`],
+    ['Shots and hits', `${a.shots} / ${a.hits}`, `${b.shots} / ${b.hits}`],
+    ['Average time to kill', a.reaction !== null ? `${a.reaction.toFixed(2)} s` : '-', b.reaction !== null ? `${b.reaction.toFixed(2)} s` : '-'],
+    ['Score', a.score.toLocaleString(), b.score.toLocaleString()],
+    ...names.map((n) => [n, bonus(a, n), bonus(b, n)] as [string, string, string]),
+    ['Total', a.total.toLocaleString(), b.total.toLocaleString()],
+  ];
+  if (a.tally) rows.splice(1, 0, ['Hit (together)', `${a.tally.hits} of ${a.tally.total}`, `needed ${a.tally.quota}`]);
+  $('sum').innerHTML = rows
+    .map(([k, x, y], i) => `<tr${i === 0 ? ' class="muted"' : i === rows.length - 1 ? ' style="font-weight:700"' : ''}><td>${esc(k)}</td><td>${esc(x)}</td><td>${esc(y)}</td></tr>`)
+    .join('');
+  const best = $('dbest');
+  const lead = a.total - b.total;
+  best.textContent = lead === 0 ? 'A tie.' : `Player ${lead > 0 ? 1 : 2} leads by ${Math.abs(lead).toLocaleString()}.`;
+  best.hidden = false;
+  if (!playtest) for (const i of [0, 1]) addRun(store(), runOf(g, i));
+  $('par').textContent = a.survival
+    ? `Ranked by waves cleared: S ${SURVIVAL_RANKS.S}, A ${SURVIVAL_RANKS.A}, B ${SURVIVAL_RANKS.B}, C ${SURVIVAL_RANKS.C}.`
+    : `Each player is ranked against half the level's par.${a.restarts ? ` ${a.restarts} restart${a.restarts > 1 ? 's' : ''}: bonuses cut.` : ''}`;
+  $('next').textContent = more ? 'Next level' : 'Play again';
+  $('done').hidden = false;
+}
+
 // ---------- Stats ----------
 
 /** localStorage, or a store that keeps nothing where the browser blocks it. */
@@ -1539,9 +1838,9 @@ function store(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   }
 }
 
-/** The finished level as a stats record. */
-function runOf(g: Game): Run {
-  const s = g.summary!, m = s.match;
+/** The finished level as a stats record: one player's, with two (player 0 is player 1). */
+function runOf(g: Game, player = 0): Run {
+  const s = g.summaries[player] ?? g.summary!, m = s.match;
   const mark = m ? (m.style === 'hit_factor' ? (m.hitFactor ?? 0) : (m.final ?? NO_TIME)) : s.total;
   return {
     at: Date.now(),
@@ -1560,6 +1859,7 @@ function runOf(g: Game): Run {
     restarts: s.restarts,
     mark,
     ...(m && m.style !== 'hit_factor' ? { lowerWins: true } : {}),
+    ...(g.players.length > 1 ? { players: 2 as const, player } : {}),
   };
 }
 
@@ -1567,6 +1867,8 @@ function runOf(g: Game): Run {
 const NO_TIME = 1e9;
 /** A run's result in words: its score and rank, or a match stage's mark. */
 const markText = (r: Run) => (r.total || !r.mark ? `${r.total.toLocaleString()} (${r.rank})` : r.lowerWins ? (r.mark >= NO_TIME ? '-' : `${r.mark.toFixed(2)} s`) : `hit factor ${r.mark.toFixed(4)}`);
+/** A two-player run's seat, after its difficulty in the stats lists. */
+const seatText = (r: Run) => (r.players === 2 ? `, 2 players as P${(r.player ?? 0) + 1}` : '');
 const pct = (v: number | null) => (v === null ? '-' : `${Math.round(v * 100)}%`);
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const DIFF: Record<string, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -1596,14 +1898,14 @@ function showStats() {
   $('stRecent').innerHTML = runs
     .slice(-RECENT_ROWS)
     .reverse()
-    .map((r) => `<tr><td>${esc(r.levelName)} <span class="muted">${DIFF[r.difficulty] ?? r.difficulty}, ${ago(r.at)}</span></td><td>${markText(r)}, ${pct(r.shots ? r.hits / r.shots : null)}</td></tr>`)
+    .map((r) => `<tr><td>${esc(r.levelName)} <span class="muted">${DIFF[r.difficulty] ?? r.difficulty}${seatText(r)}, ${ago(r.at)}</span></td><td>${markText(r)}, ${pct(r.shots ? r.hits / r.shots : null)}</td></tr>`)
     .join('');
   const lines = byLevel(runs);
   $('stLevels').innerHTML =
     `<tr class="muted"><td>Level</td><td>Plays</td><td>Accuracy (latest 5)</td><td>Best</td></tr>` +
     lines
       .slice(0, LEVEL_ROWS)
-      .map((l) => `<tr><td>${esc(l.levelName)} <span class="muted">${esc(l.packName)}, ${DIFF[l.difficulty] ?? l.difficulty}</span></td><td>${l.plays}</td><td>${pct(l.accuracy)} (${pct(l.recentAccuracy)})</td><td class="best">${markText(l.best)}</td></tr>`)
+      .map((l) => `<tr><td>${esc(l.levelName)} <span class="muted">${esc(l.packName)}, ${DIFF[l.difficulty] ?? l.difficulty}${seatText(l.last)}</span></td><td>${l.plays}</td><td>${pct(l.accuracy)} (${pct(l.recentAccuracy)})</td><td class="best">${markText(l.best)}</td></tr>`)
       .join('') +
     (lines.length > LEVEL_ROWS ? `<tr class="muted"><td colspan="4">and ${lines.length - LEVEL_ROWS} more, played longer ago</td></tr>` : '');
   showMenu('stats');
@@ -1660,6 +1962,8 @@ initLaser({
   picture,
   bottom: () => (statusBar() ? 1 + BAR : 1),
   onShot: shoot,
+  ownerOf,
+  half: halfOf,
   playing: () => !!game && !paused && game.phase === 'playing',
   menu: () => ($('start').hidden = false),
   menuShot,

@@ -28,7 +28,15 @@ export interface Run {
   mark: number;
   /** True where a lower mark is better (a final time). */
   lowerWins?: boolean;
+  /** Set on a two-player run: each player's run is kept, with whose it is (0 for player 1). */
+  players?: 2;
+  player?: number;
 }
+
+/** Whose seat a run was played from: '' for one player, else the two-player seat. Bests are kept per seat. */
+export const seat = (r: Run) => (r.players === 2 ? `2p${r.player ?? 0}` : '');
+/** One-player runs only: what the level picker's bests and the pack cards show. */
+export const solo = (runs: Run[]) => runs.filter((r) => !r.players);
 
 /** The parts of localStorage used here. */
 export type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -66,7 +74,7 @@ export function clearRuns(store: Store) {
 }
 
 /** Runs of the same level, pack and difficulty. */
-const sameLevel = (a: Run, b: Run) => a.pack === b.pack && a.level === b.level && a.difficulty === b.difficulty;
+const sameLevel = (a: Run, b: Run) => a.pack === b.pack && a.level === b.level && a.difficulty === b.difficulty && seat(a) === seat(b);
 const better = (a: Run, b: Run) => (a.lowerWins ? a.mark < b.mark : a.mark > b.mark);
 
 /** The best run of a group, the earlier one winning a tie. */
@@ -133,7 +141,7 @@ const acc = (rs: Run[]) => {
 export function byLevel(runs: Run[]): LevelLine[] {
   const groups = new Map<string, Run[]>();
   for (const r of runs) {
-    const k = JSON.stringify([r.pack, r.level, r.difficulty]);
+    const k = JSON.stringify([r.pack, r.level, r.difficulty, seat(r)]);
     groups.set(k, [...(groups.get(k) ?? []), r]);
   }
   return [...groups.values()]

@@ -5,4 +5,4 @@ Planned work not started yet. Each item says what it is and what to look into fi
 ## Content and engine (optional)
 
 - **More armor kinds.** One armor pickup today (`armor.glb`); light and heavy vests with different values, each with its model.
-- **Two players.** The engine supports two players (README, "Two players in the engine"); the play page and HUD do not yet. Low value for now.
+- **Two-player colour mode.** Split screen is done (README, "Two players"). Colour mode (a red and a green laser) needs the detector to tell a strike's colour and a green profile (spec 8); it waits for a green laser to build and test with.
