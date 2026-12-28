@@ -10,6 +10,7 @@ type Msg =
   | { type: 'params'; p: Partial<DetectorParams>; debug: boolean }
   | { type: 'size'; w: number; h: number }
   | { type: 'reset' }
+  | { type: 'probe'; on: boolean }
   | { type: 'grab'; n: number; w: number; h: number }
   | { type: 'bitmap'; bmp: ImageBitmap; ts: number }
   | { type: 'stream'; readable: ReadableStream<VideoFrame> };
@@ -83,6 +84,19 @@ function grabFrame(src: VideoFrame | ImageBitmap): void {
   }
 }
 
+/** While the delay is measured: each frame's mean brightness over the screen goes out with it. */
+let probe = false;
+
+/** Mean brightness (0 to 255) of RGBA pixels, from a sample of them. */
+function meanOf(px: Uint8Array | Uint8ClampedArray): number {
+  let sum = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4 * 7) {
+    sum += 0.299 * px[i]! + 0.587 * px[i + 1]! + 0.114 * px[i + 2]!;
+    n++;
+  }
+  return n ? sum / n : 0;
+}
+
 async function run(src: VideoFrame | ImageBitmap, ts: number): Promise<void> {
   if (grab) grabFrame(src);
   if (!det) return;
@@ -92,7 +106,7 @@ async function run(src: VideoFrame | ImageBitmap, ts: number): Promise<void> {
   const t1 = performance.now();
   const r = det.process(px, { debug });
   const t2 = performance.now();
-  const msg = { type: 'frame', ts, proc: t2 - t0, read: t1 - t0, det: t2 - t1, readPath, spot: r.spot, flash: r.flash, lit: r.litPixels, litSample: r.litSample ?? null };
+  const msg = { type: 'frame', ts, proc: t2 - t0, read: t1 - t0, det: t2 - t1, readPath, spot: r.spot, flash: r.flash, lit: r.litPixels, litSample: r.litSample ?? null, mean: probe ? meanOf(px) : undefined };
   ctx.postMessage(msg, r.litSample ? [r.litSample.buffer as ArrayBuffer] : []);
 }
 
@@ -109,6 +123,9 @@ ctx.onmessage = async (e) => {
       break;
     case 'reset':
       det?.reset();
+      break;
+    case 'probe':
+      probe = m.on;
       break;
     case 'grab':
       grab = { n: m.n, w: m.w, h: m.h, sum: new Float32Array(m.w * m.h), got: 0 };

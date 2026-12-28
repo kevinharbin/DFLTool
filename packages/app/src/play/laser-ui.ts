@@ -313,6 +313,7 @@ export function initLaser(h: typeof hooks) {
     laser.save();
   };
   $('lcorners').onclick = () => void withCamera(findCorners);
+  $('ldelay').onclick = () => void withCamera(measureDelay);
   $('lnoise').onclick = () => void withCamera(measureNoise);
   $('lnew').onclick = () => {
     const name = prompt('Name for this gun (for example: Glock 19 with Blackbeard)');
@@ -384,6 +385,7 @@ function refresh() {
   sel2.value = g2.id;
   $('lzst2').textContent = g2.zero ? `Zeroed ${new Date(g2.zero.at).toLocaleDateString()}` : 'Not zeroed yet.';
   $('lzst').textContent = g.zero ? `Zeroed ${new Date(g.zero.at).toLocaleDateString()}: ${describeZero(g.zero)}` : 'Not zeroed yet.';
+  if (!$('ldst').textContent) $('ldst').textContent = delayText();
   $('lthv').textContent = String(laser.settings.threshold);
   if (document.activeElement !== $('lthr')) $<HTMLInputElement>('lthr').value = String(laser.settings.threshold);
   // On the first menu only with the laser on: without it there is nothing to check.
@@ -506,6 +508,33 @@ async function findCorners() {
     $('setup').hidden = false;
     refresh();
   }
+}
+
+/**
+ * Times how long a change on the screen takes to reach the game through the camera (the TV's lag, the
+ * camera and the detector): the screen flashes black and white for about ten seconds.
+ */
+async function measureDelay() {
+  $('ldst').textContent = 'Measuring: keep the camera still and hold fire.';
+  $('setup').hidden = true;
+  await fullscreen();
+  try {
+    const r = await laser.measureDelay((phase) => (screen = phase));
+    $('ldst').textContent = r.ok ? delayText() + (r.seen < r.tried ? ` (${r.seen} of ${r.tried} flashes seen)` : '') : `Not measured: ${r.reason}`;
+  } catch (e) {
+    $('ldst').textContent = `Not measured: ${(e as Error).message}`;
+  } finally {
+    screen = 'none';
+    $('setup').hidden = false;
+    refresh();
+  }
+}
+
+/** The measured screen-to-game delay in words, or how to measure it. */
+export function delayText(): string {
+  const d = laser.delay;
+  if (!d) return 'Screen-to-game delay not measured yet: Laser setup, Measure delay.';
+  return `Screen to game ${Math.round(d.ms)} ms (${Math.round(d.min)} to ${Math.round(d.max)}), measured ${new Date(d.at).toLocaleDateString()}.`;
 }
 
 async function startZero(player = 0, target: [number, number] = [0.5, 0.5]) {

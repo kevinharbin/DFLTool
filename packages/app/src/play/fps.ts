@@ -93,8 +93,8 @@ export class FrameStats {
 }
 
 /** Draws the counter in the top left corner of the window (CSS pixels), in white and amber on dark. */
-export function drawStats(ctx: CanvasRenderingContext2D, stats: FrameStats) {
-  const lines = stats.lines();
+export function drawStats(ctx: CanvasRenderingContext2D, stats: FrameStats, more: string[] = []) {
+  const lines = [...stats.lines(), ...more];
   const fs = 12, lh = 15, pad = 6;
   ctx.save();
   ctx.font = `600 ${fs}px ui-monospace, monospace`;

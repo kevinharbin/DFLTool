@@ -10,7 +10,7 @@ import { WorldView } from '../world/view.ts';
 import { loadModel } from '../world/actors.ts';
 import { decodeImages, fetchIndex, fetchPack, fileUrl, orderPacks, withCoreFetched, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
-import { checkShot, cornersBeforePlay, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
+import { checkShot, cornersBeforePlay, delayText, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
 import { masterOut, synth } from './foley.ts';
 import { readMidi, type Song } from './midi.ts';
 import { MusicPlayer } from './music.ts';
@@ -1655,7 +1655,8 @@ function frame(now: number) {
   if (showFps) {
     const dpr = devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawStats(ctx, stats);
+    // With the laser on: the camera and detector, and the measured delay from the screen to the game.
+    drawStats(ctx, stats, laser.running ? [`camera ${laser.status().text}`, delayText()] : []);
   }
   if (laser.running && game && !paused) {
     const P = picture();
