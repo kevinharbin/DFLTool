@@ -111,7 +111,7 @@ The exported JSON holds a per-second timeline (frame rate, jitter, detector time
 
 | Spec item | Value from M0 |
 | --- | --- |
-| DryFireMag pulse length | |
+| DryFireMag pulse length | About 45 ms (42 to 50): 5 frames, sometimes part of a sixth, at 120 fps (quarter-speed phone video, 7 shots, 2026-12-28). Clean on and off, no fade. |
 | Debounce default (now 80 ms) | |
 | Exposure limits for the setup wizard | |
 | Detector settings (threshold, areas, detector width) | |
