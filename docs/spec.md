@@ -108,7 +108,7 @@ Design consequences:
 
 - Pistol and rifle are both in scope, so profiles are per gun, with separate zeros and typical distances. Magazine size comes from the pack, with the profile as a fallback.
 - The detector ships with a red profile (section 8) and is designed so a green profile can be added for two-player color mode (untested until a green laser is available).
-- The Blackbeard pulse is 60 ms (owner measurement). The DryFireMag pulse is unknown; M0 measures it at 30 and 60 fps on a Pixel 8 before detection parameters are fixed.
+- The Blackbeard pulse is 60 ms (owner measurement). The DryFireMag pulse is about 45 ms (42 to 50): 5 frames, sometimes part of a sixth, on each of 7 shots in a quarter-speed (120 fps) phone video, switching on and off cleanly with no fade (owner's clip, 2026-12-28).
 - Because the trigger resets without racking, shots can come fast. The game must not assume one shot per second.
 - The Laser Ammo cartridges are listed as Class 1. Check the Blackbeard unit's label for its class and show the right laser safety text for each device.
 
@@ -1150,7 +1150,7 @@ Starting recipe adapted from the publicly documented ShootOFF approach, moderniz
 6. **Game-aware masking:** the game tells the detector which screen rectangles contain very bright or red content this frame (explosions, muzzle flashes, red UI). The detector uses a stricter threshold there: 4 times the threshold, at most a rise of 200. The game also avoids full-screen white flashes. **Where the player shoots is kept dark:** on a TV the laser dot shows against dark areas but is lost against light ones (M0, 2026-12-23: 13 of 15 hits found on dark screens, 1 of 9 on gray and white, in a dark room), and players cannot be asked to turn their TV down. So levels keep large bright areas out of the play area, and targets, buttons and the zero target use dark fills with light outlines and text rather than light fills.
 7. **Sub-pixel centroid:** brightness-weighted centroid of the cluster.
 8. **Transform:** apply the mapping homography, then the zero offset, to get game coordinates.
-9. **Debounce and confidence:** minimum time between strikes of the same laser color (configurable; default 80 ms, longer than the Blackbeard's 60 ms pulse, to be tuned after M0 measures the DryFireMag pulse), confidence score based on size, brightness and roundness. Low confidence shots are dropped or flagged in debug mode.
+9. **Debounce and confidence:** minimum time between strikes of the same laser color (configurable; default 80 ms, longer than the Blackbeard's 60 ms pulse and the DryFireMag's 45 ms), confidence score based on size, brightness and roundness. Low confidence shots are dropped or flagged in debug mode.
 10. **Optional audio gate:** microphone listens for the dry-fire click; a laser candidate with a click within a short window gets higher confidence. Entirely optional and off by default.
 
 Processing runs in a Web Worker using OffscreenCanvas (or WebGL/WebGPU for the heavy pixel math) so the game loop stays smooth. The OpenCV.js library is an option if hand-written code proves too slow or inaccurate, at the cost of download size.
@@ -1176,12 +1176,12 @@ Drawn from ShootOFF's camera tips and general laser-detection experience:
 
 ### 8.3 Pulse timing and exposure
 
-Based on the owner's measurement that the Blackbeard laser pulse lasts 60 ms. The DryFireMag pulse is still to be measured in M0.
+Based on the owner's measurements: the Blackbeard laser pulse lasts 60 ms, the DryFireMag's about 45 ms (42 to 50, from a 120 fps slow-motion clip).
 
-- **Catching a pulse:** 60 ms is longer than one frame at 30 fps (33 ms) and spans three to four frames at 60 fps (17 ms), so at least one frame always sees the pulse, even at 30 fps.
+- **Catching a pulse:** both pulses are longer than one frame at 30 fps (33 ms), so at least one frame always sees the pulse, even at 30 fps with a short exposure: 60 ms spans one or two frames at 30 fps and three or four at 60 fps (17 ms); 45 ms spans one or two at 30 fps and two or three at 60 fps.
 - **One pulse, one strike:** the detector counts a strike when the spot first appears and ignores later frames of the same spot until a frame without it is seen. Whether the strike position uses the first lit frame (fastest) or an average over the pulse frames (steadier) is decided after M0.
 - **Maximum fire rate:** the Blackbeard resets up to 10 times per second (reported), a 100 ms cycle, so with a 60 ms pulse the dark gap between pulses is about 40 ms. A dark frame fits in that gap only if the frame period plus the exposure time is at most the gap. At 30 fps that means an exposure of about 6 ms or less. At 60 fps it allows up to about 23 ms. So the camera needs a short exposure, the setup wizard checks it and warns, and a camera stuck on a long exposure will merge fast strings at 30 fps.
-- **Debounce:** the minimum time between strikes of the same color must be longer than the pulse. The starting default is 80 ms (proposal), below the 100 ms cycle at maximum rate. Revisit after the DryFireMag pulse is measured.
+- **Debounce:** the minimum time between strikes of the same color must be longer than the pulse. The default is 80 ms, longer than both pulses (60 and 45 ms) and below the Blackbeard's 100 ms cycle at maximum rate. The DryFireMag resets on each trigger pull, so its rate is the shooter's (the clip had shots about 1.6 s apart), far slower than the Blackbeard's.
 - **Latency:** because the pulse is long, a strike can be reported on its first lit frame without waiting. Event times use the video frame timestamp.
 - **M0 test:** record both lasers at 30 and 60 fps and several exposures, and count detections at maximum fire rate.
 
