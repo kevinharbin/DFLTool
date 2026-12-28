@@ -30,6 +30,15 @@ describe('core library', () => {
     for (const p of BUILT_IN) expect(validatePack(readPackDir(`${PACKS}/${p}`)).messages, p).toEqual([]);
   });
 
+  it('the core library checks clean on its own: no string of levels needed, no pack size limit', () => {
+    expect(validatePack(core).messages).toEqual([]);
+    // Another pack still needs the strings its manifest lists.
+    const files = tiny(['grunt']);
+    const m = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+    files.set('manifest.json', new TextEncoder().encode(JSON.stringify({ ...m, strings: [...m.strings, 'library'] })));
+    expect(validatePack(withCore(files, core)).messages.map((x) => x.code)).toContain('ref/missing');
+  });
+
   it('every core item loads: core merged whole into a small pack has no errors', () => {
     const r = validatePack(withCore(tiny(['grunt']), core, { all: true }));
     expect(r.messages.filter((m) => m.severity === 'error')).toEqual([]);

@@ -10,10 +10,9 @@
  * file at the same path, wins, so a pack can still change any of them. The result is an ordinary,
  * self-contained pack for the validator and the engine.
  */
-import { packRoot, type PackFiles } from './validate.ts';
+import { CORE_ID, packRoot, type PackFiles } from './validate.ts';
 
-/** The core library's folder under packs/, and its id in the pack index. */
-export const CORE_ID = 'core';
+export { CORE_ID };
 
 const dec = new TextDecoder();
 const enc = new TextEncoder();
