@@ -3,7 +3,7 @@
  * tracker, and the screen mapping from the corners. Each strike comes out once, on its first lit
  * frame, in picture shares of the whole display (0 to 1 across and down), before the zero.
  */
-import { applyHomography, brightLevel, cameraToScreen, captureCorners, NOISE_FLOOR, type DarkenResult, StrikeTracker, thresholdFromNoise, type CornerResult, type NoiseResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
+import { applyHomography, brightLevel, cameraToScreen, captureCorners, measureDelay, NOISE_FLOOR, type DelayResult, type DarkenResult, StrikeTracker, thresholdFromNoise, type CornerResult, type NoiseResult, type Homography, type Quad, type Signal, type Strike } from '@dfl/detector';
 import { applyExposure, canSetExposure, darkenCamera, type SavedExposure } from './exposure.ts';
 import { captureZoomed, setZoom, type ZoomResult } from './zoom.ts';
 
@@ -73,6 +73,16 @@ const keep = (k: string, v: unknown) => {
   }
 };
 
+const DELAY_KEY = 'dfl-delay';
+
+/** A measured screen-to-game delay: median, fastest and slowest, ms, and when it was measured. */
+export interface SavedDelay {
+  ms: number;
+  min: number;
+  max: number;
+  at: string;
+}
+
 export interface LaserStatus {
   running: boolean;
   text: string;
@@ -85,6 +95,8 @@ interface FrameMsg {
   type: 'frame';
   ts: number;
   proc: number;
+  /** The screen's mean brightness, while the delay is measured. */
+  mean?: number;
   spot: Parameters<StrikeTracker['push']>[1];
   flash: boolean;
 }
@@ -95,6 +107,9 @@ export class LaserInput {
   quad: Quad = loadQuad();
   readonly video: HTMLVideoElement;
   onStrike: ((x: number, y: number, s: Strike) => void) | null = null;
+  /** The last screen-to-game delay measured (measureDelay), kept on the device. */
+  delay: SavedDelay | null = read<SavedDelay>(DELAY_KEY);
+  private probe: ((mean: number, at: number) => void) | null = null;
   /** Each camera frame's spot, for the setup preview. */
   onFrame: ((spot: { x: number; y: number } | null) => void) | null = null;
 
@@ -210,6 +225,33 @@ export class LaserInput {
     this.stream = null;
   }
 
+  /**
+   * Times the screen-to-game delay (measureDelay): show() puts black or white on the screen, drawn by the
+   * page's next animation frame. Kept on the device when it works.
+   */
+  async measureDelay(show: (phase: 'dark' | 'white') => void): Promise<DelayResult> {
+    if (!this.worker) throw new Error('Start the camera first.');
+    const r = await measureDelay({
+      show,
+      painted: () => new Promise((res) => requestAnimationFrame(res)),
+      frames: (on) => {
+        this.probe = on;
+        this.worker?.postMessage({ type: 'probe', on: true });
+        return () => {
+          this.probe = null;
+          this.worker?.postMessage({ type: 'probe', on: false });
+        };
+      },
+      wait: sleep,
+    });
+    this.resetBackground();
+    if (r.ok) {
+      this.delay = { ms: r.ms!, min: r.min!, max: r.max!, at: new Date().toISOString() };
+      keep(DELAY_KEY, this.delay);
+    }
+    return r;
+  }
+
   /** Clear the detector's background, after the screen changed a lot. */
   resetBackground() {
     this.worker?.postMessage({ type: 'reset' });
@@ -312,6 +354,7 @@ export class LaserInput {
     if (this.times.length > 60) this.times.shift();
     if (this.procs.length > 60) this.procs.shift();
     this.onFrame?.(r.spot ? { x: r.spot.x, y: r.spot.y } : null);
+    if (r.mean !== undefined) this.probe?.(r.mean, performance.now());
     if (this.learning) {
       this.learning.frames++;
       if (r.spot) this.learning.peaks.push(r.spot.peak);

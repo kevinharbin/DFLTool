@@ -8,3 +8,4 @@ export * from './zero.ts';
 export * from './noise.ts';
 export * from './exposure.ts';
 export * from './zoom.ts';
+export * from './delay.ts';
