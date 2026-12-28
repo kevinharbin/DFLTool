@@ -176,9 +176,21 @@ function versionAtLeast(have: string, need: string): boolean {
   return true;
 }
 
+/** The core library's folder under packs/, and its id in the pack index. */
+export const CORE_ID = 'core';
+
 /** models false: the pack's 3D models were left out (the play page fetches them only when it draws them), so are not checked. */
 export function validatePack(input: PackFiles, opts: { models?: boolean } = {}): PackResult {
   const files = packRoot(input);
+  // The core library checked on its own: never played, and never downloaded whole (a pack's size counts the
+  // core items it uses), so it needs no string of levels and has no pack size limit.
+  const library = (() => {
+    try {
+      return JSON.parse(new TextDecoder().decode(files.get('manifest.json'))).id === CORE_ID;
+    } catch {
+      return false;
+    }
+  })();
   const messages: PackMessage[] = [];
   const say = (severity: Severity, file: string, path: string, code: string, text: string) => messages.push({ severity, file, path, code, text });
   const err = (file: string, path: string, code: string, text: string) => say('error', file, path, code, text);
@@ -214,8 +226,11 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
       }
     }
   }
-  if (total > LIMITS.packBytes[1]) err(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; the limit is ${LIMITS.packBytes[1] / MB} MB`);
-  else if (total > LIMITS.packBytes[0]) warn(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; hosted packs aim for ${LIMITS.packBytes[0] / MB} MB or less`);
+  // No size limit for the library itself.
+  if (!library) {
+    if (total > LIMITS.packBytes[1]) err(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; the limit is ${LIMITS.packBytes[1] / MB} MB`);
+    else if (total > LIMITS.packBytes[0]) warn(PACK, '', 'limit/pack-size', `pack is ${(total / MB).toFixed(0)} MB; hosted packs aim for ${LIMITS.packBytes[0] / MB} MB or less`);
+  }
 
   // Parse and check each JSON file against its schema.
   const parsed = new Map<string, { kind: FileKind; data: unknown }>();
@@ -344,7 +359,8 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
     for (const f of files.keys()) {
       if (isMedia(f) && !f.split('/').some((s) => s.startsWith('.')) && !listed.has(f)) err(f, '', 'asset/no-license', 'this file has no entry in the manifest assets list; add its license, author and origin');
     }
-    manifest.strings.forEach((s, i) => need(manifestFile, `/strings/${i}`, 'string', s, strings, 'strings/', 'string'));
+    // The core library's strings list only fills the manifest's required field.
+    if (!library) manifest.strings.forEach((s, i) => need(manifestFile, `/strings/${i}`, 'string', s, strings, 'strings/', 'string'));
     needFile(manifestFile, '/preview', manifest.preview, 'image');
     if (!versionAtLeast(ENGINE_VERSION, manifest.engine_min)) warn(manifestFile, '/engine_min', 'pack/engine', `the pack needs engine ${manifest.engine_min}; this engine is ${ENGINE_VERSION}`);
     for (const [, { file, v }] of strings) if (!manifest.strings.includes(v.id)) warn(file, '/id', 'string/not-listed', `string "${v.id}" is not in the manifest strings list, so players cannot start it`);
