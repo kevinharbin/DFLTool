@@ -3,7 +3,8 @@ import { measureDelay, type DelayIO } from '../src/delay.ts';
 
 /** A screen and camera: what is drawn shows up in the camera's frames `lag` ms after its animation frame. */
 function rig(lag: number, contrast = 70): DelayIO & { stopped: boolean } {
-  const changes: { at: number; white: boolean }[] = [{ at: 0, white: false }];
+  // Black from the start, however early the clock is (a fresh test worker's can be under the lag).
+  const changes: { at: number; white: boolean }[] = [{ at: -Infinity, white: false }];
   // Like the page: show() changes what the next animation frame draws, 8 ms on.
   let drawn: Promise<number> = Promise.resolve(0);
   const r = {
