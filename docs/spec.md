@@ -373,6 +373,8 @@ Illustrative level sketch (the real schema is still to be designed):
 
 ### 6.9 Two-player balance score
 
+Built: the editor's **Score balance** and `pnpm balance` (README, "Two players"). As built, a wait only a player could end is ended after 5 s, an enemy that crosses the divider counts for each half by its time there, idle gaps get 3 s added to each half before comparing, the score is the lowest of the three difficulties, and the feasibility check covers scenes that end on their own. Color mode's feasibility result waits for color mode.
+
 The level editor evaluates every level and gives it a two-player balance score from 0 to 100. The same analyzer runs in the pack validator, so it works on hand-written JSON before the visual editor exists, and hosted packs can show the score as a badge.
 
 **How it works**
