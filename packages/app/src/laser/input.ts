@@ -282,12 +282,17 @@ export class LaserInput {
   async darken(): Promise<DarkenResult | undefined> {
     const track = this.stream?.getVideoTracks()[0];
     if (!track || !canSetExposure(track)) return undefined;
-    const r = await darkenCamera(track, async () => {
-      const g = await this.grab(3);
-      return brightLevel(g.luma, g.w, g.h, this.quad);
-    });
-    shared.exposure = r.exposure;
-    return r;
+    try {
+      const r = await darkenCamera(track, async () => {
+        const g = await this.grab(3);
+        return brightLevel(g.luma, g.w, g.h, this.quad);
+      });
+      shared.exposure = r.exposure;
+      return r;
+    } catch {
+      // No frames while darkening: the corners stand; the camera keeps the exposure it has.
+      return undefined;
+    }
   }
 
   /**

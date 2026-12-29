@@ -234,7 +234,7 @@ let ex=null;
 if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
 // White on the screen: darken the camera until white reads about 80, so laser dots show on light screens.
 if(canSetExposure(track)){scr.style.background='#fff';st.textContent='Corners found. Darkening the camera: keep it still.';
-ex=await darkenCamera(track,async()=>{const g=await grabFrames(3);return brightLevel(g.luma,g.w,g.h,quad)});exposure=ex.exposure;keep('m0exposure',exposure)}}
+try{ex=await darkenCamera(track,async()=>{const g=await grabFrames(3);return brightLevel(g.luma,g.w,g.h,quad)});exposure=ex.exposure;keep('m0exposure',exposure)}catch{ex=null}}}
 scr.style.background='';closeScreen();
 if(r.ok){const exText=!ex?'':!ex.steps?' The camera is already dark enough: white reads '+Math.round(ex.level)+' (aim about 80).':ex.ok?' Camera darkened: white went from '+Math.round(ex.before)+' to '+Math.round(ex.level)+' (aim about 80 of 255).':' Camera darkened as far as it goes: white reads '+Math.round(ex.level)+' (aim about 80).';
 st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.')+(zr.zoom?' '+describeZoom(zr.zoom):'')+exText;$('calundo').hidden=false}
