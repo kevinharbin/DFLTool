@@ -3,15 +3,23 @@
  * the result so the next session starts with it. Manual exposure where the camera has it (a fixed
  * exposure, so a dark game scene cannot brighten the camera again), else exposure compensation.
  * Shared by the play page's laser setup and the laser test page.
+ *
+ * With manual exposure it lowers the ISO first and shortens the exposure only down to EXPOSURE_FLOOR: a
+ * projector (DLP) paints red, green and blue one after another, and much shorter exposures catch it
+ * part way, as coloured bands that change every frame (2026-12-29: bands at 4, 2 and 1 ms and at the
+ * 0.1 ms darkening reached; hits lost and phantom strikes; even at 8 ms only a faint band).
  */
 import { darken, type DarkenResult } from '@dfl/detector';
 
-/** A kept exposure: manual time (the browser's 100 microsecond units) or compensation (EV). */
-export type SavedExposure = { mode: 'manual'; time: number } | { mode: 'compensation'; ev: number };
+/** A kept exposure: manual time (the browser's 100 microsecond units) and ISO, or compensation (EV). */
+export type SavedExposure = { mode: 'manual'; time: number; iso?: number } | { mode: 'compensation'; ev: number };
 
 type Range = { min: number; max: number; step?: number };
-interface Caps { exposureMode?: string[]; exposureTime?: Range; exposureCompensation?: Range }
-interface Settings { exposureTime?: number; exposureCompensation?: number }
+interface Caps { exposureMode?: string[]; exposureTime?: Range; exposureCompensation?: Range; iso?: Range }
+interface Settings { exposureTime?: number; exposureCompensation?: number; iso?: number }
+
+/** The shortest exposure darkening sets, in the browser's 100 microsecond units: 8.3 ms, one cycle at 120 Hz. */
+export const EXPOSURE_FLOOR = 83;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -58,7 +66,7 @@ export function canSetExposure(t: MediaStreamTrack): boolean {
 export async function applyExposure(t: MediaStreamTrack, e: SavedExposure | null | undefined): Promise<void> {
   if (!e) return;
   try {
-    if (e.mode === 'manual') await apply(t, { exposureMode: 'manual', exposureTime: e.time });
+    if (e.mode === 'manual') await apply(t, { exposureMode: 'manual', exposureTime: e.time, ...(e.iso ? { iso: e.iso } : {}) });
     else await apply(t, { exposureCompensation: e.ev });
   } catch {
     /* the camera changed: keep its own exposure */
@@ -89,19 +97,29 @@ export async function darkenCamera(t: MediaStreamTrack, level: () => Promise<num
   }
   await sleep(tm.auto);
   if (manual) {
-    const r = c.exposureTime!;
-    let time = (t.getSettings() as Settings).exposureTime ?? Math.min(r.max, Math.max(r.min, START_TIME));
-    let exposure: SavedExposure = { mode: 'manual', time };
+    const r = c.exposureTime!, isoR = c.iso && c.iso.max > c.iso.min ? c.iso : null;
+    const floor = Math.min(r.max, Math.max(r.min, EXPOSURE_FLOOR));
+    const now = t.getSettings() as Settings;
+    // Not below the floor to start with either: automatic may have gone shorter on a bright screen.
+    let time = Math.max(floor, now.exposureTime ?? Math.min(r.max, Math.max(r.min, START_TIME)));
+    let iso = isoR ? Math.min(isoR.max, Math.max(isoR.min, now.iso ?? 100)) : undefined;
+    const round = (x: number) => +x.toFixed(2);
+    let exposure: SavedExposure = { mode: 'manual', time: round(time), ...(iso ? { iso: Math.round(iso) } : {}) };
     const result = await darken(level, async (f) => {
-      if (time <= r.min || Date.now() > deadline) return false;
-      const next = Math.max(r.min, time * f);
+      if (Date.now() > deadline) return false;
+      // ISO first, then the exposure down to the floor; then no further.
+      let nextIso = iso, nextTime = time;
+      if (iso !== undefined && isoR && iso > isoR.min) nextIso = Math.max(isoR.min, iso * f);
+      else if (time > floor) nextTime = Math.max(floor, time * f);
+      else return false;
       try {
-        await apply(t, { exposureMode: 'manual', exposureTime: +next.toFixed(2) }, tm.apply);
+        await apply(t, { exposureMode: 'manual', exposureTime: round(nextTime), ...(nextIso !== undefined ? { iso: Math.round(nextIso) } : {}) }, tm.apply);
       } catch {
         return false;
       }
-      time = next;
-      exposure = { mode: 'manual', time: +time.toFixed(2) };
+      iso = nextIso;
+      time = nextTime;
+      exposure = { mode: 'manual', time: round(time), ...(iso !== undefined ? { iso: Math.round(iso) } : {}) };
       await sleep(tm.settle);
       return true;
     });
