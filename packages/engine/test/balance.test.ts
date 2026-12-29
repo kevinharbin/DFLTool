@@ -1,0 +1,70 @@
+// The two-player balance score (spec 6.9): a level that puts everything on one half scores low and says
+// which half, the same level with every spawn mirrored scores high, and levels without a split screen have none.
+import { fileURLToPath } from 'node:url';
+import { validatePack, type Level, type LevelEvent, type Pack } from '@dfl/schema';
+import { describe, expect, it } from 'vitest';
+import { balanceBand, balanceReport, hasBalance } from '../src/index.ts';
+import { readPackDir } from '@dfl/schema/node';
+
+const pack: Pack = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/midway', import.meta.url)))).pack!;
+const base = pack.levels.get('popup-alley')!;
+
+type Spawn = Extract<LevelEvent, { type: 'spawn' }>;
+/** The spawn moved to the other half: its place and every point of its path. */
+function mirrored(e: Spawn): Spawn {
+  return { ...e, at: [1 - e.at[0], e.at[1]], ...(e.path ? { path: e.path.map((k) => ({ ...k, x: 1 - k.x })) } : {}) };
+}
+/** The spawn moved across by dx: its place and every point of its path. */
+function moved(e: Spawn, dx: number): Spawn {
+  return { ...e, at: [e.at[0] + dx, e.at[1]], ...(e.path ? { path: e.path.map((k) => ({ ...k, x: k.x + dx })) } : {}) };
+}
+/** On the divider (a centre on it counts for the right half, as in the game). */
+const middle = (e: Spawn) => Math.abs(e.at[0] - 0.5) < 0.01;
+/** A copy of the level, as its own level of the pack, with each spawn event changed by f (one event or several). */
+function variant(id: string, f: (e: Spawn) => Spawn[]): { pack: Pack; level: Level } {
+  const level: Level = { ...base, id, scenes: base.scenes.map((s) => ({ ...s, events: s.events.flatMap((e): LevelEvent[] => (e.type === 'spawn' ? f(e) : [e])) })) };
+  return { pack: { ...pack, levels: new Map(pack.levels).set(id, level) }, level };
+}
+
+describe('two-player balance score', () => {
+  it('scores a level with everything on the left half low, and says so', () => {
+    const v = variant('all-left', (e) => [middle(e) ? moved(e, -0.05) : e.at[0] > 0.5 ? mirrored(e) : e]);
+    const r = balanceReport(v.pack, 'all-left');
+    expect(r.score).toBeLessThan(40);
+    expect(r.band).toBe('unbalanced');
+    const m = r.runs[1]!.metrics;
+    expect(m.threat.right).toBe(0);
+    expect(m.ammo.right).toBe(0);
+    expect(r.warnings.map((w) => w.text)).toContain('The left half has the enemies longest (100%).');
+    // Each scene that leans is named, with a spawn of that scene to mirror.
+    const s = r.suggestions.find((x) => x.event !== undefined)!;
+    expect(s.text).toMatch(/mirror event \d+ .* to the right half/);
+    expect(v.level.scenes[s.scene]!.events[s.event!]!.type).toBe('spawn');
+  });
+
+  it('scores the same level with every spawn mirrored as balanced', () => {
+    const v = variant('both-sides', (e) => (middle(e) ? [moved(e, -0.05), moved(e, 0.05)] : [e, mirrored(e)]));
+    const r = balanceReport(v.pack, 'both-sides');
+    expect(r.score).toBeGreaterThanOrEqual(95);
+    expect(r.band).toBe('balanced');
+    for (const run of r.runs) expect(run.metrics.threat.ratio).toBeGreaterThan(0.95);
+    expect(r.suggestions.filter((x) => x.event !== undefined)).toEqual([]);
+  });
+
+  it('gives the same result each time, for each difficulty', () => {
+    const a = balanceReport(pack, 'popup-alley'), b = balanceReport(pack, 'popup-alley');
+    expect(a).toEqual(b);
+    expect(a.runs.map((r) => r.difficulty)).toEqual(['easy', 'normal', 'hard']);
+    expect(a.score).toBe(Math.min(...a.runs.map((r) => r.score)));
+    expect(a.band).toBe(balanceBand(a.score));
+  });
+
+  it('has no score for a level that does not play on a split screen', () => {
+    expect(hasBalance(pack, base)).toBe(true);
+    expect(hasBalance(pack, { ...base, modes: ['one'] })).toBe(false);
+  });
+
+  it('bands: 85 and above balanced, 70 to 84 slight skew, below 70 unbalanced', () => {
+    expect([100, 85, 84, 70, 69, 0].map(balanceBand)).toEqual(['balanced', 'balanced', 'slight skew', 'slight skew', 'unbalanced', 'unbalanced']);
+  });
+});

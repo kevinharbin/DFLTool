@@ -193,6 +193,8 @@ interface ActorInst {
   waiting?: Extract<LevelEvent, { type: 'spawn' }>;
   /** A placed friendly not yet counted among those to save: counted when it wakes or is shot. */
   uncounted?: boolean;
+  /** The spawn event it came from: its scene and its index there (for analysis, such as the balance score). */
+  src?: { scene: number; event: number };
 }
 
 interface Anims {
@@ -355,6 +357,8 @@ export interface GameOptions {
    * (a status bar) and calls press().
    */
   spots?: 'picture' | 'bar';
+  /** For analysis (the balance score): attacks are reported (damage events) but take no health, so nobody goes down. */
+  unhurt?: boolean;
 }
 
 export class Game {
@@ -364,6 +368,7 @@ export class Game {
   /** Where the reload and grenade buttons are (GameOptions.spots). */
   readonly spots: 'picture' | 'bar';
   phase: 'playing' | 'down' | 'complete' = 'playing';
+  private readonly unhurt: boolean;
   /** Why the player is down when it is not health: a missed quota. Null otherwise. */
   failed: string | null = null;
   time = 0;
@@ -496,6 +501,7 @@ export class Game {
     const level = given.survival ? expandSurvival(pack, given, this.random) : given;
     this.level = level;
     this.spots = opts.spots ?? 'picture';
+    this.unhurt = !!opts.unhurt;
     this.rules = resolveRules(pack.rules, level);
     const n = opts.players ?? 1;
     this.players = Array.from({ length: n }, (_, index) => ({
@@ -818,8 +824,10 @@ export class Game {
     const ov = def.difficulty?.[this.difficulty];
     const anims = this.pickAnims(def);
     const spawnAnim = anims.spawn ? this.animLength(def.sprite.sheet, anims.spawn) : 0;
+    const si = this.level.scenes.findIndex((sc) => sc.events.includes(e));
     const a: ActorInst = {
       uid: ++this.uid,
+      ...(si >= 0 ? { src: { scene: si, event: this.level.scenes[si]!.events.indexOf(e) } } : {}),
       id: def.id,
       def,
       x: e.at[0], // mirror_spawns applies in split-screen only, which comes later
@@ -1332,6 +1340,10 @@ export class Game {
 
   private hurt(amount: number, p: Player) {
     if (this.phase !== 'playing' || amount <= 0 || p.down) return;
+    if (this.unhurt) {
+      this.outbox.push({ type: 'damage', amount, player: p.index });
+      return;
+    }
     const fromArmor = Math.min(p.armor, amount);
     p.armor -= fromArmor;
     p.health = Math.max(0, p.health - (amount - fromArmor));
@@ -1468,6 +1480,49 @@ export class Game {
     }
     // Far to near: by distance from the camera in a world level, where things from different stations mix.
     return out.sort((a, b) => (a.dist !== undefined && b.dist !== undefined ? b.dist - a.dist : b.depth - a.depth));
+  }
+
+  /**
+   * For analysis (the balance score): where each actor in play and each pickup is on the picture now, cheaper
+   * than sprites() (no animation, no cover). Not those dying, escaping, left behind or placed and still
+   * waiting; with an actor's health, its health when it appeared, and the spawn event it came from.
+   */
+  places(): { uid: number; kind: Sprite['kind']; id: string; box: Box; health?: number; healthMax?: number; src?: { scene: number; event: number } }[] {
+    const out: ReturnType<Game['places']> = [];
+    for (const a of this.actors) {
+      if (gone(a) || a.waiting || a.leftAt !== undefined) continue;
+      out.push({ uid: a.uid, kind: a.def.kind, id: a.id, box: this.boxOf(a), health: a.health, healthMax: a.healthMax ?? a.health, ...(a.src ? { src: a.src } : {}) });
+    }
+    for (const p of this.pickups) {
+      const def = this.pack.pickups!.pickups.find((d) => d.id === p.id)!;
+      const sheet = def.sprite && this.pack.sheets.get(def.sprite.sheet);
+      if (sheet) out.push({ uid: p.uid, kind: 'pickup', id: p.id, box: this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame) });
+    }
+    return out;
+  }
+
+  /**
+   * For analysis without players (the balance score): what holds the level up that only a player could end.
+   * A hold or a choice; 'clear', a scene whose events and camera are done, waiting for its actors to be
+   * shot; or null, nothing.
+   */
+  stall(): 'hold' | 'choice' | 'clear' | null {
+    if (this.phase !== 'playing') return null;
+    if (this.choice) return 'choice';
+    if (this.hold) return this.hold.lingerUntil === null ? 'hold' : null;
+    const s = this.scene;
+    return s.duration === undefined && this.nextEvent >= this.events.length && this.sceneClock >= s.camera[s.camera.length - 1]!.t ? 'clear' : null;
+  }
+
+  /**
+   * Ends what stall() reports, as if the players had: a hold goes on as at its max_hold, a choice takes its
+   * default as at its timeout, a scene waiting to be cleared ends.
+   */
+  skipWait() {
+    const w = this.stall();
+    if (w === 'choice') this.choice!.timeoutAt = this.time;
+    else if (w === 'hold') this.hold!.endsAt = this.time;
+    else if (w === 'clear') this.endScene('next');
   }
 
   /** A shot at the picture (shares across and down) by a player (0 for player 1, the default). */
