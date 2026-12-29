@@ -5,6 +5,7 @@
  * converts straight to RGBA with no canvas; otherwise a canvas scales the frame.
  */
 import { SpotDetector, type DetectorParams } from '@dfl/detector';
+import { copyRect } from './frame-rect.ts';
 
 type Msg =
   | { type: 'params'; p: Partial<DetectorParams>; debug: boolean }
@@ -55,7 +56,7 @@ async function readRoi(src: VideoFrame | ImageBitmap, d: SpotDetector): Promise<
     const size = r.w * r.h * 4;
     if (buf.length !== size) buf = new Uint8Array(size);
     try {
-      await src.copyTo(buf, { rect: { x: r.x, y: r.y, width: r.w, height: r.h }, format: 'RGBA' } as VideoFrameCopyToOptions);
+      await src.copyTo(buf, { rect: copyRect(src.visibleRect, r), format: 'RGBA' } as VideoFrameCopyToOptions);
       copyToWorks = true;
       readPath = 'copyTo RGBA';
       return buf;
