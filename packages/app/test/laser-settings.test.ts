@@ -1,0 +1,12 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_LASER, keptSettings } from '../src/laser/input.ts';
+
+describe('kept laser settings', () => {
+  it('the largest spot is 200 px: a projector hit with its glow passes 60', () => {
+    expect(DEFAULT_LASER.maxArea).toBe(200);
+  });
+  it('a kept 60 (the old default, which has no setting) moves to the new default; the rest stays', () => {
+    expect(keptSettings({ ...DEFAULT_LASER, maxArea: 60, threshold: 52 })).toEqual({ ...DEFAULT_LASER, threshold: 52 });
+    expect(keptSettings({ ...DEFAULT_LASER, maxArea: 120 }).maxArea).toBe(120);
+  });
+});

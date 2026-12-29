@@ -62,12 +62,30 @@ export function canSetExposure(t: MediaStreamTrack): boolean {
   return !!((c.exposureTime && c.exposureMode?.includes('manual')) || c.exposureCompensation);
 }
 
-/** Puts a kept exposure back on the camera (a new session, or the camera restarted). */
-export async function applyExposure(t: MediaStreamTrack, e: SavedExposure | null | undefined): Promise<void> {
+/** Whether the camera reports the kept manual exposure (within 10%), where it reports it at all. */
+function took(t: MediaStreamTrack, e: { time: number; iso?: number }): boolean {
+  const s = (t.getSettings?.() ?? {}) as Settings;
+  const near = (a: number | undefined, b: number) => a === undefined || Math.abs(a - b) <= b * 0.1;
+  return near(s.exposureTime, e.time) && (!e.iso || near(s.iso, e.iso));
+}
+
+/**
+ * Puts a kept exposure back on the camera (a new session, or the camera restarted). A camera that has
+ * just opened can still be settling its own exposure and keep part of a setting (2026-12-29: a restart
+ * kept ISO 16 but stayed at its automatic 25 ms, not the kept 8.3 ms), so a manual exposure is read
+ * back and set again, the exposure time on its own as well, up to `tries` times.
+ */
+export async function applyExposure(t: MediaStreamTrack, e: SavedExposure | null | undefined, tries = 3, wait = 400): Promise<void> {
   if (!e) return;
   try {
-    if (e.mode === 'manual') await apply(t, { exposureMode: 'manual', exposureTime: e.time, ...(e.iso ? { iso: e.iso } : {}) });
-    else await apply(t, { exposureCompensation: e.ev });
+    if (e.mode !== 'manual') return void (await apply(t, { exposureCompensation: e.ev }));
+    const all = { exposureMode: 'manual', exposureTime: e.time, ...(e.iso ? { iso: e.iso } : {}) };
+    await apply(t, all);
+    for (let i = 1; i < tries && !took(t, e); i++) {
+      await sleep(wait);
+      await apply(t, all);
+      await apply(t, { exposureMode: 'manual', exposureTime: e.time });
+    }
   } catch {
     /* the camera changed: keep its own exposure */
   }

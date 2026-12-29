@@ -38,7 +38,15 @@ const shared = {
   },
 };
 
-export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30', signal: 'red', threshold: 18, minArea: 2, maxArea: 60, debounceMs: 80 };
+export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30', signal: 'red', threshold: 18, minArea: 2, maxArea: 200, debounceMs: 80 };
+/**
+ * The largest spot before 2026-12-29. Too small: on a projector at thresholds under about 90 the laser's
+ * glow made a spot over 60 px and hits were dropped (suite A 21 of 30 at threshold 40, 30 of 30 with 200).
+ * There is no setting for it, so a kept 60 is the old default and moves to the new one.
+ */
+const OLD_MAX_AREA = 60;
+/** Kept laser settings, with an old default moved to the current one. */
+export const keptSettings = (s: LaserSettings): LaserSettings => (s.maxArea === OLD_MAX_AREA ? { ...s, maxArea: DEFAULT_LASER.maxArea } : s);
 
 const DEFAULT_QUAD: Quad = [
   [0.1, 0.1],
@@ -102,7 +110,7 @@ interface FrameMsg {
 }
 
 export class LaserInput {
-  settings: LaserSettings = load('dfl-laser', DEFAULT_LASER);
+  settings: LaserSettings = keptSettings(load('dfl-laser', DEFAULT_LASER));
   /** Shared with the M0 test page, which saves its corners under the same key. */
   quad: Quad = loadQuad();
   readonly video: HTMLVideoElement;
