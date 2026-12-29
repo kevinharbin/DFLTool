@@ -290,7 +290,7 @@ Attribution at the divider: there is no neutral strip. The zones are exactly the
 - Enemies can cross the divider. Ownership switches the moment an enemy's center crosses the exact middle of the screen.
 - A boss or other large actor can be marked shared. Either player can hit it, and score is credited per player.
 - Friendly targets and pickups follow the same rule: they belong to the half that currently contains them.
-- Levels declare which player modes they support. A level meant for split-screen places spawns in both halves, or opts in to automatic mirroring of each one-player spawn into the second half (to be decided, see open questions).
+- Levels declare which player modes they support. A level meant for split-screen places spawns in both halves. Decided: no automatic mirroring; events marked for two players only (`players: 2`) add extras by hand, and `players: 1` leaves an event out of a two-player game. The level schema's `mirror_spawns` flag is unused.
 
 ### 6.7.2 When a player is down (two-player)
 
@@ -373,7 +373,7 @@ Illustrative level sketch (the real schema is still to be designed):
 
 ### 6.9 Two-player balance score
 
-Built: the editor's **Score balance** and `pnpm balance` (README, "Two players"). As built, a wait only a player could end is ended after 5 s, an enemy that crosses the divider counts for each half by its time there, idle gaps get 3 s added to each half before comparing, the score is the lowest of the three difficulties, and the feasibility check covers scenes that end on their own. Color mode's feasibility result waits for color mode.
+Events can be for one number of players only (`players`: 1 or 2, README "Two players"); extras for a split screen are placed by hand, not mirrored automatically, and the score counts them. Built: the editor's **Score balance** and `pnpm balance` (README, "Two players"). As built, a wait only a player could end is ended after 5 s, an enemy that crosses the divider counts for each half by its time there, idle gaps get 3 s added to each half before comparing, the score is the lowest of the three difficulties, and the feasibility check covers scenes that end on their own. Color mode's feasibility result waits for color mode.
 
 The level editor evaluates every level and gives it a two-player balance score from 0 to 100. The same analyzer runs in the pack validator, so it works on hand-written JSON before the visual editor exists, and hosted packs can show the score as a badge.
 

@@ -3,7 +3,8 @@
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Level, type LevelEvent, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { balanceBand, balanceReport, hasBalance } from '../src/index.ts';
+import { balanceBand, balanceReport, estimatePar, Game, hasBalance } from '../src/index.ts';
+import { resolveRules } from '@dfl/schema';
 import { readPackDir } from '@dfl/schema/node';
 
 const pack: Pack = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/midway', import.meta.url)))).pack!;
@@ -38,7 +39,7 @@ describe('two-player balance score', () => {
     expect(r.warnings.map((w) => w.text)).toContain('The left half has the enemies longest (100%).');
     // Each scene that leans is named, with a spawn of that scene to mirror.
     const s = r.suggestions.find((x) => x.event !== undefined)!;
-    expect(s.text).toMatch(/mirror event \d+ .* to the right half/);
+    expect(s.text).toMatch(/add a two-player copy of event \d+ .* on the right half .*2 only/);
     expect(v.level.scenes[s.scene]!.events[s.event!]!.type).toBe('spawn');
   });
 
@@ -57,6 +58,46 @@ describe('two-player balance score', () => {
     expect(a.runs.map((r) => r.difficulty)).toEqual(['easy', 'normal', 'hard']);
     expect(a.score).toBe(Math.min(...a.runs.map((r) => r.score)));
     expect(a.band).toBe(balanceBand(a.score));
+  });
+
+  it('counts the enemies that come only for two players: a one-sided level with two-player copies on the other half is balanced', () => {
+    // Everything on the left, and a copy of each on the right for two players only.
+    const v = variant('extras', (e) => {
+      const left = middle(e) ? moved(e, -0.05) : e.at[0] > 0.5 ? mirrored(e) : e;
+      return [left, { ...mirrored(left), players: 2 }];
+    });
+    const r = balanceReport(v.pack, 'extras');
+    expect(r.score).toBeGreaterThanOrEqual(95);
+    expect(r.band).toBe('balanced');
+    const m = r.runs[1]!.metrics;
+    expect(m.threat.right).toBeGreaterThan(0);
+    expect(m.ammo.ratio).toBeGreaterThan(0.95);
+    // Without the copies the same level is one-sided.
+    const bare = variant('bare', (e) => [middle(e) ? moved(e, -0.05) : e.at[0] > 0.5 ? mirrored(e) : e]);
+    expect(balanceReport(bare.pack, 'bare').score).toBeLessThan(40);
+  });
+
+  it('a one-player game leaves out the two-player events, and a two-player game the one-player ones', () => {
+    const v = variant('split-only', (e) => [{ ...e, players: 2 }]);
+    const w = variant('solo-only', (e) => [{ ...e, players: 1 }]);
+    const run = (p: Pack, id: string, players: 1 | 2) => {
+      const g = new Game(p, id, { players, unhurt: true, random: () => 0.5 });
+      const seen = new Set<number>();
+      for (let t = 0; t < 120 && g.phase === 'playing'; t += 0.1) {
+        g.update(0.1);
+        for (const s of g.places()) if (s.kind !== 'pickup') seen.add(s.uid);
+        if (g.stall()) g.skipWait();
+      }
+      return seen.size;
+    };
+    expect(run(v.pack, 'split-only', 1)).toBe(0);
+    expect(run(v.pack, 'split-only', 2)).toBeGreaterThan(10);
+    expect(run(w.pack, 'solo-only', 2)).toBe(0);
+    expect(run(w.pack, 'solo-only', 1)).toBeGreaterThan(10);
+    // The estimated par counts what each game has.
+    const rules = resolveRules(pack.rules, v.level);
+    expect(estimatePar(v.pack, v.level, rules, 2)).toBe(estimatePar(pack, base, rules, 1));
+    expect(estimatePar(v.pack, v.level, rules, 1)).toBeLessThan(estimatePar(v.pack, v.level, rules, 2));
   });
 
   it('has no score for a level that does not play on a split screen', () => {

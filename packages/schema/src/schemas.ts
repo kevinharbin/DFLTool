@@ -409,7 +409,10 @@ function build(strict: boolean) {
   const loop = z.enum(['cycle', 'bounce']).describe('After the last point: cycle goes back to the first point and round again; bounce goes back along the path and forth again');
   const spriteRef = obj({ sheet: ref, animation: z.string().min(1) });
   const fireMoving = z.boolean().optional().describe('Attack while walking between stops too (at moving_accuracy); without it, an actor whose path has stops attacks only while stopped');
-  const t = { t: time };
+  const t = {
+    t: time,
+    players: z.union([z.literal(1), z.literal(2)]).optional().describe('Only in a game with this many players: 2 for an extra one for two players (an enemy for the second half, say), 1 for one that a two-player game leaves out. Both when not given'),
+  };
   const event = z.discriminatedUnion('type', [
     obj({ ...t, type: z.literal('spawn'), actor: ref, at: vec2, depth: depth.default(0.5), path: path.optional(), loop: loop.optional(), fire_while_moving: fireMoving, tag: id.optional(), mirror: z.boolean().optional(), drop: ref.optional().describe("A pickup this one always leaves where it dies, in place of its actor's drops"), placed: z.boolean().optional().describe("World levels: it stands in the world from the start of the level, seen (and shootable, and caught in blasts) before the camera gets to this scene, instead of appearing at its time. Until its time comes it stands at the start of its path and does nothing (an enemy does not attack, and stays down behind cover); then it acts as if it had just appeared. Not for projectiles"), escape: positive.optional().describe('Seconds after it appears that it escapes if not killed: a flyer (movement fly) flies up and away, anything else runs off sideways out of the nearer side of the picture. It also goes when the scene\'s shots run out. Counted as escaped') }),
     obj({ ...t, type: z.literal('move'), target: id, path, loop: loop.optional(), fire_while_moving: fireMoving }),
@@ -687,3 +690,8 @@ export type Scene = Level['scenes'][number];
 export type LevelEvent = z.output<typeof schemas.event>;
 export type Campaign = z.output<typeof schemas.string>;
 export type Condition = z.output<typeof schemas.condition>;
+
+/** Whether an event of a level happens in a game with this many players (its players, when it has one). */
+export function forPlayers(e: { players?: 1 | 2 | undefined }, players: number): boolean {
+  return e.players === undefined || e.players === players;
+}

@@ -46,6 +46,17 @@ describe('the broken variants from spec 6.12', () => {
     expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/8/t', 'event/after-end']]);
   });
 
+  it('an event for two players only, in a level two never play', () => {
+    const two = (j: { scenes: { events: { players?: number }[] }[]; modes?: string[] }) => (j.scenes[0].events[0].players = 2);
+    // A split-screen level: fine.
+    expect(codes(validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one', 'split']), two(j)))).messages)).not.toContain('event/players-mode');
+    const r = validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one']), two(j))));
+    expect(r.ok).toBe(true);
+    expect(r.messages.filter((m) => m.code === 'event/players-mode').map((m) => m.path)).toEqual(['/scenes/0/events/0/players']);
+    // Only 1 or 2.
+    expect(validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].players = 3))).ok).toBe(false);
+  });
+
   it('a path with a time that goes backwards', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => j.scenes[0].events[2].path.push({ t: 3, x: 0.5, y: 0.3 })));
     expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/0/events/2/path/2/t', 'path/backwards']]);

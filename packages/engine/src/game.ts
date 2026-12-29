@@ -4,7 +4,7 @@
  * returns. Times: the game clock always runs; the scene clock drives scene events and the camera and
  * pauses during holds and choices, while enemies keep attacking.
  */
-import { resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
+import { forPlayers, resolveRules, type Actor, type Level, type LevelEvent, type Pack, type ResolvedRules, type Scene, type Sheet, type Weapons } from '@dfl/schema';
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, frameAspect, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, zonesFor, type Box, type View } from './view.ts';
 import { expandSurvival, waveOf } from './survival.ts';
@@ -523,7 +523,7 @@ export class Game {
     const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
     for (const s of level.scenes) {
       for (const e of s.events) {
-        if (e.type !== 'spawn') continue;
+        if (e.type !== 'spawn' || !forPlayers(e, n)) continue;
         const d = pack.actors.get(e.actor);
         if (d?.kind === 'target') this.tallyTotal++;
         if (d && ((d.attack && d.kind !== 'object') || d.kind === 'friendly')) this.harmful = true;
@@ -790,7 +790,8 @@ export class Game {
     this.sceneClock = 0;
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
-    this.events = this.scene.events.map((e, k) => [e, k] as const).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
+    // Only those for this many players (an event's players).
+    this.events = this.scene.events.map((e, k) => [e, k] as const).filter(([e]) => forPlayers(e, this.players.length)).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
     // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
     // What was placed in the world stays there, as it is, for the camera to pass or come back to: objects, and
     // actors whose spawn time never came. One that woke is left behind like any other.
@@ -875,7 +876,7 @@ export class Game {
       if (!sc.station) return;
       const frame = stationCam(sc.station, w);
       for (const e of sc.events) {
-        if (e.type !== 'spawn' || !e.placed) continue;
+        if (e.type !== 'spawn' || !e.placed || !forPlayers(e, this.players.length)) continue;
         const a = this.newActor(e);
         // There already: no spawn animation, shootable at once, and nothing more until its spawn time.
         a.born = a.shootable = this.time;
@@ -2097,7 +2098,7 @@ export class Game {
     add('Friendlies saved', sc.friendlies_saved * Math.max(0, this.friendliesSpawned - shot));
     const total = p.score + bonuses.reduce((a, b) => a + b.points, 0);
     const sv = this.level.survival ? this.waves() : null;
-    const par = this.level.par_score ?? (sv ? 0 : estimatePar(this.pack, this.level, this.rules));
+    const par = this.level.par_score ?? (sv ? 0 : estimatePar(this.pack, this.level, this.rules, this.players.length));
     const ratio = par ? total / ((par * d) / this.players.length) : 0;
     const r = this.rules.ranks;
     // Survival is ranked by the waves cleared.
@@ -2243,11 +2244,13 @@ function settled(a: ActorInst): boolean {
  * enemy killed with a weak-point shot halfway through its attack delay at a x2 combo, every pickup
  * taken, 90% accuracy, no damage.
  */
-export function estimatePar(pack: Pack, level: Level, rules: ResolvedRules): number {
+export function estimatePar(pack: Pack, level: Level, rules: ResolvedRules, players = 1): number {
   const sc = rules.score;
   let pts = 0;
   for (const s of level.scenes) {
     for (const e of s.events) {
+      // The events of a game with this many players: a two-player game's extras raise its par.
+      if (!forPlayers(e, players)) continue;
       if (e.type === 'spawn') {
         const a = pack.actors.get(e.actor);
         if (!a || a.kind === 'friendly') continue;

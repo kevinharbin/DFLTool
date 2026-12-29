@@ -321,10 +321,11 @@ export function balanceReport(pack: Pack, levelId: string): BalanceReport {
       e.time += q.t[h] - q.t[1 - h];
       bySrc.set(q.x.src.event, e);
     }
+    // Either a two-player copy of it on the other half (players 2), or the spawn itself moved there.
     let best: { event: number; id: string; after: number } | null = null;
     for (const [event, e] of bySrc) {
       if (e.time <= 0) continue;
-      const after = ratio(tot[h] - e.time, tot[1 - h] + e.time);
+      const after = Math.max(ratio(tot[h], tot[1 - h] + e.time), ratio(tot[h] - e.time, tot[1 - h] + e.time));
       if (!best || after > best.after) best = { event, id: e.id, after };
     }
     if (best && best.after > ratio(tot[0], tot[1]) + 0.1) {
@@ -333,7 +334,7 @@ export function balanceReport(pack: Pack, levelId: string): BalanceReport {
       suggestions.push({
         scene: si,
         event: best.event,
-        text: `Scene ${si + 1}: mirror event ${best.event + 1} (${best.id}${x !== null ? ` at x ${x.toFixed(2)}` : ''}) to the ${SIDE[1 - h]} half${x !== null ? ` (x ${(1 - x).toFixed(2)}, and its path)` : ''}, or move it toward the middle.`,
+        text: `Scene ${si + 1}: add a two-player copy of event ${best.event + 1} (${best.id}${x !== null ? ` at x ${x.toFixed(2)}` : ''}) on the ${SIDE[1 - h]} half${x !== null ? ` (x ${(1 - x).toFixed(2)}, its path mirrored)` : ''} with Players set to 2 only, or move it toward the middle.`,
       });
     }
   });

@@ -6,6 +6,7 @@
  */
 import type { z } from 'zod';
 import { glbJson, imageSize, looksLike, sniff } from './media.ts';
+import { resolveRules } from './rules.ts';
 import {
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,
@@ -491,6 +492,8 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
   if (levels.size > LIMITS.levelsPerPack[1]) err(PACK, '', 'limit/levels', `the pack has ${levels.size} levels; the limit is ${LIMITS.levelsPerPack[1]}`);
   else if (levels.size > LIMITS.levelsPerPack[0]) warn(PACK, '', 'limit/levels', `the pack has ${levels.size} levels; keep it to ${LIMITS.levelsPerPack[0]} or fewer`);
   for (const [, { file, v: lv }] of levels) {
+    // Two players can play it: its modes take split and it is not a match stage (spec 6.7.1).
+    const twoPlayers = (lv.modes ?? manifest?.modes ?? []).includes('split') && !resolveRules(single<Rules>('rules'), lv).match;
     if (manifest && lv.modes) {
       lv.modes.forEach((m, i) => {
         if (!manifest.modes.includes(m)) warn(file, `/modes/${i}`, 'level/mode', `mode ${m} is not in the manifest modes, so it is never offered`);
@@ -555,6 +558,7 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
         const ep = `${at}/events/${ei}`;
         if (s.duration !== undefined && e.t > s.duration) err(file, `${ep}/t`, 'event/after-end', `the event at t ${e.t} comes after the scene ends at ${s.duration}`);
         if (ei > 0 && e.t < s.events[ei - 1]!.t) warn(file, `${ep}/t`, 'event/order', `events should be in time order; t ${e.t} comes after ${s.events[ei - 1]!.t}`);
+        if (e.players === 2 && !twoPlayers) warn(file, `${ep}/players`, 'event/players-mode', `players 2: this level never plays with two players (its modes leave out split, or it is a match stage), so this event never happens`);
         const pathOk = (path: { t: number; dwell?: number | undefined; crouch?: boolean | undefined }[], p: string) =>
           path.forEach((pt, i) => {
             if (i > 0 && pt.t < path[i - 1]!.t) err(file, `${p}/${i}/t`, 'path/backwards', `path time ${pt.t} goes back from ${path[i - 1]!.t}`);

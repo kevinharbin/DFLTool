@@ -429,6 +429,26 @@ function deleteSelection() {
   select(null);
 }
 
+/**
+ * A two-player copy of the selected spawn or pickup, for balancing a split screen: the same at the same time,
+ * mirrored to the other half (its path too), happening only when two play. Put just after it.
+ */
+function twoPlayerCopy() {
+  if (sel?.kind !== 'event' || (sel.ev.type !== 'spawn' && sel.ev.type !== 'pickup')) return;
+  const ev = sel.ev;
+  const copy = structuredClone(ev);
+  copy.players = 2;
+  const at = copy.at as [number, number];
+  copy.at = [r3(1 - at[0]), at[1]];
+  if (copy.type === 'spawn') {
+    for (const k of (copy.path as PathPt[] | undefined) ?? []) k.x = r3(1 - k.x);
+    if (typeof copy.tag === 'string') copy.tag = freeTag(scene(), copy.tag.replace(/\d+$/, ''));
+  }
+  const events = scene().events;
+  edit(() => events.splice(events.indexOf(ev) + 1, 0, copy));
+  select({ kind: 'event', ev: copy });
+}
+
 function duplicateSelection() {
   if (sel?.kind === 'spoint') {
     const pts = arenaPoints();
@@ -1020,6 +1040,18 @@ function drawView() {
     it.draw();
   }
   vx.globalAlpha = 1;
+  // Events for one number of players only: a 1P or 2P badge at the top left of each.
+  for (const it of list) {
+    const n = it.ev?.players;
+    if (!n || !it.box) continue;
+    const x = P.x + it.box.left * P.w, y = P.y + it.box.top * P.h;
+    vx.font = 'bold 11px system-ui';
+    const w = vx.measureText(`${n}P`).width + 6;
+    vx.fillStyle = n === 2 ? '#5aa9ff' : '#cfd6de';
+    vx.fillRect(x, y - 14, w, 14);
+    vx.fillStyle = '#05070a';
+    vx.fillText(`${n}P`, x + 3, y - 3);
+  }
 
   drawArenaPoints(view);
 
@@ -1433,6 +1465,9 @@ const tX = (t: number) => GUTTER + (t / span) * (tc.clientWidth - GUTTER - 14);
 const xT = (x: number) => ((x - GUTTER) / (tc.clientWidth - GUTTER - 14)) * span;
 
 function label(e: Ev): string {
+  return (e.players ? `${e.players}P ` : '') + label1(e);
+}
+function label1(e: Ev): string {
   switch (e.type) {
     case 'spawn':
       return `${e.actor}${e.tag ? ' #' + e.tag : ''}`;
@@ -1838,6 +1873,16 @@ function eventForm(e: Ev): Node[] {
   const s = scene();
   const I = ids();
   const out: Node[] = [field('time (s)', num(() => e.t, (v) => (e.t = v!), { min: 0 }))];
+  {
+    // Which games it happens in: both, one-player only, or two-player only (an extra for the second half).
+    const s = el('select', {}, el('option', { value: '' }, 'any number'), el('option', { value: '1' }, '1 player only'), el('option', { value: '2' }, '2 players only'));
+    s.value = e.players === undefined ? '' : String(e.players);
+    s.onchange = () => edit(() => put(e, 'players', s.value ? Number(s.value) : undefined));
+    out.push(field('players', s));
+    if ((e.type === 'spawn' || e.type === 'pickup') && e.players === undefined)
+      out.push(el('div', { className: 'row' }, btn('Add a 2-player copy', twoPlayerCopy, 'A copy mirrored to the other half, for two players only'), el('span', { className: 'hint' }, 'Mirrored to the other half, path and all; only when two play.')));
+    out.push(el('p', { className: 'hint' }, e.players === 2 ? 'Only when two play split screen: an extra for the second half. A one-player game leaves it out. The balance score counts it.' : e.players === 1 ? 'Left out when two play: replace it with a two-player version, or leave it to one half.' : 'Happens in every game. Set 2 players only for an extra that helps balance a split screen.'));
+  }
   const depthField = () => field('depth', depthIn(() => e.depth as number | undefined, (v) => put(e, 'depth', v), '0.5'));
   switch (e.type) {
     case 'spawn': {
