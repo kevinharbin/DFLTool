@@ -32,6 +32,7 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 
 - Suite A, screen content: mid gray, black, white, small dots on light gray, dark red, targets near the edges, a busy checkerboard, the moving game scene, half white and half black, a night scene.
 - Suite B, camera exposure: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms (needs manual exposure).
+- Suite C, zero target: the game's zeroing screen, five screens of 6 s, one careful shot at the centre dot on each, a cyan mark where each landed. Its aim offsets show where a shot at the centre is recorded (mapping error plus aim).
 
 ## First Pixel session (2026-12-03)
 

@@ -5,7 +5,8 @@
  * the live detector, can be scored per screen without anyone typing in shot counts.
  */
 
-export type TargetKind = 'bullseye' | 'dot' | 'ring' | 'square' | 'silhouette';
+/** zero: the game's zero target (rings round a centre dot); r is the centre dot's radius. */
+export type TargetKind = 'bullseye' | 'dot' | 'ring' | 'square' | 'silhouette' | 'zero';
 
 export interface SuiteTarget {
   kind: TargetKind;

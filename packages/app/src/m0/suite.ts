@@ -1,9 +1,11 @@
 /**
  * Test suite screens for the M0 page. Each screen shows three targets for a few seconds; the shooter
- * hits each target once. Suite A varies what is on the screen; suite B varies the camera exposure.
+ * hits each target once. Suite A varies what is on the screen; suite B varies the camera exposure;
+ * suite C is the game's zeroing screen, one careful shot at the centre dot per screen.
  * Layouts are fixed so recordings made on different days compare screen for screen.
  */
-import type { SuiteTarget, TargetKind } from '@dfl/detector';
+import { ZERO_SHOTS, type SuiteTarget, type TargetKind } from '@dfl/detector';
+import { drawZeroRings, ZERO_DOT, ZERO_FIELD } from '../laser/zero-target.ts';
 
 export interface Background {
   kind: 'solid' | 'split' | 'checker' | 'game';
@@ -29,6 +31,12 @@ export interface Suite {
   screens: SuiteScreen[];
   /** Needs manual exposure on the camera. */
   needsExposure?: boolean;
+  /** Seconds per screen, in place of the page's setting. */
+  seconds?: number;
+  /** The countdown's instruction, in place of hitting each target once. */
+  hint?: string;
+  /** Shows a cyan mark where each strike lands, as the game's zeroing screen does. */
+  marks?: boolean;
 }
 
 const t = (kind: TargetKind, x: number, y: number, r: number): SuiteTarget => ({ kind, x, y, r });
@@ -71,7 +79,22 @@ export const SUITE_B: Suite = {
   }),
 };
 
-export const SUITES = [SUITE_A, SUITE_B];
+export const SUITE_C: Suite = {
+  id: 'C',
+  title: 'Suite C: zero target',
+  description: `${ZERO_SHOTS} screens of the game's zero target, 6 s each: one careful shot at the centre dot per screen. A cyan mark shows where each shot landed, as in the game.`,
+  seconds: 6,
+  hint: 'Aim at the black centre dot and fire one careful shot per screen.',
+  marks: true,
+  screens: Array.from({ length: ZERO_SHOTS }, (_, i) => ({
+    name: `Zero target, shot ${i + 1}`,
+    bg: { kind: 'solid' as const, colors: [ZERO_FIELD] },
+    ink: '#8c96a3',
+    targets: [t('zero', 0.5, 0.5, ZERO_DOT / 100)],
+  })),
+};
+
+export const SUITES = [SUITE_A, SUITE_B, SUITE_C];
 
 /** Small seeded random generator, so the moving scene plays the same way in every recording. */
 export function rng(seed: number): () => number {
@@ -186,7 +209,9 @@ export function drawTarget(x: CanvasRenderingContext2D, w: number, h: number, g:
   const cx = g.x * w, cy = g.y * h, r = g.r * h;
   x.fillStyle = ink;
   x.strokeStyle = ink;
-  if (g.kind === 'dot') {
+  if (g.kind === 'zero') {
+    drawZeroRings(x, cx, cy, h / 100);
+  } else if (g.kind === 'dot') {
     x.beginPath();
     x.arc(cx, cy, r, 0, 7);
     x.fill();

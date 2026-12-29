@@ -8,6 +8,7 @@ import { LaserInput } from '../laser/input.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, playerGun, saveGuns } from '../laser/guns.ts';
+import { drawShotMarks, drawZeroRings, ZERO_FIELD } from '../laser/zero-target.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -632,32 +633,15 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
   return true;
 }
 
-/**
- * The zero target: thin rings round a dark centre dot, on a dark gray field like the game's. Nothing in it is
- * filled light: on a TV, a laser dot shows against dark areas but is lost against light ones (TV sessions,
- * 2026-12-23), and zeroing shots land all round the dot.
- */
+/** The zero target (zero-target.ts) on its field, the rest of the screen black. */
 function drawTarget(ctx: CanvasRenderingContext2D, P: Picture, at: [number, number] = [0.5, 0.5]) {
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, innerWidth, innerHeight);
-  ctx.fillStyle = '#2a2f36';
+  ctx.fillStyle = ZERO_FIELD;
   ctx.fillRect(P.x, P.y, P.w, P.h);
-  const cx = P.x + P.w * at[0], cy = P.y + P.h * at[1], u = P.h / 100;
-  ctx.strokeStyle = '#8c96a3';
-  ctx.lineWidth = Math.max(2, 0.45 * u);
-  for (const r of [12, 8, 4.5]) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * u, 0, 7);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#0c0e11';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 2 * u, 0, 7);
-  ctx.fill();
-  ctx.stroke();
+  drawZeroRings(ctx, P.x + P.w * at[0], P.y + P.h * at[1], P.h / 100);
 }
 
-/** Shot marks in cyan: the detector looks for red, and a red or yellow mark would read as a lit laser. */
 /** Strikes the zero screen ignored: small gray crosses. */
 function drawIgnored(ctx: CanvasRenderingContext2D, P: Picture, pts: [number, number][]) {
   const u = P.h / 100;
@@ -675,14 +659,7 @@ function drawIgnored(ctx: CanvasRenderingContext2D, P: Picture, pts: [number, nu
 }
 
 function drawMarks(ctx: CanvasRenderingContext2D, P: Picture, shots: [number, number][]) {
-  const u = P.h / 100;
-  ctx.strokeStyle = '#4fd6e8';
-  ctx.lineWidth = Math.max(2, 0.5 * u);
-  for (const [x, y] of shots) {
-    ctx.beginPath();
-    ctx.arc(P.x + x * P.w, P.y + y * P.h, 1.4 * u, 0, 7);
-    ctx.stroke();
-  }
+  drawShotMarks(ctx, shots, ([x, y]) => [P.x + x * P.w, P.y + y * P.h], P.h / 100);
 }
 
 /** Zero check: the shots, the group's centre, and its numbers and verdict at the top. */
