@@ -182,7 +182,7 @@ x.font='600 '+Math.round(m*.05)+'px system-ui';x.fillText(S.title,w/2,h*.3);
 x.font='600 '+Math.round(m*.25)+'px system-ui';x.fillText(String(Math.max(1,Math.ceil(st.left/1000))),w/2,h*.62);
 x.font=Math.round(m*.035)+'px system-ui';x.fillText((S.hint||'Hit each target once.')+' A new screen every '+secs+' s.',w/2,h*.8)}
 else if(st.screen){const sc=st.screen;if(sc.bg.kind=='game')game(x,w,h,ms/1000);else drawBackground(x,w,h,sc.bg);
-if(st.showTargets){drawScreen(x,w,h,sc);if(S.marks)drawShotMarks(x,strikes.filter(k=>k.rt!==undefined&&k.rt>=st.screenMs-EARLY_MS).map(k=>k.screen),p=>[p[0]*w,p[1]*h],h/100)}}
+if(st.showTargets){drawScreen(x,w,h,sc);if(S.marks)drawShotMarks(x,strikes.filter(k=>k.run===run.id&&k.rt!==undefined&&k.rt>=st.screenMs-EARLY_MS).map(k=>k.screen),p=>[p[0]*w,p[1]*h],h/100)}}
 else{x.fillStyle='#808080';x.fillRect(0,0,w,h)}
 raf=requestAnimationFrame(frame)}
 const chunksS=[],mr=recorder();mr.ondataavailable=e=>{if(e.data.size)chunksS.push(e.data)};
