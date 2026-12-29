@@ -1,7 +1,8 @@
-import { StrikeTracker, applyHomography, brightLevel, cameraToScreen, captureCorners, scoreSuite } from '@dfl/detector';
+import { StrikeTracker, applyHomography, brightLevel, cameraToScreen, captureCorners, scoreSuite, EARLY_MS } from '@dfl/detector';
 import { applyExposure, canSetExposure, darkenCamera } from '../laser/exposure.ts';
 import { captureZoomed, describeZoom, setZoom } from '../laser/zoom.ts';
 import { SUITES, drawBackground, drawScreen, makeGame, rng } from './suite.ts';
+import { drawShotMarks } from '../laser/zero-target.ts';
 
 const $=id=>document.getElementById(id);
 const video=$('v'),ov=$('ov'),oc=ov.getContext('2d'),scr=$('scr');
@@ -167,9 +168,9 @@ function suiteButtons(){if(running)$('runb').disabled=!!suiteRun;SUITES.forEach(
 $('suiteB-note').hidden=!running||hasManualExposure()}
 
 async function runSuite(S){if(!running||suiteRun||curRun)return;
-const secs=Math.max(1,+$('ssec').value||4),countdown=Math.max(0,+$('scnt').value||0)*1000,settle=800;
+const secs=S.seconds||Math.max(1,+$('ssec').value||4),countdown=Math.max(0,+$('scnt').value||0)*1000,settle=800;
 const name='laser-suite-'+S.id+'-'+Date.now()+'.webm';
-const run={id:runs.length+1,test:'Suite '+S.id,label:$('lab').value,screen:'suite',startIso:new Date().toISOString(),start:performance.now(),dur:null,shots:S.screens.length*3};
+const run={id:runs.length+1,test:'Suite '+S.id,label:$('lab').value,screen:'suite',startIso:new Date().toISOString(),start:performance.now(),dur:null,shots:S.screens.reduce((a,sc)=>a+sc.targets.length,0)};
 runs.push(run);curRun=run;renderRuns();
 const R={suite:S.id,clip:name,startedAt:run.startIso,screens:[],pictureMm:[+$('pw').value,+$('ph').value],secondsPerScreen:secs,countdownMs:countdown,label:run.label,
 detector:{signal:$('sig').value,thr:+$('thr').value,mina:+$('mina').value,maxa:+$('maxa').value,deb:+$('deb').value,width:work[0]}};
@@ -179,9 +180,9 @@ function frame(ms){if(c.width!=innerWidth||c.height!=innerHeight){c.width=innerW
 if(st.phase=='countdown'){x.fillStyle='#808080';x.fillRect(0,0,w,h);x.fillStyle='#2a2a2a';x.textAlign='center';
 x.font='600 '+Math.round(m*.05)+'px system-ui';x.fillText(S.title,w/2,h*.3);
 x.font='600 '+Math.round(m*.25)+'px system-ui';x.fillText(String(Math.max(1,Math.ceil(st.left/1000))),w/2,h*.62);
-x.font=Math.round(m*.035)+'px system-ui';x.fillText('Hit each target once. Targets change every '+secs+' s.',w/2,h*.8)}
+x.font=Math.round(m*.035)+'px system-ui';x.fillText((S.hint||'Hit each target once.')+' A new screen every '+secs+' s.',w/2,h*.8)}
 else if(st.screen){const sc=st.screen;if(sc.bg.kind=='game')game(x,w,h,ms/1000);else drawBackground(x,w,h,sc.bg);
-if(st.showTargets)drawScreen(x,w,h,sc)}
+if(st.showTargets){drawScreen(x,w,h,sc);if(S.marks)drawShotMarks(x,strikes.filter(k=>k.rt!==undefined&&k.rt>=st.screenMs-EARLY_MS).map(k=>k.screen),p=>[p[0]*w,p[1]*h],h/100)}}
 else{x.fillStyle='#808080';x.fillRect(0,0,w,h)}
 raf=requestAnimationFrame(frame)}
 const chunksS=[],mr=recorder();mr.ondataavailable=e=>{if(e.data.size)chunksS.push(e.data)};
@@ -192,10 +193,10 @@ scr.dataset.mode='suite';scr.style.display='block';raf=requestAnimationFrame(fra
 if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
 const t0=performance.now();while(!st.aborted&&(st.left=countdown-(performance.now()-t0))>0)await sleep(100);
 let changedExposure=false;
-for(let i=0;i<S.screens.length&&!st.aborted;i++){const sc=S.screens[i];st.phase='screens';st.screen=sc;st.showTargets=false;
+for(let i=0;i<S.screens.length&&!st.aborted;i++){const sc=S.screens[i];st.phase='screens';st.screen=sc;st.showTargets=false;st.screenMs=Infinity;
 if(sc.exposureMs!==undefined){await setExposureMs(sc.exposureMs);changedExposure=true;await sleep(settle)}
 st.showTargets=true;await new Promise(r=>requestAnimationFrame(r));
-const startMs=Math.round(performance.now()-st.recStart),camera=track&&track.getSettings?track.getSettings():{};
+const startMs=Math.round(performance.now()-st.recStart);st.screenMs=startMs;const camera=track&&track.getSettings?track.getSettings():{};
 const exp={};if(sc.exposureMs!==undefined)exp.exposureMs=sc.exposureMs;
 const rec={n:i+1,name:sc.name,startMs,endMs:startMs,targets:sc.targets,...exp,camera:{exposureMode:camera.exposureMode,exposureTime:camera.exposureTime,iso:camera.iso,frameRate:camera.frameRate,width:camera.width,height:camera.height}};
 R.screens.push(rec);
