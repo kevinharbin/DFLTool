@@ -562,7 +562,7 @@ function build(strict: boolean) {
       objects: z.array(ref).default([]).describe('Objects (explosive barrels) for the powder-keg waves'),
       bosses: z.array(ref).default([]).describe('One comes every boss_every waves, in turn'),
       boss_every: z.number().int().min(2).default(5),
-      supply: ref.optional().describe('A pickup (health) dropped in every supply_every-th wave'),
+      supply: ref.optional().describe('A pickup (health) dropped in every supply_every-th wave: one anywhere for one player, one on each half for two'),
       supply_every: z.number().int().min(1).default(3),
       strength: positive.default(4).describe("The first wave's strength, in enemy costs"),
       growth: positive.default(1.5).describe('Strength added each wave'),

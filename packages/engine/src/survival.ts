@@ -13,7 +13,7 @@
  * - powder keg: explosive barrels among the enemies;
  * - boss: every boss_every-th wave, a boss with an escort (an elite squad when the list has no boss).
  *
- * Every supply_every-th wave drops the supply pickup. Arenas change every arena_waves waves, so a world
+ * Every supply_every-th wave drops the supply pickup (for two players, one on each half). Arenas change every arena_waves waves, so a world
  * level turns or moves the camera to the next.
  */
 import { schemas, type Level, type LevelEvent, type Pack, type Scene } from '@dfl/schema';
@@ -170,7 +170,16 @@ export function expandSurvival(pack: Pack, level: Level, random: () => number): 
     }
     if (sv.supply && n % sv.supply_every === 0) {
       const p = ground[Math.floor(random() * ground.length)]!;
-      events.push(ev({ t: r3(2 + random() * 2), type: 'pickup', pickup: sv.supply, at: [p.at[0], r3(p.at[1] - 0.08)], depth: p.depth, lifetime: 15 }));
+      const t = r3(2 + random() * 2);
+      // One player: anywhere. Two: one on each half, at the ground points nearest the middle of each (spec 6.7.1).
+      const near = (x: number) => ground.reduce((a, b) => (Math.abs(b.at[0] - x) < Math.abs(a.at[0] - x) ? b : a));
+      const supply = (q: { at: readonly number[]; depth: number }, players: 1 | 2, x = q.at[0]!) =>
+        events.push(ev({ t, type: 'pickup', pickup: sv.supply!, at: [x, r3(q.at[1]! - 0.08)], depth: q.depth, lifetime: 15, players }));
+      supply(p, 1);
+      const l = near(0.25), r = near(0.75);
+      // A side with no ground point of its own: the other side's, mirrored.
+      supply(l, 2, l.at[0]! < 0.45 ? l.at[0] : r3(1 - r.at[0]!));
+      supply(r.at[0]! > 0.55 ? r : l, 2, r.at[0]! > 0.55 ? r.at[0] : r3(1 - l.at[0]!));
     }
     events.sort((a, b) => a.t - b.t);
     const end = events[events.length - 1]!.t;

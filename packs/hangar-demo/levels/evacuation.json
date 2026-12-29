@@ -334,8 +334,8 @@
             },
             {
               "t": 1.5,
-              "x": 0.352,
-              "y": 0.635,
+              "x": 0.353,
+              "y": 0.6349,
               "depth": 0.645,
               "dwell": 3,
               "crouch": true
@@ -734,7 +734,32 @@
             0.5747
           ],
           "depth": 0.407,
-          "lifetime": 12
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 17.3,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.248,
+            0.5747
+          ],
+          "depth": 0.407,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 17.3,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.752,
+            0.5747
+          ],
+          "depth": 0.407,
+          "lifetime": 12,
+          "players": 2
         },
         {
           "t": 19.8,

@@ -590,6 +590,17 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
             const pt = pickupsFile?.pickups.find((p) => p.id === e.pickup)?.type;
             if (pt && e.count !== undefined && pt !== 'grenade' && pt !== 'weapon') warn(file, `${ep}/count`, 'pickup/unused-count', `count is for grenade and weapon pickups; it is ignored for a ${pt} pickup`);
             if (pt && e.time !== undefined && pt !== 'weapon') warn(file, `${ep}/time`, 'pickup/unused-time', `time is for weapon pickups; it is ignored for a ${pt} pickup`);
+            // Two players each need their own: a pickup for every game wants a two-player copy on the other half, one
+            // for one player only (it sits across the middle) wants one on each half.
+            if (twoPlayers && e.players !== 2) {
+              const copies = s.events.filter((x) => x.type === 'pickup' && x.players === 2 && x.pickup === e.pickup && Math.abs(x.t - e.t) <= 0.5).length;
+              const want = e.players === 1 ? 2 : 1;
+              if (copies < want)
+                warn(file, `${ep}/players`, 'pickup/no-two-player',
+                  e.players === 1
+                    ? `${e.pickup} is for one player only, and has ${copies} of the 2 two-player copies it needs (players 2, the same pickup within 0.5 s), one squarely on each half`
+                    : `${e.pickup} has no two-player copy: with two players only the half it is on can take it. Add the same pickup for two players only (players 2) on the other half; or, if it sits across the middle, set it to one player only and add a two-player one on each half`);
+            }
             break;
           }
           case 'checkpoint':

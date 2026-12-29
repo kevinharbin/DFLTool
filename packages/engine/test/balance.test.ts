@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { balanceBand, balanceReport, estimatePar, Game, hasBalance } from '../src/index.ts';
 import { resolveRules } from '@dfl/schema';
 import { readPackDir } from '@dfl/schema/node';
+import { FLAT } from '../../schema/test/helpers.ts';
 
 const pack: Pack = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/midway', import.meta.url)))).pack!;
 const base = pack.levels.get('popup-alley')!;
@@ -98,6 +99,23 @@ describe('two-player balance score', () => {
     const rules = resolveRules(pack.rules, v.level);
     expect(estimatePar(v.pack, v.level, rules, 2)).toBe(estimatePar(pack, base, rules, 1));
     expect(estimatePar(v.pack, v.level, rules, 1)).toBeLessThan(estimatePar(v.pack, v.level, rules, 2));
+  });
+
+  it('warns about a pickup across the middle, which either player can take, and not about one per half', () => {
+    // The test level: scene 1 has a shotgun in the middle, for one player only, and a two-player one on each half (events 6 to 8).
+    const flat = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url)), { extra: FLAT })).pack!;
+    const level = flat.levels.get('level-1')!;
+    const across = (p: Pack, id: string) => balanceReport(p, id).warnings.filter((w) => w.text.includes('across the middle'));
+    expect(across(flat, 'level-1')).toEqual([]);
+    // The same shotgun for every game, with no copies.
+    const shared: Level = {
+      ...level,
+      id: 'shared-pick',
+      scenes: level.scenes.map((s, i) => (i ? s : { ...s, events: s.events.filter((_e, k) => k !== 6 && k !== 7).map((e, k) => (k === 5 ? { ...e, players: undefined } : e)) })),
+    };
+    const p = { ...flat, levels: new Map(flat.levels).set(shared.id, shared) };
+    expect(across(p, shared.id).map((w) => [w.scene, w.text])).toEqual([[0, 'Scene 1: the shotgun pickup (event 6) sits across the middle, so either player can take it.']]);
+    expect(balanceReport(p, shared.id).suggestions.map((s) => s.text)).toContain('Scene 1: set the shotgun pickup (event 6) to 1 player only and add a two-player one squarely on each half.');
   });
 
   it('has no score for a level that does not play on a split screen', () => {

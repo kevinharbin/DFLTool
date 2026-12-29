@@ -133,6 +133,16 @@
           ]
         },
         {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.15,
+            0.75
+          ],
+          "players": 2
+        },
+        {
           "t": 7.0,
           "type": "pickup",
           "pickup": "shotgun",
@@ -140,7 +150,30 @@
             0.5,
             0.72
           ],
-          "depth": 0.5
+          "depth": 0.5,
+          "players": 1
+        },
+        {
+          "t": 7.0,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.25,
+            0.72
+          ],
+          "depth": 0.5,
+          "players": 2
+        },
+        {
+          "t": 7.0,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.75,
+            0.72
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 8.0,
@@ -278,6 +311,18 @@
           "count": 2
         },
         {
+          "t": 3.5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.4,
+            0.75
+          ],
+          "depth": 0.5,
+          "count": 2,
+          "players": 2
+        },
+        {
           "t": 5.0,
           "type": "spawn",
           "actor": "grunt",
@@ -330,6 +375,16 @@
             0.15,
             0.75
           ]
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.85,
+            0.75
+          ],
+          "players": 2
         },
         {
           "t": 7.0,
@@ -497,6 +552,17 @@
             0.75
           ],
           "depth": 0.5
+        },
+        {
+          "t": 5.5,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.75,
+            0.75
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 9.0,
@@ -676,7 +742,28 @@
           "at": [
             0.5,
             0.75
-          ]
+          ],
+          "players": 1
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.25,
+            0.75
+          ],
+          "players": 2
+        },
+        {
+          "t": 6.0,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.75,
+            0.75
+          ],
+          "players": 2
         },
         {
           "t": 8.0,

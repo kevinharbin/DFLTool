@@ -70,6 +70,25 @@ describe('survival waves', () => {
     expect(g.level.scenes[0]!.events.some((e) => e.type === 'pickup')).toBe(false);
   });
 
+  it('a supply wave drops one supply for one player, and one on each half for two', () => {
+    for (const [pack, id] of [[hangar, 'last-stand'], [hangar, 'swarm'], [relay, 'holdout']] as const) {
+      for (const seed of [1, 7, 11]) {
+        const g = new Game(pack, id, { random: seeded(seed) });
+        const sv = g.level.survival!;
+        for (const sc of g.level.scenes) {
+          const supply = sc.events.filter((e) => e.type === 'pickup');
+          if (!supply.length) continue;
+          expect(supply.filter((e) => e.players === 1)).toHaveLength(1);
+          const two = supply.filter((e) => e.players === 2).map((e) => (e.type === 'pickup' ? e.at[0] : NaN));
+          expect(two).toHaveLength(2);
+          expect(Math.min(...two)).toBeLessThan(0.5);
+          expect(Math.max(...two)).toBeGreaterThan(0.5);
+          for (const e of supply) expect(e.type === 'pickup' && e.pickup).toBe(sv.supply);
+        }
+      }
+    }
+  });
+
   it('grow stronger', () => {
     const g = new Game(relay, 'holdout', { random: seeded(3) });
     const foes = (n: number) => spawns(g, n).filter((e) => e.type === 'spawn' && ['trooper', 'gunner', 'wisp', 'brute'].includes(e.actor)).length;

@@ -228,6 +228,8 @@ interface PickupInst {
   frame?: Cam3;
   /** Dropped by an actor: it stands on the ground where the actor died (anchor at its bottom), rather than centred on its point. */
   dropped?: boolean;
+  /** The pickup event it came from: its scene and its index there (for analysis). */
+  src?: { scene: number; event: number };
 }
 
 type TriggerEvent = Extract<LevelEvent, { type: 'trigger' }>;
@@ -819,16 +821,21 @@ export class Game {
     this.choice = null;
   }
 
+  /** Where an event is in the level (its scene and index there), for analysis. */
+  private srcOf(e: LevelEvent): { src?: { scene: number; event: number } } {
+    const si = this.level.scenes.findIndex((sc) => sc.events.includes(e));
+    return si >= 0 ? { src: { scene: si, event: this.level.scenes[si]!.events.indexOf(e) } } : {};
+  }
+
   /** An actor for a spawn event, appearing now. */
   private newActor(e: Extract<LevelEvent, { type: 'spawn' }>): ActorInst {
     const def = this.pack.actors.get(e.actor)!;
     const ov = def.difficulty?.[this.difficulty];
     const anims = this.pickAnims(def);
     const spawnAnim = anims.spawn ? this.animLength(def.sprite.sheet, anims.spawn) : 0;
-    const si = this.level.scenes.findIndex((sc) => sc.events.includes(e));
     const a: ActorInst = {
       uid: ++this.uid,
-      ...(si >= 0 ? { src: { scene: si, event: this.level.scenes[si]!.events.indexOf(e) } } : {}),
+      ...this.srcOf(e),
       id: def.id,
       def,
       x: e.at[0], // mirror_spawns applies in split-screen only, which comes later
@@ -1049,7 +1056,7 @@ export class Game {
       }
       case 'pickup': {
         const def = this.pack.pickups?.pickups.find((p) => p.id === e.pickup);
-        if (def) this.pickups.push({ uid: ++this.uid, id: def.id, x: e.at[0], y: e.at[1], depth: e.depth, until: this.time + (e.lifetime ?? def.lifetime), count: e.count, seconds: e.time });
+        if (def) this.pickups.push({ uid: ++this.uid, id: def.id, x: e.at[0], y: e.at[1], depth: e.depth, until: this.time + (e.lifetime ?? def.lifetime), count: e.count, seconds: e.time, ...this.srcOf(e) });
         break;
       }
       case 'checkpoint':
@@ -1486,7 +1493,7 @@ export class Game {
   /**
    * For analysis (the balance score): where each actor in play and each pickup is on the picture now, cheaper
    * than sprites() (no animation, no cover). Not those dying, escaping, left behind or placed and still
-   * waiting; with an actor's health, its health when it appeared, and the spawn event it came from.
+   * waiting; with an actor's health, its health when it appeared, and the event it (or a pickup) came from.
    */
   places(): { uid: number; kind: Sprite['kind']; id: string; box: Box; health?: number; healthMax?: number; src?: { scene: number; event: number } }[] {
     const out: ReturnType<Game['places']> = [];
@@ -1497,7 +1504,7 @@ export class Game {
     for (const p of this.pickups) {
       const def = this.pack.pickups!.pickups.find((d) => d.id === p.id)!;
       const sheet = def.sprite && this.pack.sheets.get(def.sprite.sheet);
-      if (sheet) out.push({ uid: p.uid, kind: 'pickup', id: p.id, box: this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame) });
+      if (sheet) out.push({ uid: p.uid, kind: 'pickup', id: p.id, box: this.sbox(sheet, p.x, p.y, p.depth, def.height, p.dropped ? [0.5, 1] : [0.5, 0.5], 1, p.frame), ...(p.src ? { src: p.src } : {}) });
     }
     return out;
   }

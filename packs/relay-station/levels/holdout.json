@@ -3,9 +3,7 @@
   "id": "holdout",
   "name": "Holdout",
   "modes": [
-    "one",
-    "color",
-    "split"
+    "one"
   ],
   "music": "steel-and-brass",
   "about": {

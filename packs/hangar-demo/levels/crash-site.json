@@ -470,7 +470,32 @@
             0.673
           ],
           "depth": 0.45,
-          "lifetime": 16
+          "lifetime": 16,
+          "players": 1
+        },
+        {
+          "t": 3.0,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.25,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16,
+          "players": 2
+        },
+        {
+          "t": 3.0,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.75,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16,
+          "players": 2
         },
         {
           "t": 3.1,
@@ -885,7 +910,32 @@
             0.673
           ],
           "depth": 0.45,
-          "lifetime": 12
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 8.5,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.25,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 8.5,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.75,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 12,
+          "players": 2
         },
         {
           "t": 10,
@@ -1076,7 +1126,32 @@
             0.673
           ],
           "depth": 0.45,
-          "lifetime": 16
+          "lifetime": 16,
+          "players": 1
+        },
+        {
+          "t": 9,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.25,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16,
+          "players": 2
+        },
+        {
+          "t": 9,
+          "type": "pickup",
+          "pickup": "lancer",
+          "at": [
+            0.75,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 16,
+          "players": 2
         },
         {
           "t": 11,
@@ -1110,6 +1185,18 @@
           ],
           "depth": 0.45,
           "lifetime": 12
+        },
+        {
+          "t": 15,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.58,
+            0.673
+          ],
+          "depth": 0.45,
+          "lifetime": 12,
+          "players": 2
         },
         {
           "t": 17,

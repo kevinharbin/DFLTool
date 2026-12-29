@@ -8,9 +8,7 @@
     "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
   },
   "modes": [
-    "one",
-    "color",
-    "split"
+    "one"
   ],
   "par_time": 210,
   "music": "flood-the-city",

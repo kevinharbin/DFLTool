@@ -135,7 +135,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
     schema: 1,
     id: 'holdout',
     name: 'Holdout',
-    modes: ['one', 'color', 'split'],
+    modes: ['one'],
     music: relay.music,
     about: {
       author: 'DFLTool',

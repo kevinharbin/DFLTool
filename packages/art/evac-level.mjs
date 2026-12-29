@@ -101,7 +101,7 @@ bay('muster', 'Muster', [0, 0], 0, { enter: { type: 'fade', time: 1 } })
 // 2. Grunts duck behind crates while two workers cross between them.
 bay('cross', 'Crossing', [0, 0], 90)
   .prop('crate', -3, 11).prop('crate', 3, 12, 15).prop('barrel', 6, 13)
-  .at(0.4).spawn('grunt', -5, 11.5, { path: [[0, -5, 11.5], [1.5, -3.3, 11.6, { dwell: 3, crouch: true }]], loop: 'bounce' })
+  .at(0.4).spawn('grunt', -5, 11.5, { path: [[0, -5, 11.5], [1.5, -3.3, 12.1, { dwell: 3, crouch: true }]], loop: 'bounce' })
   .wait(0.5).spawn('worker', -7, 9, cross(-7, 7, 9, 1.6))
   .wait(0.8).spawn('grunt', 5, 12.5, { path: [[0, 5, 12.5], [1.5, 3.3, 12.6, { dwell: 3, crouch: true }]], loop: 'bounce' })
   .wait(1.2).spawn('tech', 7, 10, cross(7, -7, 10, 1.5))
@@ -121,7 +121,8 @@ for (const [who, c] of [['grunt', -4], ['worker', 4], ['grunt', 4], ['tech', -4]
   else doors.spawn(who, hid, a, { path: [[0, hid, a], [0.8, out, a, { dwell: 1.6 }], [1.6, hid, a]], escape: 3 });
   doors.wait(1.6);
 }
-doors.hold().pickup('health-pack', 0, 9, { lifetime: 12 }).end(2.5);
+// In the middle, so either player could take it: one player only, and one on each half for two.
+doors.hold().pickup('health-pack', 0, 9, { lifetime: 12, players: 1 }).pickup('health-pack', -4.2, 9, { lifetime: 12, players: 2 }).pickup('health-pack', 4.2, 9, { lifetime: 12, players: 2 }).end(2.5);
 
 // 4. Cowering crew behind crates, grunts standing over them.
 bay('cover', 'Pinned down', [0, -4], 180)

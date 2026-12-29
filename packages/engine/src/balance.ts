@@ -129,6 +129,8 @@ interface Track {
   appeared: number;
   scene: number;
   half: 0 | 1;
+  /** At some moment in the scene it appeared in, its box was across the middle, so either player could shoot it. */
+  across: boolean;
 }
 
 /** Plays the level once at a difficulty, without players, and measures each half. */
@@ -183,12 +185,14 @@ export function measureBalance(pack: Pack, levelId: string, difficulty: Difficul
           bySceneTime: new Map(),
           src: s.src ?? null,
           appeared: t,
+          across: false,
           scene: g.sceneIndex,
           half,
         };
         tracks.set(s.uid, tr);
       }
       tr.time[half] += STEP;
+      if (g.sceneIndex === tr.scene && s.box.left < 0.5 && s.box.left + s.box.w > 0.5) tr.across = true;
       const st = tr.bySceneTime.get(g.sceneIndex) ?? [0, 0];
       st[half] += STEP;
       tr.bySceneTime.set(g.sceneIndex, st);
@@ -343,6 +347,21 @@ export function balanceReport(pack: Pack, levelId: string): BalanceReport {
     const h = picks[0]! >= picks[1]! ? 0 : 1;
     const pick = normal.tracks.find((x) => x.kind === 'pickup' && x.half === h);
     suggestions.push({ scene: pick?.scene ?? 0, text: `Add a pickup to the ${SIDE[1 - h]} half${pick ? `, or move the ${pick.id} pickup in scene ${pick.scene + 1} there` : ''}.` });
+  }
+  // A pickup across the middle can be taken by either player: one player only, and one squarely on each half for two.
+  const across = new Set<string>();
+  for (const tr of normal.tracks) {
+    if (tr.kind !== 'pickup' || !tr.across || !tr.src) continue;
+    const key = `${tr.src.scene}/${tr.src.event}`;
+    const ev = level.scenes[tr.src.scene]?.events[tr.src.event];
+    if (across.has(key) || !ev || ev.players === 1) continue;
+    across.add(key);
+    warnings.push({ scene: tr.src.scene, text: `Scene ${tr.src.scene + 1}: the ${tr.id} pickup (event ${tr.src.event + 1}) sits across the middle, so either player can take it.` });
+    suggestions.push({
+      scene: tr.src.scene,
+      event: tr.src.event,
+      text: `Scene ${tr.src.scene + 1}: set the ${tr.id} pickup (event ${tr.src.event + 1}) to 1 player only and add a two-player one squarely on each half.`,
+    });
   }
 
   return { score, band: balanceBand(score), runs, warnings, suggestions };

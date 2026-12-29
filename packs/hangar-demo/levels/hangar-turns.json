@@ -869,7 +869,32 @@
             0.62
           ],
           "depth": 0.45,
-          "lifetime": 12
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 15.8,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.25,
+            0.62
+          ],
+          "depth": 0.45,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 15.8,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.75,
+            0.62
+          ],
+          "depth": 0.45,
+          "lifetime": 12,
+          "players": 2
         },
         {
           "t": 16.3,
