@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, four projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, five projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -146,6 +146,15 @@ Build 62cd9d9: ISO 16 at 8.3 ms throughout (the restored exposure held), largest
 - **Replayed** at red rise thresholds 18 / 40 / 70 / 90 / 110: suite A 29 / 27 / 25 / 22 / 18 found, with 34 / 22 / 19 / 1 / 0 extra; suite B 23 / 25 / 17 / 12 / 7, with 136 / 77 / 39 / 7 / 0 extra. The hits were dimmer than in the third session (where 90 found 28 of 30): their rise ran from about 40 to 230.
 - **E6, false strikes, 300 s each:** on the moving game scene 2095 (rise at most 68, none over 90; larger than before, area median 23, since spots up to 200 px now count, in rows across the scene); on the target-dots screen 426 (rise at most 32, area about 3, at the dots).
 - **Reading:** on this page no threshold separates all hits from the game scene's false strikes (hits from about 40, false strikes up to 68). The game itself ignores strikes on its own red and orange sprites (spec 8, step 6), which is where this page's game-scene strikes come from, and sets its threshold from the flicker it measures. The next test is the game: Laser setup, a level, and Measure delay.
+
+## Fifth projector session (2026-12-29, late)
+
+Build 3266909, then b52fa2c. ISO 16 at 8.3 ms, threshold 18, largest spot 200 px.
+
+- **On 3266909, suite C** (the game's zero target, one careful shot per screen at the centre dot) logged every shot in a tight group at (0.51, 0.87) of the picture, while the camera video shows the laser on the centre dot. The phone sends 1280 x 960 frames whose visible 1280 x 720 starts 120 rows down; the detector's `copyTo` read counted from the top of the full frame, so every spot was found 120 rows low. Find corners draws the frame and kept to the visible area, so the corners were right. This explains the low live scores all through the projector sessions (2 to 10 of 30 live against 22 to 28 on replay). Fixed: the detector reads the visible area (the game shares it).
+- **On b52fa2c, live:** suite C **5 of 5**, suite A **29 of 30**, suite B **27 of 30**.
+- **Suite C, where shots land:** the 15 bright strikes (rise over 100) averaged 0.2% of the picture width right and 0.3% of its height high of the centre, spread 0.2% and 0.5%, at most 1.2% of the picture height away: all inside the centre dot (radius 2%). The mapping is right, and the gun hits where it is aimed. Its 29 faint strikes (rise at most 60) sit by the shots; the game's automatic threshold and its ignoring of strikes just after a zero shot are there for these.
+- **Picture size:** a letter sheet taped low in the middle could not be found in the frames: white paper on a white matte screen looks the same as the screen. Next: dark edges on the sheet, a dark object of known size, or the screen's size.
 
 ## Decision
 
