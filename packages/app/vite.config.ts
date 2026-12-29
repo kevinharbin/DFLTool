@@ -80,6 +80,36 @@ const HEAL = `addEventListener('error', function (e) {
   ]).then(function () { location.reload(); });
 }, true);`;
 
+/**
+ * On a page without its own update button (the play page has Update ready): when a new version has
+ * installed and waits, a banner at the top offers to load it. Without it, a page kept open (a phone tab,
+ * the installed app) stays on its old version until every page of the app is closed, which can be days.
+ * It checks for a new version when the page opens and whenever it comes back to the front.
+ */
+const UPDATE_BANNER = `(function () {
+  var sw = navigator.serviceWorker;
+  if (!sw) return;
+  sw.ready.then(function (reg) {
+    function show() {
+      if (!reg.waiting || !sw.controller || document.getElementById('updBtn') || document.getElementById('dflUpd')) return;
+      var b = document.createElement('button');
+      b.id = 'dflUpd';
+      b.textContent = 'A new version is ready: tap to update';
+      b.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;padding:10px 18px;font:600 15px system-ui,sans-serif;background:#1d3557;color:#fff;border:1px solid #8ab4f8;border-radius:0 0 8px 8px;cursor:pointer';
+      b.onclick = function () {
+        if (!reg.waiting) return location.reload();
+        sw.addEventListener('controllerchange', function () { location.reload(); });
+        reg.waiting.postMessage('skipWaiting');
+      };
+      document.body.appendChild(b);
+    }
+    show();
+    reg.addEventListener('updatefound', function () { if (reg.installing) reg.installing.addEventListener('statechange', show); });
+    reg.update().catch(function () {});
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () {}); });
+  });
+})();`;
+
 /** Pages that keep working offline; the renderer comparison loads PixiJS from a CDN, so it is left out. */
 const OFFLINE_PAGES = ['index.html', 'play.html', 'editor.html', 'laser-test.html'];
 
@@ -100,6 +130,7 @@ function offlinePlugin(): Plugin {
       return [
         { tag: 'script', children: HEAL, injectTo: 'head-prepend' },
         { tag: 'script', children: "if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});", injectTo: 'body' },
+        { tag: 'script', children: UPDATE_BANNER, injectTo: 'body' },
       ];
     },
     closeBundle() {
