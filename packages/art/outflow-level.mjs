@@ -376,7 +376,7 @@ const level = {
     description: "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift. Somewhere in the tank, a hatch leads down to the sump.",
     credits: 'Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt.',
   },
-  modes: ['one', 'color', 'split'],
+  modes: ['one'],
   par_time: 210,
   music: 'flood-the-city',
   loadout: { grenades: 1 },

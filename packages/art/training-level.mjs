@@ -145,6 +145,8 @@ bay('no-shoot', "Don't shoot", [26, 72], 0)
 bay('pickups', 'Pickups', [44, 58], 90, { station: { at: [44, 58], heading: 90, via: [[38, 72], [44, 66]] } })
   .at(0.2).say('Shoot pickups to collect them', 5).say('Health tops you up; the shotgun spreads its shot', 5, 1)
   .wait(0.6).pickup('health-pack', -2.5, 7, { lifetime: 30 }).pickup('shotgun', 2.5, 7, { lifetime: 30, count: 12, time: 30 })
+  // Two players: each half gets both, the copies nearer the middle so they do not cover the other half's.
+  .pickup('shotgun', -1.6, 7, { lifetime: 30, count: 12, time: 30, players: 2 }).pickup('health-pack', 1.6, 7, { lifetime: 30, players: 2 })
   .wait(4.5).say('Take the shotgun to this group', 4)
   .spawn('plate', -1.2, 10).spawn('plate', 0, 10).spawn('plate', 1.2, 10).spawn('plate', -0.6, 11.5).spawn('plate', 0.6, 11.5).hold()
   .say('Good', 1.4, 'title').end();
@@ -152,7 +154,7 @@ bay('pickups', 'Pickups', [44, 58], 90, { station: { at: [44, 58], heading: 90, 
 bay('grenades', 'Grenades', [44, 40], 90)
   .prop('crate', -1.3, 10).prop('crate', 0, 10).prop('crate', 1.3, 10)
   .at(0.2).say('Shoot the grenade to pick it up', 4)
-  .wait(0.5).pickup('grenade', -4, 7, { lifetime: 40, count: 3 })
+  .wait(0.5).pickup('grenade', -4, 7, { lifetime: 40, count: 3 }).pickup('grenade', 4, 7, { lifetime: 40, count: 3, players: 2 })
   .wait(1).spawn('dummy', -1.2, 11.3, { path: [[0, -1.2, 11.3, { dwell: 45, crouch: true }]] }).spawn('dummy', 0, 11.6, { path: [[0, 0, 11.6, { dwell: 45, crouch: true }]] }).spawn('dummy', 1.2, 11.3, { path: [[0, 1.2, 11.3, { dwell: 45, crouch: true }]] })
   .wait(3).say('Shoot the grenade button (bottom left)', 6).say('then shoot where it should land: it goes over cover', 6, 1)
   .hold(60).say('Good', 1.4, 'title').end();
@@ -180,7 +182,7 @@ bay('drill', 'Final drill', [30, -14], 180, { station: { at: [30, -14], heading:
   .wait(0.5).spawn('grunt', -5, 9.8, { path: [[0, -5, 9.8], [2, -3, 9.8, { dwell: 2.5, crouch: true }]] })
   .spawn('plate', -0.6, 7.5).spawn('no-shoot', -2.2, 8.5)
   .wait(1).spawn('grunt', 1.6, 12.5).spawn('grunt', 3.6, 12.7).wait(1).spawn('barrel', 2.6, 12.2)
-  .wait(1.5).spawn('drone', 0, 15, { y: 4 }).pickup('health-pack', -5, 7, { lifetime: 20 })
+  .wait(1.5).spawn('drone', 0, 15, { y: 4 }).pickup('health-pack', -5, 7, { lifetime: 20 }).pickup('health-pack', 5, 7, { lifetime: 20, players: 2 })
   .hold(60).say('Well done', 2, 'title').wait(1.5).end();
 
 bay('choose', 'Choose', [12, -14], 180)

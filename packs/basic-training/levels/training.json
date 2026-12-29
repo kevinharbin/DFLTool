@@ -1039,6 +1039,32 @@
           "time": 30
         },
         {
+          "t": 0.8,
+          "type": "pickup",
+          "pickup": "shotgun",
+          "at": [
+            0.377,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 30,
+          "count": 12,
+          "time": 30,
+          "players": 2
+        },
+        {
+          "t": 0.8,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.623,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 30,
+          "players": 2
+        },
+        {
           "t": 5.3,
           "type": "message",
           "text": "Take the shotgun to this group",
@@ -1160,6 +1186,19 @@
           "depth": 0.143,
           "lifetime": 40,
           "count": 3
+        },
+        {
+          "t": 0.7,
+          "type": "pickup",
+          "pickup": "grenade",
+          "at": [
+            0.809,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 40,
+          "count": 3,
+          "players": 2
         },
         {
           "t": 1.7,
@@ -1646,6 +1685,18 @@
           ],
           "depth": 0.143,
           "lifetime": 20
+        },
+        {
+          "t": 6.4,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.886,
+            0.596
+          ],
+          "depth": 0.143,
+          "lifetime": 20,
+          "players": 2
         },
         {
           "t": 6.4,

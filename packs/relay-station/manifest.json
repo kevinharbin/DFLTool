@@ -13,9 +13,7 @@
   "engine_min": "0.1.0",
   "actors_3d": false,
   "modes": [
-    "one",
-    "color",
-    "split"
+    "one"
   ],
   "strings": [
     "relay-campaign",

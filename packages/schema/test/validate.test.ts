@@ -43,18 +43,41 @@ describe('the broken variants from spec 6.12', () => {
 
   it('an event time after the scene ends', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[1].duration = 7.5)));
-    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/8/t', 'event/after-end']]);
+    expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/1/events/10/t', 'event/after-end']]);
   });
 
   it('an event for two players only, in a level two never play', () => {
     const two = (j: { scenes: { events: { players?: number }[] }[]; modes?: string[] }) => (j.scenes[0].events[0].players = 2);
     // A split-screen level: fine.
     expect(codes(validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one', 'split']), two(j)))).messages)).not.toContain('event/players-mode');
+    // One player only: the level's own two-player pickups are warned about too.
     const r = validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one']), two(j))));
     expect(r.ok).toBe(true);
-    expect(r.messages.filter((m) => m.code === 'event/players-mode').map((m) => m.path)).toEqual(['/scenes/0/events/0/players']);
+    const warned = r.messages.filter((m) => m.code === 'event/players-mode').map((m) => m.path);
+    expect(warned[0]).toBe('/scenes/0/events/0/players');
+    expect(warned).toHaveLength(1 + 8);
     // Only 1 or 2.
     expect(validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[0].players = 3))).ok).toBe(false);
+  });
+
+  it('a pickup with no two-player copy, in a level two can play', () => {
+    const noTwo = <M extends { code: string }>(m: M[]) => m.filter((x) => x.code === 'pickup/no-two-player');
+    // Every pickup in the fixture has its copies.
+    expect(noTwo(validatePack(edited('levels/level-1.json', () => {})).messages)).toEqual([]);
+    // Scene 1: a health pack on the right (3) and its copy (4); then a shotgun across the middle for one player (5) and its two copies (6, 7).
+    type Ev = { type: string; players?: number; t: number; at: number[] };
+    const drop = (keep: (e: Ev, i: number) => boolean) => edited('levels/level-1.json', (j) => (j.scenes[0].events = j.scenes[0].events.filter(keep)));
+    const one = noTwo(validatePack(drop((_e, i) => i !== 4)).messages);
+    expect(one.map((m) => m.path)).toEqual(['/scenes/0/events/3/players']);
+    expect(one[0]!.severity).toBe('warning');
+    expect(one[0]!.text).toContain('on the other half');
+    // A one-player pickup with only one of its two copies.
+    const half = noTwo(validatePack(drop((_e, i) => i !== 7)).messages);
+    expect(half.map((m) => [m.path, m.text])).toEqual([['/scenes/0/events/5/players', expect.stringContaining('1 of the 2')]]);
+    // A copy at another time, or of another pickup, is not one.
+    expect(noTwo(validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events[4].pickup = 'grenade'))).messages)).toHaveLength(1);
+    // A level two never play needs none.
+    expect(noTwo(validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one']), (j.scenes[0].events = j.scenes[0].events.filter((e: Ev) => e.players !== 2))))).messages)).toEqual([]);
   });
 
   it('a path with a time that goes backwards', () => {
@@ -84,7 +107,7 @@ describe('the broken variants from spec 6.12', () => {
 
   it('a scene jump to a scene that does not exist', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => (j.scenes[0].events.at(-1).goto = 'docks')));
-    expect(errors(r.messages)).toEqual([expect.objectContaining({ path: '/scenes/0/events/8/goto', code: 'ref/scene', text: expect.stringContaining('did you mean "dock"') })]);
+    expect(errors(r.messages)).toEqual([expect.objectContaining({ path: '/scenes/0/events/11/goto', code: 'ref/scene', text: expect.stringContaining('did you mean "dock"') })]);
     // The dock scene is then only reached by... nothing.
     expect(codes(r.messages)).toContain('scene/unreachable');
   });
@@ -181,7 +204,7 @@ describe('other checks', () => {
 
   it('checks strings: branches, conditions, dead ends and loops with no exit', () => {
     const base = edited('levels/level-1.json', (j) =>
-      j.scenes[1].events.splice(8, 0, {
+      j.scenes[1].events.splice(10, 0, {
         t: 7.5,
         type: 'choice',
         id: 'exit',

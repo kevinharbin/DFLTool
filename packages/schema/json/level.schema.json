@@ -275,7 +275,7 @@
           "maximum": 9007199254740991
         },
         "supply": {
-          "description": "A pickup (health) dropped in every supply_every-th wave",
+          "description": "A pickup (health) dropped in every supply_every-th wave: one anywhere for one player, one on each half for two",
           "type": "string",
           "pattern": "^[a-z0-9_-]{1,48}$"
         },
