@@ -79,7 +79,8 @@ describe('playing the Hangar level', () => {
     expect(damage).toContain(10); // grunt
     expect(damage).toContain(8); // bolt
     expect(g.phase).toBe('down');
-    expect(g.scene.id).toBe('hangar');
+    // Down in the dock (the hangar's drone shoots only from its stops); back to the hangar's checkpoint.
+    expect(g.scene.id).toBe('dock');
     g.restart();
     expect([g.phase, g.health, g.restarts, g.sceneClock]).toEqual(['playing', 100, 1, 9]);
     play(g);
@@ -114,9 +115,10 @@ describe('playing the Hangar level', () => {
 
   it('shows the animation for the way an actor moves along its path', () => {
     const g = new Game(pack, 'level-1');
-    // The first drone flies from x 0.1 to 0.9 between 5 and 11 s.
+    // The first drone appears at 5 s, stops 4.1 s to shoot, then flies from x 0.1 to 0.9 (6 s).
     const seen = new Set<string>();
-    for (let f = 0; f < 9 * 60; f++) {
+    for (let f = 0; f < 9.5 * 60; f++) g.update(DT);
+    for (let f = 0; f < 5 * 60; f++) {
       g.update(DT);
       for (const s of g.sprites()) if (s.id === 'drone') seen.add(s.animation);
     }
