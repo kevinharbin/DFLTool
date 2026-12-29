@@ -68,7 +68,7 @@ runs in headless Chromium through SwiftShader.
 - `src/barriers.js` is the cover: a concrete barrier, crates, sandbags and a steel barricade, one per
   frame, each filling its cell so the cell is its blocking box. The grunt's crouch (frames 67-68) is
   for ducking behind them.
-- `src/barrel.js`: the explosive barrel, a yellow drum with a black hazard band at the grunt's scale (frame 0 standing, 1 rocking from a hit), and its burst (frames 2-7), a fireball and smoke painted in 2D over the cells.
+- `src/barrel.js`: the explosive barrel, a yellow drum with a black hazard band at the grunt's scale (frame 0 standing, 1 rocking from a hit), and its burst (frames 2-7), a fireball and smoke painted in 2D over the cells. Its 3D model bursts in 3D instead (`barrelModelFrames`): the drum breaks into ten painted pieces that fly out spinning and fall, the lid blows off upward, and a fireball of layered balls (a white-hot core in yellow and orange, no strong red) swells, rises and burns out into smoke.
 - `src/powerups.js`: the shotgun (rocking side to side) and grenade (turning) pickups over a cyan
   ring, 8 frames each in 256 x 256 cells.
 - `src/targets.js` (range-day pack): paper targets (A/C/D and -0/-1/-3), their no-shoots, a popper
@@ -153,7 +153,7 @@ pickups drawn with it (`TARGETS` in models.mjs). A model stands with its feet at
 middle at the origin), in meters; its root's extras (`dfl`) hold
 the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
 scaled to nothing in the others. Not in the model: colour changes during a pose (the drone's eye heating
-up) and effects painted over a frame in 2D (the barrel's blast).
+up) and effects painted over a frame in 2D (the balloons' pop). The barrel's model has its own 3D burst in place of the painted one.
 
 To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
 actors or pickups in `TARGETS` (models.mjs). The **3D models** page (`models.html`) shows every model in the packs with its clips, with filter chips from the tags of the actors and pickups drawn with it (`packages/app/src/tags.ts`); the editor can draw world levels with the models (its **3D models** box).
