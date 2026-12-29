@@ -103,7 +103,7 @@ DOTS.forEach(([x,y])=>{const i=document.createElement('i');i.style.left=x*100+'%
 let game=null;
 function openScreen(mode){scr.dataset.mode=mode;scr.style.display='block';if(mode=='game')game=startGame();if(scr.requestFullscreen)scr.requestFullscreen().catch(()=>{})}
 function closeScreen(){if(scr.style.display=='none')return;scr.style.display='none';if(game){game();game=null}if(document.fullscreenElement===scr)document.exitFullscreen().catch(()=>{})}
-function leaveScreen(){if(suiteRun){suiteRun.aborted=true;return}if(curRun&&curRun.screen!='none')endRun();else closeScreen()}
+function leaveScreen(){if(suiteRun){suiteRun.aborted=true;return}if(curRun&&curRun.screen!='none')endRun();else if(calibrating)stopCorners();else closeScreen()}
 scr.onclick=leaveScreen;addEventListener('keydown',e=>{if(e.key=='Escape'&&scr.style.display!='none')leaveScreen()});
 // A test screen is full screen on its own; leaving it (Back, Escape) ends it, and the page stays full screen if it was.
 document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement!==scr&&scr.style.display!='none')leaveScreen()});
@@ -221,25 +221,28 @@ setInterval(suiteButtons,500);renderSuites();
 
 // Find corners: flash the screen dark and light gray, faster than the camera's auto-exposure can follow,
 // average camera frames of each, and fit the picture's outline in the difference (captureCorners).
-let grabWait=null,calibrating=false,quadBefore=null,zoomBefore=null;
-function grabFrames(n){const w=640,h=Math.round(640*video.videoHeight/video.videoWidth);
-return new Promise((res,rej)=>{grabWait=res;worker.postMessage({type:'grab',n,w,h});setTimeout(()=>{if(grabWait){grabWait=null;rej(new Error('no camera frames'))}},5000)})}
-async function findCorners(){if(!running||calibrating||curRun||suiteRun)return;calibrating=true;$('cal').disabled=true;
-const st=$('calst');st.textContent='Finding corners: keep the camera still.';$('calundo').hidden=true;
+// Find corners can always be pressed: pressing it again, or leaving its screen (tap, Escape), stops the run
+// under way (calGen moves on: its frames are refused and it touches nothing more).
+let grabWait=null,calGen=0,calibrating=false,calSet=false,quadBefore=null,zoomBefore=null;
+function grabFrames(n,gen){if(gen!==undefined&&gen!==calGen)return Promise.reject(new Error('stopped'));const w=640,h=Math.round(640*video.videoHeight/video.videoWidth);
+return new Promise((res,rej)=>{grabWait=res;worker.postMessage({type:'grab',n,w,h});setTimeout(()=>{if(grabWait===res){grabWait=null;rej(new Error('no camera frames'))}},5000)})}
+function stopCorners(){if(!calibrating)return;calGen++;calibrating=false;scr.style.background='';closeScreen();$('calst').textContent='Find corners stopped.'+(calSet?' The new corners were kept (Undo puts the old ones back); the camera was not darkened.':' The corners were not changed.');if(calSet)$('calundo').hidden=false}
+async function findCorners(){if(!running||curRun||suiteRun)return;if(calibrating)stopCorners();const g=++calGen;calibrating=true;calSet=false;const live=()=>g===calGen;
+const st=$('calst');st.textContent='Finding corners: keep the camera still. Tap the screen or press Escape to stop.';$('calundo').hidden=true;
 scr.dataset.mode='cal';scr.style.background='#000';scr.style.display='block';
 try{if(scr.requestFullscreen)await scr.requestFullscreen().catch(()=>{});
 // Zoomed so the picture fills the camera's view: laser dots come out bigger (captureZoomed).
-const zr=await captureZoomed(track,()=>captureCorners({show:p=>{scr.style.background=p=='dark'?'#000':'#c0c0c0'},wait:sleep,grab:grabFrames}));const r=zr.corners;if(r.ok&&zr.zoom){zoomBefore=zoom;zoom=zr.zoom.zoom;keep('m0zoom',zoom)}
+const zr=await captureZoomed(track,()=>captureCorners({show:p=>{if(live())scr.style.background=p=='dark'?'#000':'#c0c0c0'},wait:sleep,grab:n=>grabFrames(n,g)}));if(!live())return;const r=zr.corners;if(r.ok&&zr.zoom){zoomBefore=zoom;zoom=zr.zoom.zoom;keep('m0zoom',zoom)}
 let ex=null;
-if(r.ok){quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
+if(r.ok){calSet=true;quadBefore=quad.map(p=>[...p]);quad=r.quad.map(p=>[+Math.min(1,Math.max(0,p[0])).toFixed(4),+Math.min(1,Math.max(0,p[1])).toFixed(4)]);keep('m0quad',quad);remap();params();draw();
 // White on the screen: darken the camera until white reads about 80, so laser dots show on light screens.
 if(canSetExposure(track)){scr.style.background='#fff';st.textContent='Corners found. Darkening the camera: keep it still.';
-try{ex=await darkenCamera(track,async()=>{const g=await grabFrames(3);return brightLevel(g.luma,g.w,g.h,quad)});exposure=ex.exposure;keep('m0exposure',exposure)}catch{ex=null}}}
+try{ex=await darkenCamera(track,async()=>{const f=await grabFrames(3,g);return brightLevel(f.luma,f.w,f.h,quad)})}catch{ex=null}if(!live())return;if(ex){exposure=ex.exposure;keep('m0exposure',exposure)}}}
 scr.style.background='';closeScreen();
 if(r.ok){const exText=!ex?'':!ex.steps?' The camera is already dark enough: white reads '+Math.round(ex.level)+' (aim about 80).':ex.ok?' Camera darkened: white went from '+Math.round(ex.before)+' to '+Math.round(ex.level)+' (aim about 80 of 255).':' Camera darkened as far as it goes: white reads '+Math.round(ex.level)+' (aim about 80).';
 st.textContent='Corners found. The picture covers '+Math.round(r.coverage*100)+'% of the camera view; '+(r.warning?r.warning:'its edges are straight to within '+r.residualPx.toFixed(1)+' px. Check the outline on the preview.')+(zr.zoom?' '+describeZoom(zr.zoom):'')+exText;$('calundo').hidden=false}
 else st.textContent='Corners not found: '+r.reason+' The corners were not changed.'}
-catch(e){st.textContent='Corners not found: '+e.message}
-finally{scr.style.background='';closeScreen();calibrating=false;$('cal').disabled=!running}}
+catch(e){if(live())st.textContent='Corners not found: '+e.message}
+finally{if(live()){scr.style.background='';closeScreen();calibrating=false}}}
 $('cal').onclick=findCorners;
 $('calundo').onclick=()=>{if(!quadBefore)return;quad=quadBefore;quadBefore=null;if(zoomBefore!=null||zoom!=null){zoom=zoomBefore;keep('m0zoom',zoom);setZoom(track,zoom||1)}keep('m0quad',quad);remap();params();draw();$('calundo').hidden=true;$('calst').textContent='Corners put back.'};
