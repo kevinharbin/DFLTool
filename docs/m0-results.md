@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, first projector session 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -100,6 +100,24 @@ The exported JSON holds a per-second timeline (frame rate, jitter, detector time
   | Red rise + headroom threshold (128) | 125 | 715 |
 
   White rise finds what red rise loses on light screens (white 15 of 15 against 5, light gray 9 against 0, mid gray 20 of 45 against 8): a dot that washes out to white lifts every channel, which red minus green cancels. But it also fires on dark rings and edges as the camera pumps contrast, and requiring the spot to look red throws the gain away (68 found), since the rescued dots are white. Peak brightness does not separate real hits from extras on either signal. The motion threshold cuts extras with no lost hits; the headroom threshold adds more noise than hits and was dropped. The detector keeps all three as options, off by default; the laser test page offers White rise and the motion threshold for live tests. These clips were all recorded before the darker camera (41fbc54).
+
+## First projector session (2026-12-29)
+
+Android 10 phone, Chrome 159, rear camera 1280x720 at 30 fps, detector at 1280 px, red signal, threshold 18 (the default: the automatic threshold did not run), camera exposure automatic (the darkening step stuck on the white screen; fixed later the same day). A projector on a matte screen in a dark room. The page was build **5468db2** (26 Dec): a cached copy, since pages other than the game had no way to take a new version (fixed: an update banner). The picture size was left at the TV's (1218 x 685 mm), so the mm figures below are only relative. The picture filled the top left of the camera view (x 0.20 to 0.66, y 0 to 0.44) with its top edge at the frame's edge.
+
+- **Suites, replayed** (30 targets each, 30 shots fired):
+
+  | Setting | Suite A found / extra | Suite B found / extra |
+  |---|---|---|
+  | Red rise 18 (the session's) | 22 / 58 | 24 / 125 |
+  | Red rise 90 | 22 / 21 | 26 / 39 |
+  | Red rise 90 + motion | 20 / 17 | 24 / 12 |
+  | White rise 18 | 30 / 159 | 25 / 243 |
+  | White rise 40 + motion | 26 / 56 | 29 / 80 |
+
+  Live, the page scored 2 and 10 of 30; on replay the same detector finds 22 and 24 (the old build's live scoring, not looked into since the page has changed). Against the TV (12 to 17 of 30 with the light on, light screens all but lost), the matte screen finds hits on light screens: with white rise 40, white 3 of 3, light gray 3 of 3, mid gray 2 of 3. Red rise still loses white (0 of 3) and light gray (1 of 3). White rise's price is extra strikes, mostly on light screens and the moving game scene.
+- **E6, false strikes** (game scene, 300 s, no shots, threshold 18): 528, about 1.8 a second. Dim (rise median 37, at most 116), small (area median 4), mostly one frame, and mostly along the bottom edge of the picture. The automatic threshold (1.3 times the loudest flicker, at most 120) and a darkened camera should remove most of them; to measure again on the current build.
+- **Next session:** update the page first (the version under the title should be the newest), aim the phone so the whole picture is inside the view with a margin (the middle of the view, so Find corners can zoom), enter the projector's picture size in mm, check that Find corners darkens the camera and sets the threshold, then repeat suites A and B and E6, and Measure delay on the game page.
 
 ## Decision
 
