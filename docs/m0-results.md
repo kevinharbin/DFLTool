@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, three projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, four projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -136,6 +136,15 @@ Build bc2df03: Find corners set ISO 16 at 8.3 ms. The camera frames are clean (n
 - **Suite B, replayed** (its fixed exposures replace the darkening): red rise 40 found 27 of 30, 88 extra (76 with 200 px); 90 found 21, 5 extra (4).
 - **E6** (300 s, threshold 18): 1557 false strikes, peak median 26, 89 over 90, at most 122, mostly along the bottom edge. It ran at **25 ms**, not 8.3: the camera was started again before it, and restoring the kept exposure took ISO 16 but kept the camera's own exposure time. To measure again.
 - **Changes:** the largest spot is 200 px (the game moves a kept 60 to it), and restoring a kept exposure reads it back and sets it again, the exposure time on its own as well.
+
+## Fourth projector session (2026-12-29, later)
+
+Build 62cd9d9: ISO 16 at 8.3 ms throughout (the restored exposure held), largest spot 200 px, threshold 18.
+
+- **Suites, live:** suite A **30 of 30** (62 extra), suite B 25 of 30 (141 extra).
+- **Replayed** at red rise thresholds 18 / 40 / 70 / 90 / 110: suite A 29 / 27 / 25 / 22 / 18 found, with 34 / 22 / 19 / 1 / 0 extra; suite B 23 / 25 / 17 / 12 / 7, with 136 / 77 / 39 / 7 / 0 extra. The hits were dimmer than in the third session (where 90 found 28 of 30): their rise ran from about 40 to 230.
+- **E6, false strikes, 300 s each:** on the moving game scene 2095 (rise at most 68, none over 90; larger than before, area median 23, since spots up to 200 px now count, in rows across the scene); on the target-dots screen 426 (rise at most 32, area about 3, at the dots).
+- **Reading:** on this page no threshold separates all hits from the game scene's false strikes (hits from about 40, false strikes up to 68). The game itself ignores strikes on its own red and orange sprites (spec 8, step 6), which is where this page's game-scene strikes come from, and sets its threshold from the flicker it measures. The next test is the game: Laser setup, a level, and Measure delay.
 
 ## Decision
 
