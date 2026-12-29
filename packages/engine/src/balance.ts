@@ -70,11 +70,21 @@ export interface BalanceSuggestion {
   event?: number;
 }
 
+/** One scene's score: the same measures, over the time the level spends in that scene. */
+export interface SceneBalance {
+  scene: number;
+  /** 0 to 100. */
+  score: number;
+  metrics: Record<BalanceMetric, MetricResult>;
+}
+
 export interface DifficultyBalance {
   difficulty: Difficulty;
   /** 0 to 100. */
   score: number;
   metrics: Record<BalanceMetric, MetricResult>;
+  /** Each scene the run visited, in level order. */
+  sceneScores: SceneBalance[];
   halves: [BalanceHalf, BalanceHalf];
   /** Scenes that end on their own whatever the players do, with what each half needs. */
   feasibility: BalanceFeasibility[];
@@ -87,9 +97,13 @@ export interface DifficultyBalance {
 }
 
 export interface BalanceReport {
+  /** Whose events were played: the two-player layout (2, the default) or the one-player layout on a split screen (1). */
+  layout: 1 | 2;
   /** The lowest score of the difficulties. */
   score: number;
   band: 'balanced' | 'slight skew' | 'unbalanced';
+  /** Each scene's lowest score of the difficulties, in level order (scenes the level never visits are left out). */
+  scenes: { scene: number; score: number }[];
   /** Each difficulty: easy, normal and hard. */
   runs: DifficultyBalance[];
   warnings: BalanceWarning[];
@@ -99,6 +113,13 @@ export interface BalanceReport {
 export function balanceBand(score: number): BalanceReport['band'] {
   return score >= 85 ? 'balanced' : score >= 70 ? 'slight skew' : 'unbalanced';
 }
+
+/**
+ * The targets our levels are made to (README "Balance score"): two players, each scene at least 95 and the
+ * level at least 99; the one-player layout on a split screen, the level at least 85 (balanced). The layout
+ * tool evens a one-player scene toward oneScene.
+ */
+export const BALANCE_TARGETS = { scene: 95, level: 99, oneLevel: 85, oneScene: 90 } as const;
 
 /** Smaller over larger; 1 when both are 0. */
 function ratio(a: number, b: number): number {
@@ -133,11 +154,26 @@ interface Track {
   across: boolean;
 }
 
-/** Plays the level once at a difficulty, without players, and measures each half. */
-export function measureBalance(pack: Pack, levelId: string, difficulty: Difficulty): { run: DifficultyBalance; tracks: Track[]; sceneDamage: Map<number, [number, number]> } {
+const pair = (): [number, number] => [0, 0];
+const metric = (v: [number, number]): MetricResult => ({ left: v[0], right: v[1], ratio: ratio(v[0], v[1]) });
+/** The measures and their weighted score. */
+function scored(v: Record<BalanceMetric, [number, number]>): { score: number; metrics: Record<BalanceMetric, MetricResult> } {
+  const metrics = Object.fromEntries((Object.keys(BALANCE_WEIGHTS) as BalanceMetric[]).map((k) => [k, metric(v[k])])) as Record<BalanceMetric, MetricResult>;
+  // A wait of a second or two is no wait: each half's longest has IDLE_EASE added before they are compared.
+  metrics.idle.ratio = ratio(v.idle[0] + IDLE_EASE, v.idle[1] + IDLE_EASE);
+  const score = Math.round((Object.keys(BALANCE_WEIGHTS) as BalanceMetric[]).reduce((a, k) => a + BALANCE_WEIGHTS[k] * metrics[k].ratio, 0));
+  return { score, metrics };
+}
+
+/**
+ * Plays the level once at a difficulty, without players, and measures each half: of the level and of each
+ * scene. layout: whose events are played (2, the two-player game; 1, the one-player game on a split screen).
+ * scene: only that scene, from its start to its end.
+ */
+export function measureBalance(pack: Pack, levelId: string, difficulty: Difficulty, layout: 1 | 2 = 2, scene?: number): { run: DifficultyBalance; tracks: Track[]; sceneDamage: Map<number, [number, number]> } {
   let seed = 1;
   const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  const g = new Game(pack, levelId, { players: 2, difficulty, unhurt: true, random });
+  const g = new Game(pack, levelId, { players: 2, eventsFor: layout, difficulty, unhurt: true, random, ...(scene !== undefined ? { startScene: scene } : {}) });
   const tracks = new Map<number, Track>();
   const damage: [number, number] = [0, 0];
   const sceneDamage = new Map<number, [number, number]>();
@@ -152,11 +188,19 @@ export function measureBalance(pack: Pack, levelId: string, difficulty: Difficul
   // Each visit to a scene: when it started, and whether a wait was ended for it (then players had all the time they needed).
   const visits: { scene: number; start: number; end: number; waited: boolean }[] = [{ scene: g.sceneIndex, start: 0, end: 0, waited: false }];
   const friendlyPoints = g.rules.score.friendlies_saved;
+  // By scene: the busiest moment and the longest wait of each half, from the scene's first enemy.
+  const scenePeak = new Map<number, [number, number]>(), sceneGap = new Map<number, [number, number]>();
+  let sceneSince: [number | null, number | null] = [null, null], sceneFirst: number | null = null;
 
   let t = 0;
   for (; t < LIMIT && g.phase === 'playing'; t += STEP) {
     g.update(STEP);
-    if (g.sceneIndex !== visits[visits.length - 1]!.scene) visits.push({ scene: g.sceneIndex, start: t, end: t, waited: false });
+    if (scene !== undefined && g.sceneIndex !== scene) break;
+    if (g.sceneIndex !== visits[visits.length - 1]!.scene) {
+      visits.push({ scene: g.sceneIndex, start: t, end: t, waited: false });
+      sceneSince = [null, null];
+      sceneFirst = null;
+    }
     visits[visits.length - 1]!.end = t;
     for (const e of g.drain()) {
       if (e.type !== 'damage') continue;
@@ -198,7 +242,17 @@ export function measureBalance(pack: Pack, levelId: string, difficulty: Difficul
       tr.bySceneTime.set(g.sceneIndex, st);
       if (enemy) live[half]++;
     }
+    const sp = scenePeak.get(g.sceneIndex) ?? pair(), sg = sceneGap.get(g.sceneIndex) ?? pair();
+    scenePeak.set(g.sceneIndex, sp);
+    sceneGap.set(g.sceneIndex, sg);
+    if (live[0] + live[1]) sceneFirst ??= t;
     for (const h of [0, 1] as const) {
+      sp[h] = Math.max(sp[h], live[h]);
+      if (live[h]) sceneSince[h] = null;
+      else if (sceneFirst !== null) {
+        sceneSince[h] ??= t;
+        sg[h] = Math.max(sg[h], t - sceneSince[h]!);
+      }
       peak[h] = Math.max(peak[h], live[h]);
       if (live[h]) {
         firstEnemy ??= t;
@@ -236,18 +290,25 @@ export function measureBalance(pack: Pack, levelId: string, difficulty: Difficul
   const points: [number, number] = [0, 1].map((h) => all.reduce((a, x) => a + x.points * (x.kind === 'pickup' ? Number(x.half === h) : share(x, h)), 0)) as [number, number];
   const rounds: [number, number] = [0, 1].map((h) => enemies.reduce((a, x) => a + x.rounds * share(x, h), 0)) as [number, number];
   const spread: [number, number] = [0, 1].map((h) => all.reduce((a, x) => a + (x.kind === 'pickup' ? Number(x.half === h) : x.kind === 'friendly' ? share(x, h) : 0), 0)) as [number, number];
-  const metric = (v: [number, number]): MetricResult => ({ left: v[0], right: v[1], ratio: ratio(v[0], v[1]) });
-  const metrics: Record<BalanceMetric, MetricResult> = {
-    threat: metric(threat),
-    points: metric(points),
-    damage: metric(damage),
-    peak: metric(peak),
-    ammo: metric(rounds),
-    // A wait of a second or two is no wait: each half's longest has IDLE_EASE added before they are compared.
-    idle: { ...metric(gap), ratio: ratio(gap[0] + IDLE_EASE, gap[1] + IDLE_EASE) },
-    spread: metric(spread),
-  };
-  const score = Math.round((Object.keys(BALANCE_WEIGHTS) as BalanceMetric[]).reduce((a, k) => a + BALANCE_WEIGHTS[k] * metrics[k].ratio, 0));
+  const { score, metrics } = scored({ threat, points, damage, peak, ammo: rounds, idle: gap, spread });
+
+  // Each scene: its enemies' time there, and what appeared in it (points, rounds, pickups and friendlies), shared by their time there.
+  const sceneScores: SceneBalance[] = [];
+  for (const si of [...new Set(visits.map((v) => v.scene))].sort((a, b) => a - b)) {
+    const v = { threat: pair(), points: pair(), damage: sceneDamage.get(si) ?? pair(), peak: scenePeak.get(si) ?? pair(), ammo: pair(), idle: sceneGap.get(si) ?? pair(), spread: pair() };
+    for (const x of all) {
+      const st = x.bySceneTime.get(si);
+      if (x.rounds > 0 && st) for (const h of [0, 1]) v.threat[h] += st[h]!;
+      if (x.scene !== si) continue;
+      for (const h of [0, 1] as const) {
+        const sh = x.kind === 'pickup' ? Number(x.half === h) : share(x, h);
+        v.points[h] += x.points * sh;
+        v.ammo[h] += x.rounds * sh;
+        if (x.kind === 'pickup' || x.kind === 'friendly') v.spread[h] += sh;
+      }
+    }
+    sceneScores.push({ scene: si, ...scored(v) });
+  }
 
   const { magazine, reload_time } = g.rules.player;
   const halves = ([0, 1] as const).map((h): BalanceHalf => {
@@ -262,19 +323,23 @@ export function measureBalance(pack: Pack, levelId: string, difficulty: Difficul
     if (r[0] + r[1] > 0) feasibility.push({ scene: v.scene, length: v.end - v.start, need, rounds: r });
   }
 
-  return { run: { difficulty, score, metrics, halves, feasibility, timeline, seconds: t, scenes }, tracks: all, sceneDamage };
+  return { run: { difficulty, score, metrics, sceneScores, halves, feasibility, timeline, seconds: t, scenes }, tracks: all, sceneDamage };
 }
 
 const SIDE = ['left', 'right'] as const;
 const pct = (a: number, b: number) => Math.round((100 * a) / Math.max(1e-9, a + b));
 
-/** The balance score of a level of the pack (spec 6.9): each difficulty, with warnings and suggestions from the normal run. */
-export function balanceReport(pack: Pack, levelId: string): BalanceReport {
+/**
+ * The balance score of a level of the pack (spec 6.9): each difficulty, with warnings and suggestions from
+ * the normal run. layout 1 scores the one-player game's events on a split screen.
+ */
+export function balanceReport(pack: Pack, levelId: string, layout: 1 | 2 = 2): BalanceReport {
   const level = pack.levels.get(levelId)!;
   if (level.survival) throw new Error('A survival level is made fresh each run: it has no fixed balance to score');
-  const all = (['easy', 'normal', 'hard'] as const).map((d) => measureBalance(pack, levelId, d));
+  const all = (['easy', 'normal', 'hard'] as const).map((d) => measureBalance(pack, levelId, d, layout));
   const runs = all.map((x) => x.run);
   const score = Math.min(...runs.map((r) => r.score));
+  const scenes = runs[0]!.sceneScores.map((s) => ({ scene: s.scene, score: Math.min(...runs.map((r) => r.sceneScores.find((x) => x.scene === s.scene)?.score ?? 100)) }));
   const normal = { ...runs[1]!, tracks: all[1]!.tracks, sceneDamage: all[1]!.sceneDamage };
   const warnings: BalanceWarning[] = [];
   const suggestions: BalanceSuggestion[] = [];
@@ -364,5 +429,5 @@ export function balanceReport(pack: Pack, levelId: string): BalanceReport {
     });
   }
 
-  return { score, band: balanceBand(score), runs, warnings, suggestions };
+  return { layout, score, band: balanceBand(score), scenes, runs, warnings, suggestions };
 }

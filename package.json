@@ -16,6 +16,7 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "check-pack": "tsx packages/schema/bin/check-pack.ts",
     "balance": "tsx packages/engine/bin/balance.ts",
+    "balance-layout": "tsx packages/app/bin/balance-layout.ts",
     "gen-schema": "tsx packages/schema/bin/gen-json-schema.ts"
   },
   "devDependencies": {

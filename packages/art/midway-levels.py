@@ -2,6 +2,7 @@
 """Writes packs/midway (Midway Nights): manifest, sheets, actors, rules, levels and the campaign string.
 
     python3 packages/art/midway-levels.py
+    pnpm balance-layout packs/midway --write    (balances the levels' layouts again: README "Balance score")
 
 A night carnival's shooting galleries, each a level with a quota of hits to win the prize:
   Duck Row         tin ducks along three rails, gold ducks for more, rabbits not to hit

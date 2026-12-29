@@ -359,8 +359,13 @@ export interface GameOptions {
    * (a status bar) and calls press().
    */
   spots?: 'picture' | 'bar';
-  /** For analysis (the balance score): attacks are reported (damage events) but take no health, so nobody goes down. */
+  /**
+   * For analysis (the balance score): attacks are reported (damage events) but take no health, so nobody
+   * goes down; and no shot is left to chance: each reports its damage times its chance to hit.
+   */
   unhurt?: boolean;
+  /** For analysis: play the events of a game for this many players (the one-player layout on a split screen). */
+  eventsFor?: 1 | 2;
 }
 
 export class Game {
@@ -371,6 +376,8 @@ export class Game {
   readonly spots: 'picture' | 'bar';
   phase: 'playing' | 'down' | 'complete' = 'playing';
   private readonly unhurt: boolean;
+  /** Whose events the game plays: GameOptions.eventsFor, else the number of players. */
+  private readonly eventsFor: number;
   /** Why the player is down when it is not health: a missed quota. Null otherwise. */
   failed: string | null = null;
   time = 0;
@@ -506,6 +513,7 @@ export class Game {
     this.unhurt = !!opts.unhurt;
     this.rules = resolveRules(pack.rules, level);
     const n = opts.players ?? 1;
+    this.eventsFor = opts.eventsFor ?? n;
     this.players = Array.from({ length: n }, (_, index) => ({
       index, health: this.rules.player.health, armor: 0, ammo: this.rules.player.magazine, reloadingUntil: 0, score: 0, combo: 0, shots: 0, hits: 0, kills: 0,
       damageTaken: false, emptyUntil: 0, grenades: 0, grenadeArmed: false, weapon: null, reactions: [], friendliesShot: 0, down: false,
@@ -525,7 +533,7 @@ export class Game {
     const first = Math.max(0, Math.min(level.scenes.length - 1, opts.startScene ?? 0));
     for (const s of level.scenes) {
       for (const e of s.events) {
-        if (e.type !== 'spawn' || !forPlayers(e, n)) continue;
+        if (e.type !== 'spawn' || !forPlayers(e, this.eventsFor)) continue;
         const d = pack.actors.get(e.actor);
         if (d?.kind === 'target') this.tallyTotal++;
         if (d && ((d.attack && d.kind !== 'object') || d.kind === 'friendly')) this.harmful = true;
@@ -793,7 +801,7 @@ export class Game {
     this.nextEvent = 0;
     // Stable sort by time, so authors may list events out of order.
     // Only those for this many players (an event's players).
-    this.events = this.scene.events.map((e, k) => [e, k] as const).filter(([e]) => forPlayers(e, this.players.length)).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
+    this.events = this.scene.events.map((e, k) => [e, k] as const).filter(([e]) => forPlayers(e, this.eventsFor)).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
     // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
     // What was placed in the world stays there, as it is, for the camera to pass or come back to: objects, and
     // actors whose spawn time never came. One that woke is left behind like any other.
@@ -883,7 +891,7 @@ export class Game {
       if (!sc.station) return;
       const frame = stationCam(sc.station, w);
       for (const e of sc.events) {
-        if (e.type !== 'spawn' || !e.placed || !forPlayers(e, this.players.length)) continue;
+        if (e.type !== 'spawn' || !e.placed || !forPlayers(e, this.eventsFor)) continue;
         const a = this.newActor(e);
         // There already: no spawn animation, shootable at once, and nothing more until its spawn time.
         a.born = a.shootable = this.time;
@@ -1223,7 +1231,8 @@ export class Game {
         if (a.depth <= 0) {
           a.dying = this.time;
           a.health = 0;
-          if (this.random() < a.impact.chance) this.hurt(a.impact.damage, this.targetOf(this.boxOf(a)));
+          if (this.unhurt) this.hurt(a.impact.damage * a.impact.chance, this.targetOf(this.boxOf(a)));
+          else if (this.random() < a.impact.chance) this.hurt(a.impact.damage, this.targetOf(this.boxOf(a)));
           else this.nearMiss(a);
         }
         continue;
@@ -1247,7 +1256,8 @@ export class Game {
         const stance = this.moving(a) ? atk.moving_accuracy : this.actorPos(a).crouch ? atk.crouch_accuracy : 1;
         const chance = Math.min(1, atk.accuracy * a.accuracyMult * stance);
         if (atk.type !== 'projectile') {
-          if (this.random() < chance) this.hurt(atk.damage * a.damageMult, this.targetOf(this.boxOf(a)));
+          if (this.unhurt) this.hurt(atk.damage * a.damageMult * chance, this.targetOf(this.boxOf(a)));
+          else if (this.random() < chance) this.hurt(atk.damage * a.damageMult, this.targetOf(this.boxOf(a)));
           else this.nearMiss(a);
         }
         if (atk.type !== 'telegraph' && atk.projectile) this.fire(a, atk.projectile.actor, atk.projectile.speed, atk.damage * a.damageMult, chance);

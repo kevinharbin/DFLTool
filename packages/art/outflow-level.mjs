@@ -2,6 +2,7 @@
 // Builds Outflow, the Relay Station pack's second level: packs/relay-station/levels/outflow.json.
 //
 //     node packages/art/outflow-level.mjs
+//     pnpm balance-layout packs/relay-station outflow --write    (balances its layout again: README "Balance score")
 //
 // The processing deck of Relay Station Kestrel, one floor above the first level's lift. A lift lobby,
 // a pump hall along a coolant channel, a coolant pool crossed on pipe bridges to a pump island, a control
