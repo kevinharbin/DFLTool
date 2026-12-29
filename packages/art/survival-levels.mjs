@@ -25,7 +25,9 @@ const write = (p, obj) => {
 
 /** An arena: a station and helpers to place props and points in front of it. */
 function arena(world, props, id, name, at, heading, extra = {}) {
-  const cam = stationCam({ at, heading, pitch: 0, via: [] }, { speed: world.speed, turn_rate: world.turn_rate, eye: 1.7, fov: 55 });
+  // The world's eye height, and the pack's station pitch (the Hangar Demo looks down 6 degrees from 2 m).
+  const pitch = world.eye === 2 ? -6 : 0;
+  const cam = stationCam({ at, heading, pitch, via: [] }, { speed: world.speed, turn_rate: world.turn_rate, eye: world.eye ?? 1.7, fov: 55 });
   const h = (heading * Math.PI) / 180;
   const w = (r, a) => [at[0] + Math.cos(h) * r + Math.sin(h) * a, at[1] - Math.sin(h) * r + Math.cos(h) * a];
   /** Scene position of a point; edge lets it be just off the side of the picture (where a walk-in starts). */
@@ -38,7 +40,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
   };
   const points = [];
   const api = {
-    scene: { id, name, camera: [{ t: 0, x: 0.5, y: 0.5 }], station: { at, heading }, ...extra, events: [] },
+    scene: { id, name, camera: [{ t: 0, x: 0.5, y: 0.5 }], station: { at, heading, ...(pitch ? { pitch } : {}) }, ...extra, events: [] },
     points,
     prop(type, r, a, turn = 0, more = {}) {
       const [x, z] = w(r, a);
@@ -67,7 +69,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
 
 // ---------- Last Stand (Hangar Demo) ----------
 {
-  const world = { kit: 'hangar', seed: 9, clutter: false, speed: 4, turn_rate: 90 };
+  const world = { kit: 'hangar', seed: 9, clutter: false, speed: 4, turn_rate: 90, eye: 2 };
   const props = [];
   const north = arena(world, props, 'north', 'Hangar doors', [0, 0], 0, { enter: { type: 'fade', time: 1 } })
     .prop('container', -6.5, 15).prop('container', 6.5, 16).prop('crate', -2, 10, 15).prop('crate', 2.6, 11.5).prop('barrel', 0.6, 17)
@@ -167,7 +169,7 @@ function arena(world, props, id, name, at, heading, extra = {}) {
 
 // ---------- Swarm (Hangar Demo): the aliens ----------
 {
-  const world = { kit: 'canyon', seed: 13, clutter: false, speed: 6, turn_rate: 90 };
+  const world = { kit: 'canyon', seed: 13, clutter: false, speed: 6, turn_rate: 90, eye: 2 };
   const props = [];
   // Down the canyon toward the crashed pod, back up it past the crystals, and on at the hive mounds.
   const pod = arena(world, props, 'pod', 'The pod', [0, 0], 0, { enter: { type: 'fade', time: 1 } })

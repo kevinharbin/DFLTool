@@ -60,9 +60,13 @@ describe('scene check', () => {
     expect(gruntAt(level, st[0] - 1, st[1] + 11)).toEqual([]);
   });
 
-  // Walks in from the side to behind a container put broadside 12 m ahead, and stops there.
+  // Walks in from the side to behind a container put broadside 12 m ahead, and stops there. Seen level
+  // from 1.7 m (from the level's own 2 m, looking down, it shows over the top).
   const walker = (loop?: 'cycle' | 'bounce') => {
-    const level = structuredClone(base), s = level.scenes[0]!, st = s.station!.at, cam = stationCam(s.station!, level.world!);
+    const level = structuredClone(base), s = level.scenes[0]!;
+    level.world!.eye = 1.7;
+    s.station!.pitch = 0;
+    const st = s.station!.at, cam = stationCam(s.station!, level.world!);
     level.world!.props.push({ type: 'container', at: [st[0], st[1] + 12], heading: 90, scale: 1 } as never);
     const a = sceneOfWorld(cam, [st[0] + 4.5, 0, st[1] + 16])!, b = sceneOfWorld(cam, [st[0], 0, st[1] + 16])!;
     const path = [{ t: 0, x: a.x, y: a.y, depth: a.depth }, { t: 2, x: b.x, y: b.y, depth: b.depth, dwell: 2 }];
