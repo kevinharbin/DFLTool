@@ -14,11 +14,39 @@ interface Caps { exposureMode?: string[]; exposureTime?: Range; exposureCompensa
 interface Settings { exposureTime?: number; exposureCompensation?: number }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Time for the camera to show a new exposure. */
-const SETTLE = 500;
+
+/** Timings, for tests. */
+export interface DarkenTimes {
+  /** Time for the camera to show a new exposure. */
+  settle: number;
+  /** For automatic exposure to settle on the white first. */
+  auto: number;
+  /** A camera that has not taken an exposure setting by then never will: some phones never answer. */
+  apply: number;
+  /** No more steps after this long: the white screen must not stay up. */
+  limit: number;
+}
+const TIMES: DarkenTimes = { settle: 500, auto: 1200, apply: 2000, limit: 12000 };
+/** Where to start when the camera does not say its exposure: one frame at 30 fps (the browser's 100 microsecond units). */
+const START_TIME = 330;
 
 const caps = (t: MediaStreamTrack): Caps => (t.getCapabilities?.() ?? {}) as Caps;
-const apply = (t: MediaStreamTrack, c: Record<string, unknown>) => t.applyConstraints({ advanced: [c as MediaTrackConstraintSet] });
+/** Sets an exposure; rejects when the camera refuses it or has not answered within ms. */
+function apply(t: MediaStreamTrack, c: Record<string, unknown>, ms = TIMES.apply): Promise<void> {
+  return new Promise((res, rej) => {
+    const timer = setTimeout(() => rej(new Error('The camera did not answer an exposure change.')), ms);
+    t.applyConstraints({ advanced: [c as MediaTrackConstraintSet] }).then(
+      () => {
+        clearTimeout(timer);
+        res();
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        rej(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
 
 /** Whether this camera's exposure can be set at all. */
 export function canSetExposure(t: MediaStreamTrack): boolean {
@@ -40,9 +68,12 @@ export async function applyExposure(t: MediaStreamTrack, e: SavedExposure | null
 /**
  * Darkens the camera until white on the screen is just under clipping. The caller shows white the whole
  * time; level() measures the picture's bright level. Starts from automatic exposure, so an old setting
- * does not carry over.
+ * does not carry over. It always ends, and soon: a camera that does not answer an exposure change, or
+ * steps past times.limit, end it where it is (ok false when white still reads too bright).
  */
-export async function darkenCamera(t: MediaStreamTrack, level: () => Promise<number>): Promise<DarkenResult & { exposure: SavedExposure | null }> {
+export async function darkenCamera(t: MediaStreamTrack, level: () => Promise<number>, times: Partial<DarkenTimes> = {}): Promise<DarkenResult & { exposure: SavedExposure | null }> {
+  const tm = { ...TIMES, ...times };
+  const deadline = Date.now() + tm.limit;
   const c = caps(t);
   const manual = !!(c.exposureTime && c.exposureMode?.includes('manual'));
   const comp = c.exposureCompensation;
@@ -52,22 +83,26 @@ export async function darkenCamera(t: MediaStreamTrack, level: () => Promise<num
   }
   // Automatic first, which has already turned down for the white: start from where it settled.
   try {
-    await apply(t, manual ? { exposureMode: 'continuous' } : { exposureCompensation: 0 });
+    await apply(t, manual ? { exposureMode: 'continuous' } : { exposureCompensation: 0 }, tm.apply);
   } catch {
-    /* already automatic */
+    /* already automatic, or the camera does not answer: the steps find out */
   }
-  await sleep(1200);
-  let exposure: SavedExposure | null = null;
+  await sleep(tm.auto);
   if (manual) {
     const r = c.exposureTime!;
-    let time = (t.getSettings() as Settings).exposureTime ?? r.max / 10;
-    exposure = { mode: 'manual', time };
+    let time = (t.getSettings() as Settings).exposureTime ?? Math.min(r.max, Math.max(r.min, START_TIME));
+    let exposure: SavedExposure = { mode: 'manual', time };
     const result = await darken(level, async (f) => {
-      if (time <= r.min) return false;
-      time = Math.max(r.min, time * f);
+      if (time <= r.min || Date.now() > deadline) return false;
+      const next = Math.max(r.min, time * f);
+      try {
+        await apply(t, { exposureMode: 'manual', exposureTime: +next.toFixed(2) }, tm.apply);
+      } catch {
+        return false;
+      }
+      time = next;
       exposure = { mode: 'manual', time: +time.toFixed(2) };
-      await apply(t, { exposureMode: 'manual', exposureTime: exposure.time });
-      await sleep(SETTLE);
+      await sleep(tm.settle);
       return true;
     });
     // Nothing to darken: leave the camera automatic.
@@ -75,10 +110,15 @@ export async function darkenCamera(t: MediaStreamTrack, level: () => Promise<num
   }
   let ev = 0;
   const result = await darken(level, async (f) => {
-    if (ev <= comp!.min) return false;
-    ev = Math.max(comp!.min, ev + Math.log2(f));
-    await apply(t, { exposureCompensation: ev });
-    await sleep(SETTLE);
+    if (ev <= comp!.min || Date.now() > deadline) return false;
+    const next = Math.max(comp!.min, ev + Math.log2(f));
+    try {
+      await apply(t, { exposureCompensation: next }, tm.apply);
+    } catch {
+      return false;
+    }
+    ev = next;
+    await sleep(tm.settle);
     return true;
   });
   return { ...result, exposure: result.steps ? { mode: 'compensation', ev } : null };
