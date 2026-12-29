@@ -17,7 +17,7 @@ import { BAR, BAR_COLORS, barLayout, DEFAULT_PANELS, drawStatusBar, LABELS, type
 
 import { loadModel } from '../world/actors.ts';
 import type { Sprite } from '@dfl/engine';
-import { BALANCE_LABELS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
+import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -2963,7 +2963,7 @@ function sceneCheckBox(): HTMLElement {
 }
 
 /** The last balance score: of which level (as it was then) and what it found, or why it could not be scored. */
-let balanced: { level: LevelJ; json: string; report: BalanceReport | null; note?: string } | null = null;
+let balanced: { level: LevelJ; json: string; report: BalanceReport | null; one?: BalanceReport | null; note?: string } | null = null;
 
 /** Scores the open level for two players on a split screen (spec 6.9). */
 function runBalance() {
@@ -2972,12 +2972,19 @@ function runBalance() {
   if (!pack || !parsed.success) return setStatus('Fix the errors in this level first: the balance score needs a level the game can load.');
   const json = JSON.stringify(level);
   const p = { ...pack, levels: new Map(pack.levels).set(parsed.data.id, parsed.data) };
+  const match = !!resolveRules(p.rules, parsed.data).match;
   if (!hasBalance(p, parsed.data)) {
-    balanced = { level, json, report: null, note: parsed.data.survival ? 'A survival level is made fresh each run, so it has no fixed balance to score.' : 'This level does not play on a split screen (its modes, or a match stage), so it has no balance score.' };
+    let one: BalanceReport | null;
+    try {
+      one = parsed.data.survival || match ? null : balanceReport(p, parsed.data.id, 1);
+    } catch {
+      one = null;
+    }
+    balanced = { level, json, report: null, one, note: parsed.data.survival ? 'A survival level is made fresh each run, so it has no fixed balance to score.' : match ? 'A match stage is for one player, so it has no balance score.' : 'This level does not play on a split screen, so it has no two-player score; its one-player layout is scored as a guide.' };
     return;
   }
   try {
-    balanced = { level, json, report: balanceReport(p, parsed.data.id) };
+    balanced = { level, json, report: balanceReport(p, parsed.data.id), one: balanceReport(p, parsed.data.id, 1) };
   } catch (e) {
     balanced = { level, json, report: null, note: `It could not be scored: ${(e as Error).message}` };
   }
@@ -3037,20 +3044,6 @@ function balanceBox(): HTMLElement {
   if (!level || balanced?.level !== level) return wrap;
   if (balanced.json !== JSON.stringify(level)) wrap.append(el('p', { className: 'hint' }, 'The level has changed since it was scored: score it again.'));
   const r = balanced.report;
-  if (!r) {
-    wrap.append(el('p', { className: 'hint' }, balanced.note ?? ''));
-    return wrap;
-  }
-  const by = r.runs.map((x) => `${x.difficulty} ${x.score}`).join(', ');
-  wrap.append(el('p', {}, el('b', {}, `${r.score} of 100: ${r.band}`), ' ', el('small', {}, `(the lowest of ${by})`)));
-  const m = r.runs[1]!.metrics;
-  const t = el('table', { className: 'bal' }, el('tr', {}, el('th', {}, 'Normal'), el('th', {}, 'Left'), el('th', {}, 'Right'), el('th', {}, 'Even'), el('th', {}, 'Weight')));
-  for (const k of Object.keys(BALANCE_WEIGHTS) as BalanceMetric[])
-    t.append(el('tr', {}, el('td', {}, BALANCE_LABELS[k]), el('td', {}, BAL_UNITS[k](m[k].left)), el('td', {}, BAL_UNITS[k](m[k].right)), el('td', {}, `${Math.round(m[k].ratio * 100)}%`), el('td', {}, `${BALANCE_WEIGHTS[k]}`)));
-  const key = (i: 0 | 1, text: string) => el('span', {}, el('span', { style: `display:inline-block;width:9px;height:9px;margin-right:3px;background:${BAL_COLORS[i]}` }), text);
-  wrap.append(t, balanceChart(r), el('p', { className: 'hint', style: 'margin-top:0' }, 'Enemies through the level: ', key(0, 'left half'), ' above, ', key(1, 'right half'), ' below; ticks mark new scenes.'));
-  const h = r.runs[1]!.halves;
-  wrap.append(el('p', { className: 'hint' }, `Left half: ${Math.round(h[0].rounds)} rounds, ${h[0].reloads} reloads. Right half: ${Math.round(h[1].rounds)} rounds, ${h[1].reloads} reloads. A static estimate for two equally good players, with nobody shooting.`));
   const go = (si: number | undefined, ei?: number) => {
     if (si === undefined || !level?.scenes[si]) return;
     sceneI = si;
@@ -3059,6 +3052,32 @@ function balanceBox(): HTMLElement {
     if (ev) playhead = ev.t;
     refresh();
   };
+  const oneLine = (one: BalanceReport) =>
+    el('p', {}, `One player's layout: `, el('b', {}, `${one.score}`), ` (target ${BALANCE_TARGETS.oneLevel})`, one.score < BALANCE_TARGETS.oneLevel ? el('span', { className: 'bal-low' }, ' below target') : '', el('small', {}, ' — how evenly one player has to look both ways'));
+  if (!r) {
+    wrap.append(el('p', { className: 'hint' }, balanced.note ?? ''));
+    if (balanced.one) wrap.append(oneLine(balanced.one));
+    return wrap;
+  }
+  const by = r.runs.map((x) => `${x.difficulty} ${x.score}`).join(', ');
+  wrap.append(el('p', {}, el('b', {}, `${r.score} of 100: ${r.band}`), ' ', el('small', {}, `(the lowest of ${by}; target ${BALANCE_TARGETS.level})`), r.score < BALANCE_TARGETS.level ? el('span', { className: 'bal-low' }, ' below target') : ''));
+  // Each scene's score: under the target, marked; a click opens the scene.
+  const chips = el('div', { className: 'row bal-scenes' }, el('small', {}, `Scenes (target ${BALANCE_TARGETS.scene}):`));
+  for (const x of r.scenes) {
+    const c = el('button', { className: `small${x.score < BALANCE_TARGETS.scene ? ' bal-low' : ''}`, title: `Scene ${x.scene + 1}: ${x.score} of 100` }, `${x.scene + 1}: ${x.score}`);
+    c.onclick = () => go(x.scene);
+    chips.append(c);
+  }
+  wrap.append(chips);
+  if (balanced.one) wrap.append(oneLine(balanced.one));
+  const m = r.runs[1]!.metrics;
+  const t = el('table', { className: 'bal' }, el('tr', {}, el('th', {}, 'Normal'), el('th', {}, 'Left'), el('th', {}, 'Right'), el('th', {}, 'Even'), el('th', {}, 'Weight')));
+  for (const k of Object.keys(BALANCE_WEIGHTS) as BalanceMetric[])
+    t.append(el('tr', {}, el('td', {}, BALANCE_LABELS[k]), el('td', {}, BAL_UNITS[k](m[k].left)), el('td', {}, BAL_UNITS[k](m[k].right)), el('td', {}, `${Math.round(m[k].ratio * 100)}%`), el('td', {}, `${BALANCE_WEIGHTS[k]}`)));
+  const key = (i: 0 | 1, text: string) => el('span', {}, el('span', { style: `display:inline-block;width:9px;height:9px;margin-right:3px;background:${BAL_COLORS[i]}` }), text);
+  wrap.append(t, balanceChart(r), el('p', { className: 'hint', style: 'margin-top:0' }, 'Enemies through the level: ', key(0, 'left half'), ' above, ', key(1, 'right half'), ' below; ticks mark new scenes.'));
+  const h = r.runs[1]!.halves;
+  wrap.append(el('p', { className: 'hint' }, `Left half: ${Math.round(h[0].rounds)} rounds, ${h[0].reloads} reloads. Right half: ${Math.round(h[1].rounds)} rounds, ${h[1].reloads} reloads. A static estimate for two equally good players, with nobody shooting.`));
   for (const w of r.warnings) {
     const row = el('button', { className: 'msg warning' }, el('b', {}, 'warning'), ' ', w.text);
     row.onclick = () => go(w.scene);

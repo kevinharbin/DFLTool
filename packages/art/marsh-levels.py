@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes packs/marsh-flight: actors, sheets, rules, levels and the campaign string. Usage: python3 packages/art/marsh-levels.py
 
-Then run packages/art/core.py to move the new or changed art into the core library (packs/core).
+Then run packages/art/core.py to move the new or changed art into the core library (packs/core), and
+`pnpm balance-layout packs/marsh-flight --write` to balance the levels' layouts again (README "Balance score").
 """
 import json, os, random, sys
 

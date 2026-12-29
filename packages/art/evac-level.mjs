@@ -2,6 +2,7 @@
 // Builds Evacuation, the Hangar Demo pack's short don't-shoot level: packs/hangar-demo/levels/evacuation.json.
 //
 //     node packages/art/evac-level.mjs
+//     pnpm balance-layout packs/hangar-demo evacuation --write    (balances its layout again: README "Balance score")
 //
 // The hangar crew are getting out while grunts move in among them. Workers (yellow vest, white hard
 // hat) and technicians (blue-gray shirt, ID card) walk with their hands up, cower behind crates and

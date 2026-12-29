@@ -9,7 +9,16 @@ import { readPackDir } from '@dfl/schema/node';
 import { FLAT } from '../../schema/test/helpers.ts';
 
 const pack: Pack = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/midway', import.meta.url)))).pack!;
-const base = pack.levels.get('popup-alley')!;
+/** Popup Alley as one player plays it: its two-player copies left out, and nothing marked for one player. */
+const shipped = pack.levels.get('popup-alley')!;
+const base: Level = {
+  ...shipped,
+  scenes: shipped.scenes.map((s) => ({ ...s, events: s.events.filter((e) => !('players' in e) || e.players !== 2).map((e) => {
+        const c = { ...e } as LevelEvent & { players?: 1 | 2 };
+        delete c.players;
+        return c;
+      }) })),
+};
 
 type Spawn = Extract<LevelEvent, { type: 'spawn' }>;
 /** The spawn moved to the other half: its place and every point of its path. */
@@ -97,7 +106,7 @@ describe('two-player balance score', () => {
     expect(run(w.pack, 'solo-only', 1)).toBeGreaterThan(10);
     // The estimated par counts what each game has.
     const rules = resolveRules(pack.rules, v.level);
-    expect(estimatePar(v.pack, v.level, rules, 2)).toBe(estimatePar(pack, base, rules, 1));
+    expect(estimatePar(v.pack, v.level, rules, 2)).toBe(estimatePar({ ...pack, levels: new Map(pack.levels).set(base.id, base) }, base, rules, 1));
     expect(estimatePar(v.pack, v.level, rules, 1)).toBeLessThan(estimatePar(v.pack, v.level, rules, 2));
   });
 
@@ -125,5 +134,48 @@ describe('two-player balance score', () => {
 
   it('bands: 85 and above balanced, 70 to 84 slight skew, below 70 unbalanced', () => {
     expect([100, 85, 84, 70, 69, 0].map(balanceBand)).toEqual(['balanced', 'balanced', 'slight skew', 'slight skew', 'unbalanced', 'unbalanced']);
+  });
+});
+
+describe('measuring one number of players with another', () => {
+  it('eventsFor plays one player\'s events with two players on the screen', () => {
+    const v = variant('mixed', (e) => [{ ...e, players: 1 }, { ...mirrored(e), players: 2 }]);
+    const seen = (eventsFor: 1 | 2) => {
+      const g = new Game(v.pack, 'mixed', { players: 2, eventsFor, unhurt: true, random: () => 0.5 });
+      // Where each actor is first seen, by its centre across the screen.
+      const first = new Map<number, number>();
+      for (let t = 0; t < 60 && g.phase === 'playing'; t += 0.1) {
+        g.update(0.1);
+        for (const s of g.places()) if (s.kind !== 'pickup' && !first.has(s.uid)) first.set(s.uid, s.box.left + s.box.w / 2);
+        if (g.stall()) g.skipWait();
+      }
+      return [...first.values()];
+    };
+    // Each game's events and no others: the one-player ones, then their mirror images for two.
+    const a = seen(1), b = seen(2);
+    expect(a.length).toBeGreaterThan(5);
+    expect(b.length).toBe(a.length);
+    const mean = (v: number[]) => v.reduce((p, q) => p + q, 0) / v.length;
+    expect(mean(a) + mean(b)).toBeCloseTo(1, 1);
+    const one = balanceReport(v.pack, 'mixed', 1), two = balanceReport(v.pack, 'mixed', 2);
+    expect(one.layout).toBe(1);
+    expect(two.layout).toBe(2);
+  });
+
+  it('an unhurt game counts expected damage, with no dice: the same for any roll', () => {
+    // The test level's grunts and drones shoot back.
+    const flat = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/hangar-demo', import.meta.url)), { extra: FLAT })).pack!;
+    const dmg = (roll: number) => {
+      const g = new Game(flat, 'level-1', { players: 2, unhurt: true, random: () => roll });
+      let total = 0;
+      for (let t = 0; t < 60 && g.phase === 'playing'; t += 0.1) {
+        g.update(0.1);
+        for (const e of g.drain()) if (e.type === 'damage') total += e.amount;
+        if (g.stall()) g.skipWait();
+      }
+      return total;
+    };
+    expect(dmg(0.5)).toBeGreaterThan(0);
+    expect(dmg(0.01)).toBeCloseTo(dmg(0.99));
   });
 });

@@ -99,7 +99,30 @@
             0.5,
             0.42
           ],
-          "depth": 0.6
+          "depth": 0.6,
+          "players": 1
+        },
+        {
+          "t": 0.295,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
+        },
+        {
+          "t": 0.295,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
         },
         {
           "t": 0.296,
@@ -199,7 +222,30 @@
             0.5,
             0.78
           ],
-          "depth": 0.5
+          "depth": 0.5,
+          "players": 1
+        },
+        {
+          "t": 0.561,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
+        },
+        {
+          "t": 0.561,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 0.8,
@@ -282,6 +328,17 @@
           "depth": 0.55
         },
         {
+          "t": 0.354,
+          "type": "spawn",
+          "actor": "rabbit",
+          "at": [
+            0.201,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
+        },
+        {
           "t": 0.377,
           "type": "spawn",
           "actor": "bottle",
@@ -299,7 +356,30 @@
             0.5,
             0.6
           ],
-          "depth": 0.55
+          "depth": 0.55,
+          "players": 1
+        },
+        {
+          "t": 0.394,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
+        },
+        {
+          "t": 0.394,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
         },
         {
           "t": 0.404,
@@ -320,6 +400,17 @@
             0.6
           ],
           "depth": 0.55
+        },
+        {
+          "t": 0.445,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.799,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
         },
         {
           "t": 0.503,
@@ -439,7 +530,30 @@
             0.5,
             0.42
           ],
-          "depth": 0.6
+          "depth": 0.6,
+          "players": 1
+        },
+        {
+          "t": 0.218,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
+        },
+        {
+          "t": 0.218,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
         },
         {
           "t": 0.223,
@@ -472,6 +586,17 @@
           "depth": 0.55
         },
         {
+          "t": 0.386,
+          "type": "spawn",
+          "actor": "rabbit",
+          "at": [
+            0.812,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
+        },
+        {
           "t": 0.391,
           "type": "spawn",
           "actor": "bottle",
@@ -480,6 +605,17 @@
             0.6
           ],
           "depth": 0.55
+        },
+        {
+          "t": 0.391,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.188,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
         },
         {
           "t": 0.395,
@@ -536,6 +672,17 @@
           "type": "spawn",
           "actor": "bottle",
           "at": [
+            0.568,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
+        },
+        {
+          "t": 0.536,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
             0.703,
             0.78
           ],
@@ -560,6 +707,17 @@
             0.78
           ],
           "depth": 0.5
+        },
+        {
+          "t": 0.559,
+          "type": "spawn",
+          "actor": "rabbit",
+          "at": [
+            0.432,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 0.586,
@@ -649,7 +807,30 @@
             0.5,
             0.42
           ],
-          "depth": 0.6
+          "depth": 0.6,
+          "players": 1
+        },
+        {
+          "t": 0.274,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
+        },
+        {
+          "t": 0.274,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.42
+          ],
+          "depth": 0.6,
+          "players": 2
         },
         {
           "t": 0.295,
@@ -672,14 +853,36 @@
           "depth": 0.55
         },
         {
-          "t": 0.395,
+          "t": 0.378,
           "type": "spawn",
-          "actor": "bottle",
+          "actor": "rabbit",
           "at": [
             0.812,
             0.6
           ],
+          "depth": 0.55,
+          "players": 2
+        },
+        {
+          "t": 0.395,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.098,
+            0.6
+          ],
           "depth": 0.55
+        },
+        {
+          "t": 0.395,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.902,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
         },
         {
           "t": 0.4,
@@ -702,6 +905,17 @@
           "depth": 0.55
         },
         {
+          "t": 0.402,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.562,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
+        },
+        {
           "t": 0.416,
           "type": "spawn",
           "actor": "bottle",
@@ -720,6 +934,17 @@
             0.6
           ],
           "depth": 0.55
+        },
+        {
+          "t": 0.43,
+          "type": "spawn",
+          "actor": "rabbit",
+          "at": [
+            0.438,
+            0.6
+          ],
+          "depth": 0.55,
+          "players": 2
         },
         {
           "t": 0.535,
@@ -742,6 +967,17 @@
           "depth": 0.5
         },
         {
+          "t": 0.546,
+          "type": "spawn",
+          "actor": "rabbit",
+          "at": [
+            0.384,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
+        },
+        {
           "t": 0.556,
           "type": "spawn",
           "actor": "bottle",
@@ -749,7 +985,30 @@
             0.5,
             0.78
           ],
-          "depth": 0.5
+          "depth": 0.5,
+          "players": 1
+        },
+        {
+          "t": 0.556,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.375,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
+        },
+        {
+          "t": 0.556,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.625,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 0.566,
@@ -770,6 +1029,17 @@
             0.78
           ],
           "depth": 0.5
+        },
+        {
+          "t": 0.573,
+          "type": "spawn",
+          "actor": "bottle",
+          "at": [
+            0.616,
+            0.78
+          ],
+          "depth": 0.5,
+          "players": 2
         },
         {
           "t": 0.59,

@@ -2,6 +2,7 @@
 // Builds the Basic Training pack's level: packs/basic-training/levels/training.json.
 //
 //     node packages/art/training-level.mjs
+//     pnpm balance-layout packs/basic-training --write    (balances its layout again: README "Balance score")
 //
 // A loop of shooting bays round a hangar hall. The camera walks the loop and at each station turns to
 // face a bay, which teaches one thing: shooting, reloading, head hits, enemies that shoot back, cover,
