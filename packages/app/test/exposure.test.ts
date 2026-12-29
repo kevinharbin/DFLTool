@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { BRIGHT_MAX } from '@dfl/detector';
 import { applyExposure, darkenCamera, EXPOSURE_FLOOR } from '../src/laser/exposure.ts';
 
-function track(opts: { manual: boolean; comp?: boolean; auto: number; silent?: 'manual' | 'all'; noTime?: boolean; noIso?: boolean; bright?: number }) {
+function track(opts: { manual: boolean; comp?: boolean; auto: number; silent?: 'manual' | 'all'; noTime?: boolean; noIso?: boolean; bright?: number; dropTime?: number }) {
   const s = { exposureMode: 'continuous', exposureTime: opts.auto, exposureCompensation: 0, iso: 100 };
   const sets: Record<string, unknown>[] = [];
   const t = {
@@ -22,6 +22,13 @@ function track(opts: { manual: boolean; comp?: boolean; auto: number; silent?: '
   };
   const setNow = (a: Record<string, unknown>) => {
     sets.push(a);
+    // A camera still settling just after it opened: keeps its own exposure time for the first dropTime settings.
+    if (opts.dropTime && opts.dropTime-- > 0) {
+      const rest = { ...a };
+      delete rest.exposureTime;
+      Object.assign(s, rest);
+      return;
+    }
     Object.assign(s, a);
     if (a.exposureMode === 'continuous') s.exposureTime = opts.auto;
   };
@@ -124,5 +131,18 @@ describe('darkening the camera', () => {
     expect(r.ok).toBe(false);
     expect(c.s.exposureTime).toBe(EXPOSURE_FLOOR);
     expect(c.sets.some((a) => 'iso' in a)).toBe(false);
+  });
+
+  it('restoring a kept exposure: sets it again when a camera that just opened kept its own exposure time', async () => {
+    const c = track({ manual: true, auto: 250, dropTime: 1 });
+    await applyExposure(c.t, { mode: 'manual', time: 83, iso: 16 }, 3, 1);
+    expect(c.s.exposureTime).toBe(83);
+    expect(c.s.iso).toBe(16);
+  });
+
+  it('restoring: one setting when the camera takes it', async () => {
+    const c = track({ manual: true, auto: 250 });
+    await applyExposure(c.t, { mode: 'manual', time: 83, iso: 16 }, 3, 1);
+    expect(c.sets).toHaveLength(1);
   });
 });

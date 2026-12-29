@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, two projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, three projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -127,6 +127,15 @@ The same setup on the current build (ca64af8), the picture now inside the camera
 - **Suites, replayed:** suite A (all at 0.1 ms) found at best 14 of 30 with red rise (threshold 40: 3 extra) and 21 with white rise 18 (214 extra), against 22 and 30 in the first session at automatic exposure. Suite B at red rise 40: 28 of 30, 82 extra; per screen, mid gray found 3 of 3 with no extras at automatic and at 8 ms, and the game scene lost hits at 1 ms. The game scene's extras are its own red and orange sprites, which the game itself filters (spec 8, step 6) and this test page does not.
 - **Change:** darkening lowers the ISO first (this camera goes down to ISO 16) and shortens the exposure only to 8.3 ms.
 - **Next session:** Find corners again (the kept 0.1 ms exposure is replaced), then suites A and B and E6, and Measure delay on the game page.
+
+## Third projector session (2026-12-29, later)
+
+Build bc2df03: Find corners set ISO 16 at 8.3 ms. The camera frames are clean (no colour bands; a faint stripe on mid gray), and a laser spot shows on a white bullseye. Threshold still 18 and largest spot 60 px.
+
+- **Suite A, replayed:** red rise threshold 90 found **28 of 30 with no extra strikes**, white and light gray included (2 of 3 on white and on the moving game scene). Lower thresholds found fewer (17 at 18, 21 at 40) because the laser's glow made the spot larger than 60 px and it was thrown away: with a largest spot of 200 px, threshold 18 and 40 both find 30 of 30 (34 and 21 extra). At threshold 90 the limit makes no difference.
+- **Suite B, replayed** (its fixed exposures replace the darkening): red rise 40 found 27 of 30, 88 extra (76 with 200 px); 90 found 21, 5 extra (4).
+- **E6** (300 s, threshold 18): 1557 false strikes, peak median 26, 89 over 90, at most 122, mostly along the bottom edge. It ran at **25 ms**, not 8.3: the camera was started again before it, and restoring the kept exposure took ISO 16 but kept the camera's own exposure time. To measure again.
+- **Changes:** the largest spot is 200 px (the game moves a kept 60 to it), and restoring a kept exposure reads it back and sets it again, the exposure time on its own as well.
 
 ## Decision
 
