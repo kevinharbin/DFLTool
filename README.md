@@ -434,6 +434,7 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
 
   The chance is capped at 1. A miss shows "missed you" by the shooter, with a whiz. A projectile's chance is set when it is fired.
 - **Shooting while moving:** a spawn or move with `fire_while_moving: true` attacks on the way between stops as well. Without it, an actor whose path has stops attacks only while stopped, and one whose path has none attacks whenever its timer comes up. In the editor it is a checkbox under the path.
+- **Flyers stop to shoot:** an enemy or boss that flies and attacks (a drone, drifter or gunship), given a path, stops at each point long enough to shoot from it and goes back and forth (`loop: "bounce"`). A stop needs its first shot (spawn animation and attack `delay`) or its next (`repeat`), whichever is longer, at the difficulty that slows attacks most, plus 0.3 s: 4.1 s for a drone or drifter, 2.7 s for the gunship. A bounce plays the path backwards, so the stop at each end comes twice in a row, a shot each. The pack check warns about a stop too short (`path/flyer-stop`) or a missing bounce (`path/flyer-bounce`); in the editor, **Stops to shoot** under the path sets both. Targets that fly (birds, clay, balloons) never shoot, and keep flying through.
 - **Weapons** (weapons.json) come from a `weapon` pickup, or from the level's `loadout`:
   - Each shot fires `pellets` spread over `pellet_spread`. With `hit_radius`, a near miss within that distance still hits.
   - Damage is multiplied by `damage_mult`.

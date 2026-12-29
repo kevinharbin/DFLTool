@@ -7,6 +7,7 @@
 import type { z } from 'zod';
 import { glbJson, imageSize, looksLike, sniff } from './media.ts';
 import { resolveRules } from './rules.ts';
+import { flyerStop } from './flyer.ts';
 import {
   AUDIO_EXTENSIONS,
   IMAGE_EXTENSIONS,
@@ -493,7 +494,8 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
   else if (levels.size > LIMITS.levelsPerPack[0]) warn(PACK, '', 'limit/levels', `the pack has ${levels.size} levels; keep it to ${LIMITS.levelsPerPack[0]} or fewer`);
   for (const [, { file, v: lv }] of levels) {
     // Two players can play it: its modes take split and it is not a match stage (spec 6.7.1).
-    const twoPlayers = (lv.modes ?? manifest?.modes ?? []).includes('split') && !resolveRules(single<Rules>('rules'), lv).match;
+    const lvRules = resolveRules(single<Rules>('rules'), lv);
+    const twoPlayers = (lv.modes ?? manifest?.modes ?? []).includes('split') && !lvRules.match;
     if (manifest && lv.modes) {
       lv.modes.forEach((m, i) => {
         if (!manifest.modes.includes(m)) warn(file, `/modes/${i}`, 'level/mode', `mode ${m} is not in the manifest modes, so it is never offered`);
@@ -569,6 +571,17 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
             need(file, `${ep}/actor`, 'actor', e.actor, actors, 'actors/', 'actor');
             if (e.drop) need(file, `${ep}/drop`, 'pickup', e.drop, pickups, 'pickups.json');
             if (e.path) pathOk(e.path, `${ep}/path`);
+            {
+              // A flyer that shoots stops at each point of its path long enough to shoot, and goes back and forth.
+              const fa = actors.get(e.actor)?.v;
+              const stop = e.path && e.path.length > 1 ? flyerStop(fa, fa && sheets.get(fa.sprite.sheet)?.v, lvRules) : null;
+              if (stop !== null && e.path) {
+                const short = e.path.findIndex((pt) => (pt.dwell ?? 0) < stop);
+                if (short >= 0)
+                  warn(file, `${ep}/path/${short}/dwell`, 'path/flyer-stop', `${e.actor} shoots only while stopped, so each point of its path needs a dwell of at least ${stop} s (time for its next shot at every difficulty); ${e.path.filter((pt) => (pt.dwell ?? 0) < stop).length} of its ${e.path.length} points have less`);
+                if (e.loop !== 'bounce') warn(file, `${ep}/loop`, 'path/flyer-bounce', `${e.actor} flies a path with stops to shoot from: give it loop bounce, so it goes back and forth between them`);
+              }
+            }
             if (e.placed) {
               const kind = actors.get(e.actor)?.v.kind;
               if (!lv.world || !s.station) warn(file, `${ep}/placed`, 'spawn/placed-flat', 'placed is for 3D world levels; here it appears at its time as usual');

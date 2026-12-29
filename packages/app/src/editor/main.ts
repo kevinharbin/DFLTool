@@ -3,7 +3,7 @@
  * and a timeline, checks the pack as you go, saves back to the folder or downloads, and play-tests a
  * level from the scene being edited on the play page.
  */
-import { BAR_PANELS, DEFAULT_RULES, LIMITS, withCore, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
+import { flyerStop, resolveRules, type Level, BAR_PANELS, DEFAULT_RULES, LIMITS, withCore, BUTTON_SHARE, laserTint, MESSAGE_FONTS, packRoot, sceneLinks, schemas, toId, validatePack, FLOOR_TYPES, LIGHT_EFFECTS, WORLD_KITS, WORLD_PROPS, WORLD_TEXTURES, type Pack, type PackMessage, type Sheet } from '@dfl/schema';
 import { routeCam, type Route, ASPECT, bannerFont, blastZone, depthSize, groundY, sceneMeters, inBox, layerTransform, messageOn, messageY, moveAnimation, moveDirection, parallax, project, projectScene, crossesLine, GRENADE_SPOT, RELOAD_SPOT, sceneCam, sceneOfWorld, scenePoint, spriteBox, spriteBox3, stationCam, unprojectScene, zonesFor, type Box, type Cam3, type View } from '@dfl/engine';
 import { coverOver, cutCover } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
@@ -1781,6 +1781,22 @@ const vec = (o: { at: [number, number] } | Ev) => [
 ];
 const EASE = ['linear', 'ease-in', 'ease-out', 'ease-in-out'];
 
+/** A flyer that shoots: a button that gives each point a stop long enough to shoot from, and bounce (README "Flyers"). */
+function flyerStops(e: Ev, path: PathPt[]): Node[] {
+  const def = pack!.actors.get(e.actor as string);
+  const stop = flyerStop(def, def && pack!.sheets.get(def.sprite.sheet), resolveRules(pack!.rules, level as unknown as Level));
+  if (stop === null) return [];
+  const done = e.loop === 'bounce' && path.every((pt) => (pt.dwell ?? 0) >= stop);
+  return [
+    el(
+      'div',
+      { className: 'row' },
+      btn('Stops to shoot', () => edit(() => { for (const pt of path) pt.dwell = Math.max(pt.dwell ?? 0, stop); e.loop = 'bounce'; }), `A stop of ${stop} s at each point, and bounce`),
+      el('span', { className: 'hint' }, done ? `Stops long enough to shoot (${stop} s) at each point, and bounces.` : `A flyer shoots only while stopped: each point needs a stop of ${stop} s, then bounce.`),
+    ),
+  ];
+}
+
 function pathTable(e: Ev) {
   const path = e.path as PathPt[];
   const t = el('table', { className: 'pts' }, el('tr', {}, ...['t (s)', 'x', 'y', 'depth', 'easing', ''].map((h) => el('th', {}, h))));
@@ -1832,6 +1848,7 @@ function pathTable(e: Ev) {
       pick(['stay at the end', 'cycle', 'bounce'], () => (e.loop as string | undefined) ?? 'stay at the end', (v) => put(e, 'loop', v === 'stay at the end' ? undefined : v)),
     ),
     el('p', { className: 'hint' }, 'Cycle walks back to the first point and goes round again; bounce goes back along the path.'),
+    ...flyerStops(e, path),
     field('fire while moving', fireMoving(e), el('span', { className: 'hint' }, 'else, with stops, only while stopped')),
     el('p', { className: 'hint' }, 'Shots on the move land less often (the attack\'s moving_accuracy).'),
   );
