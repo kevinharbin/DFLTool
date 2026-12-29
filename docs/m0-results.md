@@ -1,6 +1,6 @@
 # M0 results: laser detection prototype
 
-Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, first projector session 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
+Status: in progress (Pixel clip 2026-12-03, first TV session 2026-12-22, two projector sessions 2026-12-29). Fill this in as the experiments run, then update the spec numbers (spec section 13.1, "Outputs that feed back into the spec").
 
 M0 answers one question: can a browser camera pipeline find laser strikes on a screen accurately and fast enough, on the Pixel 8 and on a desktop webcam?
 
@@ -118,6 +118,15 @@ Android 10 phone, Chrome 159, rear camera 1280x720 at 30 fps, detector at 1280 p
   Live, the page scored 2 and 10 of 30; on replay the same detector finds 22 and 24 (the old build's live scoring, not looked into since the page has changed). Against the TV (12 to 17 of 30 with the light on, light screens all but lost), the matte screen finds hits on light screens: with white rise 40, white 3 of 3, light gray 3 of 3, mid gray 2 of 3. Red rise still loses white (0 of 3) and light gray (1 of 3). White rise's price is extra strikes, mostly on light screens and the moving game scene.
 - **E6, false strikes** (game scene, 300 s, no shots, threshold 18): 528, about 1.8 a second. Dim (rise median 37, at most 116), small (area median 4), mostly one frame, and mostly along the bottom edge of the picture. The automatic threshold (1.3 times the loudest flicker, at most 120) and a darkened camera should remove most of them; to measure again on the current build.
 - **Next session:** update the page first (the version under the title should be the newest), aim the phone so the whole picture is inside the view with a margin (the middle of the view, so Find corners can zoom), enter the projector's picture size in mm, check that Find corners darkens the camera and sets the threshold, then repeat suites A and B and E6, and Measure delay on the game page.
+
+## Second projector session (2026-12-29, later)
+
+The same setup on the current build (ca64af8), the picture now inside the camera view (x 0.27 to 0.72, y 0.07 to 0.50). Find corners worked and darkened the camera to 0.1 ms exposure at ISO 100: the projector is bright. Threshold still 18 (the laser test page has no automatic threshold; the game's setup has).
+
+- **At 0.1 ms the projector bands.** Camera frames show the picture as broad coloured stripes that change every frame: it is a DLP projector, painting red, green and blue in turn. Suite B's fixed exposures show the same: a faint band at 8 ms, broad bands at 4, 2 and 1 ms.
+- **Suites, replayed:** suite A (all at 0.1 ms) found at best 14 of 30 with red rise (threshold 40: 3 extra) and 21 with white rise 18 (214 extra), against 22 and 30 in the first session at automatic exposure. Suite B at red rise 40: 28 of 30, 82 extra; per screen, mid gray found 3 of 3 with no extras at automatic and at 8 ms, and the game scene lost hits at 1 ms. The game scene's extras are its own red and orange sprites, which the game itself filters (spec 8, step 6) and this test page does not.
+- **Change:** darkening lowers the ISO first (this camera goes down to ISO 16) and shortens the exposure only to 8.3 ms.
+- **Next session:** Find corners again (the kept 0.1 ms exposure is replaced), then suites A and B and E6, and Measure delay on the game page.
 
 ## Decision
 
