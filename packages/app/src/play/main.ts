@@ -496,7 +496,7 @@ function levelAbout() {
   const a = level.about;
   $('lvlAbout').textContent = [a?.description, a?.author && `By ${a.author}.`].filter(Boolean).join(' ');
   const single = chosenPlayers() > 1 && playersFor(level) < 2 ? ' One player only: a match stage, or a level not made for split screen.' : '';
-  $('lvlFacts').textContent = `${level.name}: ${levelFacts(pack, level).join(', ')}.${single}`;
+  $('lvlFacts').textContent = `${level.name}: ${levelFacts(pack, level, playersFor(level)).join(', ')}.${single}`;
   const rec = levelRecord(solo(loadRuns(store())), pack.manifest.id, level.id, opts.difficulty);
   const diff = DIFF[opts.difficulty] ?? opts.difficulty;
   $('lvlBest').textContent = rec
