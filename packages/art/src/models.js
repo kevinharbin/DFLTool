@@ -3,7 +3,7 @@
 // as its sheet: every animation in the pack's sheet file becomes a clip of the same name, a keyframe per
 // sheet frame at the sheet's frame rate. A part that shows only in some frames (a muzzle flash) is scaled to
 // nothing in the others, since glTF cannot animate visibility. Colour changes during a pose (the drone's
-// eye heating up) are not in the model; neither are effects painted over a frame in 2D (the barrel's blast).
+// eye heating up) are not in the model; neither are effects painted over a frame in 2D (the balloons' pop); the barrel has its own 3D burst.
 //
 // The model stands as in the sheet: feet at y 0, facing +z (toward the sheet's camera), in meters. Its
 // root's extras (dfl) hold the sheet's view ([left, right, bottom, top], meters), each clip's frame rate and
@@ -18,7 +18,7 @@ import { civilianFrames } from './civilian-anims.js';
 import { buildDrone, droneFrames } from './drone.js';
 import { buildGunship, gunshipFrames } from './gunship.js';
 import { buildDrifter, buildHiveMother, buildLancer, buildSkitter, buildSporePod, buildStalker, drifterFrames, hiveMotherFrames, lancerFrames, skitterFrames, sporePodFrames, stalkerFrames } from './aliens.js';
-import { barrelFrames, buildBarrel } from './barrel.js';
+import { barrelModelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, trooperFrames, wispFrames } from './relay3d.js';
 import { buildCrawler, buildHulk, crawlerFrames, hulkFrames } from './relaybosses.js';
@@ -59,7 +59,8 @@ export const MODELS = {
   'spore-pod': { build: buildSporePod, frames: sporePodFrames, view: [-0.8, 0.8, -0.04, 1.96] },
   'hive-mother': { build: buildHiveMother, frames: hiveMotherFrames, view: [-3, 3, -0.1, 4.9] },
   lancer: { build: buildLancer, frames: lancerFrames, view: [-1, 1, -0.29, 0.694], anims: ['lancer'] },
-  barrel: { build: buildBarrel, frames: barrelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
+  // The barrel bursts in 3D (barrelModelFrames), where its sheet paints the blast in 2D.
+  barrel: { build: buildBarrel, frames: barrelModelFrames, view: [-0.8333, 0.8333, -0.04, 1.96] },
   // Pickups, turning as their sprites do.
   shotgun: { build: () => buildPowerup(0), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['shotgun'] },
   grenade: { build: () => buildPowerup(1), frames: powerupFrames, view: [-0.5, 0.5, -0.45, 0.55], anims: ['grenade'] },
