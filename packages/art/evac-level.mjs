@@ -15,7 +15,7 @@ import { sceneOfWorld, stationCam } from '../engine/src/index.ts';
 const OUT = fileURLToPath(new URL('../../packs/hangar-demo/levels/evacuation.json', import.meta.url));
 // Every Hangar Demo view: 2 m up, looking down 6 degrees.
 const WORLD = { kit: 'hangar', seed: 7, clutter: false, speed: 4.5, turn_rate: 80, eye: 2 };
-const PITCH = -6;
+const PITCH = 6;
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const r4 = (v) => Math.round(v * 10000) / 10000;
 

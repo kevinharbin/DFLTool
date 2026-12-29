@@ -25,8 +25,8 @@ const write = (p, obj) => {
 
 /** An arena: a station and helpers to place props and points in front of it. */
 function arena(world, props, id, name, at, heading, extra = {}) {
-  // The world's eye height, and the pack's station pitch (the Hangar Demo looks down 6 degrees from 2 m).
-  const pitch = world.eye === 2 ? -6 : 0;
+  // The world's eye height, and the pack's station pitch (the Hangar Demo looks up 6 degrees from 2 m).
+  const pitch = world.eye === 2 ? 6 : 0;
   const cam = stationCam({ at, heading, pitch, via: [] }, { speed: world.speed, turn_rate: world.turn_rate, eye: world.eye ?? 1.7, fov: 55 });
   const h = (heading * Math.PI) / 180;
   const w = (r, a) => [at[0] + Math.cos(h) * r + Math.sin(h) * a, at[1] - Math.sin(h) * r + Math.cos(h) * a];
