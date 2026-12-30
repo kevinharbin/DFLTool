@@ -131,6 +131,8 @@ let hooks: {
   bottom: () => number;
   /** A strike in play, corrected by its player's zero (player 0 is player 1). */
   onShot: (x: number, y: number, player: number) => string | undefined;
+  /** Whether a point (picture shares) is on a health bar, where nothing is shot. */
+  onHealthBar: (x: number, y: number) => boolean;
   /** The level and scene being played, for the laser log. */
   where: () => { level?: string; scene?: string };
   /** Whose strike it is, from where it landed before any zero (picture shares across): 0 with one player. */
@@ -306,6 +308,7 @@ export function initLaser(h: typeof hooks) {
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
     }
     if (!aboveFloor(s.peak, laser.settings.threshold)) return void log('faint', hooks.where());
+    if (hooks.onHealthBar(x, y)) return void log('health-bar', hooks.where());
     if (echoes.isEcho(x, y, s.peak, s.ts)) return void log('echo', hooks.where());
     if (s.peak < Math.min(MASK_MAX, MASK_FACTOR * laser.settings.threshold) && mask.busyAt(u, v)) {
       masked.push({ x: u, y: v, peak: s.peak });
