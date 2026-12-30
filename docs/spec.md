@@ -1078,7 +1078,7 @@ Steps:
 1. Instructions: stand where you will play, unload and make safe, load the laser device, aim carefully with your normal sights.
 2. A large, simple target (crosshair on a bullseye) appears in the center of the screen. Its center is the intended aim point.
 3. The user fires 5 shots. After each detected strike the app plays a soft beep and shows a small marker; a counter shows 1 of 5, 2 of 5, and so on. (ShootOFF uses a quiet beep per shot and a louder confirming beep on the fifth.)
-4. After shot 5, the app computes the offset and shows the group: strike markers, group center, and extreme spread, plus the correction vector.
+4. After shot 5, the app computes the offset and shows the group: strike markers, group center, and extreme spread, plus the correction vector. Its buttons are shot through the zero just found, not the one it would replace, which may be far out.
 5. Verification (optional but recommended): one or more confirmation shots. The aim marker (corrected) should land on the target center. A green check appears if within tolerance.
 6. Save to the active gun/laser profile and return.
 
