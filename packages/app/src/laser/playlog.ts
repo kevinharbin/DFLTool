@@ -35,8 +35,10 @@ export interface LogEntry {
 
 /** The most strikes kept: about an hour of play at one a second. */
 export const LOG_MAX = 4000;
-/** Bitrate of the camera recording: about 15 MB a minute. */
-const BITRATE = 2e6;
+/** Bitrate of the camera recording: about 7.5 MB a minute (2 Mbps made 85 MB in 5.5 minutes, too big to send). */
+const BITRATE = 1e6;
+/** A new clip starts after this long, so each stays under about 20 MB (uploads here take up to 30 MB). */
+export const CLIP_MS = 150_000;
 /** The longest recording kept, in ms: it stays in the phone's memory until saved. */
 export const RECORD_MAX = 10 * 60_000;
 
@@ -99,7 +101,9 @@ export class PlayLog {
     const chunks: Blob[] = [], name = `laser-play-${Date.now()}.${(r.mimeType || '').includes('mp4') ? 'mp4' : 'webm'}`, start = performance.now();
     r.ondataavailable = (e) => {
       if (e.data.size) chunks.push(e.data);
-      if (performance.now() - start + this.recorded >= RECORD_MAX && r.state === 'recording') r.stop();
+      const now = performance.now();
+      // Ends at the time limit; or ends this clip, and the caller starts the next one.
+      if ((now - start + this.recorded >= RECORD_MAX || now - start >= CLIP_MS) && r.state === 'recording') r.stop();
     };
     // Ends when stopped, or by itself when the camera stops.
     r.onstop = () => {
