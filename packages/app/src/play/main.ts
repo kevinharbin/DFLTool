@@ -792,6 +792,21 @@ function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
   return g.strike(x, y, player);
 }
 
+/**
+ * The health bar's corner, in picture shares, with its number and armour (drawn from 0.015 across and 0.025
+ * down, about 0.18 wide and 0.05 tall). Whether a point (picture shares) is on a health bar over the picture: top left, and top right too with two
+ * players, with its number, with nothing to shoot over it at that point. The bar going from cyan to gold as health runs low read as
+ * a laser strike on it (Canyon Run play video, 2026-12-30).
+ */
+const HEALTH_ZONE = { w: 0.21, h: 0.075 };
+function onHealthBar(x: number, y: number): boolean {
+  const g = game;
+  if (!g || statusBar() || !g.hud().showHealth || y > HEALTH_ZONE.h) return false;
+  if (!(x <= HEALTH_ZONE.w || (g.players.length > 1 && x >= 1 - HEALTH_ZONE.w))) return false;
+  // Something to shoot passing over it (a bird leaving at the top) can still be shot there.
+  return !g.sprites().some((s) => s.kind !== 'barrier' && s.alpha > 0.3 && x >= s.box.left && x <= s.box.left + s.box.w && y >= s.box.top && y <= s.box.top + s.box.h);
+}
+
 /** The R key (L for player 2): the reload spot in the picture, or the status bar's reload (on its ammo panel when it has one). */
 function reloadKey(player: number) {
   if (!statusBar()) {
@@ -1966,6 +1981,7 @@ initLaser({
   bottom: () => (statusBar() ? 1 + BAR : 1),
   onShot: shoot,
   where: () => ({ level: game?.level.id, scene: game?.scene.id }),
+  onHealthBar,
   ownerOf,
   half: halfOf,
   playing: () => !!game && !paused && game.phase === 'playing',
