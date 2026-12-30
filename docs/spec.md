@@ -655,7 +655,7 @@ Choice rules: goto names a scene in the same level. In two-player the first vali
 
 #### 6.11.8 strings/\*.json
 
-- name (req), start (a node id, req), nodes (list of Node, req), difficulty\_lock (easy, normal or hard; optional).
+- name (req), start (a node id, req), nodes (list of Node, req).
 - Node: id (req), level (ref, req), next (list of Link), end (bool, default false; the campaign finishes after this node).
 - Link: to (node id, req), when (Condition), label (text).
 - The first link whose condition is true is taken. A link with no when is the default and goes last.
