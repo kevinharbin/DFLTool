@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LASER, keptSettings, pressesMenu } from '../src/laser/input.ts';
+import { DEFAULT_LASER, keptSettings, aboveFloor } from '../src/laser/input.ts';
 
 describe('kept laser settings', () => {
   it('the largest spot is 200 px: a projector hit with its glow passes 60', () => {
@@ -14,7 +14,7 @@ describe('kept laser settings', () => {
 describe('menu presses', () => {
   it('need a pulse well over the threshold: the faint false strikes of a play log do not press, its menu shots do', () => {
     // Play log of 2026-12-30 at threshold 18: false strikes peaked at 19 to 22, real shots at 35 and up.
-    for (const p of [19, 20, 22]) expect(pressesMenu(p, 18)).toBe(false);
-    for (const p of [35, 74, 200]) expect(pressesMenu(p, 18)).toBe(true);
+    for (const p of [19, 20, 22]) expect(aboveFloor(p, 18)).toBe(false);
+    for (const p of [35, 74, 200]) expect(aboveFloor(p, 18)).toBe(true);
   });
 });

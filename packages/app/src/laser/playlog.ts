@@ -7,7 +7,7 @@
 import type { Strike } from '@dfl/detector';
 
 /** What happened to a strike. */
-export type StrikeUse = 'shot' | 'menu' | 'zero' | 'zero-ignored' | 'check' | 'masked' | 'menu-weak' | 'setup' | 'off-picture';
+export type StrikeUse = 'shot' | 'menu' | 'zero' | 'zero-ignored' | 'check' | 'masked' | 'menu-weak' | 'faint' | 'echo' | 'setup' | 'off-picture';
 
 export interface LogEntry {
   /** ms since the log started; with a recording, the clip it is in and ms into it. */
