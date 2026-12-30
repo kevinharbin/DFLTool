@@ -1,9 +1,14 @@
 // The drone: an armored hover drone with two ducted rotors, a twin cannon underneath and a large sensor
 // eye in front (its weak point, matching the actor's "core" zone in the middle of the cell). The eye
 // and its shots glow cyan, not red: the laser detector looks for red, so red glows on screen would
-// read as strikes. Centered on the origin, facing +z, seen a little from below.
+// read as strikes. And dim, a deep teal rather than a bright cyan: a laser dot on a bright spot is lost (the
+// camera saw only a faint rise on the old eye, so shots on a flying drone were thrown away, 2026-12-30).
+// Centered on the origin, facing +z, seen a little from below.
 import * as THREE from 'three';
 import { box, deg, mat, paint, panels } from './kit.js';
+
+/** How bright the eye glows, against the old full cyan (1); linear light, so on screen it is about a third as bright. */
+const EYE_DIM = 0.08;
 
 function glowSprite(color, size) {
   const tex = paint(128, 128, (x, w, h) => {
@@ -82,7 +87,7 @@ export function buildDrone() {
   const armor = mat({ map: panels('#454b53', 32), shininess: 35, specular: 0x444444 });
   const dark = mat({ color: 0x1d1f23, shininess: 60, specular: 0x444444 });
   const duct = mat({ map: panels('#3d434b', 33, { stripe: true }), shininess: 40, specular: 0x444444 });
-  const eyeMat = new THREE.MeshPhongMaterial({ color: 0x0a2a30, emissive: 0x3fe0ff, shininess: 150, specular: 0xffffff });
+  const eyeMat = new THREE.MeshPhongMaterial({ color: 0x0a2a30, emissive: 0x3fe0ff, shininess: 150, specular: 0x333333 });
   const all = [hull, armor, dark, duct];
   const base = all.map((m) => m.color.clone());
 
@@ -128,7 +133,7 @@ export function buildDrone() {
   eye.scale.set(1, 1, 0.55);
   eye.position.set(0, 0, 0.29);
   body.add(eye);
-  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0xeaffff }));
+  const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), new THREE.MeshBasicMaterial({ color: 0x3a8a96 }));
   pupil.position.set(0, 0, 0.375);
   body.add(pupil);
   const eyeAt = eye.position.clone(), pupilAt = pupil.position.clone();
@@ -216,10 +221,11 @@ export function buildDrone() {
     root.rotation.set(deg(-12 + (p.rx ?? 0)), deg(18 + (p.ry ?? 0)), deg(p.rz ?? 0), 'YXZ');
     rotors.forEach((b, i) => (b.rotation.z = deg((p.blade ?? 0) * (i ? 1 : -1))));
     const e = p.eye ?? 1;
-    eyeMat.emissive.setRGB(0.25 * e, 0.85 * Math.min(1, e), Math.min(1, e));
+    eyeMat.emissive.setRGB(0.25 * e * EYE_DIM, 0.85 * Math.min(1, e) * EYE_DIM, Math.min(1, e) * EYE_DIM);
     eyeMat.emissiveIntensity = 1;
-    pupil.material.color.setRGB(Math.min(1, 0.2 + e * 0.8), Math.min(1, 0.25 + e * 0.75), Math.min(1, 0.25 + e * 0.75));
-    glow.material.opacity = Math.min(0.75, e * 0.6);
+    const pe = Math.min(1, e);
+    pupil.material.color.setRGB(0.02 + pe * 0.03, 0.04 + pe * 0.1, 0.04 + pe * 0.12);
+    glow.material.opacity = Math.min(0.1, e * 0.07);
     glow.scale.setScalar(0.32 + 0.22 * e);
     muzzles.forEach((m) => (m.visible = !!p.fire));
     smoke.forEach((s, i) => {
