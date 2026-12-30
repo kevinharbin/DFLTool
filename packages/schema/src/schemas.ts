@@ -23,7 +23,6 @@ export const WORLD_PROPS = ['wreck', 'rock', 'crate', 'container', 'car', 'barre
 /** Typefaces a message banner can use (each a system font stack). */
 export const MESSAGE_FONTS = ['sans', 'serif', 'mono', 'condensed', 'rounded'] as const;
 export const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'] as const;
-export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
 export const MEDIA_EXTENSIONS = ['png', 'webp', 'jpg', 'ogg', 'mp3', 'wav', 'mid', 'glb'] as const;
 export const MODEL_EXTENSIONS = ['glb'] as const;
 export const IMAGE_EXTENSIONS = ['png', 'webp', 'jpg'] as const;
@@ -665,7 +664,6 @@ function build(strict: boolean) {
       next: z.array(obj({ to: id, when: condition.optional(), label: text.optional() })).default([]),
       end: z.boolean().default(false),
     })).min(1),
-    difficulty_lock: z.enum(DIFFICULTIES).optional(),
   });
 
   return { manifest, sheet, audio, particles, actor, weapons, pickups, rules, level, string: campaign, condition, event };

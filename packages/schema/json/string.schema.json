@@ -73,14 +73,6 @@
         ],
         "additionalProperties": false
       }
-    },
-    "difficulty_lock": {
-      "type": "string",
-      "enum": [
-        "easy",
-        "normal",
-        "hard"
-      ]
     }
   },
   "required": [
