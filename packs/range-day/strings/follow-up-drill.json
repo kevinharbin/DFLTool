@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "follow-up-drill",
+  "name": "Follow-up drill",
+  "start": "d1",
+  "nodes": [
+    {
+      "id": "d1",
+      "level": "follow-up-drill",
+      "end": true
+    }
+  ]
+}

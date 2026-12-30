@@ -59,6 +59,8 @@ The detector's default signal is **red rise**: a pixel counts when its red chann
 
 To look at false strikes in the game itself: in the game, open **Laser setup**, then **Laser log**. Tick **Record the camera** to keep the camera video too (up to 10 minutes, about 7.5 MB a minute, in clips of 2½ minutes so each stays near 20 MB). Play as usual. Then press **Save log**, there or on the pause card (**Save laser log**). It downloads `laser-play-log-….json` (every strike: where it landed on the camera and the picture, peak, area, pulse length, and what the game did with it: a shot and its result, a menu press, a zero shot, or set aside by the mask) and one `laser-play-….webm` (or .mp4) per clip. Finding corners restarts the camera and also starts a new clip. Each strike carries its time in its clip. Nothing is kept after the page closes.
 
+**Follow-up drill:** Range Day has a stage of quick follow-up shots for checking that every real shot counts: double taps on three paper targets, five on one target, a plate rack, five on one again, and a close pair. Each scene starts on the stage's beep. Record it with the camera on and save the log: the end sheet shows your first shot and splits, and the log says what happened to every strike, including any set aside as an echo, by the mask or as too faint.
+
 ## Replaying recorded clips
 `pnpm replay` runs a clip recorded on the test page through the same detector, frame by frame with the clip's own timestamps, so detector settings can be tuned without firing again. It needs ffmpeg.
 
