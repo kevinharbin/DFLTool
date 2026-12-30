@@ -4,7 +4,7 @@
  * current gun's zero and mapped into the game picture.
  */
 import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
-import { LaserInput } from '../laser/input.ts';
+import { LaserInput, pressesMenu } from '../laser/input.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, playerGun, saveGuns } from '../laser/guns.ts';
@@ -281,6 +281,7 @@ export function initLaser(h: typeof hooks) {
       // The zero's result card is shot through the zero just found, not the one it replaces: that one may be
       // far out (2026-12-29: a zero taken while shots were placed 120 camera rows low put hits on the card
       // that far above). No zero found: plain.
+      if (!pressesMenu(s.peak, laser.settings.threshold)) return void log('menu-weak');
       if (screen === 'zero') {
         const [zx, zy] = applyZero(zeroResult?.ok ? zeroResult.zero : undefined, x, y);
         const P = hooks.picture();
@@ -461,13 +462,18 @@ function initPlayLog() {
   const rec = $<HTMLInputElement>('lrec');
   const show = () => {
     const n = playLog.entries.length, m = Math.floor(playLog.recordedMs / 60_000), sec = Math.floor(playLog.recordedMs / 1000) % 60;
-    const t = `${n} strike${n === 1 ? '' : 's'} logged${playLog.recordedMs > 0 ? `, ${m}:${String(sec).padStart(2, '0')} of video${playLog.recording ? ' (recording)' : ''}` : ''}`;
+    const problem = rec.checked && !playLog.recording ? playLog.problems[playLog.problems.length - 1] : undefined;
+    let t = `${n} strike${n === 1 ? '' : 's'} logged${playLog.recordedMs > 0 ? `, ${m}:${String(sec).padStart(2, '0')} of video${playLog.recording ? ' (recording)' : ''}` : ''}`;
+    if (problem) t += `. ${problem}`;
     $('llst').textContent = t;
     $('plst').textContent = t;
   };
   setInterval(() => {
     const cam = laser.camera;
-    if (rec.checked && cam && cam.active && !playLog.recording && !playLog.record(cam) && playLog.recordedMs > 0) rec.checked = false;
+    if (rec.checked && !playLog.recording) {
+      if (!cam || !cam.active) playLog.note('Record the camera is ticked, but the camera is off');
+      else if (!playLog.record(cam) && playLog.recordedMs > 0) rec.checked = false;
+    }
     if (!rec.checked && playLog.recording) void playLog.stopRecording();
     show();
   }, 1000);
@@ -477,6 +483,7 @@ function initPlayLog() {
     const s = laser.settings, g = gun();
     const meta = {
       build: VERSION,
+      recordTicked: rec.checked,
       settings: s,
       // What the camera is running at now (exposure, ISO, size), as the browser reports it.
       camera: (laser.camera?.getVideoTracks()[0]?.getSettings() as Record<string, unknown> | undefined) ?? null,

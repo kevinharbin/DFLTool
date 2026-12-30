@@ -46,6 +46,14 @@ export const DEFAULT_LASER: LaserSettings = { deviceId: '', mode: '1280x720x30',
  */
 const OLD_MAX_AREA = 60;
 /** Kept laser settings, with an old default moved to the current one. */
+/**
+ * A menu press needs a rise this many times the detector threshold. Menu shots are deliberate and strong (peaks
+ * of 35 to 200 in play logs), while the false strikes left are faint (19 to 22 at threshold 18, 2026-12-30), and
+ * on a menu one of those presses a button.
+ */
+export const MENU_FACTOR = 1.6;
+/** Whether a strike is strong enough to press a menu button. */
+export const pressesMenu = (peak: number, threshold: number) => peak >= MENU_FACTOR * threshold;
 export const keptSettings = (s: LaserSettings): LaserSettings => (s.maxArea === OLD_MAX_AREA ? { ...s, maxArea: DEFAULT_LASER.maxArea } : s);
 
 const DEFAULT_QUAD: Quad = [
