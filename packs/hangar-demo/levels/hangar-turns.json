@@ -77,16 +77,16 @@
       {
         "type": "container",
         "at": [
-          -7.0,
-          32.0
+          -7,
+          32
         ],
         "heading": 2
       },
       {
         "type": "crate",
         "at": [
-          3.0,
-          29.0
+          3,
+          29
         ]
       },
       {
@@ -101,7 +101,7 @@
         "type": "barrel",
         "at": [
           2.5,
-          47.0
+          47
         ]
       },
       {
@@ -114,8 +114,8 @@
       {
         "type": "crate",
         "at": [
-          -5.0,
-          48.0
+          -5,
+          48
         ]
       },
       {
@@ -278,7 +278,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -390,6 +390,42 @@
           "players": 2
         },
         {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2.5,
           "type": "spawn",
           "actor": "grunt",
@@ -417,7 +453,7 @@
           "max_hold": 25
         },
         {
-          "t": 4.0,
+          "t": 4,
           "type": "end_scene",
           "goto": "next"
         }
@@ -546,7 +582,7 @@
           "max_hold": 25
         },
         {
-          "t": 4.0,
+          "t": 4,
           "type": "end_scene",
           "goto": "next"
         }
@@ -653,11 +689,47 @@
           "players": 2
         },
         {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2.2,
           "type": "spawn",
           "actor": "grunt",
           "at": [
-            0.807,
+            0.103,
             0.7755
           ],
           "depth": 0.582
@@ -667,7 +739,29 @@
           "type": "spawn",
           "actor": "grunt",
           "at": [
+            0.897,
+            0.7755
+          ],
+          "depth": 0.582,
+          "players": 2
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
             0.193,
+            0.7755
+          ],
+          "depth": 0.582,
+          "players": 2
+        },
+        {
+          "t": 2.2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.807,
             0.7755
           ],
           "depth": 0.582,
@@ -808,7 +902,8 @@
             0.352,
             0.4294
           ],
-          "depth": 0.56
+          "depth": 0.56,
+          "players": 2
         },
         {
           "t": 3.2,
@@ -828,7 +923,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -893,6 +988,42 @@
             0.7418
           ],
           "depth": 0.726,
+          "players": 2
+        },
+        {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
           "players": 2
         },
         {
@@ -1027,17 +1158,6 @@
           "type": "spawn",
           "actor": "grunt",
           "at": [
-            0.5,
-            0.7166
-          ],
-          "depth": 0.834,
-          "players": 1
-        },
-        {
-          "t": 2.2,
-          "type": "spawn",
-          "actor": "grunt",
-          "at": [
             0.375,
             0.7166
           ],
@@ -1056,7 +1176,7 @@
           "players": 2
         },
         {
-          "t": 3.0,
+          "t": 3,
           "type": "spawn",
           "actor": "drone",
           "at": [
@@ -1117,7 +1237,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1157,7 +1277,8 @@
             0.636,
             0.7629
           ],
-          "depth": 0.634
+          "depth": 0.634,
+          "players": 2
         },
         {
           "t": 0.8,
@@ -1204,7 +1325,7 @@
           "players": 2
         },
         {
-          "t": 2.0,
+          "t": 2,
           "type": "spawn",
           "actor": "grunt",
           "at": [
@@ -1264,7 +1385,8 @@
             0.253,
             0.4311
           ],
-          "depth": 0.51
+          "depth": 0.51,
+          "players": 2
         },
         {
           "t": 2.8,
