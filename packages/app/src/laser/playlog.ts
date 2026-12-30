@@ -7,7 +7,7 @@
 import type { Strike } from '@dfl/detector';
 
 /** What happened to a strike. */
-export type StrikeUse = 'shot' | 'menu' | 'zero' | 'zero-ignored' | 'check' | 'masked' | 'setup' | 'off-picture';
+export type StrikeUse = 'shot' | 'menu' | 'zero' | 'zero-ignored' | 'check' | 'masked' | 'menu-weak' | 'setup' | 'off-picture';
 
 export interface LogEntry {
   /** ms since the log started; with a recording, the clip it is in and ms into it. */
@@ -91,7 +91,8 @@ export class PlayLog {
     } catch {
       try {
         r = new MediaRecorder(stream);
-      } catch {
+      } catch (e) {
+        this.note(`no recorder for this camera: ${(e as Error).message}`);
         return false;
       }
     }
@@ -107,14 +108,26 @@ export class PlayLog {
       if (this.rec === r) this.rec = null;
       this.ended?.();
     };
+    try {
+      r.start(1000);
+    } catch (e) {
+      this.note(`recording did not start: ${(e as Error).message}`);
+      return false;
+    }
+    r.onerror = (e) => this.note(`recording failed: ${(e as ErrorEvent).message ?? e.type}`);
     this.recName = name;
     this.recStart = start;
-    r.start(1000);
     this.rec = r;
     return true;
   }
 
   private ended: (() => void) | null = null;
+  /** What went wrong with recording, newest last (kept in the saved log; the same note once). */
+  problems: string[] = [];
+  note(p: string) {
+    if (this.problems[this.problems.length - 1] !== p) this.problems.push(p);
+    if (this.problems.length > 20) this.problems.shift();
+  }
 
   /** Stops the recording, once its last data is in. */
   async stopRecording(): Promise<void> {
@@ -135,6 +148,7 @@ export class PlayLog {
       kind: 'laser-play-log',
       when: new Date().toISOString(),
       clips: this.clips.map((c) => c.name),
+      recordingProblems: this.problems,
       ...meta,
       strikes: this.entries.map(({ strike, ...e }) => ({ ...e, pulseFrames: strike.pulseFrames, pulseMs: strike.pulseMs })),
     };
@@ -144,6 +158,7 @@ export class PlayLog {
   clear() {
     this.entries = [];
     this.clips = [];
+    this.problems = [];
     this.recorded = 0;
     this.start = performance.now();
   }
