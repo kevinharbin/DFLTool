@@ -2,7 +2,7 @@
 import type { Level, Rules } from './schemas.ts';
 
 export const DEFAULT_RULES = {
-  player: { health: 100, armor_max: 50, magazine: 10, reload_time: 0.6 },
+  player: { health: 100, armor_max: 50, magazine: 15, reload_time: 0.6 },
   score: {
     speed_bonus_factor: 0.5,
     projectile_points: 50,

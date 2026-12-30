@@ -206,13 +206,15 @@ describe('playing the Hangar level', () => {
   it('counts ammo, needs the reload spot, and ignores shots on an empty magazine', () => {
     const g = new Game(pack, 'level-1');
     g.update(DT);
-    for (let i = 0; i < 10; i++) expect(g.strike(0.5, 0.1)).toBe('miss');
+    const mag = g.magazine;
+    expect(mag).toBe(15);
+    for (let i = 0; i < mag; i++) expect(g.strike(0.5, 0.1)).toBe('miss');
     expect(g.strike(0.5, 0.1)).toBe('empty');
-    expect([g.shots, g.ammo]).toEqual([10, 0]);
+    expect([g.shots, g.ammo]).toEqual([mag, 0]);
     expect(g.strike(RELOAD_SPOT.left + 0.01, RELOAD_SPOT.top + 0.01)).toBe('reload');
     expect(g.strike(0.5, 0.1)).toBe('ignored');
     for (let i = 0; i < 40; i++) g.update(DT);
-    expect(g.ammo).toBe(10);
+    expect(g.ammo).toBe(mag);
     expect(g.strike(RELOAD_SPOT.left + 0.01, RELOAD_SPOT.top + 0.01)).toBe('ignored'); // already full
   });
 
