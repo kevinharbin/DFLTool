@@ -129,7 +129,7 @@ export function simplify(pts: P2[], tol: number): P2[] {
 }
 
 /** Distance from a point to the nearest wall line, negative on its open side (left), positive on its solid side. */
-function wallSide(walls: WallLine[], p: P2): number {
+export function wallSide(walls: WallLine[], p: P2): number {
   let best = Infinity, sign = -1;
   for (const w of walls) {
     const pts = wallPts(w);
