@@ -196,9 +196,17 @@ export class LiveActors {
         m.needsUpdate = true;
       }
       m.opacity = own * s.alpha;
-      // A hit flash, as the sprite brightens.
+      // A hit: the model dims for a moment, as the sprite does.
       const g = l.glow[i];
-      if (g && m instanceof THREE.MeshStandardMaterial) m.emissive.copy(s.flash ? FLASH : g);
+      if (m instanceof THREE.MeshStandardMaterial) {
+        const base = (m.userData.color ??= m.color.clone()) as THREE.Color;
+        m.color.copy(base);
+        if (g) m.emissive.copy(g);
+        if (s.flash) {
+          m.color.multiplyScalar(HIT_DIM);
+          m.emissive.multiplyScalar(HIT_DIM);
+        }
+      }
     });
   }
 
@@ -225,5 +233,6 @@ export class LiveActors {
   }
 }
 
-const FLASH = new THREE.Color(0x8a8a8a);
+/** A hit dims the model for a moment (as play/main.ts's HIT_DIM does a sprite): the follow-up shot lands there. */
+const HIT_DIM = 0.6;
 const UP = new THREE.Vector3(0, 1, 0);
