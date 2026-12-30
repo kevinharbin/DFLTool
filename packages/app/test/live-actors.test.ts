@@ -70,8 +70,9 @@ describe('live actors', () => {
     live.place([sprite(box, 9), sprite(box, 9, { uid: 2, flash: true, alpha: 0.5 })], c);
     expect(live.group.children).toHaveLength(2);
     const mat = (i: number) => (live.group.children[i]!.children[0] as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    expect(mat(0).emissive.getHex()).toBe(0);
-    expect(mat(1).emissive.getHex()).not.toBe(0);
+    // A hit dims the model (it no longer lights up: the follow-up shot lands there), and only that one.
+    expect(mat(1).color.r).toBeCloseTo(mat(0).color.r * 0.6, 5);
+    expect(mat(0).color.r).toBeGreaterThan(0);
     expect(mat(1).transparent && mat(1).opacity).toBe(0.5);
     const first = live.group.children[0];
     live.place([sprite(box, 9)], c);

@@ -4,12 +4,16 @@
  * weaker than the shot (play log and video of 2026-12-30, Canyon Run: echoes rose 34 to 45% of their shot). A
  * strike near a shot just taken, within ECHO_MS and much weaker than it, is that echo; a real second shot is
  * about as strong as the first.
+ *
+ * Follow-up drill, 2026-12-30: every strike dropped as an echo was a real follow-up shot, 180 to 320 ms after the
+ * first and 26 to 59% of it, weak because it landed on the target's bright hit flash. Hits now dim the target and
+ * the sparks are greyed (play/main.ts), so the game makes little echo; the ratio is lowered to keep real follow-ups.
  */
 export const ECHO_MS = 400;
 /** How near, in picture heights (x is scaled to match). */
 export const ECHO_R = 0.05;
 /** Weaker than this share of the shot's rise. */
-export const ECHO_RATIO = 0.6;
+export const ECHO_RATIO = 0.35;
 const ASPECT = 16 / 9;
 
 export class EchoGuard {

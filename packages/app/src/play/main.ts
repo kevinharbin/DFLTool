@@ -847,6 +847,13 @@ function tone(name: string) {
 
 // ---------- Effects ----------
 
+/**
+ * A hit shows as the target dimming for a moment, not brightening: the follow-up shot lands right there, and a
+ * target lit up 2.5 times raised the camera's green with its red, so the follow-up read weak and was dropped as an
+ * echo or as faint (follow-up drill, 2026-12-30: 9 of 51 shots lost so, every one on a flashing target). A brown
+ * target brightened also raised red minus green by itself, the echo the guard was made for.
+ */
+const HIT_DIM = 0.6;
 /** Effects (sparks where a shot hit) at this share of their strength, and this far toward grey. */
 const EFFECT_ALPHA = 0.5, EFFECT_GREY = 0.7;
 interface Particle { x: number; y: number; vx: number; vy: number; born: number; life: number; img: ImageBitmap | undefined; key: string; s0: number; s1: number; fade: boolean; additive: boolean; gravity: number }
@@ -1210,7 +1217,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   // While shots are ignored, a pickup is shown greyed and faint: it cannot be collected just now.
   const muted = holdFire && s.kind === 'pickup';
   ctx.globalAlpha = s.alpha * (muted ? 0.45 : 1);
-  const look = muted ? 'grayscale(1) brightness(0.8)' : s.flash ? 'brightness(2.5)' : 'none';
+  const look = muted ? 'grayscale(1) brightness(0.8)' : s.flash ? `brightness(${HIT_DIM})` : 'none';
   // Behind props: clipped to what shows. (Cutting it on a canvas of its own was slow: Chrome copies that
   // canvas whenever it is drawn on again in the same frame.)
   if (cover) clipCover(ctx, cover, X, Y, { x: bx - 1, y: by - 1, w: bw + 2, h: bh + 2 });
