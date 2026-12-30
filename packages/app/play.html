@@ -98,21 +98,38 @@ ul { margin:6px 0; padding-left:20px; }
 .lvlinfo p + p { margin-top:4px; }
 .lvlinfo p:empty { display:none; }
 #lvlBest { color:var(--accent); font-weight:650; }
-/* A short screen (a phone held sideways): a smaller header and one line of level about, so START stays on screen. */
-@media (max-height: 520px) {
-  #mPack .head img.preview { height:56px; }
-  #mPack .head h1 { font-size:22px; }
-  #mPack .head p { -webkit-line-clamp:1; font-size:13px; }
-  #mPack .big { min-height:42px; font-size:17px; }
-  #mPack h3 { margin-bottom:2px; font-size:12px; }
-  #mPack .lvlinfo p { font-size:13px; }
-  #mPack .lvlinfo { padding:4px 12px; }
-  #lvlAbout { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-}
 .lasernote { flex:1 1 200px; font-size:clamp(14px, 2.2vh, 20px); }
 .menu .head { display:flex; gap:clamp(12px, 2vw, 28px); align-items:flex-start; }
 .menu .head img.preview { height:clamp(90px, 22vh, 260px); width:auto; flex:none; margin:0; }
 .menu .head p { font-size:clamp(13px, 2.1vh, 19px); display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+/*
+ * The pack screen fits any screen, down to a phone sideways with the browser's bars (about 330 tall): a laser
+ * cannot scroll, so all of it, START included, has to show. Each group is one line with its name at the left,
+ * the title and description share a line, and the level facts are one line; sizes follow the screen's height.
+ */
+#mPack { --b:max(38px, 10.5vh); padding:max(6px, 1.6vh) clamp(12px, 3vw, 40px); gap:max(5px, 1.2vh); }
+#mPack .head { align-items:baseline; gap:max(10px, 2vh); }
+#mPack .head img.preview { display:none; }
+#mPack .head > div { display:flex; align-items:baseline; gap:max(10px, 2vh); min-width:0; }
+#mPack .head h1 { font-size:max(19px, 4.6vh); white-space:nowrap; }
+#mPack .head p { margin:0; font-size:max(12px, 2.1vh); -webkit-line-clamp:1; min-width:0; }
+#mPack .group { display:flex; align-items:center; gap:max(8px, 1.4vh); }
+#mPack .group > h3 { flex:0 0 max(74px, 13vh); margin:0; font-size:max(11px, 1.8vh); }
+#mPack .group > .choices { flex:1; min-width:0; gap:max(6px, 1.2vh); }
+#mPack .choices { flex-wrap:nowrap; }
+#mPack .choices.levels { flex-wrap:wrap; }
+/* A block, not a flex box, so a long name ends in an ellipsis; levels wrap when they do not fit in a row. */
+#mPack .big, #mPack .choices.levels .big { display:block; min-height:var(--b); line-height:calc(var(--b) - 4px); min-width:0; font-size:max(15px, 3.2vh); padding:0 6px; border-radius:max(10px, 1.6vh); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 0; }
+#mPack .choices.levels .big { flex:1 1 max(125px, 22vh); font-size:max(14px, 3vh); }
+#mPack .pair.setup { grid-template-columns:1fr; gap:max(5px, 1.2vh); }
+#mPack .pair.setup .group:last-child .big { flex:1 1 0; padding-inline:3px; font-size:max(14px, 2.9vh); }
+#mPack .lvlinfo { padding:max(2px, .5vh) max(10px, 2vh); border-width:1px; }
+#mPack #lvlAbout { display:none; }
+#mPack .lvlinfo p { display:inline; font-size:max(12px, 2.3vh); }
+#mPack .lvlinfo p + p { margin:0 0 0 max(10px, 2vh); }
+/* How to play takes the place of the campaign, level and its facts while it is open. */
+#mPack .help { margin:0; padding-left:18px; font-size:max(13px, 2.6vh); }
+#mPack:has(#help:not([hidden])) :is(#campGroup, #lvlGroup, #lvlInfo) { display:none; }
 /* Stats: tables big enough to read from where the player stands, cut to what fits (a laser cannot scroll). */
 .stats { font-size:clamp(13px, 2.1vh, 20px); }
 .stats table { margin:0 0 clamp(6px, 1.6vh, 16px); }
@@ -130,6 +147,18 @@ ul { margin:6px 0; padding-left:20px; }
 #safety p { font-size:clamp(18px, 3.4vh, 30px); line-height:1.4; }
 #paused button, #safety button, #down button, #done button, #zres button { font-size:clamp(20px, 3.6vh, 32px); min-height:clamp(64px, 11vh, 110px); padding:0 clamp(16px, 2vw, 30px); border-radius:14px; flex:1 1 auto; }
 #paused .card, #safety .card, #down .card, #done .card, #zres .card { max-width:820px; }
+/* A short screen: the level's score sheet at the left, the buttons at the right, so they stay where the laser can reach them. */
+@media (max-height: 560px) {
+  #done .card { display:grid; grid-template-columns:3fr 2fr; grid-template-rows:auto auto auto 1fr; grid-template-areas:"title rank" "sum best" "sum par" "sum row"; column-gap:20px; max-width:900px; padding:max(8px, 2vh) 18px; }
+  #done h2 { grid-area:title; margin:0 0 4px; }
+  #done .rank { grid-area:rank; float:none; justify-self:end; font-size:max(28px, 7vh); }
+  #sum { grid-area:sum; align-self:start; margin:0; font-size:max(12px, 2.6vh); }
+  #sum td { padding-block:max(1px, .3vh); }
+  #dbest { grid-area:best; margin:0; font-size:max(13px, 3vh); }
+  #par { grid-area:par; margin:2px 0 0; }
+  #done .row { grid-area:row; flex-direction:column; align-items:stretch; align-self:end; gap:max(6px, 1.4vh); margin:6px 0 0; }
+  #done button { min-height:max(38px, 11vh); font-size:max(16px, 3.6vh); }
+}
 /* Zero check: the target is drawn on the canvas; only its button row sits over the picture, at the bottom. */
 #zcheck, #zskip { background:none; align-items:flex-end; pointer-events:none; padding-bottom:clamp(10px, 3vh, 28px); }
 #zcheck .choices, #zskip .choices { pointer-events:auto; width:min(100%, 1100px); }
