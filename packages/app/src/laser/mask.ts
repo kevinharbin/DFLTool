@@ -2,13 +2,17 @@
  * Game-aware masking (spec section 8, step 6). The detector fires where red rises over green against
  * the recent past, and the game can do that itself: an orange stripe scrolling onto a dark wall, an
  * enemy's face moving over gray. About 30 times a second a small copy of the game canvas records red minus green;
- * where that changed within the last 0.8 seconds, a strike has to rise much further to count.
+ * where that changed within the last KEEP_MS, a strike has to rise much further to count.
  */
 const W = 160, H = 90;
 /** Change of red minus green (0 to 255) in the game's own picture that marks a place as busy. */
 export const CHANGE = 24;
-/** How long drawn content can take to reach the detector (display, camera and detection latency). */
-const KEEP_MS = 800;
+/**
+ * How long drawn content can take to reach the detector (display, camera and detection latency). Was 800, which
+ * kept a target that popped on masked too long (play-test, 2026-12-30); the game's own hit effects reached the
+ * detector 140 to 340 ms after they were drawn in that day's play logs.
+ */
+export const KEEP_MS = 450;
 
 /** Recorded at most this often: the mask only needs to know what changed within KEEP_MS. */
 const EVERY_MS = 33;
@@ -55,7 +59,7 @@ export class ContentMask {
   }
 
   /**
-   * Whether red minus green changed at or next to a point (display shares) in the last 0.8 seconds. Everywhere
+   * Whether red minus green changed at or next to a point (display shares) in the last KEEP_MS. Everywhere
    * is busy until the mask has seen that long: a level has just appeared, all of it new to the camera (2026-12-30:
    * Canyon Run's barrel showing up read as a strike on it, and blew it up as the level began).
    */
