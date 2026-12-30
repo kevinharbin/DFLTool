@@ -263,9 +263,10 @@ export function drawStatusBar(ctx: CanvasRenderingContext2D, h: Hud, P: Rect, st
       // Grenades: the count; also the grenade button (shoot it to arm, shoot again to put it away).
       case 'grenade': {
         if (h.grenadeMax) {
-          const on = h.grenadeArmed, blink = on && Math.floor(clock * 6) % 2 === 0;
+          // Steady, not blinking: a blink where the laser just hit read as new strikes on the button (2026-12-29).
+          const on = h.grenadeArmed;
           if (on) {
-            const c = blink ? C.digits : C.digits_low;
+            const c = C.digits;
             fill(r.x, r.y, r.w, u, c);
             fill(r.x, r.y + r.h - u, r.w, u, c);
             fill(r.x, r.y, u, r.h, c);

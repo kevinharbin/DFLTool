@@ -251,7 +251,7 @@ Decisions made so far and what each means for the build.
 * **Frame rate:** adaptive. The game targets 60 fps but lowers its frame rate or render quality whenever laser tracking needs the headroom. Detection always has priority over rendering.
 
 - **Friendly targets:** optional, switched on per level in JSON (civilians or hostages that cost score and health if shot).
-- **Pickups:** health, weapons, grenades and shield/armor. The physical gun never changes, so a weapon pickup changes the game's response to each strike: a mix of hit area (such as shotgun spread), damage and ammo effects, defined per weapon in JSON. A grenade is used by shooting the grenade icon on the HUD to arm it, then shooting where it should land.
+- **Pickups:** health, weapons, grenades and shield/armor. The physical gun never changes, so a weapon pickup changes the game's response to each strike: a mix of hit area (such as shotgun spread), damage and ammo effects, defined per weapon in JSON. A grenade is used by shooting the grenade icon on the HUD to arm it, then shooting where it should land. Shooting the icon again puts it away, but not within half a second of arming or putting it away: one laser shot can be seen twice, which put the grenade straight away again. The armed icon is steady, not blinking, since it is where the laser just hit.
 - **Difficulty:** Easy, Normal and Hard presets scale enemy timers and damage.
 
 * **Bosses:** optional, switched on per level in JSON, with weak points defined as hit zones.
