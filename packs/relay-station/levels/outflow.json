@@ -1260,7 +1260,7 @@
           "pickup": "shotgun",
           "at": [
             0.454,
-            0.5817
+            0.6614
           ],
           "depth": 0.447,
           "lifetime": 14
@@ -1686,10 +1686,10 @@
           "type": "pickup",
           "pickup": "medkit",
           "at": [
-            0.352,
-            0.6038
+            0.4175,
+            0.7317
           ],
-          "depth": 0.207,
+          "depth": 0.0611,
           "lifetime": 14
         },
         {
@@ -1697,10 +1697,10 @@
           "type": "pickup",
           "pickup": "grenade",
           "at": [
-            0.438,
-            0.5985
+            0.5772,
+            0.7168
           ],
-          "depth": 0.265,
+          "depth": 0.1429,
           "lifetime": 14,
           "count": 2
         },
@@ -2335,7 +2335,7 @@
           "pickup": "medkit",
           "at": [
             0.312,
-            0.6067
+            0.7108
           ],
           "depth": 0.176,
           "lifetime": 12
@@ -2605,7 +2605,7 @@
           "pickup": "medkit",
           "at": [
             0.262,
-            0.613
+            0.7231
           ],
           "depth": 0.108,
           "lifetime": 12
@@ -2626,7 +2626,7 @@
           "pickup": "grenade",
           "at": [
             0.778,
-            0.613
+            0.7231
           ],
           "depth": 0.108,
           "lifetime": 12
@@ -2795,7 +2795,7 @@
           "pickup": "medkit",
           "at": [
             0.765,
-            0.5998
+            0.6971
           ],
           "depth": 0.251,
           "lifetime": 12
