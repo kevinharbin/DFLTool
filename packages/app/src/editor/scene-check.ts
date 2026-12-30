@@ -3,7 +3,7 @@
 // or off the picture. Seen from the scene's station, where the camera stands when the scene plays.
 import { expandPath, inPoly, pathAt, propCoverAt, scenePoint, spriteBox3, stationCam, zoneAt, zonesFor, type Box, type Cam3 } from '@dfl/engine';
 import type { Level, Pack } from '@dfl/schema';
-import type { WorldPlan } from '../world/build.ts';
+import { wallSide, type WallLine, type WorldPlan } from '../world/build.ts';
 import { propFootprint } from './map.ts';
 
 export interface SceneIssue {
@@ -78,10 +78,36 @@ export function checkScene(pack: Pack, level: Level, i: number, plan: WorldPlan 
   const cam = stationCam(scene.station, w);
   const props = w.props;
   const out: SceneIssue[] = [];
+  /**
+   * Past the level's own walls: they are lines with the solid side on the right, and the set's wall pieces
+   * (plan.walls) are only their faces, so a place well behind one is in no piece (Outflow's pump hall: a
+   * wisp 7.5 m behind the right wall, 2026-12-30).
+   */
+  const own = (w.walls ?? []) as WallLine[];
+  const behindWall = (x: number, z: number) => own.length > 0 && wallSide(own, [x, z]) > 0.3;
+  /**
+   * Whether a wall stands between the camera and a place: the 3D set does not hide sprites (only props do),
+   * so one behind a wall is drawn over it, as if in it.
+   */
+  const wallBetween = (x: number, z: number) => {
+    const ax = cam.x, az = cam.z;
+    for (const wl of own) {
+      const pts = wl.closed && wl.pts.length > 2 ? [...wl.pts, wl.pts[0]!] : wl.pts;
+      for (let i = 1; i < pts.length; i++) {
+        const [bx, bz] = pts[i - 1]!, [cx, cz] = pts[i]!;
+        const d = (x - ax) * (cz - bz) - (z - az) * (cx - bx);
+        if (Math.abs(d) < 1e-9) continue;
+        const t = ((bx - ax) * (cz - bz) - (bz - az) * (cx - bx)) / d, u = ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / d;
+        // Short of the place itself by a little: one standing against a wall's face is in front of it.
+        if (t > 0 && t < 1 - 0.4 / Math.max(0.4, Math.hypot(x - ax, z - az)) && u >= 0 && u <= 1) return true;
+      }
+    }
+    return false;
+  };
   /** What a ground point is inside: a prop, the set's rock or walls, a building or crate; null for open ground. */
   const solidAt = (x: number, z: number): string | null => {
     for (const p of props) if (propFootprint(p).some((poly) => inPoly(poly, x, z))) return `a ${p.type}`;
-    if (plan?.walls.some((poly) => inside(poly, x, z))) return w.kit === 'canyon' ? 'the canyon rock' : 'a wall';
+    if (plan?.walls.some((poly) => inside(poly, x, z)) || behindWall(x, z)) return w.kit === 'canyon' ? 'the canyon rock' : 'a wall';
     if (plan?.blocks.some((poly) => inside(poly, x, z))) return 'a building, crate or container of the set';
     return null;
   };
@@ -117,26 +143,27 @@ export function checkScene(pack: Pack, level: Level, i: number, plan: WorldPlan 
       const atRest = s.stop || (k === 0 && !e.path?.length);
       if (atRest && r.onScreen && !r.open && !s.crouch) found.hiddenStop ??= s;
       if (atRest && k > 0 && !r.onScreen) found.offStop ??= s;
-      if (flies) return;
-      // Its feet, when they are on the ground (one standing on a crate is not inside it).
+      // Its feet, when they are on the ground (one standing on a crate is not inside it). A flyer, at any
+      // height: the walls rise to the ceiling, so one in the air over a place behind a wall is in it.
       const g = scenePoint(cam, s.x, s.y, s.depth);
-      if (g[1] > 0.3) return;
-      const solid = solidAt(g[0], g[2]);
+      if (!flies && g[1] > 0.3) return;
+      const solid = (flies ? (behindWall(g[0], g[2]) ? 'a wall' : null) : solidAt(g[0], g[2])) ?? (r.onScreen && wallBetween(g[0], g[2]) ? 'behind a wall, drawn over it' : null);
       if (!solid) return;
       if (k === 0) found.inStart ??= solid;
       else if (s.stop) found.inStop ??= [s, solid];
       else found.through ??= [s, solid];
     });
     const name = def.name ?? e.actor;
+    const where = (solid: string) => (solid.startsWith('behind') ? solid : `inside ${solid}`);
     // On a path that cycles or bounces it comes round again: hidden or off the picture where it stops is
     // fine when some part of the path can be shot.
     if (e.path?.length && e.loop && everOpen) found.hiddenStop = found.offStop = undefined;
     if (!everOpen) out.push({ event: n, severity: 'error', text: `${name} can never be shot: it is hidden behind props or off the picture the whole time` });
     else if (found.hiddenStop) out.push({ event: n, severity: 'warning', text: `${name} is hidden behind props where it stands${at(found.hiddenStop)}: it cannot be shot there` });
     if (found.offStop) out.push({ event: n, severity: 'warning', text: `${name} stops off the picture${at(found.offStop)}` });
-    if (found.inStart) out.push({ event: n, severity: 'error', text: `${name} appears inside ${found.inStart}` });
-    if (found.inStop) out.push({ event: n, severity: 'error', text: `${name} stops inside ${found.inStop[1]}${at(found.inStop[0])}` });
-    if (found.through) out.push({ event: n, severity: 'warning', text: `${name} walks through ${found.through[1]}${at(found.through[0])}` });
+    if (found.inStart) out.push({ event: n, severity: 'error', text: `${name} appears ${where(found.inStart)}` });
+    if (found.inStop) out.push({ event: n, severity: 'error', text: `${name} stops ${where(found.inStop[1])}${at(found.inStop[0])}` });
+    if (found.through) out.push({ event: n, severity: 'warning', text: `${name} ${flies ? 'flies' : 'walks'} ${found.through[1].startsWith('behind') ? found.through[1] : `through ${found.through[1]}`}${at(found.through[0])}` });
   });
   return out;
 }
