@@ -32,12 +32,15 @@ export function pickupTags(p: Pickup): string[] {
 const ORDER = ['enemy', 'boss', "don't shoot", 'target', 'object', 'projectile', 'pickup', 'barrier', 'exploder', 'switch', 'flying', 'walking', 'attacks', 'projectiles', 'drops items', 'weapon', 'grenade', 'health', 'armor', 'score', '3D'];
 
 /**
- * A row of filter chips for the tags these items have. Picking chips shows only the items with all of them;
- * changed is called with the tags picked.
+ * A row of filter chips for the tags these items have. One chip on at a time: clicking a chip shows only the
+ * items with that tag and turns the others off, and clicking it again shows everything. changed is called with
+ * the tags picked (one or none).
  */
 export function filterChips(box: HTMLElement, all: string[][], changed: (picked: Set<string>) => void, picked = new Set<string>()) {
   const found = [...new Set(all.flat())].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
   for (const p of [...picked]) if (!found.includes(p)) picked.delete(p);
+  // Remembered from before chips were one at a time: keep the first.
+  for (const p of [...picked].slice(1)) picked.delete(p);
   box.replaceChildren(
     ...found.map((tag) => {
       const b = document.createElement('button');
@@ -45,9 +48,10 @@ export function filterChips(box: HTMLElement, all: string[][], changed: (picked:
       b.textContent = tag;
       b.classList.toggle('on', picked.has(tag));
       b.onclick = () => {
-        if (picked.has(tag)) picked.delete(tag);
-        else picked.add(tag);
-        b.classList.toggle('on', picked.has(tag));
+        const was = picked.has(tag);
+        picked.clear();
+        if (!was) picked.add(tag);
+        for (const c of box.children) c.classList.toggle('on', picked.has(c.textContent ?? ''));
         changed(picked);
       };
       return b;
