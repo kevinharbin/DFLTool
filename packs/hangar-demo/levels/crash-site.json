@@ -24,7 +24,7 @@
           16
         ],
         "heading": 30,
-        "scale": 1.0
+        "scale": 1
       },
       {
         "type": "crystal",
@@ -33,7 +33,7 @@
           12
         ],
         "heading": 0,
-        "scale": 1.0
+        "scale": 1
       },
       {
         "type": "rock",
@@ -41,7 +41,7 @@
           6,
           9
         ],
-        "scale": 1.0
+        "scale": 1
       },
       {
         "type": "pod",
@@ -68,7 +68,7 @@
           58
         ],
         "heading": 120,
-        "scale": 1.0
+        "scale": 1
       },
       {
         "type": "crystal",
@@ -94,7 +94,7 @@
           96
         ],
         "heading": 0,
-        "scale": 1.0
+        "scale": 1
       },
       {
         "type": "hive",
@@ -228,7 +228,8 @@
               "depth": 0.582,
               "dwell": 1.5
             }
-          ]
+          ],
+          "players": 2
         },
         {
           "t": 1.2,
@@ -257,7 +258,7 @@
           "players": 2
         },
         {
-          "t": 2.0,
+          "t": 2,
           "type": "spawn",
           "actor": "skitter",
           "at": [
@@ -350,13 +351,49 @@
           "players": 2
         },
         {
+          "t": 3.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 3.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.243,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 3.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.757,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 4.5,
           "type": "hold",
           "until": "clear",
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "message",
           "text": "Shoot the pods when they're near them",
           "duration": 2.2,
@@ -517,7 +554,7 @@
           "max_hold": 25
         },
         {
-          "t": 9.0,
+          "t": 9,
           "type": "end_scene",
           "goto": "next"
         }
@@ -641,6 +678,42 @@
           "players": 2
         },
         {
+          "t": 2.1,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 2.1,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.243,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 2.1,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.757,
+            0.8115
+          ],
+          "depth": 0.424,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2.4,
           "type": "spawn",
           "actor": "drifter",
@@ -665,7 +738,8 @@
               "dwell": 4.1
             }
           ],
-          "loop": "bounce"
+          "loop": "bounce",
+          "players": 2
         },
         {
           "t": 2.4,
@@ -696,7 +770,7 @@
           "players": 2
         },
         {
-          "t": 3.0,
+          "t": 3,
           "type": "pickup",
           "pickup": "lancer",
           "at": [
@@ -708,7 +782,7 @@
           "players": 1
         },
         {
-          "t": 3.0,
+          "t": 3,
           "type": "pickup",
           "pickup": "lancer",
           "at": [
@@ -720,7 +794,7 @@
           "players": 2
         },
         {
-          "t": 3.0,
+          "t": 3,
           "type": "pickup",
           "pickup": "lancer",
           "at": [
@@ -981,7 +1055,7 @@
           "max_hold": 25
         },
         {
-          "t": 11.0,
+          "t": 11,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1284,7 +1358,8 @@
             0.174,
             0.7371
           ],
-          "depth": 0.769
+          "depth": 0.769,
+          "players": 2
         },
         {
           "t": 2.8,
@@ -1305,7 +1380,8 @@
             0.826,
             0.7269
           ],
-          "depth": 0.79
+          "depth": 0.79,
+          "players": 2
         },
         {
           "t": 3.4,
@@ -1343,7 +1419,8 @@
               "dwell": 4.1
             }
           ],
-          "loop": "bounce"
+          "loop": "bounce",
+          "players": 2
         },
         {
           "t": 4.2,
@@ -1547,7 +1624,8 @@
               "dwell": 4.1
             }
           ],
-          "loop": "bounce"
+          "loop": "bounce",
+          "players": 2
         },
         {
           "t": 8,

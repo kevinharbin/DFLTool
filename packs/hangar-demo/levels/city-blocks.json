@@ -69,47 +69,47 @@
       {
         "type": "car",
         "at": [
-          112.0,
-          95.0
+          112,
+          95
         ],
         "heading": 175
       },
       {
         "type": "crate",
         "at": [
-          123.0,
-          136.0
+          123,
+          136
         ],
         "heading": 15
       },
       {
         "type": "car",
         "at": [
-          123.0,
-          181.0
+          123,
+          181
         ],
         "heading": 175
       },
       {
         "type": "barrel",
         "at": [
-          130.0,
-          183.0
+          130,
+          183
         ]
       },
       {
         "type": "car",
         "at": [
           128.5,
-          229.0
+          229
         ],
         "heading": 80
       },
       {
         "type": "crate",
         "at": [
-          122.0,
-          226.0
+          122,
+          226
         ]
       }
     ],
@@ -346,6 +346,42 @@
           "players": 2
         },
         {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 2,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2.4,
           "type": "spawn",
           "actor": "grunt",
@@ -406,7 +442,8 @@
             0.696,
             0.4083
           ],
-          "depth": 0.611
+          "depth": 0.611,
+          "players": 2
         },
         {
           "t": 3.5,
@@ -426,7 +463,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -465,17 +502,6 @@
         "pitch": 6
       },
       "events": [
-        {
-          "t": 0.8,
-          "type": "spawn",
-          "actor": "grunt",
-          "at": [
-            0.551,
-            0.7867
-          ],
-          "depth": 0.53,
-          "players": 1
-        },
         {
           "t": 0.8,
           "type": "spawn",
@@ -675,30 +701,93 @@
           "players": 2
         },
         {
+          "t": 1.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 1.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 1.7,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2,
           "type": "spawn",
           "actor": "grunt",
           "at": [
-            0.932,
+            0.158,
             0.8115
           ],
           "depth": 0.424,
           "path": [
             {
               "t": 0,
-              "x": 0.932,
+              "x": 0.158,
               "y": 0.8115,
               "depth": 0.424
             },
             {
               "t": 3,
-              "x": 0.757,
+              "x": 0.333,
               "y": 0.8115,
               "dwell": 2,
               "crouch": true,
               "depth": 0.424
             }
           ]
+        },
+        {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.842,
+            0.8115
+          ],
+          "depth": 0.424,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.842,
+              "y": 0.8115,
+              "depth": 0.424
+            },
+            {
+              "t": 3,
+              "x": 0.667,
+              "y": 0.8115,
+              "dwell": 2,
+              "crouch": true,
+              "depth": 0.424
+            }
+          ],
+          "players": 2
         },
         {
           "t": 2,
@@ -728,6 +817,33 @@
           "players": 2
         },
         {
+          "t": 2,
+          "type": "spawn",
+          "actor": "grunt",
+          "at": [
+            0.932,
+            0.8115
+          ],
+          "depth": 0.424,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.932,
+              "y": 0.8115,
+              "depth": 0.424
+            },
+            {
+              "t": 3,
+              "x": 0.757,
+              "y": 0.8115,
+              "dwell": 2,
+              "crouch": true,
+              "depth": 0.424
+            }
+          ],
+          "players": 2
+        },
+        {
           "t": 3,
           "type": "spawn",
           "actor": "drone",
@@ -735,7 +851,8 @@
             0.204,
             0.4294
           ],
-          "depth": 0.56
+          "depth": 0.56,
+          "players": 2
         },
         {
           "t": 3,
@@ -756,7 +873,8 @@
             0.795,
             0.3889
           ],
-          "depth": 0.613
+          "depth": 0.613,
+          "players": 2
         },
         {
           "t": 4,
@@ -824,7 +942,7 @@
           "placed": true
         },
         {
-          "t": 1.0,
+          "t": 1,
           "type": "spawn",
           "actor": "grunt",
           "at": [
@@ -902,17 +1020,6 @@
           "type": "spawn",
           "actor": "rifleman",
           "at": [
-            0.469,
-            0.7101
-          ],
-          "depth": 0.862,
-          "players": 1
-        },
-        {
-          "t": 2.4,
-          "type": "spawn",
-          "actor": "rifleman",
-          "at": [
             0.375,
             0.7101
           ],
@@ -958,7 +1065,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1072,6 +1179,42 @@
           "players": 2
         },
         {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.5,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 1
+        },
+        {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.245,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
+          "t": 1.9,
+          "type": "pickup",
+          "pickup": "health-pack",
+          "at": [
+            0.755,
+            0.7557
+          ],
+          "depth": 0.431,
+          "lifetime": 12,
+          "players": 2
+        },
+        {
           "t": 2.2,
           "type": "spawn",
           "actor": "grunt",
@@ -1129,7 +1272,8 @@
               "dwell": 4.1
             }
           ],
-          "loop": "bounce"
+          "loop": "bounce",
+          "players": 2
         },
         {
           "t": 3.2,
@@ -1166,7 +1310,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1234,7 +1378,7 @@
           "players": 2
         },
         {
-          "t": 2.0,
+          "t": 2,
           "type": "spawn",
           "actor": "grunt",
           "at": [
@@ -1294,7 +1438,8 @@
             0.598,
             0.3986
           ],
-          "depth": 0.612
+          "depth": 0.612,
+          "players": 2
         },
         {
           "t": 3.2,
@@ -1314,7 +1459,7 @@
           "max_hold": 25
         },
         {
-          "t": 5.0,
+          "t": 5,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1354,7 +1499,8 @@
             0.596,
             0.7378
           ],
-          "depth": 0.743
+          "depth": 0.743,
+          "players": 2
         },
         {
           "t": 0.8,
@@ -1375,7 +1521,8 @@
             0.303,
             0.7777
           ],
-          "depth": 0.571
+          "depth": 0.571,
+          "players": 2
         },
         {
           "t": 1.2,
@@ -1387,17 +1534,6 @@
           ],
           "depth": 0.571,
           "players": 2
-        },
-        {
-          "t": 2.0,
-          "type": "spawn",
-          "actor": "rifleman",
-          "at": [
-            0.471,
-            0.7043
-          ],
-          "depth": 0.887,
-          "players": 1
         },
         {
           "t": 2,
@@ -1523,7 +1659,7 @@
           "max_hold": 25
         },
         {
-          "t": 6.0,
+          "t": 6,
           "type": "message",
           "text": "Gunship inbound",
           "duration": 2.6,
@@ -1660,7 +1796,7 @@
           "players": 2
         },
         {
-          "t": 16.0,
+          "t": 16,
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
@@ -1672,7 +1808,7 @@
           "players": 1
         },
         {
-          "t": 16.0,
+          "t": 16,
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
@@ -1684,7 +1820,7 @@
           "players": 2
         },
         {
-          "t": 16.0,
+          "t": 16,
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
@@ -1717,7 +1853,7 @@
           "players": 2
         },
         {
-          "t": 19.0,
+          "t": 19,
           "type": "hold",
           "until": "clear",
           "max_hold": 120
