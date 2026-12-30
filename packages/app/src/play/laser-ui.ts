@@ -19,8 +19,13 @@ export const laser = new LaserInput($<HTMLVideoElement>('cam'));
 const guns = loadGuns();
 /** Where the game's own red changed lately; strikes there must be stronger (spec 8, step 6). */
 export const mask = new ContentMask();
-/** In masked places, a strike's rise must be this many times the detector threshold, up to MASK_MAX. */
-const MASK_FACTOR = 4;
+/**
+ * In masked places, a strike's rise must be this many times the detector threshold, up to MASK_MAX. Was 4: in
+ * 3D levels the enemies themselves are busy (a drone always, a soldier while firing), so a shot on them needed a
+ * rise of 72 at threshold 18, and laser shots on Canyon Run did no damage while mouse clicks did (2026-12-30).
+ * Real shots in that day's play log rose 35 to 204 (a fifth under 72); the false strikes left rose 19 to 22.
+ */
+const MASK_FACTOR = 2.5;
 /** The most a masked place asks for: with a high automatic threshold, a strong hit (200 and up) still counts. */
 const MASK_MAX = 200;
 /** Strikes dropped by the mask, for automated checks. */
