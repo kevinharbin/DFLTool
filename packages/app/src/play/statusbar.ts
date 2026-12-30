@@ -16,7 +16,7 @@ export type PanelType = NonNullable<BarConfig['panels']>[number]['type'];
 export interface Panel { type: PanelType; label: string; a: number; b: number }
 
 /** The bar's height as a share of the picture height. */
-export const BAR = 0.16;
+export const BAR = 0.09;
 
 /** Each panel type's word under it, unless the pack gives one. */
 export const LABELS: Record<PanelType, string> = { ammo: 'AMMO', grenade: 'GRENADE', health: 'HEALTH', armor: 'ARMOR', arms: 'ARMS', face: '', score: 'SCORE', timer: 'TIME' };
@@ -125,9 +125,12 @@ export interface BarState {
 export function drawStatusBar(ctx: CanvasRenderingContext2D, h: Hud, P: Rect, st: BarState) {
   const { armorMax, clock, dpr, hurt } = st;
   const C = { ...FIXED, ...BAR_COLORS, ...st.colors };
-  // One art pixel: a 32nd of the bar height, whole device pixels so the blocks stay sharp.
+  // One art pixel: a 32nd of the bar height. Whole device pixels when that is 3 or more, so the blocks stay
+  // sharp; below that, rounding down would leave the art in half the bar (a phone's 56-pixel bar at 1 pixel
+  // an art pixel), so it is the exact share and the blocks differ by a device pixel at most.
   const barH = P.h * BAR;
-  const u = Math.max(1, Math.floor((barH * dpr) / 32)) / dpr;
+  const exact = (barH * dpr) / 32;
+  const u = (exact >= 3 ? Math.floor(exact) : Math.max(1, exact)) / dpr;
   const snap = (v: number) => Math.round(v * dpr) / dpr;
   const top = snap(P.y + P.h), left = snap(P.x), right = snap(P.x + P.w), bottom = snap(P.y + P.h + barH);
   const rows = Math.floor((bottom - top) / u);
