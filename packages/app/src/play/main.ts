@@ -8,6 +8,7 @@ import { ASPECT, bannerFont, ease, Game, GRENADE_SPOT, layerTransform, messageOn
 import { clipCover, coverOver } from '../world/cover.ts';
 import { WorldView } from '../world/view.ts';
 import { loadModel } from '../world/actors.ts';
+import { capImage } from '../glare.ts';
 import { decodeImages, fetchIndex, fetchPack, fileUrl, orderPacks, withCoreFetched, isAudio, listSaved, loadPlaytest, loadSaved, readFolder, removeSaved, savePack, unzip, type IndexEntry, type PackFiles, type Playtest, type SavedPack } from '../packio.ts';
 import { BAR, barButton, barLayout, barPicture, drawStatusBar, panelPoint } from './statusbar.ts';
 import { checkShot, cornersBeforePlay, delayText, drawScreen, initLaser, laser, mask, masked, resumeCamera, screen, startCheck, zeroBeforePlay, zeroShot } from './laser-ui.ts';
@@ -35,6 +36,16 @@ let packEntry: IndexEntry | null = null;
 /** 3D model files fetched for the open pack, by path. */
 const modelBytes = new Map<string, Uint8Array>();
 const images = new Map<string, ImageBitmap>();
+/**
+ * Frames of what can be shot, and effect images, with their highlights pressed down (glare.ts): made the
+ * first time each is drawn (a whole pack's sheets at once would take seconds), cleared with the pack.
+ */
+const glareFree = new Map<string, HTMLCanvasElement>();
+function noGlare(img: ImageBitmap, key: string, rect?: { x: number; y: number; w: number; h: number }, desaturate = 0) {
+  let c = glareFree.get(key);
+  if (!c) glareFree.set(key, (c = capImage(img, desaturate, rect)));
+  return c;
+}
 const audioBytes = new Map<string, ArrayBuffer>();
 const sounds = new Map<string, AudioBuffer>();
 /** The pack's MIDI songs by path, read when first played. */
@@ -419,6 +430,7 @@ async function loadFiles(own: PackFiles, id: string): Promise<boolean> {
   $('live3dBtn').hidden = ![...pack.actors.values(), ...(pack.pickups?.pickups ?? [])].some((a) => a.model);
   draw3d();
   images.clear();
+  glareFree.clear();
   audioBytes.clear();
   sounds.clear();
   musicBytes.clear();
@@ -835,7 +847,9 @@ function tone(name: string) {
 
 // ---------- Effects ----------
 
-interface Particle { x: number; y: number; vx: number; vy: number; born: number; life: number; img: ImageBitmap | undefined; s0: number; s1: number; fade: boolean; additive: boolean; gravity: number }
+/** Effects (sparks where a shot hit) at this share of their strength, and this far toward grey. */
+const EFFECT_ALPHA = 0.5, EFFECT_GREY = 0.7;
+interface Particle { x: number; y: number; vx: number; vy: number; born: number; life: number; img: ImageBitmap | undefined; key: string; s0: number; s1: number; fade: boolean; additive: boolean; gravity: number }
 let particles: Particle[] = [];
 let floaters: { x: number; y: number; text: string; born: number; good: boolean }[] = [];
 let markers: { x: number; y: number; born: number; hit: boolean }[] = [];
@@ -869,7 +883,7 @@ function handle(o: Outgoing) {
       for (let i = 0; i < p.count; i++) {
         const a = ((p.angle[0] + Math.random() * (p.angle[1] - p.angle[0])) * Math.PI) / 180;
         const sp = p.speed[0] + Math.random() * (p.speed[1] - p.speed[0]);
-        particles.push({ x: o.x, y: o.y, vx: (Math.cos(a) * sp) / ASPECT, vy: -Math.sin(a) * sp, born: clock, life: p.lifetime, img, s0: p.scale[0], s1: p.scale[1], fade: p.fade, additive: p.additive, gravity: p.gravity });
+        particles.push({ x: o.x, y: o.y, vx: (Math.cos(a) * sp) / ASPECT, vy: -Math.sin(a) * sp, born: clock, life: p.lifetime, img, key: p.image ?? '', s0: p.scale[0], s1: p.scale[1], fade: p.fade, additive: p.additive, gravity: p.gravity });
       }
       break;
     }
@@ -988,11 +1002,13 @@ function draw() {
     const age = clock - p.born, f = age / p.life;
     const x = p.x + p.vx * age, y = p.y + p.vy * age + 0.5 * p.gravity * age * age;
     const size = 0.04 * (p.s0 + (p.s1 - p.s0) * f) * P.h;
-    ctx.globalAlpha = p.fade ? 1 - f : 1;
+    // At half strength, greyed and without glare: they burst where a shot landed, which is where a follow-up
+    // shot goes, and an amber spark read as a strike of its own (an echo) or hid the next one.
+    ctx.globalAlpha = (p.fade ? 1 - f : 1) * EFFECT_ALPHA;
     ctx.globalCompositeOperation = p.additive ? 'lighter' : 'source-over';
-    if (p.img) ctx.drawImage(p.img, X(x) - size / 2, Y(y) - size / 2, size, size);
+    if (p.img) ctx.drawImage(noGlare(p.img, `effect:${p.key}`, undefined, EFFECT_GREY), X(x) - size / 2, Y(y) - size / 2, size, size);
     else {
-      ctx.fillStyle = '#ffd27a';
+      ctx.fillStyle = '#d8cfb8';
       ctx.fillRect(X(x) - size / 4, Y(y) - size / 4, size / 2, size / 2);
     }
   }
@@ -1200,7 +1216,11 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
   if (cover) clipCover(ctx, cover, X, Y, { x: bx - 1, y: by - 1, w: bw + 2, h: bh + 2 });
   ctx.filter = look;
   // Drawn live in the 3D set: only what goes over it (its threat ring, hit zones) is drawn here.
-  if (img && !world?.actors.drawn.has(s.uid)) ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+  if (img && !world?.actors.drawn.has(s.uid)) {
+    // A barrier is never shot at; everything else is drawn without glare where the laser dot may land.
+    if (s.kind === 'barrier') ctx.drawImage(img, fr.x, fr.y, fr.w, fr.h, bx, by, bw, bh);
+    else ctx.drawImage(noGlare(img, `${sheet.image}#${fr.x},${fr.y},${fr.w},${fr.h}`, fr), bx, by, bw, bh);
+  }
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.restore();

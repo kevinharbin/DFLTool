@@ -7,6 +7,7 @@
 // half often under the floor there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { capMaterial } from '../glare.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Sprite } from '@dfl/engine';
 
@@ -159,6 +160,8 @@ export class LiveActors {
       let c = copies.get(m);
       if (!c) {
         c = m.clone();
+        // Everything drawn live here can be shot at (or is shot past): no glare where the laser dot lands.
+        capMaterial(c);
         copies.set(m, c);
         mats.push(c);
       }
