@@ -395,9 +395,9 @@
           "pickup": "health-pack",
           "at": [
             0.5,
-            0.7557
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 1
         },
@@ -406,10 +406,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.245,
-            0.7557
+            0.2442,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -418,10 +418,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.755,
-            0.7557
+            0.7558,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -694,9 +694,9 @@
           "pickup": "health-pack",
           "at": [
             0.5,
-            0.7557
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 1
         },
@@ -705,10 +705,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.245,
-            0.7557
+            0.2442,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -717,10 +717,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.755,
-            0.7557
+            0.7558,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -996,9 +996,9 @@
           "pickup": "health-pack",
           "at": [
             0.5,
-            0.7557
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 1
         },
@@ -1007,10 +1007,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.245,
-            0.7557
+            0.2442,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -1019,10 +1019,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.755,
-            0.7557
+            0.7558,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -1569,9 +1569,9 @@
           "pickup": "health-pack",
           "at": [
             0.5,
-            0.7557
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 1
         },
@@ -1580,10 +1580,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.245,
-            0.7557
+            0.2442,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
@@ -1592,10 +1592,10 @@
           "type": "pickup",
           "pickup": "health-pack",
           "at": [
-            0.755,
-            0.7557
+            0.7558,
+            0.7853
           ],
-          "depth": 0.431,
+          "depth": 0.4282,
           "lifetime": 12,
           "players": 2
         },
