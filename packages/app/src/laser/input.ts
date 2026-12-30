@@ -226,6 +226,11 @@ export class LaserInput {
     if (!streamed) this.pump();
   }
 
+  /** The camera while it runs, for the play log's recording. */
+  get camera(): MediaStream | null {
+    return this.stream;
+  }
+
   stop() {
     this.worker?.terminate();
     this.worker = null;

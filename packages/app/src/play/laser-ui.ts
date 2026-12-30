@@ -9,6 +9,7 @@ import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, playerGun, saveGuns } from '../laser/guns.ts';
 import { drawShotMarks, drawZeroRings, ZERO_FIELD } from '../laser/zero-target.ts';
+import { download, PlayLog, type LogEntry, type StrikeUse } from '../laser/playlog.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -121,7 +122,9 @@ let hooks: {
   /** How far down strikes count, in picture shares: 1, or more with a status bar under the picture. */
   bottom: () => number;
   /** A strike in play, corrected by its player's zero (player 0 is player 1). */
-  onShot: (x: number, y: number, player: number) => void;
+  onShot: (x: number, y: number, player: number) => string | undefined;
+  /** The level and scene being played, for the laser log. */
+  where: () => { level?: string; scene?: string };
   /** Whose strike it is, from where it landed before any zero (picture shares across): 0 with one player. */
   ownerOf: (x: number) => number;
   /** The half of the picture a player's strikes stay in after their zero (split screen), or null where they reach the whole picture. */
@@ -133,6 +136,9 @@ let hooks: {
   /** The start menu's Full screen option: play goes full screen, where the corners were found. */
   fullScreen: () => boolean;
 };
+
+/** Every strike while the game runs (laser log, saved from the laser setup or the pause card). */
+export const playLog = new PlayLog();
 
 export function gun() {
   return currentGun(guns);
@@ -231,12 +237,17 @@ export function initLaser(h: typeof hooks) {
   watchMotion();
   laser.onStrike = (u, v, s) => {
     const [x, y] = toPicture(u, v);
+    const log = (use: StrikeUse, more: Partial<LogEntry> = {}) => playLog.add(s, [x, y], use, more);
     if (screen === 'check') {
       // A strike on the button row presses it; anywhere else on the picture is a shot at the target.
       const [zx, zy] = applyZero(gun().zero, x, y);
       const P = hooks.picture();
       const px = P.x + zx * P.w, py = P.y + zy * P.h;
-      if (document.elementFromPoint(px, py)?.closest('#zcheck button')) return hooks.menuShot(px, py);
+      if (document.elementFromPoint(px, py)?.closest('#zcheck button')) {
+        log('menu', { aimed: [zx, zy] });
+        return hooks.menuShot(px, py);
+      }
+      log('check', { aimed: [zx, zy] });
       return checkShot(zx, zy);
     }
     // Zeroing takes its shots; once they are in, its result card is shot like any menu.
@@ -246,39 +257,46 @@ export function initLaser(h: typeof hooks) {
         const [zx, zy] = applyZero(gunOf(zeroPlayer).zero, x, y);
         const P = hooks.picture();
         const px = P.x + zx * P.w, py = P.y + zy * P.h;
-        if (document.elementFromPoint(px, py)?.closest('#zskip button')) return hooks.menuShot(px, py);
+        if (document.elementFromPoint(px, py)?.closest('#zskip button')) {
+          log('menu', { aimed: [zx, zy] });
+          return hooks.menuShot(px, py);
+        }
       }
       // Strikes in quick bursts or just after the screen opened are not shots (zeroStrikeCounts); anywhere else counts.
       const now = performance.now();
-      if (now - zeroOpened < CHECK_GUARD) return;
+      if (now - zeroOpened < CHECK_GUARD) return void log('zero-ignored');
       if (!zeroStrikeCounts(now - zeroLast)) {
+        log('zero-ignored');
         zeroIgnored.push([x, y]);
         if (zeroIgnored.length > 40) zeroIgnored.shift();
         return;
       }
       zeroLast = now;
+      log('zero');
       return zeroShot(x, y);
     }
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
-      if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'white' || screen === 'quiet') return;
+      if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'white' || screen === 'quiet') return void log('setup');
       // The zero's result card is shot through the zero just found, not the one it replaces: that one may be
       // far out (2026-12-29: a zero taken while shots were placed 120 camera rows low put hits on the card
       // that far above). No zero found: plain.
       if (screen === 'zero') {
         const [zx, zy] = applyZero(zeroResult?.ok ? zeroResult.zero : undefined, x, y);
         const P = hooks.picture();
+        log('menu', { aimed: [zx, zy] });
         return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
       }
       // With two players, whoever shoots a menu does it through their own zero.
       const [zx, zy] = applyZero(gunOf(hooks.ownerOf(x)).zero, x, y);
       const P = hooks.picture();
+      log('menu', { aimed: [zx, zy] });
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
     }
     if (s.peak < Math.min(MASK_MAX, MASK_FACTOR * laser.settings.threshold) && mask.busyAt(u, v)) {
       masked.push({ x: u, y: v, peak: s.peak });
       if (masked.length > 50) masked.shift();
-      return;
+      return void log('masked', hooks.where());
     }
     // Split screen (spec 6.7.1): the half it lands in says whose it is, judged before any zero; that player's
     // zero then moves it, and it stays in their half.
@@ -286,7 +304,9 @@ export function initLaser(h: typeof hooks) {
     const [cx, zy] = applyZero(gunOf(player).zero, x, y);
     const half = hooks.half(player);
     const zx = half ? Math.min(half[1] - 1e-6, Math.max(half[0], cx)) : cx;
-    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) hooks.onShot(zx, zy, player);
+    const at = hooks.where();
+    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) log('shot', { aimed: [zx, zy], player, ...at, result: hooks.onShot(zx, zy, player) ?? 'none' });
+    else log('off-picture', { aimed: [zx, zy], player, ...at });
   };
   laser.onFrame = (spot) => (lastSpot = spot ? { ...spot, at: performance.now() } : lastSpot);
 
@@ -321,6 +341,7 @@ export function initLaser(h: typeof hooks) {
     $('lthv').textContent = String(laser.settings.threshold);
     laser.save();
   };
+  initPlayLog();
   $('lcorners').onclick = () => void withCamera(findCorners);
   $('ldelay').onclick = () => void withCamera(measureDelay);
   $('lnoise').onclick = () => void withCamera(measureNoise);
@@ -430,6 +451,50 @@ async function openSetup() {
 function closeSetup() {
   $('setup').hidden = true;
   hooks.menu();
+}
+
+/**
+ * The laser log's controls: recording follows the checkbox while the camera runs, starting again on the new
+ * stream when the camera restarts; Save downloads the log (and the clips) from the setup or the pause card.
+ */
+function initPlayLog() {
+  const rec = $<HTMLInputElement>('lrec');
+  const show = () => {
+    const n = playLog.entries.length, m = Math.floor(playLog.recordedMs / 60_000), sec = Math.floor(playLog.recordedMs / 1000) % 60;
+    const t = `${n} strike${n === 1 ? '' : 's'} logged${playLog.recordedMs > 0 ? `, ${m}:${String(sec).padStart(2, '0')} of video${playLog.recording ? ' (recording)' : ''}` : ''}`;
+    $('llst').textContent = t;
+    $('plst').textContent = t;
+  };
+  setInterval(() => {
+    const cam = laser.camera;
+    if (rec.checked && cam && cam.active && !playLog.recording && !playLog.record(cam) && playLog.recordedMs > 0) rec.checked = false;
+    if (!rec.checked && playLog.recording) void playLog.stopRecording();
+    show();
+  }, 1000);
+  const save = async () => {
+    const again = playLog.recording;
+    await playLog.stopRecording();
+    const s = laser.settings, g = gun();
+    const meta = {
+      build: VERSION,
+      settings: s,
+      // What the camera is running at now (exposure, ISO, size), as the browser reports it.
+      camera: (laser.camera?.getVideoTracks()[0]?.getSettings() as Record<string, unknown> | undefined) ?? null,
+      quad: laser.quad,
+      picture: hooks.picture(),
+      screen: { w: innerWidth, h: innerHeight },
+      zero: g.zero ?? null,
+      delay: laser.delay,
+    };
+    const stamp = Date.now();
+    download(new Blob([JSON.stringify(playLog.toJSON(meta))], { type: 'application/json' }), `laser-play-log-${stamp}.json`);
+    for (const c of playLog.clips) download(c.blob, c.name);
+    playLog.clear();
+    if (again && laser.camera) playLog.record(laser.camera);
+    show();
+  };
+  $('llog').onclick = () => void save();
+  $('plog').onclick = () => void save();
 }
 
 async function startCamera() {

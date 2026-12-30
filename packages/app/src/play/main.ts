@@ -781,15 +781,15 @@ cv.addEventListener('pointerdown', (e) => {
 });
 
 /** A strike at picture shares: on the status bar (below 1 down) it presses a panel, if that panel is a button. */
-function shoot(x: number, y: number, player = ownerOf(x)) {
+function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
   const g = game;
   if (!g) return;
   if (statusBar() && y > 1) {
     const b = barButton(x, y, g.hud(), barLayout(pack!.manifest.status_bar));
-    if (b === 'reload' || b === 'grenade') g.press(b, x, y);
-    return;
+    if (b === 'reload' || b === 'grenade') return g.press(b, x, y);
+    return 'bar';
   }
-  g.strike(x, y, player);
+  return g.strike(x, y, player);
 }
 
 /** The R key (L for player 2): the reload spot in the picture, or the status bar's reload (on its ammo panel when it has one). */
@@ -1965,6 +1965,7 @@ initLaser({
   picture,
   bottom: () => (statusBar() ? 1 + BAR : 1),
   onShot: shoot,
+  where: () => ({ level: game?.level.id, scene: game?.scene.id }),
   ownerOf,
   half: halfOf,
   playing: () => !!game && !paused && game.phase === 'playing',
