@@ -305,7 +305,7 @@
         {
           "t": 0.2,
           "type": "message",
-          "text": "Your magazine holds 10 rounds",
+          "text": "Your magazine holds 15 rounds",
           "duration": 5,
           "at": [
             0.5,

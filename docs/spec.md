@@ -142,7 +142,7 @@ Design consequences:
 
 ### 6.3 Magazine and ammo rules
 
-- Magazine capacity (range 1-30) and reload time are part of the level: a level's `rules.player` sets them, else the pack's `rules.json`, else the engine defaults (10 rounds, 0.6 s). They are not player settings, and gun profiles carry no magazine size. The editor sets them in the level's settings.
+- Magazine capacity (range 1-30) and reload time are part of the level: a level's `rules.player` sets them, else the pack's `rules.json`, else the engine defaults (15 rounds, 0.6 s). They are not player settings, and gun profiles carry no magazine size. The editor sets them in the level's settings.
 - Each detected strike outside a reload spot consumes one round if the magazine is not empty.
 - At zero rounds, strikes do nothing except trigger an EMPTY indicator and click sound; the laser still fires physically, so the game must ignore it.
 - Option: allow tactical reload (shooting the reload spot with rounds remaining). Default on.
@@ -598,7 +598,7 @@ Pack defaults. A level may include a partial rules object that overrides them.
 
 | Group | Fields and defaults |
 | --- | --- |
-| player | health 100, armor\_max 50, magazine 10 (range 1 to 30), reload\_time 0.6 |
+| player | health 100, armor\_max 50, magazine 15 (range 1 to 30), reload\_time 0.6 |
 | score | speed\_bonus\_factor 0.5, projectile\_points 50, grenade\_kill\_factor 0.75, pickup\_points 100, friendly\_penalty 500, accuracy\_bonus 5000, accuracy\_power 2, clear\_time\_bonus 1000, flawless\_bonus 2000, health\_bonus\_per\_point 10, friendlies\_saved 250, restart\_bonus\_cut 0.25 |
 | combo\_steps | list of {at, mult}: {0, 1}, {5, 1.5}, {10, 2}, {20, 3}, {40, 4} |
 | ranks | S 1.0, A 0.8, B 0.6, C 0.4 of par score |

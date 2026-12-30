@@ -27,7 +27,7 @@ describe('level info', () => {
     const f = levelFacts(pack, level!);
     expect(f[0]).toBe(`${level!.scenes.length} scenes`);
     expect(f[1]).toMatch(/^\d+ targets?$/);
-    expect(f).toContain('8-round magazine');
+    expect(f).toContain('15-round magazine');
     expect(f).toContain('0.7 s reload');
   });
 
