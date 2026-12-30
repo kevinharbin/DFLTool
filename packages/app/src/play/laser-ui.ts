@@ -4,7 +4,8 @@
  * current gun's zero and mapped into the game picture.
  */
 import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
-import { LaserInput, pressesMenu } from '../laser/input.ts';
+import { aboveFloor, LaserInput } from '../laser/input.ts';
+import { EchoGuard } from '../laser/echo.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
 import { addGun, currentGun, loadGuns, playerGun, saveGuns } from '../laser/guns.ts';
@@ -28,6 +29,8 @@ export const mask = new ContentMask();
 const MASK_FACTOR = 2.5;
 /** The most a masked place asks for: with a high automatic threshold, a strong hit (200 and up) still counts. */
 const MASK_MAX = 200;
+/** Strikes in play that are the game's own hit effect seen by the camera (laser/echo.ts). */
+const echoes = new EchoGuard();
 /** Strikes dropped by the mask, for automated checks. */
 export const masked: { x: number; y: number; peak: number }[] = [];
 
@@ -244,6 +247,7 @@ export function initLaser(h: typeof hooks) {
     const [x, y] = toPicture(u, v);
     const log = (use: StrikeUse, more: Partial<LogEntry> = {}) => playLog.add(s, [x, y], use, more);
     if (screen === 'check') {
+      if (!aboveFloor(s.peak, laser.settings.threshold)) return void log('faint');
       // A strike on the button row presses it; anywhere else on the picture is a shot at the target.
       const [zx, zy] = applyZero(gun().zero, x, y);
       const P = hooks.picture();
@@ -269,7 +273,7 @@ export function initLaser(h: typeof hooks) {
       }
       // Strikes in quick bursts or just after the screen opened are not shots (zeroStrikeCounts); anywhere else counts.
       const now = performance.now();
-      if (now - zeroOpened < CHECK_GUARD) return void log('zero-ignored');
+      if (now - zeroOpened < CHECK_GUARD || !aboveFloor(s.peak, laser.settings.threshold)) return void log('zero-ignored');
       if (!zeroStrikeCounts(now - zeroLast)) {
         log('zero-ignored');
         zeroIgnored.push([x, y]);
@@ -286,7 +290,7 @@ export function initLaser(h: typeof hooks) {
       // The zero's result card is shot through the zero just found, not the one it replaces: that one may be
       // far out (2026-12-29: a zero taken while shots were placed 120 camera rows low put hits on the card
       // that far above). No zero found: plain.
-      if (!pressesMenu(s.peak, laser.settings.threshold)) return void log('menu-weak');
+      if (!aboveFloor(s.peak, laser.settings.threshold)) return void log('menu-weak');
       if (screen === 'zero') {
         const [zx, zy] = applyZero(zeroResult?.ok ? zeroResult.zero : undefined, x, y);
         const P = hooks.picture();
@@ -299,6 +303,8 @@ export function initLaser(h: typeof hooks) {
       log('menu', { aimed: [zx, zy] });
       return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
     }
+    if (!aboveFloor(s.peak, laser.settings.threshold)) return void log('faint', hooks.where());
+    if (echoes.isEcho(x, y, s.peak, s.ts)) return void log('echo', hooks.where());
     if (s.peak < Math.min(MASK_MAX, MASK_FACTOR * laser.settings.threshold) && mask.busyAt(u, v)) {
       masked.push({ x: u, y: v, peak: s.peak });
       if (masked.length > 50) masked.shift();
@@ -311,6 +317,7 @@ export function initLaser(h: typeof hooks) {
     const half = hooks.half(player);
     const zx = half ? Math.min(half[1] - 1e-6, Math.max(half[0], cx)) : cx;
     const at = hooks.where();
+    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) echoes.shot(x, y, s.peak, s.ts);
     if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) log('shot', { aimed: [zx, zy], player, ...at, result: hooks.onShot(zx, zy, player) ?? 'none' });
     else log('off-picture', { aimed: [zx, zy], player, ...at });
   };
