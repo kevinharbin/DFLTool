@@ -261,6 +261,8 @@ export function initLaser(h: typeof hooks) {
     }
     // Zeroing takes its shots; once they are in, its result card is shot like any menu.
     if (screen === 'zero' && zeroShots.length < ZERO_SHOTS) {
+      // Faint strikes are neither zero shots nor presses on the Skip bar (2026-12-30: two pressed it).
+      if (!aboveFloor(s.peak, laser.settings.threshold)) return void log('zero-ignored');
       // Before the first play, the Skip bar along the bottom is shot like a menu (through the current zero).
       if (zeroThen) {
         const [zx, zy] = applyZero(gunOf(zeroPlayer).zero, x, y);
@@ -273,7 +275,7 @@ export function initLaser(h: typeof hooks) {
       }
       // Strikes in quick bursts or just after the screen opened are not shots (zeroStrikeCounts); anywhere else counts.
       const now = performance.now();
-      if (now - zeroOpened < CHECK_GUARD || !aboveFloor(s.peak, laser.settings.threshold)) return void log('zero-ignored');
+      if (now - zeroOpened < CHECK_GUARD) return void log('zero-ignored');
       if (!zeroStrikeCounts(now - zeroLast)) {
         log('zero-ignored');
         zeroIgnored.push([x, y]);
