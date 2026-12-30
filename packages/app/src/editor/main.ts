@@ -3423,7 +3423,17 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
     const s = scene();
     const out = [];
     for (const e of s.events) {
-      if ((e.type !== 'spawn' && e.type !== 'pickup') || !Array.isArray(e.at)) continue;
+      // A choice's targets: each where it stands, picking the choice.
+      if (e.type === 'choice') {
+        const ev = e;
+        for (const t of (e.targets as Target[] | undefined) ?? []) {
+          const g = groundOf(s, t.at as [number, number], (t.depth as number | undefined) ?? 0.5);
+          if (g) out.push({ ...g, color: COLORS.choice!, label: String(t.id), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, t as unknown as Record<string, unknown>, x, z) });
+        }
+        continue;
+      }
+      // Spawns, pickups, and switches (triggers).
+      if ((e.type !== 'spawn' && e.type !== 'pickup' && e.type !== 'trigger') || !Array.isArray(e.at)) continue;
       // Where it shows first: a path that starts at once starts it there.
       const st = startOf(e);
       const g = groundOf(s, st.at, st.depth);
@@ -3432,7 +3442,7 @@ const mapView = new MapView($<HTMLCanvasElement>('map'), {
       // An actor that explodes: where its blast reaches, from where it stands.
       const def = e.type === 'spawn' ? pack?.actors.get(String(e.actor)) : undefined, frame = frameOf3(s);
       const zone = def?.explode && frame ? blastZone(frame, (e.at as number[])[0]!, (e.at as number[])[1]!, (e.depth as number | undefined) ?? 0.5, def.explode.radius_m ?? def.explode.radius * def.sprite.height * sceneMeters(frame.fov)) : undefined;
-      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}), ...pathOnMap(s, ev) });
+      out.push({ ...g, color: COLORS[e.type]!, label: String(e.tag ?? e.actor ?? e.pickup ?? (e.type === 'trigger' ? e.id : '') ?? ''), selected: sel?.kind === 'event' && sel.ev === e, pick: () => select({ kind: 'event', ev }), move: (x: number, z: number) => moveOnGround(s, ev, x, z), ...(zone ? { zone } : {}), ...pathOnMap(s, ev) });
     }
     return out;
   },
