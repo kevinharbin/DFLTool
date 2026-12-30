@@ -13,6 +13,11 @@ const KEEP_MS = 800;
 /** Recorded at most this often: the mask only needs to know what changed within KEEP_MS. */
 const EVERY_MS = 33;
 
+/** Whether recorded frames reach back nearly the whole KEEP_MS (one frame's gap short is enough). */
+export function seenEnough(frames: { at: number }[], now: number): boolean {
+  return frames.length > 0 && now - frames[0]!.at >= KEEP_MS - 2 * EVERY_MS;
+}
+
 export class ContentMask {
   private small: CanvasRenderingContext2D;
   private frames: { at: number; rg: Int16Array }[] = [];
@@ -49,8 +54,13 @@ export class ContentMask {
     this.frames = [];
   }
 
-  /** Whether red minus green changed at or next to a point (display shares) in the last 0.8 seconds. */
-  busyAt(u: number, v: number): boolean {
+  /**
+   * Whether red minus green changed at or next to a point (display shares) in the last 0.8 seconds. Everywhere
+   * is busy until the mask has seen that long: a level has just appeared, all of it new to the camera (2026-12-30:
+   * Canyon Run's barrel showing up read as a strike on it, and blew it up as the level began).
+   */
+  busyAt(u: number, v: number, now = performance.now()): boolean {
+    if (!seenEnough(this.frames, now)) return true;
     const cx = Math.floor(u * W), cy = Math.floor(v * H);
     for (let y = Math.max(0, cy - 2); y <= Math.min(H - 1, cy + 2); y++)
       for (let x = Math.max(0, cx - 2); x <= Math.min(W - 1, cx + 2); x++) {
