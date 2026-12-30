@@ -1,0 +1,365 @@
+{
+  "schema": 1,
+  "id": "follow-up-drill",
+  "name": "Follow-up drill",
+  "modes": [
+    "one"
+  ],
+  "par_time": 40,
+  "about": {
+    "author": "DFLTool",
+    "description": "A test of quick follow-up shots, where every shot should count: double taps, five on one target, a plate rack and a close pair. Before playing, tick Record the camera under Laser log in Laser setup; save the log after."
+  },
+  "scenes": [
+    {
+      "id": "doubles",
+      "name": "Double taps",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 12,
+        "goto": "next"
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Two fast shots on each",
+          "duration": 2.5,
+          "position": "top"
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.3,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.5,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.7,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0.1,
+          "type": "hold",
+          "max_hold": 12
+        },
+        {
+          "t": 0.2,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "five",
+      "name": "Five on one",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 10,
+        "goto": "next"
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Five shots, fast",
+          "duration": 2.5,
+          "position": "top"
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "drill-paper",
+          "at": [
+            0.5,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0.1,
+          "type": "hold",
+          "max_hold": 10
+        },
+        {
+          "t": 0.2,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "rack",
+      "name": "Plate rack",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 10,
+        "goto": "next"
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Left to right, fast",
+          "duration": 2.5,
+          "position": "top"
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.364,
+            0.8
+          ],
+          "depth": 0.2
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.432,
+            0.8
+          ],
+          "depth": 0.2
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.5,
+            0.8
+          ],
+          "depth": 0.2
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.568,
+            0.8
+          ],
+          "depth": 0.2
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "plate",
+          "at": [
+            0.636,
+            0.8
+          ],
+          "depth": 0.2
+        },
+        {
+          "t": 0.1,
+          "type": "hold",
+          "max_hold": 10
+        },
+        {
+          "t": 0.2,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "five-left",
+      "name": "Five on one, again",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 10,
+        "goto": "next"
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Five shots, fast",
+          "duration": 2.5,
+          "position": "top"
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "drill-paper",
+          "at": [
+            0.36,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0.1,
+          "type": "hold",
+          "max_hold": 10
+        },
+        {
+          "t": 0.2,
+          "type": "end_scene"
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "name": "Close pair",
+      "background": [
+        {
+          "image": "assets/images/range-bay.png",
+          "depth": 1.0
+        },
+        {
+          "image": "assets/images/range-bay-near.png",
+          "depth": 0.4,
+          "scroll": 0.6
+        }
+      ],
+      "camera": [
+        {
+          "t": 0,
+          "x": 0.5,
+          "y": 0.5,
+          "zoom": 1.15
+        }
+      ],
+      "timer": {
+        "time": 10,
+        "goto": "end"
+      },
+      "events": [
+        {
+          "t": 0,
+          "type": "message",
+          "text": "Two fast shots on each",
+          "duration": 2.5,
+          "position": "top"
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.46,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0,
+          "type": "spawn",
+          "actor": "paper-classic",
+          "at": [
+            0.54,
+            0.74
+          ],
+          "depth": 0.3
+        },
+        {
+          "t": 0.1,
+          "type": "hold",
+          "max_hold": 10
+        },
+        {
+          "t": 0.2,
+          "type": "end_scene"
+        }
+      ]
+    }
+  ],
+  "rules": {
+    "player": {
+      "magazine": 30
+    }
+  }
+}
