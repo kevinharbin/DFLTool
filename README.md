@@ -55,6 +55,10 @@ The detector reads only the part of the camera image inside the corners, at 1280
 
 The detector's default signal is **red rise**: a pixel counts when its red channel rises by the threshold more than its green channel does. On the first Pixel clip, a Blackbeard spot on a gray screen raised red by about 40 but brightness by only about 25, so the brightness detector missed every hit.
 
+## Logging a play session
+
+To look at false strikes in the game itself: in the game, open **Laser setup**, then **Laser log**. Tick **Record the camera** to keep the camera video too (up to 10 minutes, about 15 MB a minute). Play as usual. Then press **Save log**, there or on the pause card (**Save laser log**). It downloads `laser-play-log-….json` (every strike: where it landed on the camera and the picture, peak, area, pulse length, and what the game did with it: a shot and its result, a menu press, a zero shot, or set aside by the mask) and one `laser-play-….webm` (or .mp4) per stretch of recording. Finding corners restarts the camera and starts a new clip. Each strike carries its time in its clip. Nothing is kept after the page closes.
+
 ## Replaying recorded clips
 `pnpm replay` runs a clip recorded on the test page through the same detector, frame by frame with the clip's own timestamps, so detector settings can be tuned without firing again. It needs ffmpeg.
 

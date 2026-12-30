@@ -235,6 +235,10 @@ ul { margin:6px 0; padding-left:20px; }
       <label>Player 2's gun <select id="lguns2"></select></label><button id="lzero2">Zero player 2</button><span class="status" id="lzst2"></span>
     </div>
     <p class="status">Two players, split screen: each zeroes their own gun, at a target in their own half.</p>
+    <details><summary>Laser log</summary>
+      <p class="status">Keeps every strike the camera sees while you play: where it landed, how bright it was, and what the game did with it. Turn on recording to keep the camera video too (up to 10 minutes), so false strikes can be checked frame by frame. Save downloads the log and any video; it is not kept after the page closes.</p>
+      <div class="row"><label><input type="checkbox" id="lrec"> Record the camera</label><button id="llog">Save log</button><span class="status" id="llst"></span></div>
+    </details>
     <details><summary>Detector settings</summary>
       <div class="row"><label>Laser <select id="lsig"><option value="red">Red</option><option value="green">Green</option><option value="luma">Other (brightness)</option></select></label>
       <label>Threshold <span id="lthv"></span> <input type="range" id="lthr" min="5" max="160"></label><button id="lnoise">Set automatically</button></div>
@@ -267,7 +271,7 @@ ul { margin:6px 0; padding-left:20px; }
 </div>
 
 <div class="overlay" id="paused" hidden>
-  <div class="card"><h2>Paused</h2><div class="row"><button class="primary" id="resume">Resume</button><button id="quit">Quit to menu</button></div></div>
+  <div class="card"><h2>Paused</h2><div class="row"><button class="primary" id="resume">Resume</button><button id="quit">Quit to menu</button><button id="plog">Save laser log</button></div><p class="status" id="plst"></p></div>
 </div>
 
 <div class="overlay" id="down" hidden>
