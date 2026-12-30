@@ -484,7 +484,7 @@ my-pack/
 
 - id, name, start node, and nodes. A node names a level and a list of next links with conditions.
 - Conditions: score at least, health at least, a flag set earlier, or which choice target was shot.
-- End nodes and optional difficulty lock.
+- End nodes.
 
 **Validation checks**
 
