@@ -262,6 +262,14 @@ export function initLaser(h: typeof hooks) {
     if (!hooks.playing()) {
       // Menus, but not while setting up: the camera preview and the corner flashes are not for shooting.
       if (!$('setup').hidden || screen === 'dark' || screen === 'light' || screen === 'white' || screen === 'quiet') return;
+      // The zero's result card is shot through the zero just found, not the one it replaces: that one may be
+      // far out (2026-12-29: a zero taken while shots were placed 120 camera rows low put hits on the card
+      // that far above). No zero found: plain.
+      if (screen === 'zero') {
+        const [zx, zy] = applyZero(zeroResult?.ok ? zeroResult.zero : undefined, x, y);
+        const P = hooks.picture();
+        return hooks.menuShot(P.x + zx * P.w, P.y + zy * P.h);
+      }
       // With two players, whoever shoots a menu does it through their own zero.
       const [zx, zy] = applyZero(gunOf(hooks.ownerOf(x)).zero, x, y);
       const P = hooks.picture();
