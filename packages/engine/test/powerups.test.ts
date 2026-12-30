@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { validatePack, type Pack } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { Game, GRENADE_FUSE, GRENADE_SPOT, RELOAD_SPOT, type Outgoing, type Sprite } from '../src/index.ts';
+import { ARM_GUARD, Game, GRENADE_FUSE, GRENADE_SPOT, RELOAD_SPOT, type Outgoing, type Sprite } from '../src/index.ts';
 import { readPackDir } from '@dfl/schema/node';
 
 function loadSample(extra: Record<string, unknown> = {}): Pack {
@@ -238,6 +238,10 @@ describe('grenades', () => {
     const g = new Game(two, 'arena', { random: () => 0.99 });
     run(g, 1);
     g.strike(...spot());
+    // A second strike on the button just after arming is the same shot seen twice (ARM_GUARD): still armed.
+    expect(g.strike(...spot())).toBe('ignored');
+    expect(g.grenadeArmed).toBe(true);
+    run(g, ARM_GUARD + 0.05);
     g.strike(...spot());
     expect([g.grenadeArmed, g.grenades]).toEqual([false, 1]);
     const pu = g.sprites().find((s) => s.kind === 'pickup')!;
@@ -268,6 +272,7 @@ describe('buttons on a status bar (spots: bar)', () => {
     expect([g.ammo, g.grenadeArmed, g.reloading]).toEqual([ammo - 2, false, false]);
     expect(g.press('grenade', 0.1, 1.08)).toBe('arm');
     expect(g.grenadeArmed).toBe(true);
+    run(g, ARM_GUARD + 0.05);
     expect(g.press('grenade', 0.1, 1.08)).toBe('arm');
     expect(g.grenadeArmed).toBe(false);
     g.drain();

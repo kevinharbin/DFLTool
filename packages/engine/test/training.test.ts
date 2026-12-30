@@ -39,7 +39,8 @@ describe('basic training', () => {
         const boards = all.filter((s) => s.kind === 'friendly');
         const count = (res: string) => {
           got[res] = (got[res] ?? 0) + 1;
-          if (res !== 'reload' && res !== 'ignored') shots[g.scene.id] = (shots[g.scene.id] ?? 0) + 1;
+          // A grenade left armed from its bay and thrown is not a shot.
+          if (res !== 'reload' && res !== 'ignored' && res !== 'grenade') shots[g.scene.id] = (shots[g.scene.id] ?? 0) + 1;
         };
         const pickup = all.find((s) => s.kind === 'pickup');
         const sign = all.find((s) => s.kind === 'choice' && s.id === 'finish');

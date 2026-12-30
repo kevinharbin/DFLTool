@@ -1403,8 +1403,10 @@ function drawTimers(h: Hud, X: (x: number) => number, Y: (y: number) => number, 
 /** Grenade button (spec 6.4): shoot it to arm, then shoot where the grenade should land; the hint goes at textX across. */
 function drawGrenadeSpot(h: Hud, G: Box, X: (x: number) => number, Y: (y: number) => number, P: { w: number; h: number }, textX: number) {
   const u = P.h / 100;
-  const on = h.grenadeArmed, blink = on ? 0.5 + 0.5 * Math.sin(clock * 12) : 0;
-  ctx.fillStyle = on ? `rgba(70,60,20,${0.6 + 0.3 * blink})` : 'rgba(20,24,30,0.55)';
+  // Steady when armed, not blinking: the button is where the laser just hit, and a blinking yellow there read as
+  // new strikes on it, which put the grenade away again (2026-12-29).
+  const on = h.grenadeArmed;
+  ctx.fillStyle = on ? 'rgba(70,60,20,0.75)' : 'rgba(20,24,30,0.55)';
   ctx.fillRect(X(G.left), Y(G.top), G.w * P.w, G.h * P.h);
   ctx.strokeStyle = on ? '#ffd23f' : h.grenades ? '#ffffff66' : '#ffffff22';
   ctx.lineWidth = Math.max(2, 0.5 * u);

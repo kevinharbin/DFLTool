@@ -59,6 +59,12 @@ const ROUND_FLIGHT = 0.12;
 type BlastSpec = { r: number; rm?: number; damage: number; scoreMult: number; effect?: string; sfx?: string; depth?: number; label: string };
 /** Seconds from throwing a grenade to the blast. */
 export const GRENADE_FUSE = 0.5;
+/**
+ * Seconds after arming or putting away a grenade in which the grenade button does nothing: a laser shot can
+ * be seen twice (a faint second strike beside it, or the armed button's own change of look), which put the
+ * grenade straight away again (2026-12-29: with the shotgun, the grenade armed but was not thrown).
+ */
+export const ARM_GUARD = 0.5;
 
 /**
  * The reload and grenade spots of a player (picture shares). One player: reload bottom right, grenade
@@ -90,6 +96,8 @@ export interface Player {
   emptyUntil: number;
   grenades: number;
   grenadeArmed: boolean;
+  /** When the grenade was last armed or put away (game seconds), for ARM_GUARD. */
+  armedAt: number;
   /** The weapon from a pickup or the loadout, while it lasts. */
   weapon: { def: Weapon; until: number | null; seconds: number | null; rounds: number | null; roundsMax: number | null; free: number } | null;
   /** Seconds from an enemy showing to its kill, for the summary. */
@@ -516,7 +524,7 @@ export class Game {
     this.eventsFor = opts.eventsFor ?? n;
     this.players = Array.from({ length: n }, (_, index) => ({
       index, health: this.rules.player.health, armor: 0, ammo: this.rules.player.magazine, reloadingUntil: 0, score: 0, combo: 0, shots: 0, hits: 0, kills: 0,
-      damageTaken: false, emptyUntil: 0, grenades: 0, grenadeArmed: false, weapon: null, reactions: [], friendliesShot: 0, down: false,
+      damageTaken: false, emptyUntil: 0, grenades: 0, grenadeArmed: false, armedAt: -Infinity, weapon: null, reactions: [], friendliesShot: 0, down: false,
     }));
     const m = this.rules.match;
     if (m && n > 1) throw new Error('A match stage is for one player');
@@ -1573,7 +1581,9 @@ export class Game {
   private armGrenade(p: Player): StrikeResult {
     const gren = this.pack.weapons?.grenade;
     if (!gren || (!p.grenades && !p.grenadeArmed)) return 'ignored';
+    if (this.time - p.armedAt < ARM_GUARD) return 'ignored';
     p.grenadeArmed = !p.grenadeArmed;
+    p.armedAt = this.time;
     this.outbox.push({ type: 'tone', name: p.grenadeArmed ? 'arm' : 'disarm' });
     if (p.grenadeArmed && gren.arm_sfx) this.outbox.push({ type: 'sound', sfx: gren.arm_sfx });
     return 'arm';
