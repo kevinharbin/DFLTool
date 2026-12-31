@@ -7,6 +7,7 @@ import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
 import { actorFiles, fitBox, framesText, KINDS, MOVES, namesOf, parseFrames, problems, ROLES, type ActorSpec, type Anim, type Kind, type Role, type ZoneSpec } from './new-actor.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
+import { choose, el, field, idClean, numIn, targetPicker, type FormTarget } from './form-kit.ts';
 
 type J = Record<string, unknown>;
 
@@ -33,10 +34,11 @@ export interface ActorCtx {
   defaultAuthor(): string;
   /** Whether the pack (or core) already has an actor of this id. */
   taken(id: string): boolean;
-  /** The actors that can be edited, by id. */
+  /** The actors and pickups that can be edited, by id. */
   actors(): string[];
-  /** An actor as it is, to edit. */
-  existing(id: string): Existing | null;
+  pickups(): string[];
+  /** Opens the dialog on something else (the picker at its top). */
+  open(t: FormTarget): void;
   /** Writes the files (only those that changed); a rendered picture comes with its credit. */
   save(json: [string, J][], png: { path: string; bytes: Uint8Array; credit: Credit } | null, actorId: string, editing: boolean): void;
 }
@@ -74,38 +76,6 @@ const GUESS: Record<Role, RegExp> = {
   sink: /sink/i,
   flee: /flee/i,
 };
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'style') n.setAttribute('style', String(v));
-    else (n as unknown as Record<string, unknown>)[k] = v;
-  }
-  n.append(...kids);
-  return n;
-}
-const field = (name: string, ...c: (Node | string)[]) => el('label', { className: 'field' }, el('span', {}, name), el('div', {}, ...c));
-function numIn(v: number, set: (v: number) => void, o: { min?: number; max?: number; step?: number; width?: string } = {}) {
-  const i = el('input', { type: 'number', value: String(v), step: String(o.step ?? 1), style: `width:${o.width ?? '80px'}` });
-  if (o.min !== undefined) i.min = String(o.min);
-  if (o.max !== undefined) i.max = String(o.max);
-  i.onchange = () => {
-    const n = Number(i.value);
-    if (Number.isFinite(n)) set(n);
-  };
-  return i;
-}
-function choose<T extends string>(opts: readonly T[] | [T, string][], v: T, set: (v: T) => void) {
-  const s = el('select');
-  for (const o of opts) {
-    const [val, label] = Array.isArray(o) ? o : [o, o];
-    s.append(el('option', { value: val }, label));
-  }
-  s.value = v;
-  s.onchange = () => set(s.value as T);
-  return s;
-}
-const idClean = (t: string) => t.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
 
 /** A sheet animation as the form edits it: frames as typed. */
 type AnimRow = { name: string; frames: string; fps: number; loop: boolean };
@@ -583,14 +553,10 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     ctx.save(json, png, s.id, editing);
   }
 
-  const others = ctx.actors().filter((x) => x !== existing?.actor.id);
-  const pickOther = choose<string>([['', editing ? '(edit another actor)' : '(or edit an actor)'], ...others.map((x) => [x, x] as [string, string])], '', (v) => {
-    const e = v && ctx.existing(v);
-    if (!e) return;
+  const pickOther = targetPicker(ctx.actors(), ctx.pickups(), editing ? `actor:${st.id}` : 'new-actor', (t) => {
     close();
-    openActorForm(ctx, e);
+    ctx.open(t);
   });
-  pickOther.style.cssText = 'width:auto;margin-left:auto';
   card.append(
     el('div', { className: 'row', style: 'align-items:center' }, el('h1', {}, editing ? `Edit actor ${st.id}` : 'New actor'), pickOther),
     el(
