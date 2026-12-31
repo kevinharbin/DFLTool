@@ -21,6 +21,9 @@ import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBal
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
 import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare, type Credit } from './assets.ts';
 import { openActorForm, type ActorCtx, type Existing } from './new-actor-ui.ts';
+import { openPickupForm, type PickupCtx } from './pickup-ui.ts';
+import { withPickup } from './pickup-form.ts';
+import type { FormTarget } from './form-kit.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -1955,7 +1958,7 @@ function eventForm(e: Ev): Node[] {
       out.push(el('h3', {}, 'Path'), pathTable(e));
       break;
     case 'pickup':
-      out.push(field('pickup', pick(I.pickups, () => e.pickup as string, (v) => (e.pickup = v))));
+      out.push(field('pickup', pick(I.pickups, () => e.pickup as string, (v) => (e.pickup = v)), btn('Edit…', () => openForm(`pickup:${e.pickup as string}`), 'Edit this pickup: what it gives, its size, lifetime, points, sound and sprite')));
       out.push(field('at (x, y)', ...vec(e)));
       out.push(depthField());
       out.push(field('lifetime (s)', num(() => e.lifetime as number | undefined, (v) => put(e, 'lifetime', v), { min: 0.1, optional: true, placeholder: String(pickupDef(e.pickup as string)?.lifetime ?? 8) })));
@@ -2900,7 +2903,8 @@ const actorCtx: ActorCtx = {
   defaultAuthor: () => settings()?.getItem('dfl-editor-author') ?? '',
   taken: (id) => !!pack?.actors.has(id) || view().has(`actors/${id}.json`),
   actors: () => (pack ? [...pack.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id).sort() : []),
-  existing: existingActor,
+  pickups: () => (pack?.pickups?.pickups.map((p) => p.id) ?? []).sort(),
+  open: (t) => openForm(t),
   save: (json, png, actorId, editing) => {
     if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
     // Only what changed is written: editing a core actor's zones copies the actor, not its sheet as well.
@@ -2913,22 +2917,84 @@ const actorCtx: ActorCtx = {
       }
     });
     for (const [path, j] of changed) writeJson(path, j);
-    readManifest();
-    void (async () => {
-      images = (await decodeImages(view())).images;
-      const r = checkPack();
-      pack = r.pack ?? pack;
-      messages = r.messages;
-      buildPalette();
-      renderProblems();
-      if (!editing && r.pack?.actors.has(actorId)) setPlace({ type: 'spawn', id: actorId });
-      refresh();
-      const bad = r.messages.filter((m) => m.severity === 'error' && json.some(([p]) => p === m.file));
-      const what = editing ? (changed.length || png ? `Saved ${actorId}` : `${actorId} is unchanged`) : `Added ${actorId}`;
-      setStatus(bad.length ? `${what}, but the pack check finds problems in it: see the list.` : `${what}${editing ? '.' : ': click in the picture to place it.'}${dir && (changed.length || png) ? ' Save to write it to the folder.' : ''}`);
-    })();
+    afterFormSave(json.map(([p]) => p), changed.length > 0 || !!png, actorId, editing, 'spawn');
   },
 };
+/** After the actor or pickup dialog saved: pictures and the pack check again, the palette, and a word on it. */
+function afterFormSave(paths: string[], wrote: boolean, id: string, editing: boolean, type: 'spawn' | 'pickup') {
+  readManifest();
+  void (async () => {
+    images = (await decodeImages(view())).images;
+    const r = checkPack();
+    pack = r.pack ?? pack;
+    messages = r.messages;
+    buildPalette();
+    renderProblems();
+    const there = type === 'spawn' ? r.pack?.actors.has(id) : r.pack?.pickups?.pickups.some((p) => p.id === id);
+    if (!editing && there) setPlace({ type, id });
+    refresh();
+    const bad = r.messages.filter((m) => m.severity === 'error' && paths.includes(m.file));
+    const what = editing ? (wrote ? `Saved ${id}` : `${id} is unchanged`) : `Added ${id}`;
+    setStatus(bad.length ? `${what}, but the pack check finds problems in it: see the list.` : `${what}${editing ? '.' : ': click in the picture to place it.'}${dir && wrote ? ' Save to write it to the folder.' : ''}`);
+  })();
+}
+/** A pickup as it is: its entry in the pack's own pickups.json, or else core's. */
+function existingPickup(id: string): { entry: Record<string, unknown>; own: boolean } | null {
+  for (const [src, own] of [[files, true], [core, false]] as const) {
+    try {
+      const j = src.has('pickups.json') ? JSON.parse(new TextDecoder().decode(src.get('pickups.json'))) : null;
+      const e = (j?.pickups as { id: string }[] | undefined)?.find((p) => p.id === id);
+      if (e) return { entry: e as Record<string, unknown>, own };
+    } catch {
+      // Unreadable: the pack check reports it.
+    }
+  }
+  return null;
+}
+const pickupCtx: PickupCtx = {
+  view,
+  images: () => images,
+  credit: creditOf,
+  defaultAuthor: () => settings()?.getItem('dfl-editor-author') ?? '',
+  sheets: () => (pack ? [...pack.sheets.values()].map((s) => ({ id: s.id, anims: Object.keys(s.animations) })).sort((a, b) => a.id.localeCompare(b.id)) : []),
+  drawFrame,
+  frameSize: (sheet, anim) => {
+    const s = pack?.sheets.get(sheet);
+    if (!s || !(anim in s.animations)) return null;
+    const f = frameOf(s, anim, 0);
+    return { w: f.w, h: f.h };
+  },
+  weapons: () => ids().weapons,
+  sfx: () => ids().sfx.sort(),
+  taken: (id) => !!pack?.pickups?.pickups.some((p) => p.id === id),
+  actors: actorCtx.actors,
+  pickups: actorCtx.pickups,
+  open: (t) => openForm(t),
+  save: (entry, sheet, png, id, editing) => {
+    if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
+    if (sheet) writeJson(sheet[0], sheet[1]);
+    let own: Record<string, unknown> | null;
+    try {
+      own = files.has('pickups.json') ? JSON.parse(new TextDecoder().decode(files.get('pickups.json'))) : null;
+    } catch {
+      own = null;
+    }
+    const before = existingPickup(id)?.entry;
+    const wrote = !!sheet || !!png || JSON.stringify(before) !== JSON.stringify(entry);
+    if (wrote) writeJson('pickups.json', withPickup(own, entry));
+    afterFormSave(['pickups.json', ...(sheet ? [sheet[0]] : [])], wrote, id, editing, 'pickup');
+  },
+};
+/** Opens the actor or pickup dialog. */
+function openForm(t: FormTarget) {
+  if (t === 'new-actor') return openActorForm(actorCtx);
+  if (t === 'new-pickup') return openPickupForm(pickupCtx);
+  const [kind, id] = [t.slice(0, t.indexOf(':')), t.slice(t.indexOf(':') + 1)];
+  if (kind === 'actor') return editActor(id);
+  const e = existingPickup(id);
+  if (!e) return setStatus(`Could not find pickup ${id} in pickups.json.`);
+  openPickupForm(pickupCtx, e);
+}
 $('newActor').onclick = () => {
   if (!files.has('manifest.json')) return setStatus('Open a pack first.');
   openActorForm(actorCtx);
