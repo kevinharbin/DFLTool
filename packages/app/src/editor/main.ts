@@ -19,11 +19,11 @@ import { loadModel } from '../world/actors.ts';
 import type { Sprite } from '@dfl/engine';
 import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
-import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare, type Credit } from './assets.ts';
+import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, readJson, tintShare, validAssetPath, type Credit } from './assets.ts';
 import { openActorForm, type ActorCtx, type Existing } from './new-actor-ui.ts';
 import { openPickupForm, type PickupCtx } from './pickup-ui.ts';
 import { withPickup } from './pickup-form.ts';
-import type { FormTarget } from './form-kit.ts';
+import { el, field, type FormTarget } from './form-kit.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -178,14 +178,9 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   const r = checkPack();
   pack = r.pack;
   messages = r.messages;
-  let actors3d = true;
-  try {
-    const m = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-    packId = m.id ?? id;
-    actors3d = m.actors_3d !== false;
-  } catch {
-    packId = id;
-  }
+  const m = readJson(files, 'manifest.json');
+  packId = m?.id ?? id;
+  const actors3d = m?.actors_3d !== false;
   $<HTMLInputElement>('models3d').checked = models3dFor(packId, actors3d);
   $('packName').textContent = `${packId}${dir ? ' (folder)' : ''}`;
   $('open').hidden = true;
@@ -1652,18 +1647,6 @@ tc.addEventListener('dblclick', (e) => {
 
 const insp = $('inspector');
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === 'style') n.setAttribute('style', String(v));
-    else (n as unknown as Record<string, unknown>)[k] = v;
-  }
-  n.append(...kids);
-  return n;
-}
-function field(name: string, ...controls: (Node | string)[]) {
-  return el('label', { className: 'field' }, el('span', {}, name), el('div', {}, ...controls));
-}
 function num(get: () => number | undefined, set: (v: number | undefined) => void, o: { step?: number; min?: number; max?: number; optional?: boolean; placeholder?: string } = {}) {
   const i = el('input', { type: 'number', step: String(o.step ?? 0.1), placeholder: o.placeholder ?? '' });
   // Wide enough to read a long placeholder ("until clear", "the magazine"); 72 px otherwise.
@@ -2625,11 +2608,7 @@ let previewing: string | null = null;
 /** A song of the pack's own, or else of the core library. */
 const songOf = (id: string): SongJ | undefined => readAudio().music?.[id] ?? (pack?.audio?.music?.[id] as SongJ | undefined);
 function readAudio(): { music?: Record<string, SongJ> } & Record<string, unknown> {
-  try {
-    return files.has(AUDIO) ? JSON.parse(new TextDecoder().decode(files.get(AUDIO))) : {};
-  } catch {
-    return {};
-  }
+  return readJson(files, AUDIO) ?? {};
 }
 function writeJson(path: string, j: unknown) {
   files.set(path, enc.encode(JSON.stringify(j, null, 2) + '\n'));
@@ -2704,16 +2683,10 @@ async function addSong(f: File) {
   if (license === null || !license.trim()) return;
   const title = base.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
   const file = `assets/music/${id}.mid`;
-  files.set(file, bytes);
-  dirty.add(file);
+  for (const p of addAsset(files, file, bytes, { author: author.trim(), license: license.trim(), origin: 'human', attribution: `Music "${title}" by ${author.trim()}` })) dirty.add(p);
   music[id] = { file, volume: 1, title, author: author.trim() };
   writeJson(AUDIO, a);
   readManifest();
-  if (manifestJ) {
-    const list = (manifestJ.assets ??= []) as { file: string }[];
-    if (!list.some((x) => x.file === file)) list.push({ file, attribution: `Music "${title}" by ${author.trim()}`, license: license.trim(), author: author.trim(), origin: 'human' } as { file: string });
-    writeJson('manifest.json', manifestJ);
-  }
   pack = checkPack().pack ?? pack;
   edit(() => put(level!, 'music', id));
   setStatus(`Added ${file} (${Math.round(len)} s). Set its volume and start point under Level.`);
@@ -2727,7 +2700,6 @@ $<HTMLInputElement>('songInput').onchange = (e) => {
 
 // ---------- Your own files (pictures, sounds, 3D models) ----------
 
-const ASSET_PATH_RE = /^assets\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(png|webp|jpg|ogg|mp3|wav|glb)$/;
 const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'BSD-3-Clause', 'MIT', 'GPL-3.0-or-later'];
 
 /** Shares of strong red and green in a picture, or null if it does not decode. */
@@ -2766,7 +2738,7 @@ async function openAddFiles(list: File[]) {
     const notes = el('div', { className: 'hint' });
     const note = () => {
       const p = pathIn.value.trim();
-      notes.textContent = !ASSET_PATH_RE.test(p) ? 'Needs a path under assets/ in lowercase letters, digits, hyphens and underscores, ending in its file type.' : files.has(p) ? 'Replaces the pack’s own file of that name.' : core.has(p) ? 'Replaces the core library’s file of that name, for this pack only.' : '';
+      notes.textContent = !validAssetPath(p) ? 'Needs a path under assets/ in lowercase letters, digits, hyphens and underscores, ending in its file type.' : files.has(p) ? 'Replaces the pack’s own file of that name.' : core.has(p) ? 'Replaces the core library’s file of that name, for this pack only.' : '';
     };
     pathIn.oninput = note;
     note();
@@ -2817,7 +2789,7 @@ async function openAddFiles(list: File[]) {
   );
   const done = () => {
     const paths = rows.map((r) => r.path.value.trim());
-    const bad = paths.find((p) => !ASSET_PATH_RE.test(p));
+    const bad = paths.find((p) => !validAssetPath(p));
     if (bad !== undefined) return (msg.textContent = `${bad || '(empty)'}: needs a path under assets/ ending in its file type, in lowercase letters, digits, hyphens and underscores.`);
     if (new Set(paths).size < paths.length) return (msg.textContent = 'Two files would go to the same place.');
     if (paths.some((p, i) => assetKind(p) !== assetKind(rows[i]!.f.name))) return (msg.textContent = 'Keep each file’s own type at the end of its path.');
@@ -2836,17 +2808,7 @@ async function openAddFiles(list: File[]) {
       for (const p of addAsset(files, paths[i]!, r.bytes, credit, r.id?.value)) dirty.add(p);
     });
     dlg.remove();
-    readManifest();
-    void (async () => {
-      images = (await decodeImages(view())).images;
-      const r = checkPack();
-      pack = r.pack ?? pack;
-      messages = r.messages;
-      buildPalette();
-      renderProblems();
-      refresh();
-      setStatus(`Added ${paths.join(', ')}.${dir ? ' Save to write them to the folder.' : ''}`);
-    })();
+    void reloadPack().then(() => setStatus(`Added ${paths.join(', ')}.${dir ? ' Save to write them to the folder.' : ''}`));
   };
   document.body.append(dlg);
   (author.value ? (rows[0]!.id ?? rows[0]!.path) : author).focus();
@@ -2868,26 +2830,16 @@ $<HTMLInputElement>('assetInput').onchange = (e) => {
 
 /** A file's credit, from the pack's manifest or else the core library's. */
 function creditOf(file: string): Credit | undefined {
-  for (const m of [files, core].map((f) => f.get('manifest.json'))) {
-    try {
-      const e = (m && (JSON.parse(new TextDecoder().decode(m)).assets as (Credit & { file: string })[] | undefined))?.find((x) => x.file === file);
-      if (e) return { author: e.author, license: e.license, origin: e.origin ?? 'unknown', source: e.source };
-    } catch {
-      // An unreadable manifest gives no credit.
-    }
+  for (const src of [files, core]) {
+    const e = (readJson(src, 'manifest.json')?.assets as (Credit & { file: string })[] | undefined)?.find((x) => x.file === file);
+    if (e) return { author: e.author, license: e.license, origin: e.origin ?? 'unknown', source: e.source };
   }
   return undefined;
 }
 /** An actor as it is, with its sheet, for the actor dialog. */
 function existingActor(id: string): Existing | null {
   const v = view();
-  const read = (p: string): Record<string, unknown> | null => {
-    try {
-      return JSON.parse(new TextDecoder().decode(v.get(p)));
-    } catch {
-      return null;
-    }
-  };
+  const read = (p: string): Record<string, unknown> | null => readJson(v, p);
   const actorPath = [`actors/${id}.json`, ...[...v.keys()].filter((f) => /^actors\/[^/]+\.json$/.test(f))].find((f) => v.has(f) && read(f)?.id === id);
   const actor = actorPath && read(actorPath);
   if (!actorPath || !actor) return null;
@@ -2909,45 +2861,42 @@ const actorCtx: ActorCtx = {
     if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
     // Only what changed is written: editing a core actor's zones copies the actor, not its sheet as well.
     const was = view();
-    const changed = json.filter(([path, j]) => {
-      try {
-        return JSON.stringify(JSON.parse(new TextDecoder().decode(was.get(path)))) !== JSON.stringify(j);
-      } catch {
-        return true;
-      }
-    });
+    const changed = json.filter(([path, j]) => JSON.stringify(readJson(was, path)) !== JSON.stringify(j));
     for (const [path, j] of changed) writeJson(path, j);
     afterFormSave(json.map(([p]) => p), changed.length > 0 || !!png, actorId, editing, 'spawn');
   },
 };
 /** After the actor or pickup dialog saved: pictures and the pack check again, the palette, and a word on it. */
 function afterFormSave(paths: string[], wrote: boolean, id: string, editing: boolean, type: 'spawn' | 'pickup') {
-  readManifest();
-  void (async () => {
-    images = (await decodeImages(view())).images;
-    const r = checkPack();
-    pack = r.pack ?? pack;
-    messages = r.messages;
-    buildPalette();
-    renderProblems();
+  void reloadPack().then((r) => {
     const there = type === 'spawn' ? r.pack?.actors.has(id) : r.pack?.pickups?.pickups.some((p) => p.id === id);
     if (!editing && there) setPlace({ type, id });
     refresh();
     const bad = r.messages.filter((m) => m.severity === 'error' && paths.includes(m.file));
     const what = editing ? (wrote ? `Saved ${id}` : `${id} is unchanged`) : `Added ${id}`;
     setStatus(bad.length ? `${what}, but the pack check finds problems in it: see the list.` : `${what}${editing ? '.' : ': click in the picture to place it.'}${dir && wrote ? ' Save to write it to the folder.' : ''}`);
-  })();
+  });
+}
+/**
+ * After files were added or changed outside a level's own edits (Add file, the actor and pickup dialog, a
+ * song): the manifest, the pictures and the pack check read again, and the palette and problems redrawn.
+ */
+async function reloadPack(): Promise<ReturnType<typeof checkPack>> {
+  readManifest();
+  images = (await decodeImages(view())).images;
+  const r = checkPack();
+  pack = r.pack ?? pack;
+  messages = r.messages;
+  buildPalette();
+  renderProblems();
+  refresh();
+  return r;
 }
 /** A pickup as it is: its entry in the pack's own pickups.json, or else core's. */
 function existingPickup(id: string): { entry: Record<string, unknown>; own: boolean } | null {
   for (const [src, own] of [[files, true], [core, false]] as const) {
-    try {
-      const j = src.has('pickups.json') ? JSON.parse(new TextDecoder().decode(src.get('pickups.json'))) : null;
-      const e = (j?.pickups as { id: string }[] | undefined)?.find((p) => p.id === id);
-      if (e) return { entry: e as Record<string, unknown>, own };
-    } catch {
-      // Unreadable: the pack check reports it.
-    }
+    const e = (readJson(src, 'pickups.json')?.pickups as { id: string }[] | undefined)?.find((p) => p.id === id);
+    if (e) return { entry: e as Record<string, unknown>, own };
   }
   return null;
 }
@@ -2973,12 +2922,7 @@ const pickupCtx: PickupCtx = {
   save: (entry, sheet, png, id, editing) => {
     if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
     if (sheet) writeJson(sheet[0], sheet[1]);
-    let own: Record<string, unknown> | null;
-    try {
-      own = files.has('pickups.json') ? JSON.parse(new TextDecoder().decode(files.get('pickups.json'))) : null;
-    } catch {
-      own = null;
-    }
+    const own: Record<string, unknown> | null = readJson(files, 'pickups.json');
     const before = existingPickup(id)?.entry;
     const wrote = !!sheet || !!png || JSON.stringify(before) !== JSON.stringify(entry);
     if (wrote) writeJson('pickups.json', withPickup(own, entry));
@@ -3007,11 +2951,7 @@ function editActor(id: string) {
 }
 
 function readManifest() {
-  try {
-    manifestJ = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
-  } catch {
-    manifestJ = null;
-  }
+  manifestJ = readJson(files, 'manifest.json');
 }
 function writeManifest() {
   files.set('manifest.json', enc.encode(JSON.stringify(manifestJ, null, 2) + '\n'));

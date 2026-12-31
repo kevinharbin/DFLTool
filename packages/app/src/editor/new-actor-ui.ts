@@ -7,7 +7,7 @@ import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
 import { actorFiles, fitBox, framesText, KINDS, MOVES, namesOf, parseFrames, problems, ROLES, type ActorSpec, type Anim, type Kind, type Role, type ZoneSpec } from './new-actor.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
-import { choose, el, field, idClean, numIn, targetPicker, type FormTarget } from './form-kit.ts';
+import { cellAt, choose, creditFields, renderedCredit, drawCell, el, field, fitRect, gridOf, idClean, numIn, targetPicker, type FormTarget } from './form-kit.ts';
 
 type J = Record<string, unknown>;
 
@@ -154,7 +154,7 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     }
     const bmp = ctx.images().get(st.picture);
     if (!bmp) return { img: null, grid: null, animations: {}, roles, errors: ['Pick a picture of frames (add yours with Add file…).'] };
-    const grid = { cols: st.cols, rows: st.rows, frame_w: st.cell?.w ?? Math.floor(bmp.width / st.cols), frame_h: st.cell?.h ?? Math.floor(bmp.height / st.rows) };
+    const grid = st.cell ? { cols: st.cols, rows: st.rows, frame_w: st.cell.w, frame_h: st.cell.h } : gridOf(bmp, st.cols, st.rows);
     const animations: Record<string, Anim> = {};
     for (const a of st.anims) {
       const f = parseFrames(a.frames, st.cols * st.rows);
@@ -245,7 +245,7 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
   /** Frame `cell` of the sheet, drawn into a canvas of its own size. */
   function frameCanvas(img: CanvasImageSource, grid: ActorSpec['grid'], cell: number) {
     const c = el('canvas', { width: grid.frame_w, height: grid.frame_h });
-    c.getContext('2d')!.drawImage(img, (cell % grid.cols) * grid.frame_w, Math.floor(cell / grid.cols) * grid.frame_h, grid.frame_w, grid.frame_h, 0, 0, grid.frame_w, grid.frame_h);
+    drawCell(c.getContext('2d')!, img, grid, cell, { x: 0, y: 0, w: grid.frame_w, h: grid.frame_h });
     return c;
   }
   /** A body zone round the visible pixels of the idle frame. */
@@ -272,11 +272,7 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     return [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0];
   };
   let drag: { x0: number; y0: number; x1: number; y1: number } | null = null;
-  const rectOf = (grid: ActorSpec['grid']) => {
-    const k = Math.min((cv.width - 20) / grid.frame_w, (cv.height - 20) / grid.frame_h);
-    const w = grid.frame_w * k, h = grid.frame_h * k;
-    return { x: (cv.width - w) / 2, y: (cv.height - h) / 2, w, h };
-  };
+  const rectOf = (grid: ActorSpec['grid']) => fitRect(cv.width, cv.height, grid.frame_w, grid.frame_h);
   const toFrame = (e: PointerEvent) => {
     const sh = sheetNow();
     if (!sh.grid) return null;
@@ -331,12 +327,9 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       return;
     }
     const R = rectOf(sh.grid);
-    const secs = st.playing ? (performance.now() - t0) / 1000 : 0;
-    const k = Math.floor(secs * a.fps);
-    const cell = a.frames[a.loop ? k % a.frames.length : Math.min(k % (a.frames.length + 6), a.frames.length - 1)]!;
     g.strokeStyle = '#2a3140';
     g.strokeRect(R.x, R.y, R.w, R.h);
-    g.drawImage(sh.img, (cell % sh.grid.cols) * sh.grid.frame_w, Math.floor(cell / sh.grid.cols) * sh.grid.frame_h, sh.grid.frame_w, sh.grid.frame_h, R.x, R.y, R.w, R.h);
+    drawCell(g, sh.img, sh.grid, cellAt(a, st.playing ? (performance.now() - t0) / 1000 : 0), R);
     const zone = (z: Pick<ZoneSpec, 'shape' | 'box' | 'points'>, on: boolean) => {
       g.strokeStyle = on ? '#ffd36b' : '#5fd0ff';
       g.lineWidth = on ? 2 : 1.5;
@@ -471,15 +464,10 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       cs.style.width = '190px';
       left.append(field(role, cs, numIn(row.fps, (v) => (row.fps = v), { min: 1, max: 30, width: '56px' }), el('span', { className: 'hint' }, ` fps · ${ROLE_HINT[role]}`)));
     }
-    const au = el('input', { type: 'text', value: st.credit.author });
-    au.onchange = () => (st.credit.author = au.value);
-    const li = el('input', { type: 'text', value: st.credit.license });
-    li.onchange = () => (st.credit.license = li.value);
     left.append(
       el('div', { className: 'row', style: 'margin:6px 0' }, el('button', { className: 'primary', textContent: st.rendered?.model === st.model ? 'Make sheet again' : 'Make sheet', onclick: () => void makeSheet() })),
       sh.grid ? el('p', { className: 'hint' }, `${sh.grid.cols} × ${sh.grid.rows} cells of ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels, saved as assets/sheets/${st.id}.png.`) : '',
-      field('sheet author', au),
-      field('license', li),
+      ...creditFields(st.credit),
     );
   }
 
@@ -546,7 +534,7 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     const { s, errors } = spec();
     if (errors.length) return void (msg.textContent = errors.join(' '));
     const out = actorFiles(s, existing ? { actor: existing.actor, sheet: existing.sheet } : undefined);
-    const png = st.source === 'model' && st.rendered && !sheetLocked ? { path: s.image, bytes: st.rendered.png, credit: { ...st.credit, source: st.credit.source || `rendered from ${st.model}` } } : null;
+    const png = st.source === 'model' && st.rendered && !sheetLocked ? { path: s.image, bytes: st.rendered.png, credit: renderedCredit(st.credit, st.model) } : null;
     const json: [string, J][] = [[existing?.actorPath ?? `actors/${s.id}.json`, out.actor]];
     if (!sheetLocked) json.unshift([existing?.sheetPath ?? `assets/sheets/${s.sheetId}.json`, out.sheet]);
     close();

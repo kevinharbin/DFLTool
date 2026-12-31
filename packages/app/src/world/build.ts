@@ -807,11 +807,6 @@ function elevator(going: 'up' | 'down' = 'up', arrive = false) {
 /** Seconds the elevator's doors wait, once the camera is inside, before they open or close: the engine's, which hides what is outside a shut car. */
 export { ELEVATOR_WAIT };
 
-/** One prop of a type on its own, at the origin (the models page shows them). */
-export function propObject(type: Prop['type'], seed = 1): THREE.Object3D {
-  return prop({ type, at: [0, 0], heading: 0, scale: 1 } as Prop, rng(seed));
-}
-
 function prop(p: Prop, r: () => number): THREE.Object3D {
   const o =
     p.type === 'wreck' ? wreck(r) : p.type === 'rock' ? rock(r, 1.6) : p.type === 'crate' ? crate(r) : p.type === 'container' ? container(r) : p.type === 'car' ? car(r) : p.type === 'barrel' ? barrel() : p.type === 'lamp' ? lamp() : p.type === 'pillar' ? pillar() : p.type === 'console' ? consoleDesk() : p.type === 'mainframe' ? mainframe(r) : p.type === 'pod' ? alienPod(r) : p.type === 'crystal' ? alienCrystals(r) : p.type === 'hive' ? alienHive(r) : p.type === 'elevator' ? elevator(p.going, p.arrive) : tree(r);

@@ -52,3 +52,34 @@ export function targetPicker(actors: string[], pickups: string[], open: FormTarg
   s.onchange = () => s.value && go(s.value as FormTarget);
   return s;
 }
+
+// ---------- Sprite sheet previews (the actor and pickup dialogs) ----------
+
+/** A sheet's grid of cells. */
+export type Grid = { cols: number; rows: number; frame_w: number; frame_h: number };
+/** A picture cut into cols × rows cells. */
+export const gridOf = (img: { width: number; height: number }, cols: number, rows: number): Grid => ({ cols, rows, frame_w: Math.floor(img.width / cols), frame_h: Math.floor(img.height / rows) });
+/** A w × h box fitted in the middle of a cw × ch canvas, `pad` pixels from its edges. */
+export function fitRect(cw: number, ch: number, w: number, h: number, pad = 10) {
+  const k = Math.min((cw - 2 * pad) / w, (ch - 2 * pad) / h);
+  return { x: (cw - w * k) / 2, y: (ch - h * k) / 2, w: w * k, h: h * k };
+}
+/** Draws cell `cell` of a sheet picture into a box. */
+export function drawCell(g: CanvasRenderingContext2D, img: CanvasImageSource, grid: Grid, cell: number, R: { x: number; y: number; w: number; h: number }) {
+  g.drawImage(img, (cell % grid.cols) * grid.frame_w, Math.floor(cell / grid.cols) * grid.frame_h, grid.frame_w, grid.frame_h, R.x, R.y, R.w, R.h);
+}
+/** The cell an animation shows `t` seconds in, for a preview: one that does not loop holds its last frame a moment, then starts again. */
+export function cellAt(a: { frames: number[]; fps: number; loop: boolean }, t: number): number {
+  const k = Math.floor(t * a.fps);
+  return a.frames[a.loop ? k % a.frames.length : Math.min(k % (a.frames.length + 6), a.frames.length - 1)]!;
+}
+/** The author and license fields of a sheet rendered from a model, editing `c` in place. */
+export function creditFields(c: { author: string; license: string }): Node[] {
+  const au = el('input', { type: 'text', value: c.author });
+  au.onchange = () => (c.author = au.value);
+  const li = el('input', { type: 'text', value: c.license });
+  li.onchange = () => (c.license = li.value);
+  return [field('sheet author', au), field('license', li)];
+}
+/** The credit of a sheet rendered from a model: the model's, saying where it came from. */
+export const renderedCredit = <C extends { source?: string }>(c: C, model: string): C => ({ ...c, source: c.source || `rendered from ${model}` });
