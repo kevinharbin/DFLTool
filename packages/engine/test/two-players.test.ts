@@ -116,6 +116,29 @@ describe('two players', () => {
     expect(g.players[0]).toMatchObject({ down: false, health: 100, ammo: g.magazine });
   });
 
+  it('a new scene brings a downed player back', () => {
+    // Scene a: a grunt on player 1's side, and the scene moves on after 3 seconds whatever happens.
+    const pack = load('hangar-demo', {
+      'levels/two.json': {
+        schema: 1,
+        id: 'two',
+        name: 'Two',
+        scenes: [
+          { id: 'a', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [grunt(0.2), { t: 3, type: 'end_scene' }] },
+          { id: 'b', background: [{ image: 'assets/images/hangar-far.png' }], camera: [{ t: 0, x: 0.5, y: 0.5 }], events: [{ t: 0, type: 'hold', until: 'time', time: 5 }] },
+        ],
+      },
+    });
+    const g = new Game(pack, 'two', { players: 2, random: () => 0.1 });
+    g.players[0]!.health = 5;
+    run(g, 2.5);
+    expect([g.sceneIndex, g.players[0]!.down]).toEqual([0, true]);
+    const o = run(g, 1);
+    expect(g.sceneIndex).toBe(1);
+    expect(o.some((x) => x.type === 'back' && x.player === 0)).toBe(true);
+    expect(g.players[0]).toMatchObject({ down: false, health: 100, ammo: g.magazine });
+  });
+
   it('when both are down the level is down, and a restart brings both back', () => {
     const g = new Game(arena([grunt(0.25), grunt(0.75)]), 'arena', { players: 2, random: () => 0.1 });
     for (const p of g.players) p.health = 5;

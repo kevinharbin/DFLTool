@@ -962,8 +962,11 @@ export class Game {
     if (i < 0 || i >= this.level.scenes.length) return this.complete();
     this.startScene(i, true);
     // Each scene's start is a checkpoint: going down there plays the scene again from its start (a survival
-    // run ends instead).
-    if (!this.level.survival) this.checkpoint = this.save(0);
+    // run ends instead). And as at a checkpoint event, a downed player is back.
+    if (!this.level.survival) {
+      this.revive();
+      this.checkpoint = this.save(0);
+    }
   }
 
   update(dt: number) {
