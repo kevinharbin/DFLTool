@@ -19,7 +19,8 @@ import { loadModel } from '../world/actors.ts';
 import type { Sprite } from '@dfl/engine';
 import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
-import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare } from './assets.ts';
+import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare, type Credit } from './assets.ts';
+import { openNewActor } from './new-actor-ui.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -2858,6 +2859,48 @@ $<HTMLInputElement>('assetInput').onchange = (e) => {
   const list = [...(i.files ?? [])];
   i.value = '';
   if (list.length) openAddFiles(list).catch((x) => setStatus(`Could not add the files: ${x}`));
+};
+
+// ---------- New actor ----------
+
+/** A file's credit, from the pack's manifest or else the core library's. */
+function creditOf(file: string): Credit | undefined {
+  for (const m of [files, core].map((f) => f.get('manifest.json'))) {
+    try {
+      const e = (m && (JSON.parse(new TextDecoder().decode(m)).assets as (Credit & { file: string })[] | undefined))?.find((x) => x.file === file);
+      if (e) return { author: e.author, license: e.license, origin: e.origin ?? 'unknown', source: e.source };
+    } catch {
+      // An unreadable manifest gives no credit.
+    }
+  }
+  return undefined;
+}
+$('newActor').onclick = () => {
+  if (!files.has('manifest.json')) return setStatus('Open a pack first.');
+  openNewActor({
+    view,
+    images: () => images,
+    credit: creditOf,
+    defaultAuthor: () => settings()?.getItem('dfl-editor-author') ?? '',
+    taken: (id) => !!pack?.actors.has(id) || view().has(`actors/${id}.json`),
+    create: (json, png, actorId) => {
+      if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
+      for (const [path, j] of json) writeJson(path, j);
+      readManifest();
+      void (async () => {
+        images = (await decodeImages(view())).images;
+        const r = checkPack();
+        pack = r.pack ?? pack;
+        messages = r.messages;
+        buildPalette();
+        renderProblems();
+        if (r.pack?.actors.has(actorId)) setPlace({ type: 'spawn', id: actorId });
+        refresh();
+        const bad = r.messages.filter((m) => m.severity === 'error' && (m.file === `actors/${actorId}.json` || m.file === `assets/sheets/${actorId}-sheet.json`));
+        setStatus(bad.length ? `Added ${actorId}, but the pack check finds problems in it: see the list.` : `Added ${actorId}: click in the picture to place it.${dir ? ' Save to write it to the folder.' : ''}`);
+      })();
+    },
+  });
 };
 
 function readManifest() {
