@@ -195,6 +195,7 @@ By hand: put them in the pack's `assets/` folder. Add each file to the manifest'
   }
   ```
 
+- **Your own enemies, targets, friendlies and objects:** in the editor, **New actor…** makes one. Its sprite sheet is made from a 3D model, rendered in the editor from the model's clips with the built-in sheets' camera and lights so the sprite and model match, or from a picture of frames (cells across and down, and each animation's frames such as `0-3, 8`). Draw the hit zones on the frame, set health, points, movement, size and attack, and press **Create**: it writes `assets/sheets/<id>-sheet.json` (and the rendered `assets/sheets/<id>.png`, with the model's credit) and `actors/<id>.json`, and offers it in the palette. Finer settings (sounds, drops, explosions, zones per pose) are in the actor's file.
 - **3D models** of your own enemies, drawn in world levels in place of their sprites: see [docs/enemy-models.md](docs/enemy-models.md).
 - A file at the same path as a core file, or an actor, pickup or sound with the same id, replaces the core one for this pack only.
 

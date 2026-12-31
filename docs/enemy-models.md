@@ -6,7 +6,7 @@ How to make a 3D model that the game draws in place of an enemy's sprite in 3D w
 
 - In a world level, with the **3D actors** option on, each sprite whose actor has a `model` is drawn as that model in the 3D set (`packages/app/src/world/actors.ts`). It stands where the sprite stands, is exactly as tall on screen as the sprite's box, turns to face the camera, and plays the clip of the sprite's current animation at the sprite's time.
 - **The sprite still runs the game.** Its hit zones decide where a shot lands, and its animations decide timing. The model is only the picture. So in every frame the model's body must be where the sprite's body is, or players will shoot at a model and miss.
-- Flat levels, and players with 3D actors off, still see the sprite. **An enemy needs a working sprite sheet first; the model follows it.**
+- Flat levels, and players with 3D actors off, still see the sprite. **An enemy needs a working sprite sheet.** The editor can make it from the model (below), so the two match frame for frame; or draw the sheet first and make the model follow it.
 
 ## Requirements
 
@@ -56,6 +56,10 @@ Model from every view the sheet draws, not only the front. Before you start and 
 - `hit`, `die`, and `crouch` if it has one.
 
 ## Hooking it up
+
+**The quick way, in the editor.** Add the file with **Add file…**, then press **New actor…**, pick *made from: a 3D model* and the model, pick a clip for each animation (idle at least; the editor guesses them from the clip names) and its frames per second, and press **Make sheet**. Each frame is the model at that moment of its clip, seen from the front over its `view`, under the lights of the built-in sheets (`packages/art`), drawn at twice the size and scaled down. A clip gets a frame every 1/fps from its start to its end. The sheet is saved as `assets/sheets/<id>.png` with the model's credit, its animations named as the clips. Draw the hit zones on the frame (**Fit body** boxes the idle frame), set health, points, movement and attack, and press **Create**: it writes the sheet, `actors/<id>.json` with the model, and offers the actor in the palette. Steps 1 to 3 below are then done; check it as in step 4.
+
+By hand:
 
 1. Put the file in the pack, for example `assets/models/my-enemy.glb`.
 2. Add `"model": "assets/models/my-enemy.glb"` to the actor's JSON (`actors/my-enemy.json`). A pickup takes `model` in its `pickups.json` entry; its clip is named as its sprite's animation.
