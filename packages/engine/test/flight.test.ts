@@ -66,6 +66,34 @@ describe('flying targets', () => {
     expect(g.hud().tally!.marks).toEqual([]);
   });
 
+  it('a missed quota goes back to the start of the level, not to the last scene\'s start', () => {
+    const { pack } = load([wave(1), wave(1)], 2);
+    const g = new Game(pack, 'marsh');
+    run(g, 12);
+    expect(g.phase).toBe('down');
+    expect(g.failed).toMatch(/hit 0 of 2/);
+    g.restart();
+    expect([g.phase, g.sceneIndex]).toEqual(['playing', 0]);
+  });
+
+  it('going down plays the scene again from its start, with the score from its start', () => {
+    // Scene 0: a bird to shoot. Scene 1: a row of grunts that hit every time (random 0; each fires once, for
+    // 10), and nobody shoots back.
+    const grunts = { events: Array.from({ length: 12 }, (_, k) => 0.1 + k * 0.07).map((x) => ({ t: 0, type: 'spawn', actor: 'grunt', at: [x, 0.7], depth: 0.5 })).concat([{ t: 0.1, type: 'hold', until: 'clear', max_hold: 120 } as never]) };
+    const { pack, errors } = load([wave(1), grunts]);
+    expect(errors).toEqual([]);
+    const g = new Game(pack, 'marsh', { random: () => 0 });
+    run(g, 0.6);
+    const b = birds(g)[0]!;
+    g.strike(b.box.left + b.box.w / 2, b.box.top + b.box.h / 2);
+    const scored = g.score;
+    expect(scored).toBeGreaterThan(0);
+    for (let k = 0; k < 120 * 60 && g.phase === 'playing'; k++) g.update(1 / 60);
+    expect([g.phase, g.sceneIndex]).toEqual(['down', 1]);
+    g.restart();
+    expect([g.phase, g.sceneIndex, g.sceneClock, g.score, g.health]).toEqual(['playing', 1, 0, scored, 100]);
+  });
+
   it('on foot, run off sideways out of the nearer side, along the ground', () => {
     const on = (x: number) => ({ t: 0, type: 'spawn', actor: 'walker', at: [x, 0.6], depth: 0.5, escape: 1 });
     const { pack, errors } = load([{ events: [on(0.35), on(0.8), { t: 0.1, type: 'hold', until: 'clear', max_hold: 20 }] }]);

@@ -216,6 +216,9 @@ All numbers are defaults for Normal difficulty. Each can be overridden in a pack
 
 **Checkpoints and restarts**
 
+- The start of every scene is a checkpoint, and a level can add its own checkpoint events within a scene. Going down plays again from the last one: normally the start of the scene where it happened. A survival run ends instead.
+- What was placed in the world and dealt with before the checkpoint stays dealt with.
+- A quota missed at the end of the level goes back to the level's last checkpoint event, or its start, since the start of the last scene cannot make up targets missed before it.
 - Restarting from a checkpoint restores the score saved at that checkpoint, so replaying a section cannot farm points.
 - Each restart cuts the level's end-of-level bonuses by 25%, down to 0.
 
@@ -641,7 +644,7 @@ The score fields are the values from 6.5.1. timer\_mult scales attack delays and
 | spawn | actor (ref, req), at (vec2, req), depth, path (list of PathPoint), tag (id, so a later move event can target it), mirror (bool, overrides the level setting), placed (bool, world levels, any kind but a projectile: it stands in the world from the start of the level, laid out from its scene's station, and can be seen, shot and caught in blasts before the camera gets there, wherever the camera sees it past the walls, buildings and lift cars, instead of appearing at its time. Until its time comes it stands at the start of its path and does nothing: an enemy holds its fire, stays down behind cover and does not escape, and a hold until clear does not wait for it. Then it acts as if it had just appeared there: its path, attack delay and escape run from then. One killed before its time scores as the fastest kill. The pack check errs on a placed projectile and warns about placed in a flat level), escape (seconds after it appears: if not killed by then it escapes (a flyer flies up and away, anything else runs off sideways out of the nearer side of the picture), is no longer shootable and counts as escaped) |
 | move | target (a tag, req), path (list of PathPoint, req) |
 | pickup | pickup (ref, req), at, depth, lifetime |
-| checkpoint | id (req); the players restart at the latest checkpoint when all of them are down |
+| checkpoint | id (req); the players restart at the latest checkpoint when all of them are down. Every scene's start is one already, so this is for a point within a scene |
 | choice | targets (list of {id, at, depth, sprite {sheet, animation}, goto, sets\_flag}), timeout (time), default (a target id used on timeout) |
 | hold | until (clear or time; default clear), time (when until is time), max\_hold (time, optional; the camera and scene clock move on after this; while a hold is active the scene clock is paused), linger (time, optional, until clear only: once the enemies are cleared, wait up to this long more while pickups are still on screen, ending as soon as the last is taken or goes) |
 | sound | sfx (ref, req), volume |
@@ -1322,7 +1325,7 @@ Sixteen wireframe canvases define the screens. Sizes below refer to the 640 by 3
 **Down and checkpoint restart** ([wireframe 7](https://claude.ai/artifact/PAJb1usvB5ULVvKqZMGJhP))
 
 - Shown when the player (one-player) or both players (two-player) reach zero health. It shows the last checkpoint and its time, the score returning to the checkpoint value, and the restart count with the 25% bonus cut. Buttons: Restart from checkpoint, Restart level, Quit to menu.
-- With no checkpoint reached, only Restart level and Quit are offered. There are no lives or continues.
+- There is always a checkpoint: at the least, the start of the scene. There are no lives or continues.
 - Proposal: buttons ignore strikes for the first 1.5 seconds so shots fired while going down cannot trigger a choice.
 
 **Re-zero prompt and zero check** ([wireframe 8](https://claude.ai/artifact/VF4LSXvuJpMWfJnv3sZfEb))
