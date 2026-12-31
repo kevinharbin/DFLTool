@@ -1,6 +1,6 @@
 // Relay Station's monsters in 3D, for trying them as live models in world levels. They follow the look of
 // their Freedoom sprites (credited in the pack) in our own low-poly builds: the husk trooper and gunner are
-// the soldier rig in two new looks (grunt.js), the brute a great grey worm and the wisp a tentacled thing
+// the soldier rig in two new looks (grunt.js), the brute a great gray worm and the wisp a tentacled thing
 // on a ribbed body. Each pose list is in the order of its sprite sheet's cells, so the sheet's animations
 // become the model's clips (models.js).
 import * as THREE from 'three';
@@ -48,7 +48,7 @@ export const trooperFrames = (() => {
   return f;
 })();
 
-/** Grey-blue hide, mottled darker, with a few pale pink marks. */
+/** Gray-blue hide, mottled darker, with a few pale pink marks. */
 function hide() {
   return paint(256, 256, (x, w, h) => {
     x.fillStyle = '#66737f';
@@ -90,7 +90,7 @@ function chain(parent, n, len, seg) {
   return joints;
 }
 
-/** Bend a chain: total angles spread along it, plus a travelling wave. */
+/** Bend a chain: total angles spread along it, plus a traveling wave. */
 function bend(joints, { rx = 0, rz = 0, wave = 0, phase = 0, waveX = 0, from = 0 }) {
   const n = joints.length - from;
   joints.forEach((j, i) => {
@@ -134,9 +134,9 @@ function feeler(material, s, seed) {
 }
 
 /**
- * The brute: a great grey slug, one smooth body rising from a heavy foot that curls out to its left, wiry
+ * The brute: a great gray slug, one smooth body rising from a heavy foot that curls out to its left, wiry
  * feelers along its sides and pale pink marks down its belly. Its blunt head has a star of a mouth ringed
- * with small yellow eyes; to bite, six grey petals round the mouth spread out into a great star. Pose: lean
+ * with small yellow eyes; to bite, six gray petals round the mouth spread out into a great star. Pose: lean
  * (forward +), sway (to its left +), wave (side to side, degrees per segment), phase, mouth (0 to 1: petals
  * open), collapse (0 to 1: slumped into a heap), ry (facing), tint (flash when hit).
  */
@@ -390,7 +390,7 @@ function tailCoil(r0, r1) {
 
 /**
  * The wisp: a ribbed body, narrow at the top and broad at the bottom, yellow claw marks slanting down its
- * sides and a fringe of yellow claws round its foot; a head under a crest of two blue-grey fins swept back,
+ * sides and a fringe of yellow claws round its foot; a head under a crest of two blue-gray fins swept back,
  * a dark band with two glowing yellow eyes, a ribbed throat; and long thin tentacles from under its head
  * that hang to the ground and curl up into loops to strike. Pose: lean, sway, wave, phase, reach (0 to 1:
  * tentacles up and out), curl (0 to 1: tips curled in), eyes (glow scale), collapse, ry, tint.
@@ -504,7 +504,7 @@ export function buildWisp() {
     e.position.set(sd * 0.11, 0.15, 0.232);
     head.add(e);
     eyes.push(e);
-    // A blue-grey line under each eye, and the fins of the crest over them.
+    // A blue-gray line under each eye, and the fins of the crest over them.
     const cheek = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.012, 4, 10, Math.PI * 0.4), crest);
     cheek.position.set(sd * 0.1, 0.17, 0.12);
     cheek.rotation.set(deg(-15), 0, sd > 0 ? deg(-110) : deg(-34));

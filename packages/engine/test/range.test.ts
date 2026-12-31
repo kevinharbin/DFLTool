@@ -17,7 +17,7 @@ function loadRange(): Pack {
 const pack = loadRange();
 const DT = 1 / 60;
 
-/** Screen point of the centre of a sprite's zone. */
+/** Screen point of the center of a sprite's zone. */
 function aim(s: Sprite, zone = 0): [number, number] {
   const z = pack.actors.get(s.id)!.zones[zone]!;
   const [u, v] = z.box ? [z.box[0], z.box[1]] : [z.points!.reduce((a, p) => a + p[0], 0) / z.points!.length, z.points!.reduce((a, p) => a + p[1], 0) / z.points!.length];
@@ -91,7 +91,7 @@ describe('practical-shooting targets', () => {
       }
       const t = g.sprites().find((s) => s.kind === 'target' && s.alpha === 1 && !s.animation.endsWith('-show') && !s.animation.endsWith('-turn') && !s.animation.endsWith('-fall'));
       if (!t) continue;
-      // Paper behind the wall: through the port; the rest: centre of A or the steel.
+      // Paper behind the wall: through the port; the rest: center of A or the steel.
       g.strike(...(t.id.startsWith('paper-classic') ? onPaper(t, 0, 0.35) : aim(t)));
     }
     expect(g.phase).toBe('complete');

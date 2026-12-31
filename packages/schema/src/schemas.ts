@@ -47,7 +47,7 @@ function build(strict: boolean) {
   // 6.11.1 Common types
   const id = z.string().regex(ID_RE, { message: 'must be 1 to 48 lowercase letters, digits, hyphens or underscores' });
   const ref = id;
-  const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #ffd060' });
+  const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a color such as #ffd060' });
   const coord = z.number().min(-0.5).max(1.5);
   const vec2 = z.tuple([coord, coord]);
   const unit = z.number().min(0).max(1);
@@ -92,7 +92,7 @@ function build(strict: boolean) {
     hud: z
       .enum(['overlay', 'status_bar'])
       .default('overlay')
-      .describe('overlay: health, rounds and buttons drawn over the picture; status_bar: a panelled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons'),
+      .describe('overlay: health, rounds and buttons drawn over the picture; status_bar: a paneled bar under the picture holds them, and its ammo and grenade panels are the reload and grenade buttons'),
     status_bar: obj({
       panels: z
         .array(
@@ -449,8 +449,8 @@ function build(strict: boolean) {
       font: z.enum(MESSAGE_FONTS).default('sans').describe('Typeface: sans, serif, mono, condensed or rounded'),
       bold: z.boolean().default(true),
       size: z.number().min(1).max(20).default(5.5).describe('Text height in percent of the screen height'),
-      color: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #ffffff' }).default('#ffffff'),
-      outline: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a colour such as #000000' }).default('#000000'),
+      color: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a color such as #ffffff' }).default('#ffffff'),
+      outline: z.string().regex(/^#[0-9a-fA-F]{6}$/, { message: 'must be a color such as #000000' }).default('#000000'),
     }),
     obj({ ...t, type: z.literal('effect'), particle: ref, at: vec2, depth: depth.default(0.5) }),
     obj({ ...t, type: z.literal('end_scene'), goto: id.default('next').describe('A scene id in this level, next or end') }),
@@ -523,10 +523,10 @@ function build(strict: boolean) {
     about: obj({
       author: z.string().min(1).optional().describe('Who made the level'),
       description: z.string().max(500).optional().describe('A line or two for the level picker'),
-      credits: z.string().max(1000).optional().describe('Thanks and sources beyond the asset licences, which live in manifest.json'),
+      credits: z.string().max(1000).optional().describe('Thanks and sources beyond the asset licenses, which live in manifest.json'),
     })
       .optional()
-      .describe('Who made the level and what it is; licences for its art and sound are in manifest.json assets'),
+      .describe('Who made the level and what it is; licenses for its art and sound are in manifest.json assets'),
     modes: z.array(mode).min(1).optional(),
     par_time: positive.optional(),
     par_score: count.optional(),

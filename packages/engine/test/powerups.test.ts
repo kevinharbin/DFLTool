@@ -88,7 +88,7 @@ describe('shooting while moving', () => {
 describe('weapons', () => {
   const p = loadSample(arena([grunt([0.5, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.2, 0.4], lifetime: 30 }]));
   const pickup = (g: Game) => g.sprites().find((s) => s.kind === 'pickup')!;
-  const centre = (s: Sprite): [number, number] => [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
+  const center = (s: Sprite): [number, number] => [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
 
   it('a shotgun pickup arms the shotgun; its spread hits what the pistol would miss', () => {
     const g = new Game(p, 'arena', { random: () => 0 });
@@ -97,7 +97,7 @@ describe('weapons', () => {
     // Just outside the body zone (0.2 to 0.8 of the box across).
     const off: [number, number] = [s.box.left + 0.2 * s.box.w - 0.006, s.box.top + 0.6 * s.box.h];
     expect(g.strike(...off)).toBe('miss');
-    expect(g.strike(...centre(pickup(g)))).toBe('pickup');
+    expect(g.strike(...center(pickup(g)))).toBe('pickup');
     expect(g.hud().weapon).toEqual(expect.objectContaining({ name: 'Shotgun', rounds: 8 }));
     const hits = g.hits;
     expect(['hit', 'kill']).toContain(g.strike(...off));
@@ -108,7 +108,7 @@ describe('weapons', () => {
   it('runs out after its rounds, or its time', () => {
     const g = new Game(p, 'arena', { random: () => 0 });
     run(g, 1);
-    g.strike(...centre(pickup(g)));
+    g.strike(...center(pickup(g)));
     for (let i = 0; i < 7; i++) {
       g.strike(0.5, 0.1);
       run(g, 0.1);
@@ -123,7 +123,7 @@ describe('weapons', () => {
 
     const t = new Game(p, 'arena', { random: () => 0 });
     run(t, 1);
-    t.strike(...centre(pickup(t)));
+    t.strike(...center(pickup(t)));
     run(t, 21);
     expect(t.weapon).toBeNull();
   });
@@ -134,7 +134,7 @@ describe('weapons', () => {
     const g = new Game(q, 'arena', { random: () => 0 });
     run(g, 1);
     expect(g.hud().weapon?.rounds).toBe(1);
-    expect(g.strike(...centre(pickup(g)))).toBe('pickup');
+    expect(g.strike(...center(pickup(g)))).toBe('pickup');
     expect(g.hud().weapon).toEqual(expect.objectContaining({ name: 'Shotgun', rounds: 8 }));
   });
 
@@ -313,8 +313,8 @@ describe('crouching and difficulty', () => {
 });
 
 describe('settings on each power-up', () => {
-  const centre = (s: Sprite): [number, number] => [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
-  const take = (g: Game, id: string) => g.strike(...centre(g.sprites().find((s) => s.kind === 'pickup' && s.id === id)!));
+  const center = (s: Sprite): [number, number] => [s.box.left + s.box.w / 2, s.box.top + s.box.h / 2];
+  const take = (g: Game, id: string) => g.strike(...center(g.sprites().find((s) => s.kind === 'pickup' && s.id === id)!));
 
   it('a weapon pickup with its own count and timer', () => {
     const p = loadSample(arena([grunt([0.5, 0.65]), { t: 0, type: 'pickup', pickup: 'shotgun', at: [0.2, 0.4], lifetime: 30, count: 3, time: 0 }]));

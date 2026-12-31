@@ -1,8 +1,8 @@
-// The gunship: the boss of the hangar, canyon and city levels. A heavy armoured hover gunship, bigger
+// The gunship: the boss of the hangar, canyon and city levels. A heavy armored hover gunship, bigger
 // brother to the drone: a long six-sided hull with a cyan sensor visor across its nose (its weak point, the
 // actor's "sensor" zone), a rotary cannon in a chin turret, stub wings with a ducted fan at each tip, rocket
 // pods under the wings, twin exhausts and a tail boom with two fins. Its glows are cyan and amber, never red
-// or green: the laser detector reads red as a shot. Centred on the origin, facing +z, seen a little from
+// or green: the laser detector reads red as a shot. Centered on the origin, facing +z, seen a little from
 // below and to one side, as the drone is.
 import * as THREE from 'three';
 import { box, deg, mat, paint, panels } from './kit.js';
@@ -135,7 +135,7 @@ export function buildGunship() {
     band.position.z = z;
     body.add(band);
   }
-  // The chin turret: a ball under the nose with a three-barrelled rotary cannon that spins as it fires.
+  // The chin turret: a ball under the nose with a three-barreled rotary cannon that spins as it fires.
   const turret = new THREE.Group();
   turret.position.set(0, -0.36, 1.05);
   body.add(turret);
@@ -252,7 +252,7 @@ export function buildGunship() {
     tilt.add(cap);
     pods.push(hinge);
   }
-  // Smoke and sparks for a hit and the fall: grey puffs and pale sparks, scaled to nothing when not shown.
+  // Smoke and sparks for a hit and the fall: gray puffs and pale sparks, scaled to nothing when not shown.
   const smokeM = new THREE.MeshLambertMaterial({ color: 0x4a4c50, transparent: true, opacity: 0.75, depthWrite: false });
   const smoke = [];
   for (let i = 0; i < 4; i++) {
@@ -310,7 +310,7 @@ export function buildGunship() {
 
 // The sheet: 8 columns, 7 rows (frames 0-48).
 //   idle 0-7         hovering: a slow bob and sway, the turret sweeping, the lights blinking
-//   spawn 8-13       arriving: dropping in from above, nose up and fans tilted back, levelling out
+//   spawn 8-13       arriving: dropping in from above, nose up and fans tilted back, leveling out
 //   attack 14-21     the cannon spins up, fires four times (kicking back), a rocket from each pod, settles
 //   hit 22-24        knocked aside with sparks, then rights itself
 //   die 25-32        smoking, the visor flickering, a fan tearing loose, spinning round as it goes down

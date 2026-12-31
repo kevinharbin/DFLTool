@@ -1,10 +1,10 @@
 // 3D builds of pickups and targets that were drawn in 2D: the Basic Training practice plate and don't-shoot
-// board (practice.py draws their sprites), and the health pack (health-pack.png, its cross cyan by health-pack.py). Same sizes, colours and
+// board (practice.py draws their sprites), and the health pack (health-pack.png, its cross cyan by health-pack.py). Same sizes, colors and
 // movements as their sprites, so a live model stands where the sprite's hit zones are; see models.js.
 import * as THREE from 'three';
 import { box, deg, mat, paint } from './kit.js';
 
-// The colours of practice.py.
+// The colors of practice.py.
 const AMBER = '#ecb240', AMBER_DARK = '#96681e', WHITE = '#f4f4f0', INK = '#1c1f24', STEEL = 0x4e545c, STEEL_DARK = 0x30343a, SLATE = '#465c8c';
 
 /** A post from the ground up to top (m) on a flat foot with a gusset, as practice.py's stand(). */
@@ -22,7 +22,7 @@ function stand(top) {
   return g;
 }
 
-/** The plate's face: amber with a darker rim, an ink ring and a white centre. */
+/** The plate's face: amber with a darker rim, an ink ring and a white center. */
 function plateFace() {
   return paint(256, 256, (x, w) => {
     const c = w / 2, ring = (r, f) => {
@@ -39,7 +39,7 @@ function plateFace() {
 }
 
 /**
- * The steel practice plate: 0.6 m across with its centre at 1.35 m, on a 1.05 m post. Pose: tilt (degrees
+ * The steel practice plate: 0.6 m across with its center at 1.35 m, on a 1.05 m post. Pose: tilt (degrees
  * fallen back about its bottom edge) and lean (m sideways, a rock when hit).
  */
 export function buildPlate() {

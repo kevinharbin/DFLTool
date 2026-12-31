@@ -34,7 +34,7 @@ const FILE_KINDS: [RegExp, string][] = [
   [/^assets\/sheets\/[^/]+\.json$/, 'sheet'],
 ];
 
-const LICENCE = /^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i;
+const LICENSE = /^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i;
 
 type Json = unknown;
 interface Item {
@@ -72,7 +72,7 @@ const idOf = (v: Json) => (v && typeof v === 'object' && typeof (v as { id?: unk
 function items(files: PackFiles): Item[] {
   const out: Item[] = [];
   for (const [f, b] of files) {
-    if (f === 'manifest.json' || LICENCE.test(f)) continue;
+    if (f === 'manifest.json' || LICENSE.test(f)) continue;
     const reg = REGISTRIES[f];
     if (reg) {
       const j = parse(b) as Record<string, Json> | undefined;
@@ -137,7 +137,7 @@ export function coreNeeds(pack: PackFiles, coreJson: PackFiles, corePaths: Itera
   }
   if (need.size) {
     need.add('manifest.json');
-    for (const p of listing.keys()) if (LICENCE.test(p)) need.add(p);
+    for (const p of listing.keys()) if (LICENSE.test(p)) need.add(p);
   }
   return [...need].sort();
 }
@@ -145,7 +145,7 @@ export function coreNeeds(pack: PackFiles, coreJson: PackFiles, corePaths: Itera
 /**
  * The pack with the core items it uses merged in (with all, every core item the pack does not have
  * itself: what the editor offers). The pack's own items and files win. Core's credits for the files
- * taken are added to the manifest's assets, and its licence texts come along.
+ * taken are added to the manifest's assets, and its license texts come along.
  */
 export function withCore(input: PackFiles, core: PackFiles, opts: { all?: boolean } = {}): PackFiles {
   const pack = packRoot(input);
@@ -176,7 +176,7 @@ export function withCore(input: PackFiles, core: PackFiles, opts: { all?: boolea
     }
     out.set(f, enc.encode(JSON.stringify(base)));
   }
-  for (const [f, b] of core) if (LICENCE.test(f) && !out.has(f)) out.set(f, b);
+  for (const [f, b] of core) if (LICENSE.test(f) && !out.has(f)) out.set(f, b);
   // Credits: core's manifest entries for the files taken.
   const m = parse(pack.get('manifest.json')) as { assets?: { file: string }[] } | undefined;
   const cm = parse(core.get('manifest.json')) as { assets?: { file: string }[] } | undefined;

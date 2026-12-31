@@ -21,7 +21,7 @@
       "minLength": 1
     },
     "about": {
-      "description": "Who made the level and what it is; licences for its art and sound are in manifest.json assets",
+      "description": "Who made the level and what it is; licenses for its art and sound are in manifest.json assets",
       "type": "object",
       "properties": {
         "author": {
@@ -35,7 +35,7 @@
           "maxLength": 500
         },
         "credits": {
-          "description": "Thanks and sources beyond the asset licences, which live in manifest.json",
+          "description": "Thanks and sources beyond the asset licenses, which live in manifest.json",
           "type": "string",
           "maxLength": 1000
         }

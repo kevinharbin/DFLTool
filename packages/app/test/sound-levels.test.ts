@@ -1,4 +1,4 @@
-// Every sound the engine asks for by name has a level, so none plays at the raw, unlevelled volume.
+// Every sound the engine asks for by name has a level, so none plays at the raw, unleveled volume.
 import type { Outgoing } from '@dfl/engine';
 import { describe, expect, it } from 'vitest';
 import { SYNTH_LEVEL_DB } from '../src/play/foley.ts';

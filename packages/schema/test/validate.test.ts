@@ -80,7 +80,7 @@ describe('the broken variants from spec 6.12', () => {
     expect(noTwo(validatePack(edited('levels/level-1.json', (j) => ((j.modes = ['one']), (j.scenes[0].events = j.scenes[0].events.filter((e: Ev) => e.players !== 2))))).messages)).toEqual([]);
   });
 
-  it('a path with a time that goes backwards', () => {
+  it('a path with a time that goes backward', () => {
     const r = validatePack(edited('levels/level-1.json', (j) => j.scenes[0].events[2].path.push({ t: 3, x: 0.5, y: 0.3 })));
     expect(errors(r.messages).map((m) => [m.path, m.code])).toEqual([['/scenes/0/events/2/path/2/t', 'path/backwards']]);
   });
@@ -127,14 +127,14 @@ describe('other checks', () => {
         j.health = 0;
         delete j.zones;
         j.kind = 'monster';
-        j.colour = 'red';
+        j.color = 'red';
       }),
     );
     expect(r.messages.map((m) => `${m.severity} ${m.path} ${m.text}`).sort()).toEqual([
       'error /health health must be at least 1',
       'error /kind kind must be one of enemy, friendly, boss, target, projectile, object',
       'error /zones zones is required',
-      'warning /colour unknown field "colour" is ignored',
+      'warning /color unknown field "color" is ignored',
     ]);
   });
 
@@ -347,7 +347,7 @@ describe('status bar settings', () => {
     expect(codes(r.messages)).toEqual(['hud/face-healthy']);
   });
 
-  it('warns about a missing reload or grenade panel, a small button, a panel twice, laser colours, and an unused bar', () => {
+  it('warns about a missing reload or grenade panel, a small button, a panel twice, laser colors, and an unused bar', () => {
     expect(codes(bar({ panels: [{ type: 'health' }] }).messages).sort()).toEqual(['hud/no-grenade', 'hud/no-reload']);
     expect(codes(bar({ panels: [{ type: 'ammo', width: 0.5 }, { type: 'grenade', width: 2 }, { type: 'arms', width: 9 }] }).messages)).toEqual(['hud/small-button']);
     expect(codes(bar({ panels: [{ type: 'ammo' }, { type: 'grenade' }, { type: 'ammo' }] }).messages)).toEqual(['hud/panel-twice']);

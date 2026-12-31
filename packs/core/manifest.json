@@ -379,7 +379,7 @@
     },
     {
       "file": "assets/images/tex-sludge.png",
-      "attribution": "Freedoom flat NUKAGE1, recoloured",
+      "attribution": "Freedoom flat NUKAGE1, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -614,7 +614,7 @@
     },
     {
       "file": "assets/sheets/brute.png",
-      "attribution": "Freedoom sprites SARG A-N, recoloured",
+      "attribution": "Freedoom sprites SARG A-N, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -636,7 +636,7 @@
     },
     {
       "file": "assets/sheets/crawler.png",
-      "attribution": "Freedoom sprites CYBR A-P, recoloured",
+      "attribution": "Freedoom sprites CYBR A-P, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -665,7 +665,7 @@
     },
     {
       "file": "assets/sheets/ember.png",
-      "attribution": "Freedoom sprites BAL1 A-E, recoloured cyan",
+      "attribution": "Freedoom sprites BAL1 A-E, recolored cyan",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -673,7 +673,7 @@
     },
     {
       "file": "assets/sheets/face.png",
-      "attribution": "Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured",
+      "attribution": "Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -681,7 +681,7 @@
     },
     {
       "file": "assets/sheets/glob.png",
-      "attribution": "Freedoom sprites MANF A-B, MISL B-D, recoloured cyan",
+      "attribution": "Freedoom sprites MANF A-B, MISL B-D, recolored cyan",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -696,7 +696,7 @@
     },
     {
       "file": "assets/sheets/gunner.png",
-      "attribution": "Freedoom sprites SPOS A-L, recoloured",
+      "attribution": "Freedoom sprites SPOS A-L, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -710,7 +710,7 @@
     },
     {
       "file": "assets/sheets/hulk.png",
-      "attribution": "Freedoom sprites FATT A-T, recoloured",
+      "attribution": "Freedoom sprites FATT A-T, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -718,7 +718,7 @@
     },
     {
       "file": "assets/sheets/items.png",
-      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recoloured",
+      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -775,7 +775,7 @@
     },
     {
       "file": "assets/sheets/switch.png",
-      "attribution": "Freedoom patches SW1S0, SW1S1, recoloured",
+      "attribution": "Freedoom patches SW1S0, SW1S1, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -818,7 +818,7 @@
     },
     {
       "file": "assets/sheets/trooper.png",
-      "attribution": "Freedoom sprites POSS A-H, I-L, recoloured",
+      "attribution": "Freedoom sprites POSS A-H, I-L, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -833,7 +833,7 @@
     },
     {
       "file": "assets/sheets/wisp.png",
-      "attribution": "Freedoom sprites TROO A-M, recoloured",
+      "attribution": "Freedoom sprites TROO A-M, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",

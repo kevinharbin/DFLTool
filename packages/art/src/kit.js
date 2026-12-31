@@ -99,7 +99,7 @@ export function panels(base, seed, opts = {}) {
     x.moveTo(0, h * 0.5);
     x.lineTo(w, h * 0.5);
     x.stroke();
-    // Highlights along seams, as if bevelled.
+    // Highlights along seams, as if beveled.
     x.strokeStyle = 'rgba(255,255,255,0.12)';
     x.lineWidth = 1;
     for (const p of [0.25, 0.5, 0.75]) {

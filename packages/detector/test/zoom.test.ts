@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centredZoom, ZOOM_MARGIN, ZOOM_MAX, zoomFor, zoomQuad, type Quad } from '../src/index.ts';
+import { centeredZoom, ZOOM_MARGIN, ZOOM_MAX, zoomFor, zoomQuad, type Quad } from '../src/index.ts';
 
 const range = { min: 1, max: 30, step: 0.1 };
 // The quad from the third TV session: the picture in the right two thirds of the view.
@@ -12,7 +12,7 @@ describe('zoomFor', () => {
     expect(z).toBe(1);
   });
 
-  it('zooms a small, centred picture until it fills the view', () => {
+  it('zooms a small, centered picture until it fills the view', () => {
     const q: Quad = [[0.35, 0.3], [0.65, 0.3], [0.65, 0.7], [0.35, 0.7]];
     expect(zoomFor(q, 1, range)).toBe(2.3); // (0.5 - 0.04) / 0.2 = 2.3
     const out = zoomQuad(q, 1, 2.3);
@@ -41,9 +41,9 @@ describe('zoomQuad', () => {
   });
 });
 
-describe('centredZoom', () => {
+describe('centeredZoom', () => {
   it('shows what aiming at the middle of the picture would give', () => {
-    // The TV's outline is 0.65 wide and 0.70 high: centred, (0.5 - 0.04) / 0.35 = 1.31.
-    expect(centredZoom(tv, 1, range)).toBe(1.3);
+    // The TV's outline is 0.65 wide and 0.70 high: centered, (0.5 - 0.04) / 0.35 = 1.31.
+    expect(centeredZoom(tv, 1, range)).toBe(1.3);
   });
 });

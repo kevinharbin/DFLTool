@@ -2,7 +2,7 @@
  * The two-player balance score (spec 6.9): how evenly a level splits the work between the two halves of a
  * split screen. The level is played without players (nobody shoots, attacks take no health, waits only a
  * player could end are ended after a while), and every actor is followed: each half owns what has its
- * centre in it (spec 6.7.1). A static estimate for equally skilled players.
+ * center in it (spec 6.7.1). A static estimate for equally skilled players.
  */
 import { resolveRules, type Level, type Pack } from '@dfl/schema';
 import { Game, type Difficulty } from './game.ts';

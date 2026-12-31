@@ -1,9 +1,9 @@
 /**
- * The status bar HUD (manifest hud: status_bar): a panelled bar under the picture in a blocky pixel font. A
- * pack chooses its panels (manifest status_bar.panels), colours and face sheet; without them it has grenade,
+ * The status bar HUD (manifest hud: status_bar): a paneled bar under the picture in a blocky pixel font. A
+ * pack chooses its panels (manifest status_bar.panels), colors and face sheet; without them it has grenade,
  * health, arms, face, armor and ammo. The ammo panel is the reload button and the grenade panel the grenade
  * button: a strike on them reloads or arms (Game.press), so nothing in the picture is a button. No red by
- * default: the laser detector looks for it, and the pack check warns about strong red or green colours.
+ * default: the laser detector looks for it, and the pack check warns about strong red or green colors.
  */
 import type { Game } from '@dfl/engine';
 import type { Manifest } from '@dfl/schema';
@@ -80,7 +80,7 @@ const GLYPHS: Record<string, string> = {
   '.': '000000000000010', ':': '000010000010000', ' ': '000000000000000',
 };
 
-/** The bar's colours; a pack's status_bar.colors replace the ones it names. */
+/** The bar's colors; a pack's status_bar.colors replace the ones it names. */
 export const BAR_COLORS = {
   digits: '#ffd060',
   digits_low: '#e39a1e',

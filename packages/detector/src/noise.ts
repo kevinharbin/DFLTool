@@ -2,7 +2,7 @@
  * The automatic threshold: with the screen still and nobody firing, the detector runs at its lowest
  * threshold for a couple of seconds and notes how bright each frame's strongest spot is. Whatever it sees
  * then is flicker, reflections or camera noise, not a laser, so the threshold goes above it. A laser hit
- * on a TV at a few metres usually rises 140 to 240 (red signal); noise in a bright room can reach 80 to
+ * on a TV at a few meters usually rises 140 to 240 (red signal); noise in a bright room can reach 80 to
  * 100 (first TV session, December 2026); a faint hit far away may rise only 40, so with no noise the
  * threshold stays at the floor.
  */

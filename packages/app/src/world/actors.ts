@@ -29,7 +29,7 @@ interface Live {
   action: THREE.AnimationAction | null;
   anim: string;
   mats: THREE.Material[];
-  /** The materials' own emissive colours (null for unlit ones), to put back after a hit flash. */
+  /** The materials' own emissive colors (null for unlit ones), to put back after a hit flash. */
   glow: (THREE.Color | null)[];
   seen: boolean;
 }

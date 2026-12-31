@@ -14,7 +14,7 @@ How to make a 3D model that the game draws in place of an enemy's sprite in 3D w
 
 **One root.** The file's scene has a single top-level node that holds the whole model. The game reads that node as the model, and reads its glTF `extras` (see View and loops below).
 
-**Units and pose.** Meters. Y up. Feet at y = 0, centred on x = 0, facing **+z** (toward the camera). A pickup has its middle at the origin instead. In Blender, which converts to Y up on export, build it facing −Y: that is the front view.
+**Units and pose.** Meters. Y up. Feet at y = 0, centered on x = 0, facing **+z** (toward the camera). A pickup has its middle at the origin instead. In Blender, which converts to Y up on export, build it facing −Y: that is the front view.
 
 **Parts and animation.**
 - Build it from rigid parts, each a node, and animate the nodes' position, rotation and scale. This is how every built-in model works.
@@ -43,8 +43,8 @@ bpy.context.object["dfl"] = {"view": [-0.6667, 0.6667, -0.04, 1.96], "loop": ["g
 ```
 
 **Materials.**
-- Use glTF's standard (metallic-roughness) materials. The game flashes their emissive colour when the enemy is hit; unlit materials do not flash.
-- The model is lit by the same lights as the sprite sheets, turned with the camera, so match the sprite's colours and it will look as bright.
+- Use glTF's standard (metallic-roughness) materials. The game flashes their emissive color when the enemy is hit; unlit materials do not flash.
+- The model is lit by the same lights as the sprite sheets, turned with the camera, so match the sprite's colors and it will look as bright.
 - Like everything on screen, no strong red or green: the laser detector reads red as a shot.
 
 ## Matching the sprite
@@ -63,7 +63,7 @@ By hand:
 
 1. Put the file in the pack, for example `assets/models/my-enemy.glb`.
 2. Add `"model": "assets/models/my-enemy.glb"` to the actor's JSON (`actors/my-enemy.json`). A pickup takes `model` in its `pickups.json` entry; its clip is named as its sprite's animation.
-3. List the file in `manifest.json` `assets` with its licence, author and origin, as for any picture or sound.
+3. List the file in `manifest.json` `assets` with its license, author and origin, as for any picture or sound.
 4. Check it:
    - The pack check is clean.
    - The **3D models** page (`models.html`) shows the model with every clip.

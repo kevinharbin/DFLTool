@@ -91,12 +91,12 @@ def pool(pack, update):
             core_ids[(kind(rel), json_id(os.path.join(CORE, rel)))] = rel
     moved = dropped = kept = 0
     gone = set()
-    licences = []
+    licenses = []
     for rel in sorted(files(root)):
         if rel in keep or rel.startswith(('levels/', 'strings/')):
             continue
         if rel.split('/')[0].upper().startswith(('LICENSE', 'LICENCE', 'COPYING', 'NOTICE')):
-            licences.append(rel)
+            licenses.append(rel)
             continue
         src, dst = os.path.join(root, rel), os.path.join(CORE, rel)
         k = kind(rel)
@@ -159,16 +159,16 @@ def pool(pack, update):
                 if key in pj and not pj[key] and not is_list:
                     del pj[key]
             save(pp, pj)
-    # Licence texts travel with the files they cover: core gets a copy, the pack keeps its own if it still has any of them.
-    for rel in licences:
+    # License texts travel with the files they cover: core gets a copy, the pack keeps its own if it still has any of them.
+    for rel in licenses:
         dst = os.path.join(CORE, rel)
         if not os.path.exists(dst):
             shutil.copy(os.path.join(root, rel), dst)
     # Credits for files the pack no longer has itself: core keeps them (a script that wrote the manifest may list core's files).
     man['assets'] = [a for a in man.get('assets', []) if a['file'] not in gone and (os.path.exists(os.path.join(root, a['file'])) or not os.path.exists(os.path.join(CORE, a['file'])))]
     left = {a['file'] for a in man['assets']}
-    if licences and not any(r.startswith('assets/') for r in left):
-        for rel in licences:
+    if licenses and not any(r.startswith('assets/') for r in left):
+        for rel in licenses:
             os.remove(os.path.join(root, rel))
     save(man_p, man)
     core_man['assets'] = sorted((a for a in core_credit.values() if a and os.path.exists(os.path.join(CORE, a['file']))), key=lambda a: a['file'])

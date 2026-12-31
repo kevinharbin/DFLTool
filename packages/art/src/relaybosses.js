@@ -70,7 +70,7 @@ function flesh(base = '#c8885a', seed = 3) {
 
 /**
  * The hulk: a wide heap of flesh rising to a hump with a gaping tusked mouth, two thick arms folded down its
- * front to the ground, a grey plate on its back and a square-mouthed cannon on each shoulder pointing ahead.
+ * front to the ground, a gray plate on its back and a square-mouthed cannon on each shoulder pointing ahead.
  * Pose: ry (facing), open (mouth, 0 to 1), fire (cannon flashes), recoil, sway (degrees), bob (m), lean,
  * melt (0 to 1: slumps into a low heap, its cannons falling off), tint (flash when hit).
  */
@@ -142,7 +142,7 @@ export function buildHulk() {
     fold.position.set(s * 0.14, 0.28, -0.02);
     mouth.add(fold);
   }
-  // The grey plates: one on its back, smaller ones on its flanks low down.
+  // The gray plates: one on its back, smaller ones on its flanks low down.
   for (const [x, y, z, ry, sz] of [[0.2, 1.0, -0.92, 0.3, 1], [-1.0, 0.5, -0.7, -0.9, 0.6], [1.12, 0.5, 0.1, 1.3, 0.55]]) {
     const p = new THREE.Mesh(new THREE.BoxGeometry(0.34 * sz, 0.26 * sz, 0.05), plate);
     p.position.set(x, y, z);
@@ -266,8 +266,8 @@ function bumps(seed) {
 
 /**
  * The crawler: a tall olive shell on four long legs, ribbed hood arching over a pale fleshy face with a
- * blue-grey mask, blue eyes and an amber grille; a grey band round its middle with two gun ports in front; a
- * grey cone on its back with two knobs beside it; a pale fleshy panel set in its back; two thin pale arms with
+ * blue-gray mask, blue eyes and an amber grille; a gray band round its middle with two gun ports in front; a
+ * gray cone on its back with two knobs beside it; a pale fleshy panel set in its back; two thin pale arms with
  * claws; and a spiked tail under it. Pose: ry, walk (phase, radians; 0 for none), stride (0 to 1), arms
  * (0 to 1: raised), fire (port flashes), lean, collapse (0 to 1: legs splayed, body down), tint.
  */
@@ -408,7 +408,7 @@ export function buildCrawler() {
     }
     arms.push({ s, sh, elbow });
   }
-  // Legs: four, out to the corners. Each from its hip: the thigh up and out, a grey joint, the long shin down.
+  // Legs: four, out to the corners. Each from its hip: the thigh up and out, a gray joint, the long shin down.
   const legs = [];
   const THIGH = 0.8, SHIN = 1.05;
   for (const [s, front] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -418,7 +418,7 @@ export function buildCrawler() {
     body.add(hip);
     const thigh = new THREE.Group();
     hip.add(thigh);
-    // Heavy and banded, as the sprite's legs are, with an armour plate along the top of the thigh.
+    // Heavy and banded, as the sprite's legs are, with an armor plate along the top of the thigh.
     const tm = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, THIGH - 0.12, 4, 10).rotateZ(-Math.PI / 2).translate(THIGH / 2, 0, 0), legM);
     thigh.add(tm);
     const plate = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.32), shell);

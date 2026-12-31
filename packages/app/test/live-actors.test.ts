@@ -51,7 +51,7 @@ describe('live actors', () => {
       expect(live.count).toBe(1);
       const root = live.group.children[0]!;
       const s = screenBox(root, c);
-      // Feet on the bottom of the box, head at its top, centred across it.
+      // Feet on the bottom of the box, head at its top, centered across it.
       expect(s.bottom).toBeCloseTo(box.top + box.h, 2);
       expect(s.top).toBeCloseTo(box.top, 2);
       expect((s.left + s.right) / 2).toBeCloseTo(box.left + box.w / 2, 2);

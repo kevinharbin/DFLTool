@@ -223,7 +223,7 @@ function rock(r: () => number, size: number, color = 0x8f8272) {
     n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
     const y = (a.y + b.y + c.y) / 3 / size;
     const k = (0.76 + q() * 0.3) * (n.y > 0.55 ? 1.12 : 1) * (y < -0.15 ? 0.8 : 1) * (1 + 0.08 * Math.sin(y * 9 + band));
-    // Some faces a little cooler and greyer, some warmer: weathered stone, never green.
+    // Some faces a little cooler and grayer, some warmer: weathered stone, never green.
     const warm = (q() - 0.5) * 0.08;
     for (let i = 0; i < 3; i++) {
       cols[(f + i) * 3] = Math.min(1, base.r * k * (1 + warm));
@@ -508,7 +508,7 @@ function crate(r: () => number) {
 }
 
 const CONTAINER_COLORS = [0x3f6f8f, 0x8a7a3a, 0x6b6f76, 0x40556e];
-/** Corrugated steel, grey, to be tinted: pale ridges and dark grooves running up the wall, a little rust-brown grime low down. */
+/** Corrugated steel, gray, to be tinted: pale ridges and dark grooves running up the wall, a little rust-brown grime low down. */
 let corrugated: THREE.Texture | null = null;
 function corrugation() {
   return (corrugated ??= paint(256, 64, (x, w, h) => {
@@ -531,7 +531,7 @@ function corrugation() {
 }
 
 /**
- * A shipping container: corrugated walls in its colour inside a darker steel frame (corner posts, top and
+ * A shipping container: corrugated walls in its color inside a darker steel frame (corner posts, top and
  * bottom rails), with doors at one end: four lock bars with handles. Two meshes; the same outer size as
  * the plain box it replaced, and one draw from r.
  */
@@ -1094,7 +1094,7 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
   ground.position.y = -0.15;
   g.add(ground);
   const ROAD = 5, WALK = 4;
-  // Road and sidewalks as strips along each way. Where another street opens off it, its sidewalks and centre line give way.
+  // Road and sidewalks as strips along each way. Where another street opens off it, its sidewalks and center line give way.
   const strip = (path: { p: P2; d: P2 }[], others: Way[], from: number, to: number, y: number, color: number, clip = 0) => {
     const pos: number[] = [];
     const across = ({ p, d }: { p: P2; d: P2 }, o: number): P2 => [p[0] + d[1] * o, p[1] - d[0] * o];
@@ -1115,7 +1115,7 @@ function street(g: THREE.Group, paths: WorldPath[], r: () => number, own?: WallL
     strip(path, others, -ROAD, ROAD, 0, 0x3c3f43);
     strip(path, others, ROAD, ROAD + WALK, 0.18, 0xa3a29b, ROAD);
     strip(path, others, -ROAD - WALK, -ROAD, 0.18, 0xa3a29b, ROAD);
-    // Dashed centre line.
+    // Dashed center line.
     path.forEach(({ p, d }, i) => {
       if (i % 3 || waysDist(others, p) < ROAD + 1) return;
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 2), mat(0xe8e2c8));
@@ -1330,7 +1330,7 @@ const PIT = 0.5;
 const BASE_H = 4;
 
 /**
- * A tech base: the level's own walls (or a rectangle around the ways) at 4 m, panelled, with a baseboard,
+ * A tech base: the level's own walls (or a rectangle around the ways) at 4 m, paneled, with a baseboard,
  * a lit strip every few meters, and a ceiling with light panels; a plated floor; and the level's floor
  * areas over it: carpet, sunken sludge pits that glow teal, and grated catwalks with rails where no way
  * runs off them. A pack can give its own images for the surfaces (world.textures). No clutter.

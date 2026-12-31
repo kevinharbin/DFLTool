@@ -12,7 +12,7 @@ function primed(params = {}) {
 }
 
 describe('SpotDetector', () => {
-  it('finds a red dot at its centre', () => {
+  it('finds a red dot at its center', () => {
     const r = primed().process(frame(W, H, 40, [{ x: 0.3, y: 0.6, r: 3, rgb: RED }]));
     expect(r.flash).toBe(false);
     expect(r.spot).not.toBeNull();

@@ -131,7 +131,7 @@ describe('world walls', () => {
         if (geo.type !== 'PlaneGeometry' || geo.parameters.height !== 4) continue;
         const p = m.getWorldPosition(new THREE.Vector3());
         const f = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()));
-        // Half a metre in front of the wall, in world x and z (three's z is south).
+        // Half a meter in front of the wall, in world x and z (three's z is south).
         const at = (k: number) => side(plan.lines, [p.x + f.x * k, -(p.z + f.z * k)]);
         // A block set against an outer wall has a face hidden in that wall, facing out: open on both sides.
         if (at(-0.5) < 0) continue;

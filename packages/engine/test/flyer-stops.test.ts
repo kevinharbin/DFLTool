@@ -56,7 +56,7 @@ describe('flyers stop to shoot', () => {
       }
     }
     // Out (0.2, 0.5, 0.8) and back (0.8, 0.5, 0.2): a shot from each stop, each time. A bounce plays the
-    // path backwards, so the stop at each end comes twice in a row: two shots there.
+    // path backward, so the stop at each end comes twice in a row: two shots there.
     expect(shots.slice(0, 8)).toEqual([0.2, 0.5, 0.8, 0.8, 0.5, 0.2, 0.2, 0.5]);
   });
 

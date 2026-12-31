@@ -1,6 +1,6 @@
 // Marsh birds for the Marsh Flight pack: an original long-winged marsh flier in three plumages (slate,
 // russet-brown and a golden bonus bird), and a clay disc for the bonus round. Colors keep clear of strong
-// red and green, which the laser detector looks for: slate blues, browns, cream, an ochre beak and a
+// red and green, which the laser detector looks for: slate blues, browns, cream, an ocher beak and a
 // sky-blue wing bar. The bird is centered on the origin and faces +x (right); a pose flips it for left.
 // The cartoon style is the same bird with a bigger head, big round eyes, toon shading and bright colors
 // (sky blue, violet and sunny yellow); the sheet adds a dark outline around each frame.

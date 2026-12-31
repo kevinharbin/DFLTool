@@ -3,7 +3,7 @@
 Usage: python3 packages/art/icon.py
 Writes packages/app/public/icons/icon-192.png and icon-512.png. The sight stays inside the
 middle 60% so the same image works as a maskable icon (Android crops to a circle or squircle).
-Amber, not red or green, so the icon passes the laser colour rule.
+Amber, not red or green, so the icon passes the laser color rule.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw

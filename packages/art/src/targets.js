@@ -12,7 +12,7 @@ import { box, deg, grain, mat, paint, rng } from './kit.js';
 /** Where a paper target's bottom edge sits above the ground. */
 export const PAPER_BASE = 0.98;
 
-/** Outline of the classic cardboard target, origin at its bottom centre: shoulders cut off, square head. */
+/** Outline of the classic cardboard target, origin at its bottom center: shoulders cut off, square head. */
 export const CLASSIC = [
   [-0.17, 0], [0.17, 0], [0.23, 0.06], [0.23, 0.46], [0.11, 0.58], [0.075, 0.58], [0.075, 0.71], [0.055, 0.74],
   [-0.055, 0.74], [-0.075, 0.71], [-0.075, 0.58], [-0.11, 0.58], [-0.23, 0.46], [-0.23, 0.06],
@@ -270,7 +270,7 @@ const steelPaint = (seed) =>
     x.fillStyle = '#e9e9e3';
     x.fillRect(0, 0, w, h);
     const r = rng(seed);
-    // Grey splash where earlier hits took the paint off, mostly high on the plate.
+    // Gray splash where earlier hits took the paint off, mostly high on the plate.
     for (let i = 0; i < 26; i++) {
       const cx = w * (0.3 + r() * 0.4), cy = h * (0.08 + r() * 0.5), rad = 1.5 + r() * 4;
       x.fillStyle = `rgba(90,92,96,${0.35 + r() * 0.4})`;
@@ -326,7 +326,7 @@ function popper() {
   };
 }
 
-/** Round plate on a post: the plate's centre and radius. */
+/** Round plate on a post: the plate's center and radius. */
 export const PLATE = [0, 1.06, 0.1];
 
 function plateStand() {
@@ -373,7 +373,7 @@ export function buildTargets() {
   ];
   const root = new THREE.Group();
   for (const k of kinds) {
-    // Seen from a little above, as from a shooter's eyes a few metres back.
+    // Seen from a little above, as from a shooter's eyes a few meters back.
     k.object.rotation.x = deg(4);
     root.add(k.object);
   }

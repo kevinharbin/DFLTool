@@ -29,7 +29,7 @@ function mirrored(e: Spawn): Spawn {
 function moved(e: Spawn, dx: number): Spawn {
   return { ...e, at: [e.at[0] + dx, e.at[1]], ...(e.path ? { path: e.path.map((k) => ({ ...k, x: k.x + dx })) } : {}) };
 }
-/** On the divider (a centre on it counts for the right half, as in the game). */
+/** On the divider (a center on it counts for the right half, as in the game). */
 const middle = (e: Spawn) => Math.abs(e.at[0] - 0.5) < 0.01;
 /** A copy of the level, as its own level of the pack, with each spawn event changed by f (one event or several). */
 function variant(id: string, f: (e: Spawn) => Spawn[]): { pack: Pack; level: Level } {
@@ -142,7 +142,7 @@ describe('measuring one number of players with another', () => {
     const v = variant('mixed', (e) => [{ ...e, players: 1 }, { ...mirrored(e), players: 2 }]);
     const seen = (eventsFor: 1 | 2) => {
       const g = new Game(v.pack, 'mixed', { players: 2, eventsFor, unhurt: true, random: () => 0.5 });
-      // Where each actor is first seen, by its centre across the screen.
+      // Where each actor is first seen, by its center across the screen.
       const first = new Map<number, number>();
       for (let t = 0; t < 60 && g.phase === 'playing'; t += 0.1) {
         g.update(0.1);

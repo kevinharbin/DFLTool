@@ -7,7 +7,7 @@
  *
  * Follow-up drill, 2026-12-30: every strike dropped as an echo was a real follow-up shot, 180 to 320 ms after the
  * first and 26 to 59% of it, weak because it landed on the target's bright hit flash. Hits now dim the target and
- * the sparks are greyed (play/main.ts), so the game makes little echo; the ratio is lowered to keep real follow-ups.
+ * the sparks are grayed (play/main.ts), so the game makes little echo; the ratio is lowered to keep real follow-ups.
  */
 export const ECHO_MS = 400;
 /** How near, in picture heights (x is scaled to match). */

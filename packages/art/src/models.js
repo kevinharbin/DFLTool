@@ -2,7 +2,7 @@
 // in a world level one day instead of their sprite sheets. Each model is the same build and the same poses
 // as its sheet: every animation in the pack's sheet file becomes a clip of the same name, a keyframe per
 // sheet frame at the sheet's frame rate. A part that shows only in some frames (a muzzle flash) is scaled to
-// nothing in the others, since glTF cannot animate visibility. Colour changes during a pose (the drone's
+// nothing in the others, since glTF cannot animate visibility. Color changes during a pose (the drone's
 // eye heating up) are not in the model; neither are effects painted over a frame in 2D (the balloons' pop); the barrel has its own 3D burst.
 //
 // The model stands as in the sheet: feet at y 0, facing +z (toward the sheet's camera), in meters. Its

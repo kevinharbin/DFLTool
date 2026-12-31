@@ -148,7 +148,7 @@ export function cornfield() {
   const r = rng(21);
   sky(x, [[0, '#5f8fc4'], [0.7, '#a9c6de'], [1, '#d6e2e6']], 400);
   clouds(x, r, 12, 50, 230, 'rgba(255,255,255,0.28)');
-  // Rolling hills far off, a weathered grey barn and a silo, fence posts.
+  // Rolling hills far off, a weathered gray barn and a silo, fence posts.
   ridge(x, r, 330, 10, 3, 420, '#8d9aa4');
   ridge(x, r, 352, 14, 4, 430, '#9b9670');
   x.fillStyle = '#7d7a72';

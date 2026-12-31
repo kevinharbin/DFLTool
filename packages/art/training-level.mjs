@@ -100,7 +100,7 @@ bay('basics', 'Shooting', [0, 0], 270, { enter: { type: 'fade', time: 1 } })
   .at(0.2).say('Basic training', 2.6, 'title')
   .at(2.8).say('Shoot the plate', 3.5)
   .wait(0.3).spawn('plate', 0, 7).hold()
-  .say('Hit the white centre for double points', 4)
+  .say('Hit the white center for double points', 4)
   .spawn('plate', -2.5, 8).wait(0.6).spawn('plate', 2.5, 9).wait(0.6).spawn('plate', 0, 10).hold()
   .say('Good', 1.4, 'title').end();
 

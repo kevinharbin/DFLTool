@@ -1,7 +1,7 @@
 /**
  * The game's laser log: every strike the camera saw while the game ran, with where it landed, how bright and
  * large it was, and what the game did with it (a shot and its result, a menu press, zeroing, or set aside by
- * the mask), so false strikes from a play session can be looked at afterwards. It can record the camera too,
+ * the mask), so false strikes from a play session can be looked at afterward. It can record the camera too,
  * so a strike can be checked against the frames. Kept in memory only; Save downloads it as JSON (and the clip).
  */
 import type { Strike } from '@dfl/detector';

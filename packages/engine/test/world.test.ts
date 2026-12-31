@@ -1,4 +1,4 @@
-// 3D world levels: scenes laid out in front of stations, the camera travelling the route between them.
+// 3D world levels: scenes laid out in front of stations, the camera traveling the route between them.
 import { FLAT } from '../../schema/test/helpers.ts';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -129,7 +129,7 @@ describe('world levels', () => {
     const { pack } = loadDemo();
     const g = new Game(pack!, 'canyon-run', { random: () => 0.99 });
     const DT = 1 / 60;
-    let travelled = false;
+    let traveled = false;
     for (let f = 0; f < 60 * 90 && g.sceneIndex === 0; f++) {
       g.update(DT);
       if (f % 6) continue;
@@ -146,9 +146,9 @@ describe('world levels', () => {
     const start = g.cam3()!;
     while (g.transition()) {
       g.update(DT);
-      travelled ||= Math.hypot(g.cam3()!.x - start.x, g.cam3()!.z - start.z) > 10;
+      traveled ||= Math.hypot(g.cam3()!.x - start.x, g.cam3()!.z - start.z) > 10;
     }
-    expect(travelled).toBe(true);
+    expect(traveled).toBe(true);
     const at = g.cam3()!, want = g.frame()!;
     expect(at.x).toBeCloseTo(want.x, 6);
     expect(at.z).toBeCloseTo(want.z, 6);
@@ -297,7 +297,7 @@ describe('world levels', () => {
     };
     const { pack } = loadDemo({ 'levels/w.json': lv });
     const g = new Game(pack!, 'w', { random: () => 0.99 });
-    const travelling = () => (g as unknown as { trans: { kind: string } | null }).trans?.kind === 'travel';
+    const traveling = () => (g as unknown as { trans: { kind: string } | null }).trans?.kind === 'travel';
     const out: Outgoing[] = [];
     const step = (n: number) => {
       for (let k = 0; k < n; k++) {
@@ -310,13 +310,13 @@ describe('world levels', () => {
     const s = g.sprites().find((x) => x.id === 'grunt')!;
     expect(g.strike(s.box.left + s.box.w / 2, s.box.top + 0.6 * s.box.h)).toBe('grenade');
     step(18); // the scene ends; the camera sets off
-    expect(travelling()).toBe(true);
+    expect(traveling()).toBe(true);
     expect(g.kills).toBe(0);
     step(30); // the fuse runs out on the way
     expect(g.kills).toBe(1);
     expect(out.filter((o) => o.type === 'tone' && o.name === 'explode')).toHaveLength(1);
     step(600); // at the next station, its grunt is untouched
-    expect(travelling()).toBe(false);
+    expect(traveling()).toBe(false);
     expect(g.kills).toBe(1);
     expect(g.sprites().filter((x) => x.id === 'grunt' && !x.animation.startsWith('die'))).toHaveLength(1);
   });
@@ -573,7 +573,7 @@ describe('branching ways', () => {
     expect(near).toBeLessThan(0.5);
   });
 
-  it('the pack check flags ways that cannot be travelled and branches that run into each other', () => {
+  it('the pack check flags ways that cannot be traveled and branches that run into each other', () => {
     const lv = { schema: 1, id: 'w', name: 'W', world: { kit: 'canyon' }, scenes: [
       sc('a', [0, 0], [choice]),
       // No end_scene: runs on into right as well.

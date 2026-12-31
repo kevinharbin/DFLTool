@@ -38,10 +38,10 @@ export function zoomQuad(quad: Quad, from: number, to: number): Quad {
 
 /**
  * The zoom the picture would allow if the phone pointed at its middle: what zoomFor gives once the
- * picture's outline is centred in the view. Much more than zoomFor means the phone should be aimed at
+ * picture's outline is centered in the view. Much more than zoomFor means the phone should be aimed at
  * the middle of the TV.
  */
-export function centredZoom(quad: Quad, now: number, range: { min: number; max: number; step?: number }): number {
+export function centeredZoom(quad: Quad, now: number, range: { min: number; max: number; step?: number }): number {
   const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
   const dx = (Math.max(...xs) + Math.min(...xs)) / 2 - 0.5, dy = (Math.max(...ys) + Math.min(...ys)) / 2 - 0.5;
   return zoomFor(quad.map(([x, y]) => [x - dx, y - dy]) as unknown as Quad, now, range);

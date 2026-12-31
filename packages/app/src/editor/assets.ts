@@ -82,7 +82,7 @@ export function addAsset(files: PackFiles, file: string, bytes: Uint8Array, cred
 
 /**
  * The shares of a picture's visible pixels (RGBA, alpha over half) that are a strong red or a strong green,
- * by the pack check's own rule for colours: the laser detector reads red, and green dots, as shots.
+ * by the pack check's own rule for colors: the laser detector reads red, and green dots, as shots.
  */
 export function tintShare(rgba: Uint8ClampedArray | Uint8Array): { red: number; green: number } {
   let seen = 0, red = 0, green = 0;

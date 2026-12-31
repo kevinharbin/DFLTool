@@ -5,12 +5,12 @@
  * the live detector, can be scored per screen without anyone typing in shot counts.
  */
 
-/** zero: the game's zero target (rings round a centre dot); r is the centre dot's radius. */
+/** zero: the game's zero target (rings round a center dot); r is the center dot's radius. */
 export type TargetKind = 'bullseye' | 'dot' | 'ring' | 'square' | 'silhouette' | 'zero';
 
 export interface SuiteTarget {
   kind: TargetKind;
-  /** Centre in picture coordinates, 0 to 1 across and down. */
+  /** Center in picture coordinates, 0 to 1 across and down. */
   x: number;
   y: number;
   /** Radius as a share of the picture height. */
@@ -58,7 +58,7 @@ export interface ScreenScore {
   found: number;
   /** Strikes near no target, or second strikes on a target. */
   extra: number;
-  /** Mean distance from strike to target centre in mm (shooter aim plus mapping error). */
+  /** Mean distance from strike to target center in mm (shooter aim plus mapping error). */
   aimMm: number | null;
 }
 

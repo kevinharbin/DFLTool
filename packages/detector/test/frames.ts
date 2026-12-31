@@ -1,6 +1,6 @@
 /** Synthetic RGBA frames for detector tests. */
 export interface Dot {
-  x: number; // normalized centre
+  x: number; // normalized center
   y: number;
   r: number; // radius in pixels
   rgb: [number, number, number];

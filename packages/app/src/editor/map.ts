@@ -742,7 +742,7 @@ export class MapView {
       poly(p);
       x.closePath();
       x.fill();
-      // Stroked too, so neighbouring pieces meet without hairline gaps.
+      // Stroked too, so neighboring pieces meet without hairline gaps.
       x.stroke();
     }
     x.strokeStyle = kit === 'canyon' ? '#a08f74' : '#8a96a8';

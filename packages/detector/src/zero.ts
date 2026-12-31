@@ -10,7 +10,7 @@ export interface Zero {
   /** Mean offset of the group from the target, in picture shares (x across, y down). */
   dx: number;
   dy: number;
-  /** Root mean square distance of the used shots from their centre, in picture heights. */
+  /** Root mean square distance of the used shots from their center, in picture heights. */
   spread: number;
   shots: number;
   at: string;
@@ -79,22 +79,22 @@ export function applyZero(z: Pick<Zero, 'dx' | 'dy'> | null | undefined, x: numb
   return z ? [x - z.dx, y - z.dy] : [x, y];
 }
 
-/** Zero check: a group centred within this (picture heights) of the target is on zero. The target's centre dot is 0.02 across. */
+/** Zero check: a group centered within this (picture heights) of the target is on zero. The target's center dot is 0.02 across. */
 export const CHECK_TOLERANCE = 0.02;
 /** Fewest shots before a zero check gives a verdict. */
 export const CHECK_MIN_SHOTS = 3;
 
 export interface ZeroCheck {
   shots: number;
-  /** The group's centre less the target, in picture shares (x across, y down); null under CHECK_MIN_SHOTS. */
+  /** The group's center less the target, in picture shares (x across, y down); null under CHECK_MIN_SHOTS. */
   dx: number | null;
   dy: number | null;
-  /** How far the group's centre is from the target, in picture heights. */
+  /** How far the group's center is from the target, in picture heights. */
   offset: number | null;
-  /** RMS distance of the shots from their centre, in picture heights. */
+  /** RMS distance of the shots from their center, in picture heights. */
   spread: number | null;
   /**
-   * few: not enough shots yet; ok: centred within CHECK_TOLERANCE; off: the group is off the target,
+   * few: not enough shots yet; ok: centered within CHECK_TOLERANCE; off: the group is off the target,
    * so re-zero; loose: too scattered (over MAX_SPREAD) to tell.
    */
   status: 'few' | 'ok' | 'off' | 'loose';
