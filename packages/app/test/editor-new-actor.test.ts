@@ -1,5 +1,6 @@
-// The New actor form's files: frames as typed, the sheet's cells, a body zone round the frame, and a sheet
-// and actor the pack schema takes.
+// The actor form's files: frames as typed, the sheet's cells, a body zone round the frame, a sheet and actor
+// the pack schema takes, and an existing actor edited with what the form does not show kept.
+import { readFileSync } from 'node:fs';
 import { schemas } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
 import { actorFiles, fitBox, framesText, parseFrames, problems, sheetLayout, type ActorSpec } from '../src/editor/new-actor.ts';
@@ -8,9 +9,11 @@ import { clipFrames } from '../src/editor/model-sheet.ts';
 const base: ActorSpec = {
   id: 'robo',
   kind: 'enemy',
+  sheetId: 'robo-sheet',
   image: 'assets/sheets/robo.png',
   grid: { cols: 4, rows: 2, frame_w: 100, frame_h: 200 },
-  anims: { idle: { name: 'idle', frames: [0, 1, 2, 3], fps: 8, loop: true }, die: { name: 'die', frames: [4, 5, 6], fps: 12, loop: false } },
+  animations: { idle: { frames: [0, 1, 2, 3], fps: 8, loop: true }, die: { frames: [4, 5, 6], fps: 12, loop: false }, walk: { frames: [7], fps: 8, loop: true } },
+  roles: { idle: 'idle', die: 'die' },
   height: 0.3,
   anchor: [0.5, 1],
   health: 2,
@@ -57,9 +60,7 @@ describe('the New actor form', () => {
 
   it('writes a sheet and an actor the pack schema takes', () => {
     expect(problems(base)).toEqual([]);
-    const f = actorFiles({ ...base, model: 'assets/models/robo.glb', anims: { ...base.anims, move_left: { name: 'walk', frames: [7], fps: 8, loop: true }, move_right: { name: 'walk', frames: [7], fps: 8, loop: true } } });
-    expect(f.sheetPath).toBe('assets/sheets/robo-sheet.json');
-    expect(f.actorPath).toBe('actors/robo.json');
+    const f = actorFiles({ ...base, model: 'assets/models/robo.glb', roles: { ...base.roles, move_left: 'walk', move_right: 'walk' } });
     expect(schemas.sheet.safeParse(f.sheet).success).toBe(true);
     const a = schemas.actor.safeParse(f.actor);
     expect(a.success).toBe(true);
@@ -72,6 +73,37 @@ describe('the New actor form', () => {
   });
 
   it('says what is missing', () => {
-    expect(problems({ ...base, anims: {}, zones: [], attack: undefined })).toEqual(['It needs an idle animation.', 'It needs at least one hit zone: draw one on the frame.', 'An enemy needs an attack.']);
+    expect(problems({ ...base, roles: {}, zones: [], attack: undefined })).toEqual(['It needs an idle animation.', 'It needs at least one hit zone: draw one on the frame.', 'An enemy needs an attack.']);
+    expect(problems({ ...base, roles: { idle: 'idle', hit: 'ouch' }, animations: { ...base.animations, die: { frames: [9], fps: 8, loop: false } } })).toEqual(['hit plays ouch, which the sheet does not have.', "die has a frame past the sheet's last cell, 7."]);
+  });
+
+  it('edits an existing actor and keeps what the form does not show', () => {
+    const read = (p: string) => JSON.parse(readFileSync(new URL(`../../../packs/core/${p}`, import.meta.url), 'utf8'));
+    const actor = read('actors/grunt.json'), sheet = read('assets/sheets/grunt-sheet.json');
+    const spec: ActorSpec = {
+      ...base,
+      id: 'grunt',
+      sheetId: actor.sprite.sheet,
+      image: sheet.image,
+      grid: sheet.grid,
+      animations: sheet.animations,
+      roles: actor.animations,
+      height: actor.sprite.height,
+      anchor: [0.5, 1],
+      health: 3,
+      points: actor.points,
+      movement: actor.movement?.type ?? 'none',
+      attack: { delay: 1, damage: actor.attack.damage, accuracy: actor.attack.accuracy },
+      zones: actor.zones,
+      model: actor.model,
+    };
+    const f = actorFiles(spec, { actor, sheet });
+    // What changed: health and the aim delay. The rest of the attack (its sound, moving accuracy), the random
+    // deaths and every other setting are as they were.
+    expect(f.actor).toEqual({ ...actor, health: 3, attack: { ...actor.attack, delay: 1 } });
+    expect(f.sheet).toEqual(sheet);
+    expect(schemas.actor.safeParse(f.actor).success).toBe(true);
+    // As a target, it loses its attack.
+    expect('attack' in actorFiles({ ...spec, kind: 'target' }, { actor, sheet }).actor).toBe(false);
   });
 });
