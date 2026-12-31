@@ -303,7 +303,7 @@ This applies to both two-player modes. Values marked (proposal) are starting cho
 - The surviving player can shoot the whole play area. In split-screen the screen is no longer divided: every strike counts for the survivor and uses the survivor's zero, whichever half it lands in. In color mode the survivor already shoots anywhere, and only the partner's controls become inactive.
 - Every enemy now targets the survivor. Damage lands on the survivor and kill points go to the survivor, including enemies in the downed player's half.
 - The downed player's HUD shows DOWN and a waiting message, and their grenade and reload buttons are hidden. The survivor's HUD is unchanged, and a banner tells them they can shoot the whole screen.
-- If the survivor clears the current wave (proposal: up to the next checkpoint, or the end of a hold-until-clear scene), the downed player returns with full health and a full magazine, and the normal zones return.
+- If the survivor clears the current wave (a hold until clear), reaches a checkpoint event, or moves on to a new scene, the downed player returns with full health and a full magazine, and the normal zones return.
 - If the survivor also reaches zero health, both players are down and the level restarts from the last checkpoint with full health.
 - The downed player keeps the score they earned and takes no other penalty.
 - Open: whether a downed player can be revived earlier, for example by a pickup.
