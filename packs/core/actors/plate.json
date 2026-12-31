@@ -17,7 +17,7 @@
   "points": 50,
   "zones": [
     {
-      "name": "centre",
+      "name": "center",
       "shape": "ellipse",
       "box": [
         0.5,

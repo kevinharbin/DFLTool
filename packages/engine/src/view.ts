@@ -1,7 +1,7 @@
 /**
  * Where things appear on screen. Screen coordinates run 0 to 1 across and down a 16:9 picture.
  * Scene positions are the same at camera (0.5, 0.5) and zoom 1; the camera moves near things more
- * than far things (parallax), and zoom scales about the screen centre.
+ * than far things (parallax), and zoom scales about the screen center.
  */
 import type { Actor, Sheet } from '@dfl/schema';
 

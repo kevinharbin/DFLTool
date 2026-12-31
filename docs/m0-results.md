@@ -32,7 +32,7 @@ M0 answers one question: can a browser camera pipeline find laser strikes on a s
 
 - Suite A, screen content: mid gray, black, white, small dots on light gray, dark red, targets near the edges, a busy checkerboard, the moving game scene, half white and half black, a night scene.
 - Suite B, camera exposure: mid gray and the moving game scene at automatic exposure, then 8, 4, 2 and 1 ms (needs manual exposure).
-- Suite C, zero target: the game's zeroing screen, five screens of 6 s, one careful shot at the centre dot on each, a cyan mark where each landed. Its aim offsets show where a shot at the centre is recorded (mapping error plus aim).
+- Suite C, zero target: the game's zeroing screen, five screens of 6 s, one careful shot at the center dot on each, a cyan mark where each landed. Its aim offsets show where a shot at the center is recorded (mapping error plus aim).
 
 ## First Pixel session (2026-12-03)
 
@@ -48,7 +48,7 @@ Pixel 8, Chrome 158, 1280x720, Blackbeard at 10 ft, gray screen, room lights on,
 Android phone, Chrome 145, rear camera 1280x720 at 30 fps (automatic exposure, about 83 ms reported), detector at 1280 px with the worker reading frames by `copyTo`. A 55-inch TV (picture 1218 x 685 mm), red signal, threshold 18, debounce 80 ms, area 2 to 60. Eight runs (E2, E3 and E5 on no screen, target dots, gray and the game scene); shots fired were not entered and no suite was run, so there is no detection rate.
 
 - **Hits are bright.** The strikes that are surely shots rose 140 to 240 (median about 190), with an area of 36 to 59 px, lasting 1 to 2 frames (35 to 105 ms). That is 4 to 6 times the first Pixel session's hits.
-- **Repeatability.** Shots at the bottom-centre dot in run 6 spread 3.8 x 2.0 mm (SD), against the 3 mm target. Their group sat about 25 mm right of and 25 mm above the dot: laser zero or a small corner error.
+- **Repeatability.** Shots at the bottom-center dot in run 6 spread 3.8 x 2.0 mm (SD), against the 3 mm target. Their group sat about 25 mm right of and 25 mm above the dot: laser zero or a small corner error.
 - **False strikes: 2 to 6 per second all session**, between runs and on the plain gray screen too (about 3/s), the game scene the worst (6/s). They were dim (rise 18 to 80, median 33) and all in the left third of the picture. Of 1,014 strikes, about 750 were this flicker. The phone was mirrored to the TV, which likely adds compression flicker.
 - **Threshold.** A threshold of 90 to 100 would have left about 24 of the 750 and kept every sure hit. This led to the automatic threshold (spec section 8, step 4): measured after Find corners, 1.3 times the loudest flicker, between 18 and 120.
 - **Speed.** 30 fps held; each frame took 14 ms (read 6.5, detect 7.8; target 8 ms, though 30 fps leaves 33). One burst of about 1,600 dropped frames, probably while the page went full screen.
@@ -124,14 +124,14 @@ Android 10 phone, Chrome 159, rear camera 1280x720 at 30 fps, detector at 1280 p
 
 The same setup on the current build (ca64af8), the picture now inside the camera view (x 0.27 to 0.72, y 0.07 to 0.50). Find corners worked and darkened the camera to 0.1 ms exposure at ISO 100: the projector is bright. Threshold still 18 (the laser test page has no automatic threshold; the game's setup has).
 
-- **At 0.1 ms the projector bands.** Camera frames show the picture as broad coloured stripes that change every frame: it is a DLP projector, painting red, green and blue in turn. Suite B's fixed exposures show the same: a faint band at 8 ms, broad bands at 4, 2 and 1 ms.
+- **At 0.1 ms the projector bands.** Camera frames show the picture as broad colored stripes that change every frame: it is a DLP projector, painting red, green and blue in turn. Suite B's fixed exposures show the same: a faint band at 8 ms, broad bands at 4, 2 and 1 ms.
 - **Suites, replayed:** suite A (all at 0.1 ms) found at best 14 of 30 with red rise (threshold 40: 3 extra) and 21 with white rise 18 (214 extra), against 22 and 30 in the first session at automatic exposure. Suite B at red rise 40: 28 of 30, 82 extra; per screen, mid gray found 3 of 3 with no extras at automatic and at 8 ms, and the game scene lost hits at 1 ms. The game scene's extras are its own red and orange sprites, which the game itself filters (spec 8, step 6) and this test page does not.
 - **Change:** darkening lowers the ISO first (this camera goes down to ISO 16) and shortens the exposure only to 8.3 ms.
 - **Next session:** Find corners again (the kept 0.1 ms exposure is replaced), then suites A and B and E6, and Measure delay on the game page.
 
 ## Third projector session (2026-12-29, later)
 
-Build bc2df03: Find corners set ISO 16 at 8.3 ms. The camera frames are clean (no colour bands; a faint stripe on mid gray), and a laser spot shows on a white bullseye. Threshold still 18 and largest spot 60 px.
+Build bc2df03: Find corners set ISO 16 at 8.3 ms. The camera frames are clean (no color bands; a faint stripe on mid gray), and a laser spot shows on a white bullseye. Threshold still 18 and largest spot 60 px.
 
 - **Suite A, replayed:** red rise threshold 90 found **28 of 30 with no extra strikes**, white and light gray included (2 of 3 on white and on the moving game scene). Lower thresholds found fewer (17 at 18, 21 at 40) because the laser's glow made the spot larger than 60 px and it was thrown away: with a largest spot of 200 px, threshold 18 and 40 both find 30 of 30 (34 and 21 extra). At threshold 90 the limit makes no difference.
 - **Suite B, replayed** (its fixed exposures replace the darkening): red rise 40 found 27 of 30, 88 extra (76 with 200 px); 90 found 21, 5 extra (4).
@@ -151,9 +151,9 @@ Build 62cd9d9: ISO 16 at 8.3 ms throughout (the restored exposure held), largest
 
 Build 3266909, then b52fa2c. ISO 16 at 8.3 ms, threshold 18, largest spot 200 px.
 
-- **On 3266909, suite C** (the game's zero target, one careful shot per screen at the centre dot) logged every shot in a tight group at (0.51, 0.87) of the picture, while the camera video shows the laser on the centre dot. The phone sends 1280 x 960 frames whose visible 1280 x 720 starts 120 rows down; the detector's `copyTo` read counted from the top of the full frame, so every spot was found 120 rows low. Find corners draws the frame and kept to the visible area, so the corners were right. This explains the low live scores all through the projector sessions (2 to 10 of 30 live against 22 to 28 on replay). Fixed: the detector reads the visible area (the game shares it).
+- **On 3266909, suite C** (the game's zero target, one careful shot per screen at the center dot) logged every shot in a tight group at (0.51, 0.87) of the picture, while the camera video shows the laser on the center dot. The phone sends 1280 x 960 frames whose visible 1280 x 720 starts 120 rows down; the detector's `copyTo` read counted from the top of the full frame, so every spot was found 120 rows low. Find corners draws the frame and kept to the visible area, so the corners were right. This explains the low live scores all through the projector sessions (2 to 10 of 30 live against 22 to 28 on replay). Fixed: the detector reads the visible area (the game shares it).
 - **On b52fa2c, live:** suite C **5 of 5**, suite A **29 of 30**, suite B **27 of 30**.
-- **Suite C, where shots land:** the 15 bright strikes (rise over 100) averaged 0.2% of the picture width right and 0.3% of its height high of the centre, spread 0.2% and 0.5%, at most 1.2% of the picture height away: all inside the centre dot (radius 2%). The mapping is right, and the gun hits where it is aimed. Its 29 faint strikes (rise at most 60) sit by the shots; the game's automatic threshold and its ignoring of strikes just after a zero shot are there for these.
+- **Suite C, where shots land:** the 15 bright strikes (rise over 100) averaged 0.2% of the picture width right and 0.3% of its height high of the center, spread 0.2% and 0.5%, at most 1.2% of the picture height away: all inside the center dot (radius 2%). The mapping is right, and the gun hits where it is aimed. Its 29 faint strikes (rise at most 60) sit by the shots; the game's automatic threshold and its ignoring of strikes just after a zero shot are there for these.
 - **Picture size:** a letter sheet taped low in the middle could not be found in the frames: white paper on a white matte screen looks the same as the screen. Next: dark edges on the sheet, a dark object of known size, or the screen's size.
 
 ## Decision

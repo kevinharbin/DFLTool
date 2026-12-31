@@ -1,11 +1,11 @@
 // Relay Station's valve control and its three pickups in 3D, after their Freedoom sprites (credited in the
-// pack): the wall panel with its lights, slider and keypad; the medkit; the armour vest; and the breacher.
+// pack): the wall panel with its lights, slider and keypad; the medkit; the armor vest; and the breacher.
 // Each stands as its sprite does: the panel face on, the pickups on the ground facing +z, the breacher side
 // on (as its sprite shows it), muzzle to the right.
 import * as THREE from 'three';
 import { deg, mat, paint, rng } from './kit.js';
 
-/** Brushed grey metal, a little worn. */
+/** Brushed gray metal, a little worn. */
 function steel(seed, base = '#8c9094') {
   return paint(128, 128, (x, w, h) => {
     x.fillStyle = base;
@@ -19,7 +19,7 @@ function steel(seed, base = '#8c9094') {
 }
 
 /**
- * The valve control: a grey steel box on the wall with a recessed face, a small indicator light top left, a
+ * The valve control: a gray steel box on the wall with a recessed face, a small indicator light top left, a
  * square screen below it, a dial, a slider in its slot, a keypad of dark keys top right and a column of keys
  * below. Pose: state (0 or 1: which light is lit, which screen is bright and where the slider is), tint.
  */
@@ -32,7 +32,7 @@ export function buildValve() {
   const all = [frame, face, keyM, keyPale, knobM];
   const root = new THREE.Group();
   const S = 1;
-  // The frame: four bevelled bars round a recessed face.
+  // The frame: four beveled bars round a recessed face.
   for (const [w, h, x, y] of [[S, 0.1, 0, 0.45], [S, 0.1, 0, -0.45], [0.1, S, -0.45, 0], [0.1, S, 0.45, 0]]) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), frame);
     b.position.set(x, y, 0);
@@ -46,7 +46,7 @@ export function buildValve() {
     root.add(m);
     return m;
   };
-  // Two of each light, lit and dark, one scaled to nothing per state (a model cannot change colour).
+  // Two of each light, lit and dark, one scaled to nothing per state (a model cannot change color).
   const pair = (w, h, x, y, lit, dim) => {
     const a = at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), new THREE.MeshBasicMaterial({ color: lit })), x, y);
     const b = at(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), mat({ color: dim, shininess: 60 })), x, y);
@@ -115,14 +115,14 @@ export function buildMedkit() {
 export const medkitFrames = { 0: {} };
 
 /**
- * The armour: an olive vest with two teal chest plates, a small device between them with a light, dark
- * panels low down, and a grey dish on each shoulder angled out with a thin rod above it. Pose: light (0 to 1).
+ * The armor: an olive vest with two teal chest plates, a small device between them with a light, dark
+ * panels low down, and a gray dish on each shoulder angled out with a thin rod above it. Pose: light (0 to 1).
  */
 export function buildArmor() {
   const olive = mat({ color: 0x3e5230, shininess: 30, specular: 0x2a3a20 });
   const oliveDark = mat({ color: 0x23301c, shininess: 20 });
   const teal = mat({ color: 0x3aa8b8, shininess: 80, specular: 0x88aaaa });
-  const grey = mat({ map: steel(8, '#9a9ea2'), shininess: 70, specular: 0x777777 });
+  const gray = mat({ map: steel(8, '#9a9ea2'), shininess: 70, specular: 0x777777 });
   const root = new THREE.Group();
   const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.2, 0.52, 18, 3), olive);
   vest.scale.z = 0.62;
@@ -140,7 +140,7 @@ export function buildArmor() {
       stud.position.set(x, seg.position.y, seg.position.z + 0.017);
       root.add(stud);
     }
-  // Angular chest plates either side of the spine, bevelled, following the vest's curve.
+  // Angular chest plates either side of the spine, beveled, following the vest's curve.
   const pec = new THREE.Shape([
     new THREE.Vector2(0.012, 0.1),
     new THREE.Vector2(0.15, 0.12),
@@ -155,17 +155,17 @@ export function buildArmor() {
     plate.position.set(s * 0.01, 0.39, 0.15);
     plate.rotation.set(-0.12, s * 0.42, 0);
     root.add(plate);
-    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), grey);
+    const dish = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), gray);
     dish.material.side = THREE.DoubleSide;
     dish.scale.set(1, 0.55, 1);
     dish.position.set(s * 0.3, 0.52, 0);
     dish.rotation.z = -s * deg(40);
     root.add(dish);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 5), grey);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.18, 5), gray);
     rod.position.set(s * 0.22, 0.66, 0);
     root.add(rod);
   }
-  const device = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.04), grey);
+  const device = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.04), gray);
   device.position.set(0, 0.44, 0.17);
   root.add(device);
   const light = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xf0d0d8 }));
@@ -173,7 +173,7 @@ export function buildArmor() {
   root.add(light);
   return { object: root, pose: (p) => light.scale.setScalar(Math.max(0.001, p.light ?? 1)) };
 }
-// The items sheet's armour cells: 1 and 2 (its light blinks).
+// The items sheet's armor cells: 1 and 2 (its light blinks).
 export const armorFrames = { 1: { light: 1 }, 2: { light: 0.4 } };
 
 /**

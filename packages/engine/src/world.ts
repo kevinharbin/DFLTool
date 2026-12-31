@@ -181,7 +181,7 @@ function travelTime(len: number, v: number) {
   return len >= ramp ? ACC * 2 + (len - ramp) / v : 2 * Math.sqrt((len * ACC) / v);
 }
 /** Distance covered after t seconds of a travel of length len at top speed v. */
-function travelled(t: number, len: number, v: number) {
+function traveled(t: number, len: number, v: number) {
   const T = travelTime(len, v);
   t = Math.max(0, Math.min(T, t));
   const a = len >= v * ACC ? v / ACC : len / ((T / 2) * (T / 2));
@@ -241,7 +241,7 @@ export function routeCam(r: Route, t: number): Cam3 {
   }
   t -= r.turnIn;
   if (t < r.travel) {
-    const s = travelled(t, total, r.speed);
+    const s = traveled(t, total, r.speed);
     const [x, z] = pointAt(r, s);
     // Look a little ahead along the way, so the turns through bends are smooth.
     const ahead = pointAt(r, Math.min(total, s + 3)), behind = pointAt(r, Math.max(0, s - 0.5));

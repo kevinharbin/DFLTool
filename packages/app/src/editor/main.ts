@@ -995,7 +995,7 @@ function drawView() {
   vx.clip();
   vx.fillStyle = '#000';
   vx.fillRect(P.x, P.y, P.w, P.h);
-  // The camera travelling between stations: the set alone, as the player sees it on the way.
+  // The camera traveling between stations: the set alone, as the player sees it on the way.
   const tw = travel && worldView();
   if (travel && tw) {
     const t = Math.min(travel.t, travel.route.time), cam = routeCam(travel.route, t);
@@ -1006,7 +1006,7 @@ function drawView() {
     vx.drawImage(tw.render(cam, P.w * dpr, P.h * dpr, true, undefined, models ? placed.map((p) => p.live) : undefined), P.x, P.y, P.w, P.h);
     drawPlaced(cam, tw, placed, models);
     const name = (i: number) => `${i + 1}. ${level!.scenes[i]!.id}`;
-    const label = `Travelling ${name(travel.from)} → ${name(travel.to)}   ${t.toFixed(1)} / ${travel.route.time.toFixed(1)} s   (Esc stops)`;
+    const label = `Traveling ${name(travel.from)} → ${name(travel.to)}   ${t.toFixed(1)} / ${travel.route.time.toFixed(1)} s   (Esc stops)`;
     vx.font = '13px system-ui';
     vx.textAlign = 'left';
     const lw = vx.measureText(label).width;
@@ -1557,7 +1557,7 @@ function drawTimeline() {
     tx.fill();
     tlHits.push({ x: x - 7, y: y - 8, w: 14, h: 16, sel: { kind: 'cam', key: k } });
   });
-  // Events, two rows per lane so neighbours do not cover each other.
+  // Events, two rows per lane so neighbors do not cover each other.
   const lastX = [-1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9, -1e9];
   for (const e of s.events) {
     const lane = laneOf(e.type);
@@ -1669,10 +1669,10 @@ function num(get: () => number | undefined, set: (v: number | undefined) => void
   };
   return i;
 }
-/** A colour well with a reset button: blank uses the default. */
+/** A color well with a reset button: blank uses the default. */
 /**
- * A message colour: preset swatches that are safe with the laser detector, and Custom… for any other
- * colour; a strong red or green picked there is kept, with the same warning the pack check gives.
+ * A message color: preset swatches that are safe with the laser detector, and Custom… for any other
+ * color; a strong red or green picked there is kept, with the same warning the pack check gives.
  */
 function colorIn(get: () => string | undefined, set: (v: string | undefined) => void, def: string) {
   const pickColor = (v: string) => edit(() => set(v.toLowerCase() === def ? undefined : v.toLowerCase()));
@@ -1686,7 +1686,7 @@ function colorIn(get: () => string | undefined, set: (v: string | undefined) => 
       return b;
     }),
   );
-  const i = el('input', { type: 'color', value: cur, className: 'swatch', title: 'Custom colour' });
+  const i = el('input', { type: 'color', value: cur, className: 'swatch', title: 'Custom color' });
   i.onchange = () => pickColor(i.value);
   const code = el('span', { className: 'hint' }, get() ?? `${def} (default)`);
   const tint = laserTint(cur);
@@ -2015,7 +2015,7 @@ function eventForm(e: Ev): Node[] {
       bold.onchange = () => edit(() => put(e, 'bold', bold.checked ? undefined : false));
       out.push(field('bold', bold));
       out.push(field('size', num(() => e.size as number | undefined, (v) => put(e, 'size', v), { step: 0.5, min: 1, max: 20, optional: true, placeholder: '5.5' }), el('span', { className: 'hint' }, '% of screen height')));
-      out.push(field('colour', colorIn(() => e.color as string | undefined, (v) => put(e, 'color', v), '#ffffff')));
+      out.push(field('color', colorIn(() => e.color as string | undefined, (v) => put(e, 'color', v), '#ffffff')));
       out.push(field('outline', colorIn(() => e.outline as string | undefined, (v) => put(e, 'outline', v), '#000000')));
       out.push(field('blink (per s)', num(() => e.blink as number | undefined, (v) => put(e, 'blink', v || undefined), { step: 0.5, min: 0, max: 20, optional: true, placeholder: 'off' }), el('span', { className: 'hint' }, 'on half of each blink')));
       break;
@@ -2149,7 +2149,7 @@ function stationForm(s: SceneJ): Node[] {
       );
     }
     if (!froms.length) out.push(el('p', { className: 'hint' }, 'No scene leads here, so the camera never travels to this station.'));
-    else out.push(el('p', { className: 'hint' }, 'Play shows the camera travelling that way here, as in the game (T plays the first).'));
+    else out.push(el('p', { className: 'hint' }, 'Play shows the camera traveling that way here, as in the game (T plays the first).'));
     const enter = () => (s.enter as { type?: string; time?: number } | undefined) ?? {};
     out.push(
       field(
@@ -2167,7 +2167,7 @@ function stationForm(s: SceneJ): Node[] {
   if (tos.length) {
     out.push(el('h3', {}, 'Leaving'));
     for (const k of tos) out.push(el('div', { className: 'row' }, travelBtn(sceneI, k), el('span', { className: 'hint', style: 'margin:0' }, `To ${k + 1}. ${level!.scenes[k]!.id}`)));
-    out.push(el('p', { className: 'hint' }, 'Play shows the camera travelling on to that scene\'s station, as in the game (Shift+T plays the first). Its via points and speed are in that scene\'s Arriving.'));
+    out.push(el('p', { className: 'hint' }, 'Play shows the camera traveling on to that scene\'s station, as in the game (Shift+T plays the first). Its via points and speed are in that scene\'s Arriving.'));
   }
   return out;
 }
@@ -2182,7 +2182,7 @@ function playTravel(from: number, to: number) {
 }
 function travelBtn(from: number, to: number) {
   const on = travel?.from === from && travel.to === to;
-  return btn(on ? '■ Stop' : '▶ Play', () => playTravel(from, to), 'Show the camera travelling this way, as in the game');
+  return btn(on ? '■ Stop' : '▶ Play', () => playTravel(from, to), 'Show the camera traveling this way, as in the game');
 }
 
 /** The level's 3D world: its kit and look, and the props placed in it. */
@@ -2580,7 +2580,7 @@ function camForm(k: CamKey): Node[] {
     field('y', num(() => k.y, (v) => (k.y = v!), { step: 0.01 })),
     field('zoom', num(() => k.zoom, (v) => put(k, 'zoom', v), { step: 0.05, min: 0.1, optional: true, placeholder: '1' })),
     field('easing', pick(EASE, () => k.easing ?? 'linear', (v) => put(k, 'easing', v === 'linear' ? undefined : v))),
-    el('p', { className: 'hint' }, 'x and y are where the picture centre looks, 0.5 straight ahead. Easing shapes the move into this key.'),
+    el('p', { className: 'hint' }, 'x and y are where the picture center looks, 0.5 straight ahead. Easing shapes the move into this key.'),
     el('div', { className: 'row' }, btn('Go to', () => ((playhead = k.t), refresh())), scene().camera.length > 1 ? btn('Delete', deleteSelection) : ''),
   ];
 }
@@ -2706,7 +2706,7 @@ const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'BSD-3-Clause', 'MIT',
 async function pictureTint(bytes: Uint8Array): Promise<{ red: number; green: number } | null> {
   try {
     const bmp = await createImageBitmap(new Blob([bytes as BlobPart]));
-    // A picture is measured at most 512 pixels across: enough to see a share of its colours.
+    // A picture is measured at most 512 pixels across: enough to see a share of its colors.
     const k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
     const c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
     const g = c.getContext('2d')!;
@@ -2754,7 +2754,7 @@ async function openAddFiles(list: File[]) {
     if (kind === 'image') {
       const t = await pictureTint(bytes);
       if (!t) parts.push(el('div', { className: 'warnline' }, 'This picture does not open: it may be damaged, or a type the browser cannot read.'));
-      else if (t.red > 0.005 || t.green > 0.005) parts.push(el('div', { className: 'warnline' }, `${Math.round(100 * Math.max(t.red, t.green))}% of it is strong ${t.red >= t.green ? 'red' : 'green'}. The laser detector reads red and green as shots, so tone those colours down before using it in play.`));
+      else if (t.red > 0.005 || t.green > 0.005) parts.push(el('div', { className: 'warnline' }, `${Math.round(100 * Math.max(t.red, t.green))}% of it is strong ${t.red >= t.green ? 'red' : 'green'}. The laser detector reads red and green as shots, so tone those colors down before using it in play.`));
     }
     if (kind === 'model') parts.push(el('div', { className: 'hint' }, 'A 3D model draws an actor or pickup in world levels in place of its sprite. Name it as an actor’s model: see docs/enemy-models.md.'));
     rows.push(row);
@@ -3039,7 +3039,7 @@ function hudForm(): Node[] {
     field('HUD', pick(['overlay', 'status_bar'], () => m.hud ?? 'overlay', (v) => put(m, 'hud', v === 'overlay' ? undefined : v))),
   ];
   if ((m.hud ?? 'overlay') !== 'status_bar') {
-    out.push(el('p', { className: 'hint' }, 'overlay draws health, rounds and the reload and grenade spots over the picture. Pick status_bar for a panelled bar under it.'));
+    out.push(el('p', { className: 'hint' }, 'overlay draws health, rounds and the reload and grenade spots over the picture. Pick status_bar for a paneled bar under it.'));
     return out;
   }
   // Panels, left to right.
@@ -3076,8 +3076,8 @@ function hudForm(): Node[] {
   if (m.status_bar?.panels) row.append(btn('Default panels', () => edit(() => delete sb().panels)));
   out.push(row);
 
-  // Colours.
-  out.push(el('h3', {}, 'Colours'));
+  // Colors.
+  out.push(el('h3', {}, 'Colors'));
   const names: Record<keyof typeof BAR_COLORS, string> = { digits: 'digits, top', digits_low: 'digits, bottom', label: 'labels', plate: 'bar', well: 'panels', accent: 'weapon pickup' };
   for (const k of Object.keys(BAR_COLORS) as (keyof typeof BAR_COLORS)[]) {
     out.push(field(names[k], colorIn(() => m.status_bar?.colors?.[k], (v) => put((sb().colors ??= {}), k, v), BAR_COLORS[k])));

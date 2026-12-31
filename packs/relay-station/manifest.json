@@ -4,7 +4,7 @@
   "name": "Relay Station",
   "version": "0.2.0",
   "author": "DFLTool",
-  "description": "Two world levels in Relay Station Kestrel, with a status-bar HUD: the relay itself, then Outflow on the processing deck above. Sprites and sounds from Freedoom (BSD-3-Clause), recoloured.",
+  "description": "Two world levels in Relay Station Kestrel, with a status-bar HUD: the relay itself, then Outflow on the processing deck above. Sprites and sounds from Freedoom (BSD-3-Clause), recolored.",
   "tags": [
     "sci-fi",
     "world",
@@ -24,7 +24,7 @@
   "assets": [
     {
       "file": "assets/sheets/barrel.png",
-      "attribution": "Freedoom sprites BAR1 A-B, BEXP A-E, recoloured",
+      "attribution": "Freedoom sprites BAR1 A-B, BEXP A-E, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",

@@ -53,7 +53,7 @@ describe('messages', () => {
 });
 
 describe('message style', () => {
-  it('carries font, size and colours into the game, and builds the font from them', () => {
+  it('carries font, size and colors into the game, and builds the font from them', () => {
     const g = new Game(load([{ t: 0, type: 'message', text: 'Gold', font: 'serif', bold: false, size: 10, color: '#ffd166', outline: '#202020' }]), 'arena');
     g.update(1 / 60);
     const m = g.messages.find((x) => x.text === 'Gold')!;
@@ -62,7 +62,7 @@ describe('message style', () => {
     expect(bannerFont({}, 1000)).toBe('800 55px system-ui, sans-serif');
   });
 
-  it('warns about text colours the laser detector could take for a dot', () => {
+  it('warns about text colors the laser detector could take for a dot', () => {
     expect(laserTint('#ff2020')).toBe('red');
     expect(laserTint('#30ff40')).toBe('green');
     expect(laserTint('#ffd166')).toBeNull();

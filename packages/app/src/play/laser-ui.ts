@@ -218,7 +218,7 @@ export function checkShot(x: number, y: number) {
   if (checkShots.length > 100) checkShots.shift();
 }
 
-/** Zero check mode: the zero target, where shots stay until cleared, with the group's centre and spread. */
+/** Zero check mode: the zero target, where shots stay until cleared, with the group's center and spread. */
 export async function startCheck(from: 'menu' | 'setup') {
   checkFrom = from;
   $('setup').hidden = true;
@@ -444,8 +444,8 @@ const escape = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};
 
 function describeZero(z: Zero) {
   const pct = (v: number) => `${Math.abs(v * 100).toFixed(1)}%`;
-  const across = Math.abs(z.dx) < 0.0005 ? 'centred across' : `${pct(z.dx)} ${z.dx > 0 ? 'right' : 'left'}`;
-  const down = Math.abs(z.dy) < 0.0005 ? 'centred up and down' : `${pct(z.dy)} ${z.dy > 0 ? 'low' : 'high'}`;
+  const across = Math.abs(z.dx) < 0.0005 ? 'centered across' : `${pct(z.dx)} ${z.dx > 0 ? 'right' : 'left'}`;
+  const down = Math.abs(z.dy) < 0.0005 ? 'centered up and down' : `${pct(z.dy)} ${z.dy > 0 ? 'low' : 'high'}`;
   return `hits ${across}, ${down}; group ${(z.spread * 100).toFixed(1)}% of the picture height`;
 }
 
@@ -654,7 +654,7 @@ function showZeroResult() {
   const who = zeroTarget[0] !== 0.5 ? `Player ${zeroPlayer + 1}: ` : '';
   $('zrt').textContent = `${who}${ok ? 'Zero found' : 'No zero'}`;
   $('zrx').textContent = ok
-    ? `Your shots ${describeZero(zeroResult.zero!).replace(/^hits/, 'hit')}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.${Math.hypot((zeroResult.zero!.dx * 16) / 9, zeroResult.zero!.dy) > LARGE_ZERO_OFFSET ? ' That is a large offset: if the red dot itself was on the centre dot, the corners are wrong, so find them again.' : ''}`
+    ? `Your shots ${describeZero(zeroResult.zero!).replace(/^hits/, 'hit')}.${zeroResult.used.length < zeroShots.length ? ` ${zeroShots.length - zeroResult.used.length} shot far from the rest was left out.` : ''} From now on the game moves every strike by this much.${Math.hypot((zeroResult.zero!.dx * 16) / 9, zeroResult.zero!.dy) > LARGE_ZERO_OFFSET ? ' That is a large offset: if the red dot itself was on the center dot, the corners are wrong, so find them again.' : ''}`
     : (zeroResult.reason ?? 'Try again.');
   $<HTMLButtonElement>('zok').hidden = !ok;
   $('zcancel').textContent = zeroThen ? 'Skip' : 'Cancel';
@@ -707,7 +707,7 @@ export function drawScreen(ctx: CanvasRenderingContext2D, P: Picture): boolean {
     ctx.fillStyle = '#9aa4b1';
     ctx.fillText(`Player ${2 - zeroPlayer} holds fire.`, cx, P.y + 17 * u);
     ctx.fillStyle = '#fff';
-  } else ctx.fillText(`Aim at the black centre dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
+  } else ctx.fillText(`Aim at the black center dot and fire ${ZERO_SHOTS} shots, slowly.`, cx, P.y + 12 * u);
   ctx.font = `600 ${3 * u}px system-ui, sans-serif`;
   ctx.fillText(`Shot ${Math.min(zeroShots.length + 1, ZERO_SHOTS)} of ${ZERO_SHOTS}`, cx, P.y + P.h - 8 * u);
   if (zeroIgnored.length) {
@@ -759,13 +759,13 @@ function drawMarks(ctx: CanvasRenderingContext2D, P: Picture, shots: [number, nu
   drawShotMarks(ctx, shots, ([x, y]) => [P.x + x * P.w, P.y + y * P.h], P.h / 100);
 }
 
-/** Zero check: the shots, the group's centre, and its numbers and verdict at the top. */
+/** Zero check: the shots, the group's center, and its numbers and verdict at the top. */
 function drawCheck(ctx: CanvasRenderingContext2D, P: Picture) {
   const u = P.h / 100, cx = P.x + P.w / 2;
   drawMarks(ctx, P, checkShots);
   const c = checkZero(checkShots, [0.5, 0.5], P.w / P.h);
   if (c.dx !== null && c.dy !== null) {
-    // The group's centre: a white cross. On zero means it is on the centre dot (CHECK_TOLERANCE, the dot's radius).
+    // The group's center: a white cross. On zero means it is on the center dot (CHECK_TOLERANCE, the dot's radius).
     const gx = cx + c.dx * P.w, gy = P.y + P.h / 2 + c.dy * P.h, k = 2.2 * u;
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = Math.max(2, 0.45 * u);
@@ -786,11 +786,11 @@ function drawCheck(ctx: CanvasRenderingContext2D, P: Picture) {
   ctx.fillStyle = '#c9d1da';
   const side = (v: number, pos: string, neg: string) => (Math.abs(v) < 0.0005 ? '' : `${pct(Math.abs(v))} ${v > 0 ? pos : neg}`);
   const off = c.dx === null || c.dy === null ? null : [side(c.dx * P.w / P.h, 'right', 'left'), side(c.dy, 'low', 'high')].filter(Boolean);
-  const where = !off ? '' : off.length ? ` · centre ${off.join(', ')}` : ' · centre on the target';
+  const where = !off ? '' : off.length ? ` · center ${off.join(', ')}` : ' · center on the target';
   ctx.fillText(`${c.shots} shot${c.shots === 1 ? '' : 's'}${c.spread === null ? '' : ` · group ${pct(c.spread)}`}${where} (of the picture height)`, cx, P.y + 11.5 * u);
   const verdict = {
-    few: [`Aim at the centre and fire at least ${CHECK_MIN_SHOTS} shots, slowly.`, '#fff'],
-    ok: ['On zero: the group is centred on the target.', '#4fd6e8'],
+    few: [`Aim at the center and fire at least ${CHECK_MIN_SHOTS} shots, slowly.`, '#fff'],
+    ok: ['On zero: the group is centered on the target.', '#4fd6e8'],
     off: [`Off zero by ${pct(c.offset ?? 0)}: re-zero this gun.`, '#f0a630'],
     loose: ['Too scattered to tell: rest the gun, clear the shots and try again.', '#f0a630'],
   }[c.status];

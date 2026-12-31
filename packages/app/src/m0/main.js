@@ -209,7 +209,7 @@ suiteRun=null;closeScreen();
 save(new Blob(chunksS,{type:mr.mimeType||'video/webm'}),name);
 R.live=liveScore(R,run.id);suites.push(R);keep('m0suites',suites);
 endRun();suiteButtons();renderSuites();
-$('suitest').textContent='Suite '+S.id+(R.aborted?' stopped early':' done')+'. The clip is downloading. Press Export JSON afterwards: the export holds the suite timing that replay needs.'}
+$('suitest').textContent='Suite '+S.id+(R.aborted?' stopped early':' done')+'. The clip is downloading. Press Export JSON afterward: the export holds the suite timing that replay needs.'}
 
 // Score the live detector's strikes from the suite run, on the page's clock (ms from the recording start).
 function liveScore(R,runId){const S=strikes.filter(s=>s.run==runId&&s.rt!=null).map(s=>({t:s.rt,screen:s.screen}));

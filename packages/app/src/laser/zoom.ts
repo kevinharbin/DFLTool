@@ -3,13 +3,13 @@
  * zooms until it fills the view, and finds the corners again at the new zoom, which then stays. Shared
  * by the play page's laser setup and the laser test page.
  */
-import { centredZoom, ZOOM_WORTH, zoomFor, type CornerResult } from '@dfl/detector';
+import { centeredZoom, ZOOM_WORTH, zoomFor, type CornerResult } from '@dfl/detector';
 
 export interface ZoomResult {
   /** The zoom the camera is left at. */
   zoom: number;
-  /** The zoom the picture would allow with the phone aimed at its middle (centredZoom). */
-  centred: number;
+  /** The zoom the picture would allow with the phone aimed at its middle (centeredZoom). */
+  centered: number;
   /** The corners were not found again at the new zoom, so the camera went back to its widest view. */
   failed?: boolean;
 }
@@ -54,20 +54,20 @@ export async function captureZoomed(t: MediaStreamTrack, capture: () => Promise<
     if (before !== range.min) await setZoom(t, before);
     return { corners: wide, zoom: null };
   }
-  const zoom = zoomFor(wide.quad, range.min, range), centred = centredZoom(wide.quad, range.min, range);
-  if (zoom < range.min * ZOOM_WORTH) return { corners: wide, zoom: { zoom: range.min, centred } };
+  const zoom = zoomFor(wide.quad, range.min, range), centered = centeredZoom(wide.quad, range.min, range);
+  if (zoom < range.min * ZOOM_WORTH) return { corners: wide, zoom: { zoom: range.min, centered } };
   await setZoom(t, zoom);
   await sleep(SETTLE);
   const near = await capture();
-  if (near.ok) return { corners: near, zoom: { zoom, centred } };
+  if (near.ok) return { corners: near, zoom: { zoom, centered } };
   await setZoom(t, range.min);
   await sleep(SETTLE);
-  return { corners: wide, zoom: { zoom: range.min, centred, failed: true } };
+  return { corners: wide, zoom: { zoom: range.min, centered, failed: true } };
 }
 
 /** One sentence on the zoom, for the setup screens. */
 export function describeZoom(z: ZoomResult): string {
-  const aim = z.centred >= z.zoom * ZOOM_WORTH ? ` Point the phone at the middle of the TV and find the corners again: the camera could then zoom to ${z.centred.toFixed(1)}x, which makes laser dots bigger.` : '';
+  const aim = z.centered >= z.zoom * ZOOM_WORTH ? ` Point the phone at the middle of the TV and find the corners again: the camera could then zoom to ${z.centered.toFixed(1)}x, which makes laser dots bigger.` : '';
   if (z.failed) return `The camera zoomed in but could not find the corners again, so it went back to its widest view.${aim}`;
   return (z.zoom > 1.001 ? `The camera zoomed to ${z.zoom.toFixed(1)}x so the picture fills its view.` : 'The picture already fills as much of the camera view as it can.') + aim;
 }

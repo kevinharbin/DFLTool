@@ -5,7 +5,7 @@
   "about": {
     "author": "DFLTool",
     "description": "Relay Station Kestrel went quiet three days ago. Fight from the atrium, down the coolant hall and through the maze to the exit switch.",
-    "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt."
+    "credits": "Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recolored. License text in LICENSE-freedoom.txt."
   },
   "modes": [
     "one"

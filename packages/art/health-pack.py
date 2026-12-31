@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Recolours the health pack's cross from red to cyan (packs/core).
+"""Recolors the health pack's cross from red to cyan (packs/core).
 
     python3 packages/art/health-pack.py
 
 The laser detector looks for red, so a red cross on screen could be taken for shots. Each pixel of
-assets/sheets/health-pack.png is a blend of the case's white and the cross's colour (soft edges included):
-this keeps the blend and changes the colour to CROSS, the cyan the other pickups' rings use. Pixels that
+assets/sheets/health-pack.png is a blend of the case's white and the cross's color (soft edges included):
+this keeps the blend and changes the color to CROSS, the cyan the other pickups' rings use. Pixels that
 are already not red are left as they are, so running it twice changes nothing. The 3D model's cross
-(src/props3d.js) is the same colour.
+(src/props3d.js) is the same color.
 """
 import os
 
@@ -20,7 +20,7 @@ RED = (214, 40, 40)
 CROSS = (32, 168, 200)
 
 
-def recolour(path: str):
+def recolor(path: str):
     im = Image.open(path).convert('RGBA')
     px = im.load()
     for y in range(im.height):
@@ -36,5 +36,5 @@ def recolour(path: str):
 
 if __name__ == '__main__':
     for f in FILES:
-        recolour(f)
-        print('recoloured', os.path.relpath(f, os.path.join(HERE, '../..')))
+        recolor(f)
+        print('recolored', os.path.relpath(f, os.path.join(HERE, '../..')))

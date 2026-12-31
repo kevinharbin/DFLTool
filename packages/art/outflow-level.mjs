@@ -237,7 +237,7 @@ scene('bridges', 'Pipe bridges', { at: [0, 41.2], heading: 0, via: [[1, 38]] })
   .end();
 
 // 4. Control gallery: gunners ambush from behind the mainframe banks. Once the room is clear, the crew
-// locker's lock can be shot for the armour inside.
+// locker's lock can be shot for the armor inside.
 scene('gallery', 'Control gallery', { at: [-16.6, 50], heading: 270, via: [[0, 50], [-12, 50]] })
   .at(0.6).spawn('gunner', -25.4, 46.4, { path: [[0, -25.4, 46.4], [0.9, -24.4, 48]] })
   .wait(1.3).spawn('trooper', -28, 56.5, { path: [[0, -28, 56.5], [2, -25.5, 52.5]] })
@@ -249,7 +249,7 @@ scene('gallery', 'Control gallery', { at: [-16.6, 50], heading: 270, via: [[0, 5
   .wait(6.2)
   .end('corridor');
 
-// 5. The crew locker: its armour, for as long as it takes to collect.
+// 5. The crew locker: its armor, for as long as it takes to collect.
 scene('locker', 'Crew locker', { at: [-24, 50], heading: 270 })
   .at(0.2).pickup('armor', -32.2, 50.4, { lifetime: 12, y: 0.8 })
   .wait(0.2).hold(12, { linger: 10 })
@@ -375,7 +375,7 @@ const level = {
   about: {
     author: 'DFLTool',
     description: "One floor up from the relay: Kestrel's processing deck, where the pumps brought up the outflow from the deep shaft. Fight across the coolant to the valve room, shut the outflow, and get out on the freight lift. Somewhere in the tank, a hatch leads down to the sump.",
-    credits: 'Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recoloured. Licence text in LICENSE-freedoom.txt.',
+    credits: 'Sprites and sounds from Freedoom (https://freedoom.github.io), BSD-3-Clause, by contributors to the Freedoom project; recolored. License text in LICENSE-freedoom.txt.',
   },
   modes: ['one'],
   par_time: 210,

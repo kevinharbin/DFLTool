@@ -69,7 +69,7 @@ export const ARM_GUARD = 0.5;
 /**
  * The reload and grenade spots of a player (picture shares). One player: reload bottom right, grenade
  * bottom left. Two players (spec 6.4, 6.7.1): each has both in their own bottom corner, player 1 on the
- * left and player 2 on the right, the grenade beside the reload towards the middle.
+ * left and player 2 on the right, the grenade beside the reload toward the middle.
  */
 export function spotsFor(player: number, players: number): { reload: Box; grenade: Box } {
   if (players < 2) return { reload: RELOAD_SPOT, grenade: GRENADE_SPOT };
@@ -136,7 +136,7 @@ export type Outgoing =
   /** Two players: one is down (waits for the other to clear the wave), or back in. */
   | { type: 'down'; player: number }
   | { type: 'back'; player: number }
-  /** A grenade going off: centre and radius (share of picture height). */
+  /** A grenade going off: center and radius (share of picture height). */
   | { type: 'blast'; x: number; y: number; r: number }
   /** An enemy's shot missed the player; where the shooter is. */
   | { type: 'near_miss'; x: number; y: number };
@@ -234,7 +234,7 @@ interface PickupInst {
   seconds?: number | undefined;
   /** World levels: the station camera it was placed from, once the scene it belongs to has ended. */
   frame?: Cam3;
-  /** Dropped by an actor: it stands on the ground where the actor died (anchor at its bottom), rather than centred on its point. */
+  /** Dropped by an actor: it stands on the ground where the actor died (anchor at its bottom), rather than centered on its point. */
   dropped?: boolean;
   /** The pickup event it came from: its scene and its index there (for analysis). */
   src?: { scene: number; event: number };
@@ -823,7 +823,7 @@ export class Game {
     // Stable sort by time, so authors may list events out of order.
     // Only those for this many players (an event's players).
     this.events = this.scene.events.map((e, k) => [e, k] as const).filter(([e]) => forPlayers(e, this.eventsFor)).sort((a, b) => a[0].t - b[0].t || a[1] - b[1]).map(([e]) => e);
-    // Travelling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
+    // Traveling on in a world, what the last scene leaves is still there to pass; otherwise it all goes.
     // What was placed in the world stays there, as it is, for the camera to pass or come back to: objects, and
     // actors whose spawn time never came. One that woke is left behind like any other.
     const stay = (a: ActorInst) => a.placedIn !== undefined && !gone(a) && (!!a.waiting || a.def.kind === 'object');
@@ -1353,7 +1353,7 @@ export class Game {
     if (!def) return;
     const p = this.actorPos(from);
     const fromBox = this.boxOf(from, p);
-    // Start at the shooter's middle: convert its screen centre back to a scene point at its depth.
+    // Start at the shooter's middle: convert its screen center back to a scene point at its depth.
     const c = this.proj(p.x, p.y, p.depth);
     const midY = p.y + (fromBox.top + fromBox.h / 2 - c.y) / c.s;
     this.actors.push({
@@ -2250,7 +2250,7 @@ export class Game {
       /** The scene's own shots, when it has them (no reloading). */
       shotsOnly: this.scene.shots !== undefined,
       /**
-       * Shots at the picture are ignored just now: between scenes (the camera travelling, a fade, a slide) or
+       * Shots at the picture are ignored just now: between scenes (the camera traveling, a fade, a slide) or
        * waiting for the beep. The rounds and pickups are shown muted. The reload and grenade spots still work.
        */
       holdFire: this.phase === 'playing' && (this.trans !== null || this.standby),

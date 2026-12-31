@@ -60,7 +60,7 @@ runs in headless Chromium through SwiftShader.
   build.ts`): props `pod` (a crashed pod split open), `crystal` (a crystal cluster) and `hive` (a hive
   mound). The Hangar Demo's Crash Site level uses the lot.
 - The gunship (`src/gunship.js`, 8 x 7 frames in the drone's order) is the boss of the hangar, canyon and
-  city levels: an armoured hover gunship with a cyan sensor visor across its nose (its weak point), a
+  city levels: an armored hover gunship with a cyan sensor visor across its nose (its weak point), a
   rotary cannon in a chin turret, a ducted fan at each wing tip, rocket pods and a twin-fin tail. It drops
   in from above, spins up its cannon and fires four times and a rocket from each pod, is knocked aside
   with sparks, and goes down smoking and spinning with a fan torn loose. It banks to fly left and right,
@@ -90,7 +90,7 @@ python3 packages/art/practice.py           # the plate and DON'T SHOOT board (pr
 node packages/art/training-level.mjs        # packs/basic-training/levels/training.json
 ```
 
-- `practice.py` (Pillow) draws the Basic Training pack's practice plate on a post (amber with a white centre; it
+- `practice.py` (Pillow) draws the Basic Training pack's practice plate on a post (amber with a white center; it
   rocks when hit and falls back) and its DON'T SHOOT board, in 256 x 256 cells 2 m on a side. Their
   sizes are where the `plate` and `no-shoot` actors' hit zones come from.
 - `training-level.mjs` writes the Basic Training level. It runs on Node 22, which runs the engine's
@@ -142,17 +142,17 @@ draw: the husk trooper and gunner (the soldier rig in two new looks, `grunt.js`)
 whose face opens into petals) and the wisp (hooded, with curling tentacles) in `src/relay3d.js`; the two
 bosses in `src/relaybosses.js`, the hulk (a heap of flesh with a cannon on each shoulder, melting when it
 falls) and the crawler (an olive shell on four splayed legs); and in `src/relayitems.js` the valve's wall
-panel (its light, screen and slider change with its two frames) and the medkit, armour and breacher
+panel (its light, screen and slider change with its two frames) and the medkit, armor and breacher
 pickups. Their models are fitted to the Freedoom cells (`fit` in `MODELS`: the view is worked out from the
 model's height). The barrel, the shotgun and grenade pickups and the shots stay sprites only. Relay Station's manifest says
 `"actors_3d": false`, so it draws sprites unless the player turns 3D actors on for that pack.
 The plate, board and health pack were 2D sprites: `src/props3d.js` builds them in 3D at their sprites'
-sizes, colours and movements. The models are drawn live in world levels unless the play page's **3D actors** option
+sizes, colors and movements. The models are drawn live in world levels unless the play page's **3D actors** option
 is turned off. models.mjs also adds each file to core's manifest and `"model"` to the actors and
 pickups drawn with it (`TARGETS` in models.mjs). A model stands with its feet at y 0 facing +z (a pickup's
 middle at the origin), in meters; its root's extras (`dfl`) hold
 the sheet's view, each clip's frame rate and which clips loop. A part that shows only in some frames is
-scaled to nothing in the others. Not in the model: colour changes during a pose (the drone's eye heating
+scaled to nothing in the others. Not in the model: color changes during a pose (the drone's eye heating
 up) and effects painted over a frame in 2D (the balloons' pop). The barrel's model has its own 3D burst in place of the painted one.
 
 To add one, put its build, frames and sheet view in `MODELS` (src/models.js), and its packs, sheet and
@@ -196,7 +196,7 @@ python3 packages/art/core.py midway            # its sheets and actors into the 
 - `src/midway.js`: tin cutout ducks (blue, and gold with a star) and rabbits on posts, facing right
   and (mirrored) left, knocked flat backward when hit; milk bottles that tip off their shelf; pop-up
   cards on sticks (a masked bandit with a pistol, a pal in a straw hat, painted in 2D); balloons in
-  four colours that burst into scraps; the counter the cards hide behind; and the four booths
+  four colors that burst into scraps; the counter the cards hide behind; and the four booths
   painted in 2D. The booths are dark where the targets are; lights are warm white and blue.
 - `midway-levels.py` writes the pack: Duck Row, Milk Bottles, Pop-up Alley, Balloon Release and
   Grand Midway, each with a quota of hits. The rails and shelves it places targets on are
@@ -229,9 +229,9 @@ It needs Pillow and ffmpeg (with libvorbis).
 
 - Each frame's feet go where its offsets (the PNG `grAb` chunk) say, and the cells are scaled up 4x with no smoothing.
 - Walk angles map to `move_toward` (1), `move_right` (7), `move_away` (5) and `move_left` (3); idle, attack, hit and die use the front.
-- Recolouring: strong reds turn steel blue, greens teal and leftover orange amber, and the script stops if any pixel still passes the laser detector's red or green test. Fireballs are cyan and the barrel's burst amber.
+- Recoloring: strong reds turn steel blue, greens teal and leftover orange amber, and the script stops if any pixel still passes the laser detector's red or green test. Fireballs are cyan and the barrel's burst amber.
 - The boss, the shaft crawler (`crawler`, kind `boss`), is CYBR A-P, about 3.4 m tall.
-- It writes the actors (with our names and stats), `items`, `switch` and `face` sheets, the sounds as Ogg, `assets/audio.json`, the manifest's asset entries with credit, and copies Freedoom's licence to `LICENSE-freedoom.txt`.
+- It writes the actors (with our names and stats), `items`, `switch` and `face` sheets, the sounds as Ogg, `assets/audio.json`, the manifest's asset entries with credit, and copies Freedoom's license to `LICENSE-freedoom.txt`.
 - Textures for the base kit, at 32 pixels a meter: `tex-wall` (patch `BASE2`), `tex-floor` (`FLOOR4_8`), `tex-carpet` (`FLAT14`), `tex-sludge` (`NUKAGE1`, turned teal), `tex-catwalk` (`FCGRATE1`) and `tex-ceiling` (`CEIL5_1`).
 
 ## Sound levels (`loudness.py`)

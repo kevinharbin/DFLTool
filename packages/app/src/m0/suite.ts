@@ -1,7 +1,7 @@
 /**
  * Test suite screens for the M0 page. Each screen shows three targets for a few seconds; the shooter
  * hits each target once. Suite A varies what is on the screen; suite B varies the camera exposure;
- * suite C is the game's zeroing screen, one careful shot at the centre dot per screen.
+ * suite C is the game's zeroing screen, one careful shot at the center dot per screen.
  * Layouts are fixed so recordings made on different days compare screen for screen.
  */
 import { ZERO_SHOTS, type SuiteTarget, type TargetKind } from '@dfl/detector';
@@ -82,9 +82,9 @@ export const SUITE_B: Suite = {
 export const SUITE_C: Suite = {
   id: 'C',
   title: 'Suite C: zero target',
-  description: `${ZERO_SHOTS} screens of the game's zero target, 6 s each: one careful shot at the centre dot per screen. A cyan mark shows where each shot landed, as in the game.`,
+  description: `${ZERO_SHOTS} screens of the game's zero target, 6 s each: one careful shot at the center dot per screen. A cyan mark shows where each shot landed, as in the game.`,
   seconds: 6,
-  hint: 'Aim at the black centre dot and fire one careful shot per screen.',
+  hint: 'Aim at the black center dot and fire one careful shot per screen.',
   marks: true,
   screens: Array.from({ length: ZERO_SHOTS }, (_, i) => ({
     name: `Zero target, shot ${i + 1}`,
@@ -235,7 +235,7 @@ export function drawTarget(x: CanvasRenderingContext2D, w: number, h: number, g:
     x.strokeRect(cx - r, cy - r, 2 * r, 2 * r);
     x.fillRect(cx - r * 0.12, cy - r * 0.12, r * 0.24, r * 0.24);
   } else {
-    // Head-and-shoulders silhouette, centred on the chest.
+    // Head-and-shoulders silhouette, centered on the chest.
     x.beginPath();
     x.arc(cx, cy - r * 0.62, r * 0.3, 0, 7);
     x.fill();

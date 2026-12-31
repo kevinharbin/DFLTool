@@ -805,7 +805,7 @@ function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
 }
 
 /**
- * The health bar's corner, in picture shares, with its number and armour (drawn from 0.015 across and 0.025
+ * The health bar's corner, in picture shares, with its number and armor (drawn from 0.015 across and 0.025
  * down, about 0.18 wide and 0.05 tall). Whether a point (picture shares) is on a health bar over the picture: top left, and top right too with two
  * players, with its number, with nothing to shoot over it at that point. The bar going from cyan to gold as health runs low read as
  * a laser strike on it (Canyon Run play video, 2026-12-30).
@@ -854,8 +854,8 @@ function tone(name: string) {
  * target brightened also raised red minus green by itself, the echo the guard was made for.
  */
 const HIT_DIM = 0.6;
-/** Effects (sparks where a shot hit) at this share of their strength, and this far toward grey. */
-const EFFECT_ALPHA = 0.5, EFFECT_GREY = 0.7;
+/** Effects (sparks where a shot hit) at this share of their strength, and this far toward gray. */
+const EFFECT_ALPHA = 0.5, EFFECT_GRAY = 0.7;
 interface Particle { x: number; y: number; vx: number; vy: number; born: number; life: number; img: ImageBitmap | undefined; key: string; s0: number; s1: number; fade: boolean; additive: boolean; gravity: number }
 let particles: Particle[] = [];
 let floaters: { x: number; y: number; text: string; born: number; good: boolean }[] = [];
@@ -962,7 +962,7 @@ function draw() {
   showWorld(cam, P, dpr, world?.actors.models.size ? g.sprites() : undefined);
   const tr = g.transition();
   if (world && cam && tr) {
-    // Travelling between stations, or fading through black to the next one: the set, and what the last
+    // Traveling between stations, or fading through black to the next one: the set, and what the last
     // scene left in it (bodies, pickups), until the camera leaves them behind.
     const left = g.sprites().filter((s) => s.dist !== undefined);
     for (const s of left) drawSprite(s, X, Y, P.w, P.h, coverOver(cam, world.props, s.dist, s.box), true);
@@ -1009,11 +1009,11 @@ function draw() {
     const age = clock - p.born, f = age / p.life;
     const x = p.x + p.vx * age, y = p.y + p.vy * age + 0.5 * p.gravity * age * age;
     const size = 0.04 * (p.s0 + (p.s1 - p.s0) * f) * P.h;
-    // At half strength, greyed and without glare: they burst where a shot landed, which is where a follow-up
+    // At half strength, grayed and without glare: they burst where a shot landed, which is where a follow-up
     // shot goes, and an amber spark read as a strike of its own (an echo) or hid the next one.
     ctx.globalAlpha = (p.fade ? 1 - f : 1) * EFFECT_ALPHA;
     ctx.globalCompositeOperation = p.additive ? 'lighter' : 'source-over';
-    if (p.img) ctx.drawImage(noGlare(p.img, `effect:${p.key}`, undefined, EFFECT_GREY), X(x) - size / 2, Y(y) - size / 2, size, size);
+    if (p.img) ctx.drawImage(noGlare(p.img, `effect:${p.key}`, undefined, EFFECT_GRAY), X(x) - size / 2, Y(y) - size / 2, size, size);
     else {
       ctx.fillStyle = '#d8cfb8';
       ctx.fillRect(X(x) - size / 4, Y(y) - size / 4, size / 2, size / 2);
@@ -1151,7 +1151,7 @@ function drawTransition(g: Game, tr: Transition, X: (x: number) => number, Y: (y
  */
 async function liveModels(w: WorldView) {
   const p = pack!;
-  // Actors stand on their sprite's anchor; a pickup's model is centred on its box, whichever way it was placed.
+  // Actors stand on their sprite's anchor; a pickup's model is centered on its box, whichever way it was placed.
   const wanted: [string, string, readonly [number, number]][] = [
     ...[...p.actors].filter(([, a]) => a.model).map(([id, a]) => [id, a.model!, a.sprite.anchor] as [string, string, readonly [number, number]]),
     ...(p.pickups?.pickups ?? []).filter((k) => k.model).map((k) => [`pickup:${k.id}`, k.model!, [0.5, 0.5]] as [string, string, readonly [number, number]]),
@@ -1214,7 +1214,7 @@ function drawSprite(s: Sprite, X: (x: number) => number, Y: (y: number) => numbe
     ctx.rect(bx - bw, by - bh, bw * 3, Y(s.clipBottom) - (by - bh));
     ctx.clip();
   }
-  // While shots are ignored, a pickup is shown greyed and faint: it cannot be collected just now.
+  // While shots are ignored, a pickup is shown grayed and faint: it cannot be collected just now.
   const muted = holdFire && s.kind === 'pickup';
   ctx.globalAlpha = s.alpha * (muted ? 0.45 : 1);
   const look = muted ? 'grayscale(1) brightness(0.8)' : s.flash ? `brightness(${HIT_DIM})` : 'none';
@@ -1279,7 +1279,7 @@ function drawFace(sheetId: string, want: string[], r: { x: number; y: number; w:
 /** The boss bar's trail: the share it showed a moment ago, falling behind the bar to show the last hits. */
 let bossTrail = 1;
 
-/** A boss's health: its name over a wide bar, top centre (under a timer when there is one). Amber, not red: the laser detector looks for red. */
+/** A boss's health: its name over a wide bar, top center (under a timer when there is one). Amber, not red: the laser detector looks for red. */
 function drawBossBar(b: { name: string; left: number }, X: (x: number) => number, Y: (y: number) => number, u: number, low: boolean) {
   bossTrail = Math.max(b.left, bossTrail - 0.01);
   const w = X(0.62) - X(0.38) + 18 * u, x = X(0.5) - w / 2, y = Y(0.02) + (low ? 7.5 : 1) * u, hh = 2.6 * u;
@@ -1379,7 +1379,7 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   // Rounds, bottom left; right of the grenade button when there is one.
   const rw = 1.4 * u, rh = 4.2 * u, gap = 0.6 * u;
   const rx = h.grenadeMax ? GRENADE_SPOT.left + GRENADE_SPOT.w + 0.012 : 0.015;
-  // Greyed while shots are ignored (between scenes, before the beep), so the player can see the gun is not live.
+  // Grayed while shots are ignored (between scenes, before the beep), so the player can see the gun is not live.
   for (let i = 0; i < h.magazine; i++) {
     ctx.fillStyle = i < h.ammo ? (h.holdFire ? '#8a8f96' : '#e8b04a') : h.holdFire ? '#ffffff14' : '#ffffff22';
     ctx.fillRect(X(rx) + i * (rw + gap), Y(0.99) - rh, rw, rh);
@@ -1413,10 +1413,10 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
 type Hud = ReturnType<Game['hud']>;
 type Box = { left: number; top: number; w: number; h: number };
 
-/** The stage clock of a match, or a scene timer, top centre. */
+/** The stage clock of a match, or a scene timer, top center. */
 function drawTimers(h: Hud, X: (x: number) => number, Y: (y: number) => number, u: number) {
   if (h.stageTime !== null) {
-    // Match stage clock, top centre, like a shot timer; any scene timer goes under it.
+    // Match stage clock, top center, like a shot timer; any scene timer goes under it.
     ctx.textAlign = 'center';
     ctx.font = `800 ${4.4 * u}px ui-monospace, monospace`;
     ctx.fillStyle = '#000';
@@ -1430,7 +1430,7 @@ function drawTimers(h: Hud, X: (x: number) => number, Y: (y: number) => number, 
     }
     ctx.textAlign = 'right';
   } else if (h.timeLeft !== null) {
-    // Scene timer, top centre. Not red: the laser detector looks for red.
+    // Scene timer, top center. Not red: the laser detector looks for red.
     const low = h.timeLeft < 5;
     ctx.textAlign = 'center';
     ctx.font = `800 ${4.4 * u}px system-ui, sans-serif`;
@@ -1506,7 +1506,7 @@ function label(text: string, x: number, y: number, fill: string, outline = 3) {
 }
 
 /**
- * The two-player HUD (spec 10.2, wireframe 4): each player's on their own side. Health and armour in the top
+ * The two-player HUD (spec 10.2, wireframe 4): each player's on their own side. Health and armor in the top
  * outer corner, score and combo at the top beside the middle, the rounds along the bottom next to their own
  * reload and grenade buttons, and EMPTY in their own half. Split screen shows the halves with a thin dashed
  * line down the middle while both are in. A player who is down has DOWN and a wait note in their half and no
@@ -1542,7 +1542,7 @@ function drawHud2(g: Game, X: (x: number) => number, Y: (y: number) => number, P
     const spots = spotsFor(h.player, 2);
     ctx.textBaseline = 'top';
 
-    // The player's tag, then health (and armour under it), from the outer edge in.
+    // The player's tag, then health (and armor under it), from the outer edge in.
     ctx.textAlign = align;
     ctx.font = `800 ${2.6 * u}px system-ui, sans-serif`;
     label(`P${h.player + 1}`, X(side(0.015)), Y(0.025), '#ffe9b0');
@@ -1585,7 +1585,7 @@ function drawHud2(g: Game, X: (x: number) => number, Y: (y: number) => number, P
       continue;
     }
 
-    // Rounds along the bottom, from beside the buttons towards the middle; smaller where a big magazine would cross it.
+    // Rounds along the bottom, from beside the buttons toward the middle; smaller where a big magazine would cross it.
     const inner = h.grenadeMax ? spots.grenade : spots.reload;
     const start = left ? inner.left + inner.w + 0.012 : inner.left - 0.012;
     const room = (0.48 - (left ? start : 1 - start)) * P.w;
@@ -1709,7 +1709,7 @@ function frame(now: number) {
   requestAnimationFrame(frame);
 }
 
-/** Bottom centre: a mark per target (hit, escaped, still to come), and a tick at the quota. No red or green: the detector looks for them. */
+/** Bottom center: a mark per target (hit, escaped, still to come), and a tick at the quota. No red or green: the detector looks for them. */
 function drawTally(t: NonNullable<ReturnType<Game['hud']>['tally']>, X: (x: number) => number, Y: (y: number) => number, u: number) {
   const n = t.total, r = Math.min(1.5 * u, (60 * u) / Math.max(1, n) / 2.6), step = r * 2.6;
   const hits = t.marks.filter((m) => m === 'hit').length;

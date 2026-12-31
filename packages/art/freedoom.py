@@ -7,11 +7,11 @@ Usage:
   git clone --depth 1 https://github.com/freedoom/freedoom.git /some/where/freedoom
   python3 packages/art/freedoom.py /some/where/freedoom
 
-Freedoom is under a BSD-style licence (its COPYING.adoc, copied into the pack as LICENSE-freedoom.txt).
+Freedoom is under a BSD-style license (its COPYING.adoc, copied into the pack as LICENSE-freedoom.txt).
 Only Freedoom's own files are used. Each sheet's frames are placed by the sprite's own offsets (the grAb
 chunk: where its feet are), scaled up with no smoothing so the pixels stay square. The laser detector looks
 for strong red and green, so red (blood, crests, the brute's skin) turns to a dark slate "coolant", green
-lights and armour turn cyan, the thrower's fireballs are cyan and the barrel's blast amber. Gib frames are
+lights and armor turn cyan, the thrower's fireballs are cyan and the barrel's blast amber. Gib frames are
 left out.
 
 Then run packages/art/core.py to move the new or changed art into the core library (packs/core).
@@ -75,9 +75,9 @@ def frame(prefix, letter, angle=1):
     raise FileNotFoundError(f'{prefix}{letter}{angle}')
 
 
-# ---------- Colour ----------
+# ---------- Color ----------
 
-def recolour(im, extra=None):
+def recolor(im, extra=None):
     """Strong red to dark slate, strong green to cyan; extra(h, s, v) may change any other pixel."""
     a = np.asarray(im).astype(np.float32) / 255
     out = a.copy()
@@ -135,7 +135,7 @@ def sheet(name, anims, fps, loops=(), scale=SCALE, extra=None, size=None):
             key = (im.tobytes(), ox, oy)
             if key not in seen:
                 seen[key] = len(cells)
-                cells.append((recolour(im, extra), ox, oy))
+                cells.append((recolor(im, extra), ox, oy))
             order[an].append(seen[key])
     left = max(ox for _, ox, _ in cells)
     right = max(im.width - ox for im, ox, _ in cells)
@@ -195,7 +195,7 @@ def enemy(id, name, prefix, sheet_name, meters, letters, files, weak=None, hide=
     l, t, r, b = bbox(im, ox, oy, info)
     fh, fw, cx = b - t, r - l, (l + r) / 2
     height = round(meters / PICTURE_M / fh, 4)
-    assets.extend({'file': f'assets/sheets/{sheet_name}.png', 'attribution': f'Freedoom sprites {files}, recoloured', **FREEDOOM} for _ in [0])
+    assets.extend({'file': f'assets/sheets/{sheet_name}.png', 'attribution': f'Freedoom sprites {files}, recolored', **FREEDOOM} for _ in [0])
     return {
         'schema': 1, 'id': id, 'kind': 'enemy', 'name': name,
         'sprite': {'sheet': f'{sheet_name}-sheet', 'height': height, 'anchor': info['anchor']},
@@ -251,7 +251,7 @@ def main():
     # Ember: the wisp's fireball, cyan.
     ball = {'idle': [frame('bal1', c, 0) for c in 'AB'], 'die': [frame('bal1', c, 0) for c in 'CDE']}
     info = sheet('ember', ball, {'idle': 8, 'die': 12}, loops=('idle',), extra=cyan_fire)
-    assets.append({'file': 'assets/sheets/ember.png', 'attribution': 'Freedoom sprites BAL1 A-E, recoloured cyan', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/ember.png', 'attribution': 'Freedoom sprites BAL1 A-E, recolored cyan', **FREEDOOM})
     l, t, r, b = bbox(*ball['idle'][0], info)
     actors['ember'] = {'schema': 1, 'id': 'ember', 'kind': 'projectile', 'name': 'Ember', 'sprite': {'sheet': 'ember-sheet', 'height': 0.12, 'anchor': [0.5, 0.5]},
         'animations': {'idle': 'idle', 'die': 'die'}, 'health': 1, 'points': 50,
@@ -261,7 +261,7 @@ def main():
     # Glob: the hulk's shot, a ball of sludge in cyan, bursting like a rocket.
     glob = {'idle': [frame('manf', c, 1) for c in 'AB'], 'die': [frame('misl', c, 0) for c in 'BCD']}
     info = sheet('glob', glob, {'idle': 8, 'die': 12}, loops=('idle',), extra=cyan_fire)
-    assets.append({'file': 'assets/sheets/glob.png', 'attribution': 'Freedoom sprites MANF A-B, MISL B-D, recoloured cyan', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/glob.png', 'attribution': 'Freedoom sprites MANF A-B, MISL B-D, recolored cyan', **FREEDOOM})
     l, t, r, b = bbox(*glob['idle'][0], info)
     actors['glob'] = {'schema': 1, 'id': 'glob', 'kind': 'projectile', 'name': 'Sludge glob', 'sprite': {'sheet': 'glob-sheet', 'height': 0.16, 'anchor': [0.5, 0.5]},
         'animations': {'idle': 'idle', 'die': 'die'}, 'health': 1, 'points': 50,
@@ -271,7 +271,7 @@ def main():
     # Barrel: standing, then its blast in amber.
     bar = {'idle': [frame('bar1', c, 0) for c in 'AB'], 'hit': [frame('bar1', 'A', 0)], 'die': [frame('bexp', c, 0) for c in 'ABCDE']}
     info = sheet('barrel', bar, {'idle': 3, 'hit': 8, 'die': 10}, loops=('idle',), extra=amber_fire)
-    assets.append({'file': 'assets/sheets/barrel.png', 'attribution': 'Freedoom sprites BAR1 A-B, BEXP A-E, recoloured', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/barrel.png', 'attribution': 'Freedoom sprites BAR1 A-B, BEXP A-E, recolored', **FREEDOOM})
     l, t, r, b = bbox(*bar['idle'][0], info)
     actors['barrel'] = {'schema': 1, 'id': 'barrel', 'kind': 'object', 'name': 'Explosive barrel',
         'sprite': {'sheet': 'barrel-sheet', 'height': round(1.05 / PICTURE_M / (b - t), 4), 'anchor': info['anchor']},
@@ -285,20 +285,20 @@ def main():
     items = {'medkit': [frame('medi', 'A', 0)], 'armor': [frame('arm1', c, 0) for c in 'AB'], 'shotgun': [frame('shot', 'A', 0)], 'grenade': [frame('rock', 'A', 0)],
              'breacher': [frame('laun', 'A', 0)]}
     sheet('items', items, {'armor': 3}, loops=('armor',))
-    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recoloured', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recolored', **FREEDOOM})
 
     # The exit switch: a wall panel, its lamp blinking.
     sw = [grab(os.path.join(PAT, f'sw1s{i}.png')) for i in (0, 1)]
     sw = [(im, im.width // 2, im.height) for im, _, _ in sw]
     sheet('switch', {'idle': sw}, {'idle': 2}, loops=('idle',))
-    assets.append({'file': 'assets/sheets/switch.png', 'attribution': 'Freedoom patches SW1S0, SW1S1, recoloured', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/switch.png', 'attribution': 'Freedoom patches SW1S0, SW1S1, recolored', **FREEDOOM})
 
     # The status bar face.
     face = lambda n: (lambda im: (im, im.width // 2, im.height))(Image.open(os.path.join(GFX, f'{n}.png')).convert('RGBA'))
     look = lambda lvl: [face(f'stfst{lvl}0'), face(f'stfst{lvl}1'), face(f'stfst{lvl}0'), face(f'stfst{lvl}2')]
     sheet('face', {'healthy': look(0), 'hurt': look(2), 'low': look(4), 'pain': [face('stfouch2')], 'grin': [face('stfevl0')], 'dead': [face('stfdead0')]},
           {'healthy': 1.5, 'hurt': 1.5, 'low': 1.5}, loops=('healthy', 'hurt', 'low'), scale=1)
-    assets.append({'file': 'assets/sheets/face.png', 'attribution': 'Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recoloured', **FREEDOOM})
+    assets.append({'file': 'assets/sheets/face.png', 'attribution': 'Freedoom status bar faces STFST, STFOUCH, STFEVL, STFDEAD, recolored', **FREEDOOM})
 
     # Textures for the base kit (world.textures), at their own size: 32 pixels a meter. The sludge turns teal.
     textures = {
@@ -307,11 +307,11 @@ def main():
     }
     os.makedirs(os.path.join(PACK, 'assets/images'), exist_ok=True)
     for k, (d, n, extra) in textures.items():
-        im = recolour(Image.open(os.path.join(FD, d, f'{n}.png')).convert('RGBA'), extra)
+        im = recolor(Image.open(os.path.join(FD, d, f'{n}.png')).convert('RGBA'), extra)
         im.save(os.path.join(PACK, f'assets/images/tex-{k}.png'), optimize=True)
-        assets.append({'file': f'assets/images/tex-{k}.png', 'attribution': f"Freedoom {'patch' if d == 'patches' else 'flat'} {n.upper()}" + (', recoloured' if extra else ''), **FREEDOOM})
+        assets.append({'file': f'assets/images/tex-{k}.png', 'attribution': f"Freedoom {'patch' if d == 'patches' else 'flat'} {n.upper()}" + (', recolored' if extra else ''), **FREEDOOM})
 
-    # Sounds, as ogg, levelled to the same loudness as every other pack's (loudness.py).
+    # Sounds, as ogg, leveled to the same loudness as every other pack's (loudness.py).
     sounds = {
         'trooper-sight': 'dsposit1', 'trooper-aim': 'dsposact', 'trooper-pain': 'dspopain', 'trooper-die': 'dspodth1',
         'gunner-aim': 'dssgcock', 'wisp-sight': 'dsbgsit1', 'wisp-throw': 'dsfirsht', 'wisp-die': 'dsbgdth1', 'ember-burst': 'dsfirxpl',

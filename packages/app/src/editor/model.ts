@@ -269,8 +269,8 @@ export function newLevel(id: string, name: string, background: Layer[]): LevelJ 
 export const levelText = (l: LevelJ) => JSON.stringify(l, null, 2) + '\n';
 
 /**
- * Preset colours for message text and outlines. None is a strong red or green (laserTint), the colours
- * of laser dots, so text in them is never taken for a shot; any other colour can still be picked as a
+ * Preset colors for message text and outlines. None is a strong red or green (laserTint), the colors
+ * of laser dots, so text in them is never taken for a shot; any other color can still be picked as a
  * custom one, with a warning.
  */
 export const MESSAGE_SWATCHES = [

@@ -44,7 +44,7 @@ def gain_for(m: float, tp: float, target: float) -> float:
 
 
 def level(src: str, out: str, target: float, encode: list[str]) -> float:
-    """Writes src levelled to target as out (encoded with the given ffmpeg options); returns the gain in dB."""
+    """Writes src leveled to target as out (encoded with the given ffmpeg options); returns the gain in dB."""
     g = 0.0
     # Measured again after encoding: resampling and the codec can move the level by a few dB.
     for _ in range(3):

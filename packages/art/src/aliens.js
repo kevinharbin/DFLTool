@@ -3,7 +3,7 @@
 // pod (a growth that bursts when shot), the Hive Mother (their boss), their spit, and the Lancer (their
 // weapon, as a pickup). One palette for them all: violet shell with a blue sheen, pale bone, and cyan and
 // amber glows; never green or red (the laser detector reads red as a shot) and no blood: they fall apart
-// into motes. Each build faces +z with its feet at y 0 (the drifter, spit and Lancer centred), and each
+// into motes. Each build faces +z with its feet at y 0 (the drifter, spit and Lancer centered), and each
 // frame list is in its sheet's cell order (sheets.js), so the sheets' animations become the models' clips.
 import * as THREE from 'three';
 import { deg, limb, mat, paint, rng } from './kit.js';
@@ -437,7 +437,7 @@ export const stalkerFrames = (() => {
 // ---------------------------------------------------------------------------------------------------------
 /**
  * The drifter: a floating bell, violet with an amber-spotted rim and a frilled skirt, a glowing cyan core
- * inside (its weak point), six trailing tendrils and two long barbed arms. Centred on the origin. Pose:
+ * inside (its weak point), six trailing tendrils and two long barbed arms. Centered on the origin. Pose:
  * pulse (-1 to 1: bell squeezed to spread), sway (phase), core (glow, 0 to 2), fire (a flare under the bell),
  * lean ([x, z] degrees: the way it drifts), limp (0 to 1: dead, deflating, tendrils hanging), tint.
  */
@@ -637,7 +637,7 @@ export const sporePodFrames = (() => {
 
 // ---------------------------------------------------------------------------------------------------------
 /**
- * The Hive Mother: their boss, as tall as a two-storey house. A plated body slung between six long spiked
+ * The Hive Mother: their boss, as tall as a two-story house. A plated body slung between six long spiked
  * legs, a great egg sac behind it banded with amber light, and rising from its front a torso with two
  * scythe arms and two smaller hands, under a crowned head with a large cyan crown eye (its weak point) and
  * a maw of mandibles that spits. Pose: ry, walk, stride, rear (0 to 1), maw (0 to 1), fire (a flare at the

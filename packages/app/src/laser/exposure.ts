@@ -6,7 +6,7 @@
  *
  * With manual exposure it lowers the ISO first and shortens the exposure only down to EXPOSURE_FLOOR: a
  * projector (DLP) paints red, green and blue one after another, and much shorter exposures catch it
- * part way, as coloured bands that change every frame (2026-12-29: bands at 4, 2 and 1 ms and at the
+ * part way, as colored bands that change every frame (2026-12-29: bands at 4, 2 and 1 ms and at the
  * 0.1 ms darkening reached; hits lost and phantom strikes; even at 8 ms only a faint band).
  */
 import { darken, type DarkenResult } from '@dfl/detector';

@@ -4,13 +4,13 @@
     python3 packages/art/practice.py
 
 Writes packs/core/assets/sheets/practice.png and practice-sheet.json. Each 256 x 256 cell is 2 m
-across and 2 m tall, standing on its bottom edge. The plate (amber, with a white centre) is 0.6 m across
+across and 2 m tall, standing on its bottom edge. The plate (amber, with a white center) is 0.6 m across
 at 1.35 m; it rocks when hit and falls back off its post. The board is white with a slate-blue rim and
 "DON'T SHOOT" on it, 0.6 by 0.9 m at 1.2 m, and falls back when shot. No strong red or green, which the
 laser detector would see.
 
 The actors' hit zones (packs/core/actors/plate.json, no-shoot.json) come from these sizes:
-plate centre (0.5, 0.325), radius 0.15 of the cell; its white centre radius 0.06; the board's middle
+plate center (0.5, 0.325), radius 0.15 of the cell; its white center radius 0.06; the board's middle
 (0.5, 0.4), 0.3 wide and 0.45 tall.
 """
 import json
@@ -117,7 +117,7 @@ def main():
     sheet = Image.new('RGBA', (F * COLS, F * rows), (0, 0, 0, 0))
     for i, f in enumerate(FRAMES):
         sheet.paste(f(), ((i % COLS) * F, (i // COLS) * F))
-    # Edges scaled down from transparent leave near-invisible pixels of any colour: clear them.
+    # Edges scaled down from transparent leave near-invisible pixels of any color: clear them.
     a = sheet.getchannel('A').point(lambda v: 0 if v < 24 else v)
     sheet.putalpha(a)
     sheet = Image.composite(sheet, Image.new('RGBA', sheet.size, (0, 0, 0, 0)), a)

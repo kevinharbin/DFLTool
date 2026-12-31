@@ -5,7 +5,7 @@ import { capPixels, capShader, GLARE_KNEE, GLARE_MAX, glareLevel } from '../src/
 const px = (...c: number[][]) => new Uint8ClampedArray(c.flatMap((x) => [...x, 255]));
 
 describe('glare', () => {
-  it('leaves colours under the knee as they are', () => {
+  it('leaves colors under the knee as they are', () => {
     const d = px([120, 90, 60], [GLARE_KNEE, 10, 10], [40, 50, 60]);
     const before = [...d];
     capPixels(d);
@@ -27,13 +27,13 @@ describe('glare', () => {
     expect(d[1]! / d[2]!).toBeCloseTo(228 / 255, 1);
   });
 
-  it('greys an effect so red and green rise about together (the detector takes red minus green)', () => {
+  it('grays an effect so red and green rise about together (the detector takes red minus green)', () => {
     const d = px([255, 183, 68]);
     capPixels(d, 0.7);
     expect(d[0]! - d[1]!).toBeLessThan(25);
   });
 
-  it('caps a shader where it writes its final colour', () => {
+  it('caps a shader where it writes its final color', () => {
     const src = 'void main() {\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n  #include <fog_fragment>\n}';
     const out = capShader(src);
     expect(out.indexOf('glareM')).toBeGreaterThan(out.indexOf('#include <colorspace_fragment>'));

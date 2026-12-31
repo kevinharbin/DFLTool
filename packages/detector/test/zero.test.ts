@@ -35,7 +35,7 @@ describe('checkZero', () => {
     expect(checkZero([[0.5, 0.5], [0.5, 0.5]])).toMatchObject({ shots: 2, status: 'few', offset: null });
   });
 
-  it('a tight group on the centre dot is on zero', () => {
+  it('a tight group on the center dot is on zero', () => {
     const c = checkZero(around(0.505, 0.51));
     expect(c.status).toBe('ok');
     expect(c.dx).toBeCloseTo(0.005);
@@ -48,7 +48,7 @@ describe('checkZero', () => {
     expect(checkZero(around(0.5, 0.53)).status).toBe('off');
   });
 
-  it('a scattered group is too loose to tell, even centred', () => {
+  it('a scattered group is too loose to tell, even centered', () => {
     const c = checkZero(around(0.5, 0.5, 0.08));
     expect(c.status).toBe('loose');
     expect(c.spread).toBeGreaterThan(0.06);

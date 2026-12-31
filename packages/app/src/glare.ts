@@ -4,7 +4,7 @@
  * already near the top of its range, so the dot rises little, and less still than a moving target needs
  * past the content mask (2.5 times the threshold). A drone's bright cyan eye lost every shot while it
  * flew (play log, 2026-12-30). So everything shootable is drawn with its highlights pressed down: a
- * colour's brightest channel is kept under GLARE_MAX, by scaling all three together so its hue stays;
+ * color's brightest channel is kept under GLARE_MAX, by scaling all three together so its hue stays;
  * anything under GLARE_KNEE is left as it is.
  *
  * Measured from the play video at the camera settings found by Find corners: the brightest screen
@@ -17,15 +17,15 @@ import * as THREE from 'three';
 export const GLARE_KNEE = 160;
 export const GLARE_MAX = 190;
 
-/** The brightest channel a colour's brightest channel m (0 to 255) is drawn at. */
+/** The brightest channel a color's brightest channel m (0 to 255) is drawn at. */
 export function glareLevel(m: number): number {
   if (m <= GLARE_KNEE) return m;
   return GLARE_KNEE + ((m - GLARE_KNEE) * (GLARE_MAX - GLARE_KNEE)) / (255 - GLARE_KNEE);
 }
 
 /**
- * Presses down the highlights of RGBA pixels in place. desaturate (0 to 1) also moves each colour toward
- * its own grey first: for effects drawn over targets (sparks), so red and green rise together and the
+ * Presses down the highlights of RGBA pixels in place. desaturate (0 to 1) also moves each color toward
+ * its own gray first: for effects drawn over targets (sparks), so red and green rise together and the
  * detector, which takes red's rise minus green's, sees little.
  */
 export function capPixels(d: Uint8ClampedArray, desaturate = 0) {
@@ -65,7 +65,7 @@ export function capImage(img: CanvasImageSource & { width: number; height: numbe
   return c;
 }
 
-/** The same curve in GLSL, on the colour as it goes to the screen (after the output colour conversion). */
+/** The same curve in GLSL, on the color as it goes to the screen (after the output color conversion). */
 export const GLARE_GLSL = `
 {
   float glareM = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
@@ -87,7 +87,7 @@ export function capMaterial(m: THREE.Material) {
   m.needsUpdate = true;
 }
 
-/** A fragment shader with the cap added where it writes its final colour. */
+/** A fragment shader with the cap added where it writes its final color. */
 export function capShader(src: string): string {
   for (const at of ['#include <colorspace_fragment>', '#include <dithering_fragment>']) if (src.includes(at)) return src.replace(at, `${at}\n${GLARE_GLSL}`);
   return src.replace(/\}\s*$/, `${GLARE_GLSL}\n}`);

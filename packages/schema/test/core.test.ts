@@ -46,7 +46,7 @@ describe('core library', () => {
     for (const a of ['grunt', 'plate', 'duck', 'clay', 'trooper', 'paper-classic']) expect(r.pack!.actors.has(a), a).toBe(true);
   });
 
-  // (A licence text stays beside the files of the pack it still covers.)
+  // (A license text stays beside the files of the pack it still covers.)
   it('no built-in pack keeps a copy of a core file', () => {
     for (const p of BUILT_IN) {
       for (const [f, b] of readFiles(`${PACKS}/${p}`)) {

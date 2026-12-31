@@ -206,7 +206,7 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
     const x = ext(f);
     const lim = x === 'json' ? LIMITS.jsonBytes : isImage(f) ? LIMITS.imageBytes : isAudio(f) ? LIMITS.audioBytes : isMusic(f) ? LIMITS.musicBytes : x === 'glb' ? LIMITS.modelBytes : null;
     if (!lim) {
-      // Licence texts that third-party assets require to travel with them.
+      // License texts that third-party assets require to travel with them.
       if (/^(LICENSE|LICENCE|COPYING|NOTICE)[^/]*\.(txt|md)$/i.test(f)) continue;
       warn(f, '', 'file/ignored', `files ending in .${x} are not used by packs and are ignored`);
       continue;
@@ -369,7 +369,7 @@ export function validatePack(input: PackFiles, opts: { models?: boolean } = {}):
     checkStatusBar(manifest);
   }
 
-  /** The status bar's panels, colours and face (manifest status_bar). */
+  /** The status bar's panels, colors and face (manifest status_bar). */
   function checkStatusBar(m: Manifest) {
     const sb = m.status_bar;
     if (!sb) return;
@@ -823,7 +823,7 @@ function worldWays(
       if (j === undefined) {
         const hint = closest(key, ids.keys());
         err(file, `${at}/arrive_from/${key}`, 'ref/scene', `no scene "${key}" in this level${hint ? `; did you mean "${hint}"?` : ''}`);
-      } else if (!leadsTo(j, si)) warn(file, `${at}/arrive_from/${key}`, 'world/arrive-from-unused', `scene "${key}" never leads here, so this way is never travelled`);
+      } else if (!leadsTo(j, si)) warn(file, `${at}/arrive_from/${key}`, 'world/arrive-from-unused', `scene "${key}" never leads here, so this way is never traveled`);
     }
     if (st.via.length && si > 0 && !leadsTo(si - 1, si))
       warn(file, `${at}/via`, 'world/via-unused', `via is the way here from the scene before in the list ("${scenes[si - 1]!.id}"), which never leads here; put it under arrive_from for the scene that does`);
@@ -877,7 +877,7 @@ export function formatMessages(messages: PackMessage[]): string {
 /** A status bar button's least share of the bar's width. */
 export const BUTTON_SHARE = 0.1;
 
-/** Whether a colour is a strong red or green, the colours of laser dots the detector looks for. */
+/** Whether a color is a strong red or green, the colors of laser dots the detector looks for. */
 export function laserTint(hex: string): 'red' | 'green' | null {
   const n = Number.parseInt(hex.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

@@ -47,7 +47,7 @@ function shotgun() {
   const bead = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), mat({ color: 0xf0f0e0 }));
   bead.position.set(0.65, 0.085, 0);
   g.add(barrel, tube, receiver, pump, stock, grip, guard, bead);
-  // Centred on its middle, small enough to fit the cell at every angle, and tilted so its length reads.
+  // Centered on its middle, small enough to fit the cell at every angle, and tilted so its length reads.
   g.position.x = -0.06;
   const outer = new THREE.Group();
   outer.add(g);
