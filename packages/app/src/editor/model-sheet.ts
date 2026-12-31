@@ -5,7 +5,7 @@
 // sprite decides where a shot lands, the model only draws it.
 import * as THREE from 'three';
 import { loadModel } from '../world/actors.ts';
-import { sheetLayout, type AnimSpec } from './new-actor.ts';
+import { sheetLayout, type Anim } from './new-actor.ts';
 
 export interface ModelInfo {
   clips: { name: string; duration: number; loop: boolean }[];
@@ -44,7 +44,7 @@ export async function renderModelSheet(
   bytes: Uint8Array,
   want: { name: string; fps: number }[],
   cell = 256,
-): Promise<{ png: Uint8Array; canvas: HTMLCanvasElement; grid: { cols: number; rows: number; frame_w: number; frame_h: number }; anims: Map<string, AnimSpec> }> {
+): Promise<{ png: Uint8Array; canvas: HTMLCanvasElement; grid: { cols: number; rows: number; frame_w: number; frame_h: number }; anims: Map<string, Anim> }> {
   const m = await loadModel(bytes, [0.5, 1]);
   const [l, r, b, t] = m.view;
   const list = want.filter((w) => m.clips.has(w.name));
@@ -71,7 +71,7 @@ export async function renderModelSheet(
     cam.position.set(0, 0, 10);
     cam.lookAt(0, 0, 0);
     const mixer = new THREE.AnimationMixer(root);
-    const anims = new Map<string, AnimSpec>();
+    const anims = new Map<string, Anim>();
     let n = 0;
     list.forEach((wnt, i) => {
       const clip = m.clips.get(wnt.name)!;
@@ -88,7 +88,7 @@ export async function renderModelSheet(
         o.drawImage(gl.domElement, (n % cols) * w, Math.floor(n / cols) * h, w, h);
         frames.push(n++);
       }
-      anims.set(wnt.name, { name: wnt.name, frames, fps: wnt.fps, loop: m.loops.has(wnt.name) });
+      anims.set(wnt.name, { frames, fps: wnt.fps, loop: m.loops.has(wnt.name) });
     });
     const blob = await new Promise<Blob>((ok, no) => out.toBlob((x) => (x ? ok(x) : no(new Error('the sheet could not be written as a PNG'))), 'image/png'));
     return { png: new Uint8Array(await blob.arrayBuffer()), canvas: out, grid, anims };

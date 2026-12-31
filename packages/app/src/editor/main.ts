@@ -20,7 +20,7 @@ import type { Sprite } from '@dfl/engine';
 import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
 import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare, type Credit } from './assets.ts';
-import { openNewActor } from './new-actor-ui.ts';
+import { openActorForm, type ActorCtx, type Existing } from './new-actor-ui.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -1905,7 +1905,7 @@ function eventForm(e: Ev): Node[] {
   const depthField = () => field('depth', depthIn(() => e.depth as number | undefined, (v) => put(e, 'depth', v), '0.5'));
   switch (e.type) {
     case 'spawn': {
-      out.push(field('actor', pick(I.actors, () => e.actor as string, (v) => (e.actor = v))));
+      out.push(field('actor', pick(I.actors, () => e.actor as string, (v) => (e.actor = v)), btn('Edit…', () => editActor(e.actor as string), 'Edit this actor: its sheet, animations, hit zones, health, points and attack')));
       out.push(field('at (x, y)', ...vec(e)));
       out.push(depthField());
       const fr = frameOf3(scene());
@@ -2875,33 +2875,70 @@ function creditOf(file: string): Credit | undefined {
   }
   return undefined;
 }
+/** An actor as it is, with its sheet, for the actor dialog. */
+function existingActor(id: string): Existing | null {
+  const v = view();
+  const read = (p: string): Record<string, unknown> | null => {
+    try {
+      return JSON.parse(new TextDecoder().decode(v.get(p)));
+    } catch {
+      return null;
+    }
+  };
+  const actorPath = [`actors/${id}.json`, ...[...v.keys()].filter((f) => /^actors\/[^/]+\.json$/.test(f))].find((f) => v.has(f) && read(f)?.id === id);
+  const actor = actorPath && read(actorPath);
+  if (!actorPath || !actor) return null;
+  const sheetId = (actor.sprite as { sheet?: string } | undefined)?.sheet;
+  const sheetPath = [...v.keys()].find((f) => /^assets\/sheets\/[^/]+\.json$/.test(f) && read(f)?.id === sheetId);
+  const sharedWith = pack ? [...pack.actors.values()].filter((a) => a.id !== id && a.sprite.sheet === sheetId).map((a) => a.id) : [];
+  return { actorPath, actor, sheetPath, sheet: (sheetPath && read(sheetPath)) || undefined, own: files.has(actorPath), sharedWith };
+}
+const actorCtx: ActorCtx = {
+  view,
+  images: () => images,
+  credit: creditOf,
+  defaultAuthor: () => settings()?.getItem('dfl-editor-author') ?? '',
+  taken: (id) => !!pack?.actors.has(id) || view().has(`actors/${id}.json`),
+  actors: () => (pack ? [...pack.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id).sort() : []),
+  existing: existingActor,
+  save: (json, png, actorId, editing) => {
+    if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
+    // Only what changed is written: editing a core actor's zones copies the actor, not its sheet as well.
+    const was = view();
+    const changed = json.filter(([path, j]) => {
+      try {
+        return JSON.stringify(JSON.parse(new TextDecoder().decode(was.get(path)))) !== JSON.stringify(j);
+      } catch {
+        return true;
+      }
+    });
+    for (const [path, j] of changed) writeJson(path, j);
+    readManifest();
+    void (async () => {
+      images = (await decodeImages(view())).images;
+      const r = checkPack();
+      pack = r.pack ?? pack;
+      messages = r.messages;
+      buildPalette();
+      renderProblems();
+      if (!editing && r.pack?.actors.has(actorId)) setPlace({ type: 'spawn', id: actorId });
+      refresh();
+      const bad = r.messages.filter((m) => m.severity === 'error' && json.some(([p]) => p === m.file));
+      const what = editing ? (changed.length || png ? `Saved ${actorId}` : `${actorId} is unchanged`) : `Added ${actorId}`;
+      setStatus(bad.length ? `${what}, but the pack check finds problems in it: see the list.` : `${what}${editing ? '.' : ': click in the picture to place it.'}${dir && (changed.length || png) ? ' Save to write it to the folder.' : ''}`);
+    })();
+  },
+};
 $('newActor').onclick = () => {
   if (!files.has('manifest.json')) return setStatus('Open a pack first.');
-  openNewActor({
-    view,
-    images: () => images,
-    credit: creditOf,
-    defaultAuthor: () => settings()?.getItem('dfl-editor-author') ?? '',
-    taken: (id) => !!pack?.actors.has(id) || view().has(`actors/${id}.json`),
-    create: (json, png, actorId) => {
-      if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
-      for (const [path, j] of json) writeJson(path, j);
-      readManifest();
-      void (async () => {
-        images = (await decodeImages(view())).images;
-        const r = checkPack();
-        pack = r.pack ?? pack;
-        messages = r.messages;
-        buildPalette();
-        renderProblems();
-        if (r.pack?.actors.has(actorId)) setPlace({ type: 'spawn', id: actorId });
-        refresh();
-        const bad = r.messages.filter((m) => m.severity === 'error' && (m.file === `actors/${actorId}.json` || m.file === `assets/sheets/${actorId}-sheet.json`));
-        setStatus(bad.length ? `Added ${actorId}, but the pack check finds problems in it: see the list.` : `Added ${actorId}: click in the picture to place it.${dir ? ' Save to write it to the folder.' : ''}`);
-      })();
-    },
-  });
+  openActorForm(actorCtx);
 };
+/** Opens the actor dialog on an actor the pack has. */
+function editActor(id: string) {
+  const e = existingActor(id);
+  if (!e) return setStatus(`Could not find the file of actor ${id}.`);
+  openActorForm(actorCtx, e);
+}
 
 function readManifest() {
   try {

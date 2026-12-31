@@ -1,12 +1,29 @@
-// The New actor dialog: a sprite sheet made from a 3D model's clips (rendered here) or from a picture of
-// frames, the actor's animations, hit zones drawn on its frame, and its health, points, movement and
-// attack. Create writes the sheet, the actor (and a rendered picture, with its credit) into the pack.
+// The actor dialog, for a new actor or one the pack already has: a sprite sheet made from a 3D model's clips
+// (rendered here) or from a picture of frames, the sheet's animations and the one each role plays, hit zones
+// drawn on the frame, and the actor's health, points, movement and attack. Saving writes the sheet, the
+// actor (and a rendered picture, with its credit) into the pack. An existing actor keeps what the dialog
+// does not show (sounds, drops, explosions, zones per pose, ...).
 import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
-import { actorFiles, fitBox, KINDS, parseFrames, problems, ROLES, type ActorSpec, type AnimSpec, type Kind, type Role, type ZoneSpec } from './new-actor.ts';
+import { actorFiles, fitBox, framesText, KINDS, MOVES, namesOf, parseFrames, problems, ROLES, type ActorSpec, type Anim, type Kind, type Role, type ZoneSpec } from './new-actor.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
 
-export interface NewActorCtx {
+type J = Record<string, unknown>;
+
+/** An actor the pack has (its own or the core library's), to edit. */
+export interface Existing {
+  actorPath: string;
+  actor: J;
+  /** Its sheet's file and JSON, when found. */
+  sheetPath?: string;
+  sheet?: J;
+  /** Whether the actor file is the pack's own (else core's: saving makes the pack's own copy). */
+  own: boolean;
+  /** Other actors that use the same sheet: changing its animations changes them too. */
+  sharedWith: string[];
+}
+
+export interface ActorCtx {
   /** The pack with the core library: models and pictures to pick from. */
   view(): PackFiles;
   /** Decoded pictures of the view, by path. */
@@ -16,8 +33,12 @@ export interface NewActorCtx {
   defaultAuthor(): string;
   /** Whether the pack (or core) already has an actor of this id. */
   taken(id: string): boolean;
-  /** Writes the files; a rendered picture comes with its credit. Then the actor is offered for placing. */
-  create(json: [string, object][], png: { path: string; bytes: Uint8Array; credit: Credit } | null, actorId: string): void;
+  /** The actors that can be edited, by id. */
+  actors(): string[];
+  /** An actor as it is, to edit. */
+  existing(id: string): Existing | null;
+  /** Writes the files (only those that changed); a rendered picture comes with its credit. */
+  save(json: [string, J][], png: { path: string; bytes: Uint8Array; credit: Credit } | null, actorId: string, editing: boolean): void;
 }
 
 const ROLE_HINT: Record<Role, string> = {
@@ -26,25 +47,31 @@ const ROLE_HINT: Record<Role, string> = {
   attack: 'shooting',
   hit: 'hit but still up',
   die: 'going down',
+  move: 'moving, when no direction has its own',
   move_left: 'moving left',
   move_right: 'moving right',
   move_toward: 'coming nearer',
   move_away: 'going away',
   crouch: 'crouched',
+  rise: 'standing up from cover',
+  sink: 'ducking back into cover',
   flee: 'running off',
 };
 /** A model's clip that seems to be for a role, by its name. */
 const GUESS: Record<Role, RegExp> = {
-  idle: /idle|stand/i,
+  idle: /idle|stand$/i,
   spawn: /spawn|appear/i,
   attack: /attack|fire|shoot/i,
   hit: /hit|pain|flinch/i,
   die: /die|death|dead/i,
+  move: /(^|-)(move|walk|run)$/i,
   move_left: /left/i,
   move_right: /right/i,
   move_toward: /toward|forward/i,
   move_away: /away|back/i,
   crouch: /crouch|duck/i,
+  rise: /rise|stand-?up/i,
+  sink: /sink/i,
   flee: /flee/i,
 };
 
@@ -78,45 +105,59 @@ function choose<T extends string>(opts: readonly T[] | [T, string][], v: T, set:
   s.onchange = () => set(s.value as T);
   return s;
 }
+const idClean = (t: string) => t.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
 
-type RoleRow = { clip: string; fps: number; frames: string; loop: boolean };
+/** A sheet animation as the form edits it: frames as typed. */
+type AnimRow = { name: string; frames: string; fps: number; loop: boolean };
 
-export function openNewActor(ctx: NewActorCtx) {
+/** Opens the dialog: a new actor, or `existing` to edit. */
+export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
   const files = ctx.view();
   const models = [...files.keys()].filter((f) => f.endsWith('.glb')).sort();
   const pictures = [...files.keys()].filter((f) => /\.(png|webp|jpg)$/.test(f) && ctx.images().has(f)).sort((a, b) => Number(!a.startsWith('assets/sheets/')) - Number(!b.startsWith('assets/sheets/')) || a.localeCompare(b));
+  const editing = !!existing;
+  const A = (existing?.actor ?? {}) as J & { sprite?: J; animations?: Record<string, string | string[]>; attack?: J; movement?: J; zones?: ZoneSpec[] };
+  const S = existing?.sheet as (J & { grid?: ActorSpec['grid']; animations?: Record<string, Anim>; image?: string }) | undefined;
+  /** A sheet that lists its frames one by one (no grid): the dialog leaves it as it is. */
+  const sheetLocked = editing && (!S || !S.grid);
   let id = 'my-actor';
-  for (let k = 2; ctx.taken(id); k++) id = `my-actor-${k}`;
+  for (let k = 2; !editing && ctx.taken(id); k++) id = `my-actor-${k}`;
+  const anchor = (A.sprite?.anchor as [number, number] | undefined) ?? [0.5, 1];
   const st = {
-    id,
-    name: '',
-    kind: 'enemy' as Kind,
-    health: 2,
-    points: 100,
-    movement: 'walk' as ActorSpec['movement'],
-    height: 0.3,
-    feet: true,
-    attack: { delay: 1.5, damage: 10, accuracy: 0.8 },
-    source: (models.length ? 'model' : 'picture') as 'model' | 'picture',
-    model: '',
+    id: editing ? String(A.id) : id,
+    name: (A.name as string | undefined) ?? '',
+    kind: ((A.kind as Kind | undefined) ?? 'enemy') as Kind,
+    health: (A.health as number | undefined) ?? 2,
+    points: (A.points as number | undefined) ?? 100,
+    movement: ((A.movement?.type as ActorSpec['movement'] | undefined) ?? (editing ? 'none' : 'walk')) as ActorSpec['movement'],
+    height: (A.sprite?.height as number | undefined) ?? 0.3,
+    anchor,
+    attack: { delay: (A.attack?.delay as number) ?? 1.5, damage: (A.attack?.damage as number) ?? 10, accuracy: (A.attack?.accuracy as number) ?? 0.8 },
+    source: (editing || !models.length ? 'picture' : 'model') as 'model' | 'picture',
+    model: (A.model as string | undefined) ?? '',
     info: null as ModelInfo | null,
-    picture: pictures[0] ?? '',
-    cols: 4,
-    rows: 1,
-    roles: Object.fromEntries(ROLES.map((r) => [r, { clip: '', fps: 12, frames: r === 'idle' ? '0' : '', loop: r === 'idle' || r.startsWith('move') }])) as Record<Role, RoleRow>,
+    picture: S?.image ?? pictures[0] ?? '',
+    cols: S?.grid?.cols ?? 4,
+    rows: S?.grid?.rows ?? 1,
+    /** The sheet's own cell size, kept until the cells across or down change. */
+    cell: S?.grid ? { w: S.grid.frame_w, h: S.grid.frame_h } : (null as null | { w: number; h: number }),
+    anims: (S?.animations ? Object.entries(S.animations).map(([name, a]) => ({ name, frames: framesText(a.frames), fps: a.fps ?? 12, loop: !!a.loop })) : [{ name: 'idle', frames: '0', fps: 12, loop: true }]) as AnimRow[],
+    roleAnim: Object.fromEntries(ROLES.map((r) => [r, namesOf(A.animations?.[r] ?? (editing ? undefined : r === 'idle' ? 'idle' : undefined))])) as Record<Role, string[]>,
+    /** Model clips for each role, and their frames per second, for Make sheet. */
+    clips: Object.fromEntries(ROLES.map((r) => [r, { clip: '', fps: 12 }])) as Record<Role, { clip: string; fps: number }>,
     /** A sheet rendered from the model: its picture and what it holds. */
-    rendered: null as null | { model: string; png: Uint8Array; canvas: HTMLCanvasElement; grid: ActorSpec['grid']; anims: Map<string, AnimSpec> },
+    rendered: null as null | { model: string; png: Uint8Array; canvas: HTMLCanvasElement; grid: ActorSpec['grid']; anims: Map<string, { frames: number[]; fps: number; loop: boolean }> },
     credit: { author: ctx.defaultAuthor(), license: 'CC0-1.0', origin: 'human', source: '' } as Credit,
-    zones: [] as ZoneSpec[],
+    zones: (A.zones ? JSON.parse(JSON.stringify(A.zones)) : []) as ZoneSpec[],
     selZone: -1,
     preview: 'idle' as Role,
     playing: true,
-    shape: 'rect' as ZoneSpec['shape'],
+    shape: 'rect' as 'rect' | 'ellipse',
   };
 
   const left = el('div', { style: 'flex:1 1 380px;min-width:300px' });
-  const cv = el('canvas', { width: 320, height: 400, style: 'background:#0b0d12;border:1px solid var(--line);border-radius:8px;cursor:crosshair;touch-action:none' });
-  const right = el('div', { style: 'flex:0 0 330px;position:sticky;top:0;align-self:flex-start' });
+  const cv = el('canvas', { width: 360, height: 400, style: 'background:#0b0d12;border:1px solid var(--line);border-radius:8px;cursor:crosshair;touch-action:none' });
+  const right = el('div', { style: 'flex:0 0 370px;position:sticky;top:0;align-self:flex-start' });
   const msg = el('div', { className: 'warn', style: 'margin-top:8px' });
   const dlg = el('div', { className: 'dlg' });
   const card = el('div', { className: 'card', style: 'max-width:1000px' });
@@ -127,32 +168,37 @@ export function openNewActor(ctx: NewActorCtx) {
     dlg.remove();
   };
 
-  /** The sheet as it stands: picture, grid and the animation for each role given. */
-  function sheetNow(): { img: CanvasImageSource | null; grid: ActorSpec['grid'] | null; anims: Partial<Record<Role, AnimSpec>>; errors: string[] } {
-    const anims: Partial<Record<Role, AnimSpec>> = {};
+  /** The sheet as it stands: picture, grid and animations, and what is wrong with them. */
+  function sheetNow(): { img: CanvasImageSource | null; grid: ActorSpec['grid'] | null; animations: Record<string, Anim>; roles: Partial<Record<Role, string | string[]>>; errors: string[] } {
+    const roles: Partial<Record<Role, string | string[]>> = {};
     const errors: string[] = [];
     if (st.source === 'model') {
       const r = st.rendered && st.rendered.model === st.model ? st.rendered : null;
-      if (!r) return { img: null, grid: null, anims, errors: [st.model ? 'Press Make sheet to render the model’s clips.' : 'Pick a model.'] };
+      if (!r) return { img: null, grid: null, animations: {}, roles, errors: [st.model ? 'Press Make sheet to render the model’s clips.' : 'Pick a model.'] };
       for (const role of ROLES) {
-        const a = st.roles[role].clip && r.anims.get(st.roles[role].clip);
-        if (a) anims[role] = a;
-        else if (st.roles[role].clip) errors.push(`The sheet has no ${st.roles[role].clip}: press Make sheet again.`);
+        const c = st.clips[role].clip;
+        if (c && r.anims.has(c)) roles[role] = c;
+        else if (c) errors.push(`The sheet has no ${c}: press Make sheet again.`);
       }
-      return { img: r.canvas, grid: r.grid, anims, errors };
+      return { img: r.canvas, grid: r.grid, animations: Object.fromEntries(r.anims), roles, errors };
     }
     const bmp = ctx.images().get(st.picture);
-    if (!bmp) return { img: null, grid: null, anims, errors: ['Pick a picture of frames (add yours with Add file…).'] };
-    const grid = { cols: st.cols, rows: st.rows, frame_w: Math.floor(bmp.width / st.cols), frame_h: Math.floor(bmp.height / st.rows) };
-    for (const role of ROLES) {
-      const row = st.roles[role];
-      if (!row.frames.trim()) continue;
-      const f = parseFrames(row.frames, st.cols * st.rows);
-      if (typeof f === 'string') errors.push(`${role}: ${f}`);
-      else anims[role] = { name: role, frames: f, fps: row.fps, loop: row.loop };
+    if (!bmp) return { img: null, grid: null, animations: {}, roles, errors: ['Pick a picture of frames (add yours with Add file…).'] };
+    const grid = { cols: st.cols, rows: st.rows, frame_w: st.cell?.w ?? Math.floor(bmp.width / st.cols), frame_h: st.cell?.h ?? Math.floor(bmp.height / st.rows) };
+    const animations: Record<string, Anim> = {};
+    for (const a of st.anims) {
+      const f = parseFrames(a.frames, st.cols * st.rows);
+      if (typeof f === 'string') errors.push(`${a.name}: ${f}.`);
+      else animations[a.name] = { frames: f, fps: a.fps, loop: a.loop };
     }
-    return { img: bmp, grid, anims, errors };
+    for (const role of ROLES) {
+      const n = st.roleAnim[role];
+      if (n.length) roles[role] = n.length === 1 ? n[0]! : n;
+    }
+    return { img: bmp, grid, animations, roles, errors };
   }
+  /** The animation shown for a role: the first it plays. */
+  const animFor = (sh: ReturnType<typeof sheetNow>, role: Role) => sh.animations[namesOf(sh.roles[role])[0] ?? ''];
 
   function spec(): { s: ActorSpec; errors: string[] } {
     const sh = sheetNow();
@@ -160,20 +206,29 @@ export function openNewActor(ctx: NewActorCtx) {
       id: st.id,
       name: st.name || undefined,
       kind: st.kind,
+      sheetId: editing ? String(A.sprite?.sheet) : `${st.id}-sheet`,
       image: st.source === 'model' ? `assets/sheets/${st.id}.png` : st.picture,
       grid: sh.grid ?? { cols: 1, rows: 1, frame_w: 1, frame_h: 1 },
-      anims: sh.anims,
+      animations: sh.animations,
+      roles: sh.roles,
       height: st.height,
-      anchor: st.feet ? [0.5, 1] : [0.5, 0.5],
+      anchor: st.anchor,
       health: st.health,
       points: st.points,
       movement: st.movement,
       attack: st.kind === 'enemy' || st.kind === 'boss' ? st.attack : undefined,
       zones: st.zones,
-      model: st.source === 'model' ? st.model : undefined,
+      model: st.source === 'model' ? st.model : (A.model as string | undefined),
     };
-    const errors = [...sh.errors, ...problems(s)];
-    if (ctx.taken(st.id)) errors.unshift(`There is already an actor ${st.id}: pick another id.`);
+    const errors = sheetLocked ? [] : [...sh.errors];
+    if (sheetLocked) {
+      // The sheet is left alone: check the roles against its animations as they are.
+      s.animations = (S?.animations as Record<string, Anim> | undefined) ?? {};
+      s.roles = Object.fromEntries(ROLES.filter((r) => st.roleAnim[r].length).map((r) => [r, st.roleAnim[r].length === 1 ? st.roleAnim[r][0]! : st.roleAnim[r]]));
+      s.grid = { cols: 1e6, rows: 1, frame_w: 1, frame_h: 1 };
+    }
+    errors.push(...problems(s));
+    if (!editing && ctx.taken(st.id)) errors.unshift(`There is already an actor ${st.id}: pick another id, or edit that one.`);
     if (st.source === 'model' && (!st.credit.author.trim() || !st.credit.license.trim())) errors.push('Give the sheet’s author and license (taken from the model’s, when it has one).');
     return { s, errors };
   }
@@ -188,9 +243,13 @@ export function openNewActor(ctx: NewActorCtx) {
       const c = ctx.credit(path);
       if (c) st.credit = { ...c };
       for (const role of ROLES) {
-        // A death clip is only ever die's (die-forward is not coming forward), and a sideways walk not toward.
-        const clip = st.info.clips.find((x) => GUESS[role].test(x.name) && (role === 'die') === GUESS.die.test(x.name) && !(role === 'move_toward' && /left|right|away/i.test(x.name)));
-        st.roles[role].clip = clip?.name ?? '';
+        // An existing actor whose roles already name clips keeps them; else guessed from the clip names. A death
+        // clip is only ever die's (die-forward is not coming forward), and a sideways walk not toward.
+        const had = st.roleAnim[role][0];
+        const clip = (had && st.info.clips.find((x) => x.name === had)) || st.info.clips.find((x) => GUESS[role].test(x.name) && (role === 'die') === GUESS.die.test(x.name) && !(role === 'move_toward' && /left|right|away/i.test(x.name)));
+        st.clips[role].clip = clip?.name ?? '';
+        const a = clip && st.anims.find((x) => x.name === clip.name);
+        if (a) st.clips[role].fps = a.fps;
       }
     } catch (e) {
       msg.textContent = `${path} does not open as a model: ${e instanceof Error ? e.message : e}`;
@@ -199,14 +258,14 @@ export function openNewActor(ctx: NewActorCtx) {
   }
 
   async function makeSheet() {
-    const want = [...new Set(ROLES.map((r) => st.roles[r].clip).filter(Boolean))].map((name) => ({ name, fps: st.roles[ROLES.find((r) => st.roles[r].clip === name)!].fps }));
+    const want = [...new Set(ROLES.map((r) => st.clips[r].clip).filter(Boolean))].map((name) => ({ name, fps: st.clips[ROLES.find((r) => st.clips[r].clip === name)!].fps }));
     if (!want.length) return void (msg.textContent = 'Pick a clip for idle at least.');
     msg.textContent = 'Rendering…';
     try {
       const r = await renderModelSheet(files.get(st.model)!, want);
-      st.rendered = { model: st.model, ...r };
-      if (!st.zones.length) fitZone();
+      st.rendered = { model: st.model, png: r.png, canvas: r.canvas, grid: r.grid, anims: new Map([...r.anims].map(([n, a]) => [n, { frames: a.frames, fps: a.fps, loop: a.loop }])) };
       msg.textContent = '';
+      if (!st.zones.length) fitZone();
     } catch (e) {
       msg.textContent = `Could not render the model: ${e instanceof Error ? e.message : e}`;
     }
@@ -222,19 +281,26 @@ export function openNewActor(ctx: NewActorCtx) {
   /** A body zone round the visible pixels of the idle frame. */
   function fitZone() {
     const sh = sheetNow();
-    const a = sh.anims.idle;
+    const a = animFor(sh, 'idle');
     if (!sh.img || !sh.grid || !a) return void (msg.textContent = 'Give an idle animation first.');
     const c = frameCanvas(sh.img, sh.grid, a.frames[0]!);
     const box = fitBox(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
     if (!box) return void (msg.textContent = 'The idle frame is empty.');
     const at = st.zones.findIndex((z) => z.name === 'body');
-    const z: ZoneSpec = { name: 'body', shape: 'rect', box };
-    if (at >= 0) st.zones[at] = { ...st.zones[at]!, box };
-    else st.zones.push(z);
+    if (at >= 0) st.zones[at] = { ...st.zones[at]!, shape: st.zones[at]!.shape === 'polygon' ? 'rect' : st.zones[at]!.shape, box, points: undefined };
+    else st.zones.push({ name: 'body', shape: 'rect', box });
     render();
   }
 
   // ---------- The frame and its zones ----------
+  /** A zone's box, or the box round a polygon's points. */
+  const boxOf = (z: ZoneSpec): [number, number, number, number] | null => {
+    if (z.box) return z.box;
+    if (!z.points?.length) return null;
+    const xs = z.points.map((p) => p[0]), ys = z.points.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    return [(x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0];
+  };
   let drag: { x0: number; y0: number; x1: number; y1: number } | null = null;
   const rectOf = (grid: ActorSpec['grid']) => {
     const k = Math.min((cv.width - 20) / grid.frame_w, (cv.height - 20) / grid.frame_h);
@@ -265,8 +331,10 @@ export function openNewActor(ctx: NewActorCtx) {
     const w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
     if (w < 0.02 || h < 0.02) {
       // A click: pick the smallest zone under it (a head inside a body).
-      const under = st.zones.map((z, i) => ({ z, i })).filter(({ z }) => Math.abs(d.x0 - z.box[0]) <= z.box[2] / 2 && Math.abs(d.y0 - z.box[1]) <= z.box[3] / 2);
-      under.sort((a, b) => a.z.box[2] * a.z.box[3] - b.z.box[2] * b.z.box[3]);
+      const under = st.zones
+        .map((z, i) => ({ b: boxOf(z), i }))
+        .filter(({ b }) => b && Math.abs(d.x0 - b[0]) <= b[2] / 2 && Math.abs(d.y0 - b[1]) <= b[3] / 2)
+        .sort((a, b) => a.b![2] * a.b![3] - b.b![2] * b.b![3]);
       st.selZone = under[0]?.i ?? -1;
       return render();
     }
@@ -282,13 +350,14 @@ export function openNewActor(ctx: NewActorCtx) {
     raf = requestAnimationFrame(draw);
     const g = cv.getContext('2d')!;
     g.clearRect(0, 0, cv.width, cv.height);
-    const sh = sheetNow();
-    const a = sh.anims[st.preview] ?? sh.anims.idle;
+    let sh = sheetNow();
+    if (sheetLocked && S?.image) sh = { ...sh, img: null };
+    const a = animFor(sh, st.preview) ?? animFor(sh, 'idle');
     if (!sh.img || !sh.grid || !a) {
       g.fillStyle = '#8a93a6';
       g.font = '13px system-ui';
       g.textAlign = 'center';
-      g.fillText(st.source === 'model' ? 'Pick a model and press Make sheet' : 'Pick a picture and give idle frames', cv.width / 2, cv.height / 2);
+      g.fillText(sheetLocked ? 'This sheet lists its frames one by one' : st.source === 'model' ? 'Pick a model and press Make sheet' : 'Pick a picture and give idle frames', cv.width / 2, cv.height / 2);
       return;
     }
     const R = rectOf(sh.grid);
@@ -298,21 +367,25 @@ export function openNewActor(ctx: NewActorCtx) {
     g.strokeStyle = '#2a3140';
     g.strokeRect(R.x, R.y, R.w, R.h);
     g.drawImage(sh.img, (cell % sh.grid.cols) * sh.grid.frame_w, Math.floor(cell / sh.grid.cols) * sh.grid.frame_h, sh.grid.frame_w, sh.grid.frame_h, R.x, R.y, R.w, R.h);
-    const zone = (box: number[], shape: string, on: boolean) => {
-      const [cx, cy, w, h] = box as [number, number, number, number];
+    const zone = (z: Pick<ZoneSpec, 'shape' | 'box' | 'points'>, on: boolean) => {
       g.strokeStyle = on ? '#ffd36b' : '#5fd0ff';
       g.lineWidth = on ? 2 : 1.5;
       g.beginPath();
-      if (shape === 'ellipse') g.ellipse(R.x + cx * R.w, R.y + cy * R.h, (w * R.w) / 2, (h * R.h) / 2, 0, 0, Math.PI * 2);
-      else g.rect(R.x + (cx - w / 2) * R.w, R.y + (cy - h / 2) * R.h, w * R.w, h * R.h);
+      if (z.shape === 'polygon' && z.points) z.points.forEach(([x, y], i) => (i ? g.lineTo(R.x + x * R.w, R.y + y * R.h) : g.moveTo(R.x + x * R.w, R.y + y * R.h)));
+      else if (z.box) {
+        const [cx, cy, w, h] = z.box;
+        if (z.shape === 'ellipse') g.ellipse(R.x + cx * R.w, R.y + cy * R.h, (w * R.w) / 2, (h * R.h) / 2, 0, 0, Math.PI * 2);
+        else g.rect(R.x + (cx - w / 2) * R.w, R.y + (cy - h / 2) * R.h, w * R.w, h * R.h);
+      }
+      g.closePath();
       g.stroke();
     };
-    st.zones.forEach((z, i) => zone(z.box, z.shape, i === st.selZone));
-    if (drag) zone([(drag.x0 + drag.x1) / 2, (drag.y0 + drag.y1) / 2, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)], st.shape, true);
+    st.zones.forEach((z, i) => zone(z, i === st.selZone));
+    if (drag) zone({ shape: st.shape, box: [(drag.x0 + drag.x1) / 2, (drag.y0 + drag.y1) / 2, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)] }, true);
     // The anchor: where it stands.
     g.fillStyle = '#ffd36b';
     g.beginPath();
-    g.arc(R.x + R.w / 2, R.y + (st.feet ? R.h : R.h / 2), 4, 0, Math.PI * 2);
+    g.arc(R.x + st.anchor[0] * R.w, R.y + st.anchor[1] * R.h, 4, 0, Math.PI * 2);
     g.fill();
   }
 
@@ -320,11 +393,17 @@ export function openNewActor(ctx: NewActorCtx) {
   function render() {
     const sh = sheetNow();
     left.replaceChildren();
-    const idIn = el('input', { type: 'text', value: st.id, maxLength: 48 });
-    idIn.oninput = () => (idIn.value = idIn.value.toLowerCase().replace(/[^a-z0-9_-]/g, '_'));
+    const idIn = el('input', { type: 'text', value: st.id, maxLength: 48, disabled: editing, title: editing ? 'Levels name the actor by its id, so it stays' : '' });
+    idIn.oninput = () => (idIn.value = idClean(idIn.value));
     idIn.onchange = () => ((st.id = idIn.value), render());
     const nameIn = el('input', { type: 'text', value: st.name, placeholder: '(optional)' });
     nameIn.onchange = () => (st.name = nameIn.value.trim());
+    const anchorKey = st.anchor[0] === 0.5 && st.anchor[1] === 1 ? 'feet' : st.anchor[0] === 0.5 && st.anchor[1] === 0.5 ? 'middle' : 'own';
+    const anchorOpts: [string, string][] = [
+      ['feet', 'its feet (bottom of the frame)'],
+      ['middle', 'its middle (a flyer)'],
+    ];
+    if (anchorKey === 'own') anchorOpts.push(['own', `its own point (${st.anchor.join(', ')})`]);
     left.append(
       el('h3', {}, 'Actor'),
       field('id', idIn),
@@ -332,9 +411,9 @@ export function openNewActor(ctx: NewActorCtx) {
       field('kind', choose(KINDS, st.kind, (v) => ((st.kind = v), render()))),
       el('p', { className: 'hint' }, { enemy: 'Shoots back; a scene waits for it.', boss: 'A big enemy with a health bar.', target: 'Shot for points; never shoots back (paper, steel).', friendly: 'Must not be shot.', object: 'A thing that can be shot, such as a barrel.' }[st.kind]),
       field('health', numIn(st.health, (v) => (st.health = v), { min: 1 }), el('span', { className: 'hint' }, '  body hits to go down'), numIn(st.points, (v) => (st.points = v), { min: 0, step: 10 }), el('span', { className: 'hint' }, ' points')),
-      field('moves', choose<ActorSpec['movement']>(['none', 'walk', 'run', 'fly'], st.movement, (v) => ((st.movement = v), v === 'fly' && st.feet && ((st.feet = false), 0), render()))),
+      field('moves', choose<ActorSpec['movement']>(MOVES, st.movement, (v) => ((st.movement = v), v === 'fly' && anchorKey === 'feet' && (st.anchor = [0.5, 0.5]), render()))),
       field('height', numIn(st.height, (v) => (st.height = v), { min: 0.02, max: 1, step: 0.01 }), el('span', { className: 'hint' }, '  of the picture, at middle depth (a person 0.3)')),
-      field('stands on', choose<'feet' | 'middle'>([['feet', 'its feet (bottom of the frame)'], ['middle', 'its middle (a flyer)']], st.feet ? 'feet' : 'middle', (v) => (st.feet = v === 'feet'))),
+      field('stands on', choose<string>(anchorOpts, anchorKey, (v) => v !== 'own' && (st.anchor = v === 'feet' ? [0.5, 1] : [0.5, 0.5]))),
     );
     if (st.kind === 'enemy' || st.kind === 'boss')
       left.append(
@@ -349,50 +428,21 @@ export function openNewActor(ctx: NewActorCtx) {
         ),
       );
 
-    left.append(el('h3', {}, 'Sprite sheet'), field('made from', choose<'model' | 'picture'>([['model', 'a 3D model (rendered here)'], ['picture', 'a picture of frames']], st.source, (v) => ((st.source = v), render()))));
-    if (st.source === 'model') {
-      if (!models.length) left.append(el('p', { className: 'warn' }, 'The pack has no 3D models. Add a .glb with Add file…, or make the sheet from a picture.'));
-      const ms = choose<string>([['', '(pick a model)'], ...models.map((m) => [m, m] as [string, string])], st.model, (v) => void pickModel(v));
-      left.append(field('model', ms), el('p', { className: 'hint' }, 'Each frame is the model at that moment of its clip, from the front, lit as the built-in sheets are, so the sprite and the model match. See docs/enemy-models.md for making one.'));
-      if (st.info) {
-        const opts: [string, string][] = [['', '—'], ...st.info.clips.map((c) => [c.name, `${c.name} (${c.duration.toFixed(2)} s${c.loop ? ', loops' : ''})`] as [string, string])];
-        for (const role of ROLES) {
-          const row = st.roles[role];
-          const cs = choose<string>(opts, row.clip, (v) => ((row.clip = v), render()));
-          cs.style.width = '190px';
-          left.append(field(role, cs, numIn(row.fps, (v) => (row.fps = v), { min: 1, max: 30, width: '56px' }), el('span', { className: 'hint' }, ` fps · ${ROLE_HINT[role]}`)));
-        }
-        const au = el('input', { type: 'text', value: st.credit.author });
-        au.onchange = () => (st.credit.author = au.value);
-        const li = el('input', { type: 'text', value: st.credit.license });
-        li.onchange = () => (st.credit.license = li.value);
-        left.append(
-          el('div', { className: 'row', style: 'margin:6px 0' }, el('button', { className: 'primary', textContent: st.rendered?.model === st.model ? 'Make sheet again' : 'Make sheet', onclick: () => void makeSheet() })),
-          sh.grid ? el('p', { className: 'hint' }, `${sh.grid.cols} × ${sh.grid.rows} cells of ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels, saved as assets/sheets/${st.id}.png.`) : '',
-          field('sheet author', au),
-          field('license', li),
-        );
-      }
+    left.append(el('h3', {}, 'Sprite sheet'));
+    if (editing && existing!.sharedWith.length) left.append(el('p', { className: 'warnline' }, `The sheet is also used by ${existing!.sharedWith.join(', ')}: changing its animations or picture changes ${existing!.sharedWith.length > 1 ? 'them' : 'it'} too.`));
+    if (sheetLocked) {
+      left.append(el('p', { className: 'hint' }, `${existing?.sheetPath ?? 'Its sheet'} lists its frames one by one, so it is left as it is: edit its file to change them. Pick the animation each role plays below.`));
+      const names = Object.keys(S?.animations ?? {});
+      for (const role of ROLES) left.append(roleRow(role, names));
     } else {
-      if (!pictures.length) left.append(el('p', { className: 'warn' }, 'The pack has no pictures. Add a picture of frames with Add file….'));
-      left.append(
-        field('picture', choose<string>(pictures.length ? pictures : [''], st.picture, (v) => ((st.picture = v), render()))),
-        field('cells', numIn(st.cols, (v) => ((st.cols = Math.max(1, Math.round(v))), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' across, '), numIn(st.rows, (v) => ((st.rows = Math.max(1, Math.round(v))), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' down')),
-        sh.grid ? el('p', { className: 'hint' }, `Each frame is ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels. Frames count from 0, left to right, then down; write them as 0-3, 8.`) : '',
-      );
-      for (const role of ROLES) {
-        const row = st.roles[role];
-        const f = el('input', { type: 'text', value: row.frames, placeholder: ROLE_HINT[role], style: 'width:140px' });
-        f.onchange = () => ((row.frames = f.value), render());
-        const lp = el('input', { type: 'checkbox', checked: row.loop });
-        lp.onchange = () => (row.loop = lp.checked);
-        left.append(field(role, f, numIn(row.fps, (v) => (row.fps = v), { min: 1, max: 30, width: '56px' }), el('span', { className: 'hint' }, ' fps '), el('label', {}, lp, ' loops')));
-      }
+      left.append(field('made from', choose<'model' | 'picture'>([['model', 'a 3D model (rendered here)'], ['picture', editing ? 'its picture of frames' : 'a picture of frames']], st.source, (v) => ((st.source = v), v === 'model' && st.model && !st.info && void pickModel(st.model), render()))));
+      if (st.source === 'model') modelPart(sh);
+      else picturePart(sh);
     }
 
     // The preview and zones.
     right.replaceChildren();
-    const roles = ROLES.filter((r) => sh.anims[r]);
+    const roles = ROLES.filter((r) => animFor(sh, r));
     right.append(
       el('h3', {}, 'Hit zones'),
       el('p', { className: 'hint' }, 'Drag on the frame to draw a zone (a head inside the body too); click one to pick it. Shots are judged by these zones on every frame, so cover the body as it moves.'),
@@ -402,10 +452,11 @@ export function openNewActor(ctx: NewActorCtx) {
         { className: 'row', style: 'margin:6px 0;gap:6px;align-items:center' },
         roles.length ? choose<Role>(roles, roles.includes(st.preview) ? st.preview : 'idle', (v) => (st.preview = v)) : '',
         el('label', {}, Object.assign(el('input', { type: 'checkbox', checked: st.playing }), { onchange: (e: Event) => (st.playing = (e.target as HTMLInputElement).checked) }), ' play'),
-        choose<ZoneSpec['shape']>([['rect', 'draw boxes'], ['ellipse', 'draw ellipses']], st.shape, (v) => (st.shape = v)),
+        choose<'rect' | 'ellipse'>([['rect', 'draw boxes'], ['ellipse', 'draw ellipses']], st.shape, (v) => (st.shape = v)),
         el('button', { className: 'small', textContent: 'Fit body', title: 'A body zone round the idle frame', onclick: fitZone }),
       ),
     );
+    if (A.pose_zones || A.crouch_zones) right.append(el('p', { className: 'hint' }, 'It also has zones for some poses (crouch_zones, pose_zones) in its file; they are kept as they are.'));
     st.zones.forEach((z, i) => {
       const nm = el('input', { type: 'text', value: z.name, style: 'width:60px' });
       nm.onchange = () => (z.name = nm.value.trim() || z.name);
@@ -416,7 +467,7 @@ export function openNewActor(ctx: NewActorCtx) {
           'div',
           { className: 'row', style: `gap:4px;align-items:center;margin:2px 0;${i === st.selZone ? 'outline:1px solid #ffd36b;border-radius:4px' : ''}`, onclick: () => ((st.selZone = i), 0) },
           nm,
-          choose<ZoneSpec['shape']>(['rect', 'ellipse'], z.shape, (v) => (z.shape = v)),
+          z.shape === 'polygon' ? el('span', { className: 'hint', style: 'width:72px' }, 'polygon') : choose<'rect' | 'ellipse'>(['rect', 'ellipse'], z.shape, (v) => (z.shape = v)),
           el('span', { className: 'hint' }, '×dmg'),
           numIn(z.damage_mult ?? 1, (v) => (z.damage_mult = v), { min: 0, step: 0.5, width: '42px' }),
           el('span', { className: 'hint' }, '×pts'),
@@ -430,31 +481,130 @@ export function openNewActor(ctx: NewActorCtx) {
     msg.textContent = msg.textContent === 'Rendering…' ? msg.textContent : errors.join(' ');
   }
 
-  function create() {
-    const { s, errors } = spec();
-    if (errors.length) return void (msg.textContent = errors.join(' '));
-    const out = actorFiles(s);
-    const png = st.source === 'model' && st.rendered ? { path: s.image, bytes: st.rendered.png, credit: { ...st.credit, source: st.credit.source || `rendered from ${st.model}` } } : null;
-    close();
-    ctx.create(
-      [
-        [out.sheetPath, out.sheet],
-        [out.actorPath, out.actor],
-      ],
-      png,
-      s.id,
+  /** A role's row: the animation it plays (a list picked from at random is kept until one is picked). */
+  function roleRow(role: Role, names: string[]) {
+    const cur = st.roleAnim[role];
+    const s = choose<string>([['', '—'], ...names.map((n) => [n, n] as [string, string])], cur[0] && names.includes(cur[0]) ? cur[0] : '', (v) => ((st.roleAnim[role] = v ? [v] : []), render()));
+    s.style.width = '170px';
+    return field(role, s, el('span', { className: 'hint' }, cur.length > 1 ? `or ${cur.slice(1).join(', ')}, at random` : ROLE_HINT[role]));
+  }
+
+  function modelPart(sh: ReturnType<typeof sheetNow>) {
+    if (!models.length) left.append(el('p', { className: 'warn' }, 'The pack has no 3D models. Add a .glb with Add file…, or use a picture of frames.'));
+    const ms = choose<string>([['', '(pick a model)'], ...models.map((m) => [m, m] as [string, string])], st.model, (v) => void pickModel(v));
+    left.append(field('model', ms), el('p', { className: 'hint' }, `Each frame is the model at that moment of its clip, from the front, lit as the built-in sheets are, so the sprite and the model match.${editing ? ' Saving replaces the sheet’s picture and animations with the rendered ones.' : ''} See docs/enemy-models.md for making one.`));
+    if (!st.info) return;
+    const opts: [string, string][] = [['', '—'], ...st.info.clips.map((c) => [c.name, `${c.name} (${c.duration.toFixed(2)} s${c.loop ? ', loops' : ''})`] as [string, string])];
+    for (const role of ROLES) {
+      const row = st.clips[role];
+      const cs = choose<string>(opts, row.clip, (v) => ((row.clip = v), render()));
+      cs.style.width = '190px';
+      left.append(field(role, cs, numIn(row.fps, (v) => (row.fps = v), { min: 1, max: 30, width: '56px' }), el('span', { className: 'hint' }, ` fps · ${ROLE_HINT[role]}`)));
+    }
+    const au = el('input', { type: 'text', value: st.credit.author });
+    au.onchange = () => (st.credit.author = au.value);
+    const li = el('input', { type: 'text', value: st.credit.license });
+    li.onchange = () => (st.credit.license = li.value);
+    left.append(
+      el('div', { className: 'row', style: 'margin:6px 0' }, el('button', { className: 'primary', textContent: st.rendered?.model === st.model ? 'Make sheet again' : 'Make sheet', onclick: () => void makeSheet() })),
+      sh.grid ? el('p', { className: 'hint' }, `${sh.grid.cols} × ${sh.grid.rows} cells of ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels, saved as assets/sheets/${st.id}.png.`) : '',
+      field('sheet author', au),
+      field('license', li),
     );
   }
 
+  function picturePart(sh: ReturnType<typeof sheetNow>) {
+    if (!pictures.length) left.append(el('p', { className: 'warn' }, 'The pack has no pictures. Add a picture of frames with Add file….'));
+    const pics = pictures.includes(st.picture) || !st.picture ? pictures : [st.picture, ...pictures];
+    left.append(
+      field('picture', choose<string>(pics.length ? pics : [''], st.picture, (v) => ((st.picture = v), (st.cell = null), render()))),
+      field('cells', numIn(st.cols, (v) => ((st.cols = Math.max(1, Math.round(v))), (st.cell = null), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' across, '), numIn(st.rows, (v) => ((st.rows = Math.max(1, Math.round(v))), (st.cell = null), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' down')),
+      sh.grid ? el('p', { className: 'hint' }, `Each frame is ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels. Frames count from 0, left to right, then down; write them as 0-3, 8.`) : '',
+      el('h3', {}, 'Animations'),
+    );
+    st.anims.forEach((a, i) => {
+      const nm = el('input', { type: 'text', value: a.name, style: 'width:110px', maxLength: 40 });
+      nm.onchange = () => {
+        const v = nm.value.trim();
+        if (!v || st.anims.some((x, j) => j !== i && x.name === v)) return void (nm.value = a.name);
+        for (const r of ROLES) st.roleAnim[r] = st.roleAnim[r].map((n) => (n === a.name ? v : n));
+        a.name = v;
+        render();
+      };
+      const f = el('input', { type: 'text', value: a.frames, style: 'width:110px', placeholder: '0-3' });
+      f.onchange = () => ((a.frames = f.value), render());
+      const lp = el('input', { type: 'checkbox', checked: a.loop });
+      lp.onchange = () => (a.loop = lp.checked);
+      left.append(
+        el(
+          'div',
+          { className: 'row', style: 'gap:4px;align-items:center;margin:3px 0' },
+          nm,
+          f,
+          numIn(a.fps, (v) => (a.fps = v), { min: 1, max: 60, width: '52px' }),
+          el('span', { className: 'hint' }, 'fps'),
+          el('label', { className: 'hint' }, lp, 'loops'),
+          el('button', { className: 'small', textContent: '×', title: 'Remove', onclick: () => (st.anims.splice(i, 1), ROLES.forEach((r) => (st.roleAnim[r] = st.roleAnim[r].filter((n) => n !== a.name))), render()) }),
+        ),
+      );
+    });
+    left.append(
+      el(
+        'div',
+        { className: 'row', style: 'margin:4px 0 8px' },
+        el('button', {
+          className: 'small',
+          textContent: 'Add animation',
+          onclick: () => {
+            // Named for the first role with nothing to play, which then plays it.
+            const role = ROLES.find((r) => !st.roleAnim[r].length && !st.anims.some((x) => x.name === r));
+            let name = role ?? 'anim';
+            for (let k = 2; st.anims.some((x) => x.name === name); k++) name = `${role ?? 'anim'}-${k}`;
+            st.anims.push({ name, frames: '0', fps: 12, loop: role?.startsWith('move') ?? false });
+            if (role) st.roleAnim[role] = [name];
+            render();
+          },
+        }),
+      ),
+      el('h3', {}, 'What each role plays'),
+    );
+    const names = st.anims.map((a) => a.name);
+    for (const role of ROLES) left.append(roleRow(role, names));
+  }
+
+  function save() {
+    const { s, errors } = spec();
+    if (errors.length) return void (msg.textContent = errors.join(' '));
+    const out = actorFiles(s, existing ? { actor: existing.actor, sheet: existing.sheet } : undefined);
+    const png = st.source === 'model' && st.rendered && !sheetLocked ? { path: s.image, bytes: st.rendered.png, credit: { ...st.credit, source: st.credit.source || `rendered from ${st.model}` } } : null;
+    const json: [string, J][] = [[existing?.actorPath ?? `actors/${s.id}.json`, out.actor]];
+    if (!sheetLocked) json.unshift([existing?.sheetPath ?? `assets/sheets/${s.sheetId}.json`, out.sheet]);
+    close();
+    ctx.save(json, png, s.id, editing);
+  }
+
+  const others = ctx.actors().filter((x) => x !== existing?.actor.id);
+  const pickOther = choose<string>([['', editing ? '(edit another actor)' : '(or edit an actor)'], ...others.map((x) => [x, x] as [string, string])], '', (v) => {
+    const e = v && ctx.existing(v);
+    if (!e) return;
+    close();
+    openActorForm(ctx, e);
+  });
+  pickOther.style.cssText = 'width:auto;margin-left:auto';
   card.append(
-    el('h1', {}, 'New actor'),
-    el('p', {}, 'An enemy, target, friendly or object of your own: its sprite sheet, animations, hit zones and the rest. Create adds it to the palette. Finer settings (sounds, drops, explosions, zones per pose) are in its file, actors/<id>.json.'),
+    el('div', { className: 'row', style: 'align-items:center' }, el('h1', {}, editing ? `Edit actor ${st.id}` : 'New actor'), pickOther),
+    el(
+      'p',
+      {},
+      editing
+        ? `${existing!.own ? '' : 'This is the core library’s actor: saving makes the pack’s own copy, which replaces it in this pack only. '}Settings this form does not show (sounds, drops, explosions, zones per pose) are kept; they are in ${existing!.actorPath}.`
+        : 'An enemy, target, friendly or object of your own: its sprite sheet, animations, hit zones and the rest. Create adds it to the palette. Finer settings (sounds, drops, explosions, zones per pose) are in its file, actors/<id>.json.',
+    ),
     el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, left, right),
     msg,
-    el('div', { className: 'row', style: 'margin-top:10px' }, el('button', { className: 'primary', textContent: 'Create', onclick: create }), el('button', { textContent: 'Cancel', onclick: close })),
+    el('div', { className: 'row', style: 'margin-top:10px' }, el('button', { className: 'primary', textContent: editing ? 'Save' : 'Create', onclick: save }), el('button', { textContent: 'Cancel', onclick: close })),
   );
   document.body.append(dlg);
   render();
   draw();
-  if (st.source === 'model' && models.length === 1) void pickModel(models[0]!);
 }
