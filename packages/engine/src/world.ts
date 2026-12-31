@@ -439,6 +439,14 @@ export function propCoverAt(cam: Cam3, props: readonly PropDef[], sx: number, sy
   const tv = tanV(cam), th = tv * ASPECT;
   // The ray; its forward part is 1, so t along it is the view distance.
   const dir: V3 = [0, 1, 2].map((i) => f[i]! + r[i]! * (sx - 0.5) * 2 * th + u[i]! * (0.5 - sy) * 2 * tv) as V3;
+  return propRay(props, [cam.x, cam.y, cam.z], dir, Infinity);
+}
+
+/**
+ * The nearest t in [0, tmax] at which the ray o + t * dir meets a prop's cover box (props turned and scaled
+ * as placed), or Infinity when it meets none by then.
+ */
+function propRay(props: readonly PropDef[], o0: V3, dir: V3, tmax: number): number {
   let best = Infinity;
   for (const p of props) {
     const boxes = PROP_COVER[p.type];
@@ -446,10 +454,11 @@ export function propCoverAt(cam: Cam3, props: readonly PropDef[], sx: number, sy
     // Into the prop's own frame: its model axes have z pointing south at heading 0 (z flipped from north).
     const h = rad(p.heading), c = Math.cos(h), s = Math.sin(h), k = 1 / p.scale;
     const local = (x: number, y: number, z: number): V3 => [(x * c - z * s) * k, y * k, (-x * s - z * c) * k];
-    const o = local(cam.x - p.at[0], cam.y, cam.z - p.at[1]);
+    const o = local(o0[0] - p.at[0], o0[1], o0[2] - p.at[1]);
     const d = local(dir[0], dir[1], dir[2]);
     for (const [cx, cy, cz, w, hh, l] of boxes) {
-      let t0 = 0, t1 = best;
+      // The slab test, one axis at a time.
+      let t0 = 0, t1 = Math.min(best, tmax);
       const half = [w / 2, hh / 2, l / 2], ctr = [cx, cy, cz];
       for (let i = 0; i < 3 && t0 <= t1; i++) {
         const lo = ctr[i]! - half[i]! - o[i]!, hi = ctr[i]! + half[i]! - o[i]!;
@@ -457,9 +466,9 @@ export function propCoverAt(cam: Cam3, props: readonly PropDef[], sx: number, sy
           if (lo > 0 || hi < 0) t0 = Infinity;
           continue;
         }
-        const a = lo / d[i]!, b = hi / d[i]!;
-        t0 = Math.max(t0, Math.min(a, b));
-        t1 = Math.min(t1, Math.max(a, b));
+        const ta = lo / d[i]!, tb = hi / d[i]!;
+        t0 = Math.max(t0, Math.min(ta, tb));
+        t1 = Math.min(t1, Math.max(ta, tb));
       }
       if (t0 <= t1 && t0 < best) best = t0;
     }
@@ -582,32 +591,7 @@ export function landingPoint(cam: Cam3, props: readonly PropDef[], sx: number, s
 
 /** Whether the straight line from a to b passes through a prop's cover box (a column, a crate, a lift's walls). */
 export function propBlocks(props: readonly PropDef[], a: V3, b: V3): boolean {
-  const dir: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  for (const p of props) {
-    const boxes = PROP_COVER[p.type];
-    if (!boxes) continue;
-    // Into the prop's own frame, as propCoverAt.
-    const h = rad(p.heading), c = Math.cos(h), s = Math.sin(h), k = 1 / p.scale;
-    const local = (x: number, y: number, z: number): V3 => [(x * c - z * s) * k, y * k, (-x * s - z * c) * k];
-    const o = local(a[0] - p.at[0], a[1], a[2] - p.at[1]);
-    const d = local(dir[0], dir[1], dir[2]);
-    for (const [cx, cy, cz, w, hh, l] of boxes) {
-      let t0 = 0, t1 = 1;
-      const half = [w / 2, hh / 2, l / 2], ctr = [cx, cy, cz];
-      for (let i = 0; i < 3 && t0 <= t1; i++) {
-        const lo = ctr[i]! - half[i]! - o[i]!, hi = ctr[i]! + half[i]! - o[i]!;
-        if (Math.abs(d[i]!) < 1e-9) {
-          if (lo > 0 || hi < 0) t0 = Infinity;
-          continue;
-        }
-        const ta = lo / d[i]!, tb = hi / d[i]!;
-        t0 = Math.max(t0, Math.min(ta, tb));
-        t1 = Math.min(t1, Math.max(ta, tb));
-      }
-      if (t0 <= t1) return true;
-    }
-  }
-  return false;
+  return propRay(props, a, [b[0] - a[0], b[1] - a[1], b[2] - a[2]], 1) <= 1;
 }
 
 /** Whether a segment (ax, az)-(bx, bz) crosses a line of [x, z] points, seen from above. */

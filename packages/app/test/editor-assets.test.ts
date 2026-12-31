@@ -1,6 +1,6 @@
 // Adding a designer's own files from the editor: where they go, their credit, and a sound's id.
 import { describe, expect, it } from 'vitest';
-import { addAsset, assetKind, assetPath, baseId, tintShare } from '../src/editor/assets.ts';
+import { addAsset, assetKind, assetPath, baseId, readJson, tintShare, validAssetPath } from '../src/editor/assets.ts';
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const json = (v: unknown) => enc.encode(JSON.stringify(v));
@@ -15,6 +15,14 @@ describe('adding files to a pack', () => {
     expect(assetPath('notes.txt')).toBeNull();
     expect(assetKind('x.webp')).toBe('image');
     expect(baseId('---.png')).toBe('file');
+    // Where Add file may write: under assets/, id-like names, a type the pack takes (.jpeg is written .jpg).
+    expect(['assets/images/a.png', 'assets/x/y_2/z-3.glb'].map(validAssetPath)).toEqual([true, true]);
+    expect(['images/a.png', 'assets/A.png', 'assets/a.jpeg', 'assets/../a.png', 'assets/a.txt'].map(validAssetPath)).toEqual([false, false, false, false, false]);
+  });
+
+  it('reads a pack file as JSON, or null when it is missing or broken', () => {
+    const files = new Map([['a.json', enc.encode('{"x":1}')], ['b.json', enc.encode('{')]]);
+    expect([readJson(files, 'a.json'), readJson(files, 'b.json'), readJson(files, 'c.json')]).toEqual([{ x: 1 }, null, null]);
   });
 
   it('lists the file in the manifest with its credit, once, and gives a sound an id', () => {

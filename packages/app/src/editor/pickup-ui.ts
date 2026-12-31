@@ -4,7 +4,7 @@
 // of frames or rendered from a 3D model's clip. Saving puts its entry in the pack's own pickups.json.
 import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
-import { choose, el, field, idClean, numIn, targetPicker, type FormTarget } from './form-kit.ts';
+import { cellAt, choose, creditFields, renderedCredit, drawCell, el, field, fitRect, gridOf, idClean, numIn, targetPicker, type FormTarget, type Grid } from './form-kit.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
 import { parseFrames, type Anim } from './new-actor.ts';
 import { PICKUP_TYPES, pickupEntry, pickupProblems, VALUE_LABEL, type PickupSpec, type PickupType } from './pickup-form.ts';
@@ -63,7 +63,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
     loop: true,
     clip: '',
     info: null as ModelInfo | null,
-    rendered: null as null | { model: string; clip: string; png: Uint8Array; canvas: HTMLCanvasElement; grid: { cols: number; rows: number; frame_w: number; frame_h: number }; anim: Anim },
+    rendered: null as null | { model: string; clip: string; png: Uint8Array; canvas: HTMLCanvasElement; grid: Grid; anim: Anim },
     credit: { author: ctx.defaultAuthor(), license: 'CC0-1.0', origin: 'human', source: '' } as Credit,
     /** The chosen model's clips, to say whether it has one for the sprite's animation. */
     clips: null as string[] | null,
@@ -84,12 +84,12 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
 
   const newSheetId = () => `${st.id}-sheet`;
   /** The picture-of-frames sheet as it stands. */
-  function pictureSheet(): { img: ImageBitmap; grid: { cols: number; rows: number; frame_w: number; frame_h: number }; anim: Anim } | string {
+  function pictureSheet(): { img: ImageBitmap; grid: Grid; anim: Anim } | string {
     const img = ctx.images().get(st.picture);
     if (!img) return 'Pick a picture (add yours with Add file…).';
     const f = parseFrames(st.frames, st.cols * st.rows);
     if (typeof f === 'string') return `Frames: ${f}.`;
-    return { img, grid: { cols: st.cols, rows: st.rows, frame_w: Math.floor(img.width / st.cols), frame_h: Math.floor(img.height / st.rows) }, anim: { frames: f, fps: st.fps, loop: st.loop } };
+    return { img, grid: gridOf(img, st.cols, st.rows), anim: { frames: f, fps: st.fps, loop: st.loop } };
   }
 
   function spec(): { s: PickupSpec; sheet: [string, J] | null; errors: string[] } {
@@ -171,16 +171,8 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
     const g = cv.getContext('2d')!;
     g.clearRect(0, 0, cv.width, cv.height);
     const t = (performance.now() - t0) / 1000;
-    const fit = (w: number, h: number) => {
-      const k = Math.min((cv.width - 20) / w, (cv.height - 20) / h);
-      return { x: (cv.width - w * k) / 2, y: (cv.height - h * k) / 2, w: w * k, h: h * k };
-    };
-    const cell = (img: CanvasImageSource, grid: { cols: number; frame_w: number; frame_h: number }, a: Anim) => {
-      const k = Math.floor(t * a.fps), n = a.frames[a.loop ? k % a.frames.length : Math.min(k, a.frames.length - 1)]!;
-      const R = fit(grid.frame_w, grid.frame_h);
-      g.drawImage(img, (n % grid.cols) * grid.frame_w, Math.floor(n / grid.cols) * grid.frame_h, grid.frame_w, grid.frame_h, R.x, R.y, R.w, R.h);
-      return true;
-    };
+    const fit = (w: number, h: number) => fitRect(cv.width, cv.height, w, h);
+    const cell = (img: CanvasImageSource, grid: Grid, a: Anim) => (drawCell(g, img, grid, cellAt(a, t), fit(grid.frame_w, grid.frame_h)), true);
     let shown = false;
     if (st.source === 'sheet') {
       const sz = ctx.frameSize(st.sheet, st.anim);
@@ -250,16 +242,11 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
     } else {
       left.append(field('model', choose<string>([['', '(pick a model)'], ...models.map((m) => [m, m] as [string, string])], st.model, (v) => void pickModel(v))));
       if (st.info) {
-        const au = el('input', { type: 'text', value: st.credit.author });
-        au.onchange = () => (st.credit.author = au.value);
-        const li = el('input', { type: 'text', value: st.credit.license });
-        li.onchange = () => (st.credit.license = li.value);
         left.append(
           field('clip', choose<string>(st.info.clips.map((c) => [c.name, `${c.name} (${c.duration.toFixed(2)} s${c.loop ? ', loops' : ''})`] as [string, string]), st.clip, (v) => ((st.clip = v), render())), numIn(st.fps, (v) => (st.fps = v), { min: 1, max: 30, width: '52px' }), el('span', { className: 'hint' }, 'fps')),
           el('div', { className: 'row', style: 'margin:6px 0' }, el('button', { className: 'primary', textContent: st.rendered?.model === st.model && st.rendered.clip === st.clip ? 'Make sheet again' : 'Make sheet', onclick: () => void makeSheet() })),
           el('p', { className: 'hint' }, `Saved as assets/sheets/${st.id}.png and a new sheet, ${newSheetId()}; the model then draws the pickup in world levels.`),
-          field('sheet author', au),
-          field('license', li),
+          ...creditFields(st.credit),
         );
       }
     }
@@ -279,7 +266,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
   function save() {
     const { s, sheet, errors } = spec();
     if (errors.length) return void (msg.textContent = errors.join(' '));
-    const png = st.source === 'model' && st.rendered ? { path: `assets/sheets/${st.id}.png`, bytes: st.rendered.png, credit: { ...st.credit, source: st.credit.source || `rendered from ${st.model}` } } : null;
+    const png = st.source === 'model' && st.rendered ? { path: `assets/sheets/${st.id}.png`, bytes: st.rendered.png, credit: renderedCredit(st.credit, st.model) } : null;
     close();
     ctx.save(pickupEntry(s, existing?.entry), sheet, png, s.id, editing);
   }
