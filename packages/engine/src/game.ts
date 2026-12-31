@@ -266,6 +266,8 @@ interface Checkpoint {
   score: number[];
   /** Tally marks made by then. */
   tally: number;
+  /** What was placed in the world and still stood by then, by its spawn event ("scene:event"); all when not given. */
+  placed?: Set<string>;
 }
 
 /** Seconds an escaping actor takes to fly off, and how fast it climbs (picture heights per second). */
@@ -495,6 +497,11 @@ export class Game {
   private sceneStart = 0;
   private trans: { kind: Transition['kind']; start: number; time: number; from: Scene; fromView: View; route?: Route; fromCam?: Cam3 } | null = null;
   private checkpoint: Checkpoint;
+  /**
+   * The last checkpoint event reached, or the start of the level: where a quota short at the end goes back to,
+   * since a scene's start (each one a checkpoint too) cannot make up targets missed before it.
+   */
+  private levelCheckpoint: Checkpoint;
   private friendliesSpawned = 0;
   private outbox: Outgoing[] = [];
   private random: () => number;
@@ -550,7 +557,13 @@ export class Game {
     this.lifts = this.makeLifts();
     this.placeAll();
     this.startScene(first);
-    this.checkpoint = { scene: first, event: 0, clock: 0, score: this.players.map(() => 0), tally: 0 };
+    this.checkpoint = this.levelCheckpoint = { scene: first, event: 0, clock: 0, score: this.players.map(() => 0), tally: 0 };
+  }
+
+  /** A checkpoint here: this scene, its next event, the scene clock, the scores, the tally, and what still stands. */
+  private save(clock: number): Checkpoint {
+    const placed = new Set(this.placed.filter((a) => !gone(a) && a.src).map((a) => `${a.src!.scene}:${a.src!.event}`));
+    return { scene: this.sceneIndex, event: this.nextEvent, clock, score: this.players.map((p) => p.score), tally: this.tally.length, placed };
   }
 
   // Player 1's state, for one-player code (the app, tests): the same as players[0].
@@ -948,6 +961,9 @@ export class Game {
     const i = target === 'next' ? this.sceneIndex + 1 : this.level.scenes.findIndex((s) => s.id === target);
     if (i < 0 || i >= this.level.scenes.length) return this.complete();
     this.startScene(i, true);
+    // Each scene's start is a checkpoint: going down there plays the scene again from its start (a survival
+    // run ends instead).
+    if (!this.level.survival) this.checkpoint = this.save(0);
   }
 
   update(dt: number) {
@@ -1077,7 +1093,7 @@ export class Game {
       }
       case 'checkpoint':
         this.revive();
-        this.checkpoint = { scene: this.sceneIndex, event: this.nextEvent, clock: e.t, score: this.players.map((p) => p.score), tally: this.tally.length };
+        this.checkpoint = this.levelCheckpoint = this.save(e.t);
         break;
       case 'choice':
         this.choice = { event: e, timeoutAt: e.timeout !== undefined ? this.time + e.timeout * this.diff.timer_mult : null };
@@ -2060,7 +2076,8 @@ export class Game {
   /** After going down: back to the last checkpoint with the score saved there (spec 6.5.1). */
   restart() {
     if (this.phase !== 'down') return;
-    const cp = this.checkpoint;
+    const cp = this.failed ? this.levelCheckpoint : this.checkpoint;
+    this.checkpoint = cp;
     this.restarts++;
     this.phase = 'playing';
     for (const p of this.players) {
@@ -2080,6 +2097,8 @@ export class Game {
     this.actors = [];
     this.lifts = this.makeLifts();
     this.placeAll();
+    // Less what was dealt with before the checkpoint.
+    if (cp.placed) this.placed = this.placed.filter((a) => a.src && cp.placed!.has(`${a.src.scene}:${a.src.event}`));
     this.startScene(cp.scene);
     this.nextEvent = cp.event;
     this.sceneClock = cp.clock;

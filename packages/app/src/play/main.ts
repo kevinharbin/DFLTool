@@ -1685,7 +1685,7 @@ function frame(now: number) {
     if (g.phase === 'down' && $('down').hidden) {
       // Short of a quota, or shot down.
       $('dhead').textContent = g.failed ? 'Round failed' : g.players.length > 1 ? "You're both down" : "You're down";
-      $('dtext').textContent = g.failed ? `${g.failed} Try again from the last checkpoint.` : 'You go back to the last checkpoint with the score you had there. Each restart cuts the end-of-level bonuses by 25%.';
+      $('dtext').textContent = g.failed ? `${g.failed} Try again from the level's last checkpoint, or its start.` : 'You go back to the start of this scene (or a checkpoint in it) with the score you had there. Each restart cuts the end-of-level bonuses by 25%.';
       $('cont').textContent = g.failed ? 'Try again' : 'Continue from checkpoint';
       $('down').hidden = false;
     }

@@ -79,10 +79,11 @@ describe('playing the Hangar level', () => {
     expect(damage).toContain(10); // grunt
     expect(damage).toContain(8); // bolt
     expect(g.phase).toBe('down');
-    // Down in the dock (the hangar's drone shoots only from its stops); back to the hangar's checkpoint.
+    // Down in the dock (the hangar's drone shoots only from its stops): back to the dock's start, which is a
+    // checkpoint like every scene's start (later than the hangar's own checkpoint event).
     expect(g.scene.id).toBe('dock');
     g.restart();
-    expect([g.phase, g.health, g.restarts, g.sceneClock]).toEqual(['playing', 100, 1, 9]);
+    expect([g.phase, g.health, g.restarts, g.scene.id, g.sceneClock]).toEqual(['playing', 100, 1, 'dock', 0]);
     play(g);
     expect(g.phase).toBe('complete');
     expect(g.summary!.restarts).toBe(1);
