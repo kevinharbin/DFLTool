@@ -19,6 +19,7 @@ import { loadModel } from '../world/actors.ts';
 import type { Sprite } from '@dfl/engine';
 import { BALANCE_LABELS, BALANCE_TARGETS, BALANCE_WEIGHTS, balanceReport, hasBalance, type BalanceMetric, type BalanceReport } from '@dfl/engine';
 import { actorTags, filterChips, pickupTags, shows } from '../tags.ts';
+import { addAsset, ASSET_ACCEPT, assetKind, assetPath, baseId, tintShare } from './assets.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -2718,6 +2719,145 @@ $<HTMLInputElement>('songInput').onchange = (e) => {
   const f = i.files?.[0];
   i.value = '';
   if (f) addSong(f).catch((x) => setStatus(`Could not add the song: ${x}`));
+};
+
+// ---------- Your own files (pictures, sounds, 3D models) ----------
+
+const ASSET_PATH_RE = /^assets\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(png|webp|jpg|ogg|mp3|wav|glb)$/;
+const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'BSD-3-Clause', 'MIT', 'GPL-3.0-or-later'];
+
+/** Shares of strong red and green in a picture, or null if it does not decode. */
+async function pictureTint(bytes: Uint8Array): Promise<{ red: number; green: number } | null> {
+  try {
+    const bmp = await createImageBitmap(new Blob([bytes as BlobPart]));
+    // A picture is measured at most 512 pixels across: enough to see a share of its colours.
+    const k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+    const c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
+    const g = c.getContext('2d')!;
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    return tintShare(g.getImageData(0, 0, c.width, c.height).data);
+  } catch {
+    return null;
+  }
+}
+
+/** The Add file dialog: each file's place in the pack (and a sound's id), and one credit for them all. */
+async function openAddFiles(list: File[]) {
+  if (!files.has('manifest.json')) return setStatus('Open a pack first.');
+  readManifest();
+  const sfx = new Set(Object.keys(pack?.audio?.sfx ?? {}));
+  const rows: { f: File; bytes: Uint8Array; path: HTMLInputElement; id?: HTMLInputElement }[] = [];
+  const body: Node[] = [];
+  const skipped: string[] = [];
+  for (const f of list) {
+    const path = assetPath(f.name);
+    if (!path) {
+      skipped.push(f.name);
+      continue;
+    }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const kind = assetKind(f.name)!;
+    const pathIn = el('input', { type: 'text', value: path, style: 'width:100%' });
+    const row: (typeof rows)[number] = { f, bytes, path: pathIn };
+    const notes = el('div', { className: 'hint' });
+    const note = () => {
+      const p = pathIn.value.trim();
+      notes.textContent = !ASSET_PATH_RE.test(p) ? 'Needs a path under assets/ in lowercase letters, digits, hyphens and underscores, ending in its file type.' : files.has(p) ? 'Replaces the pack’s own file of that name.' : core.has(p) ? 'Replaces the core library’s file of that name, for this pack only.' : '';
+    };
+    pathIn.oninput = note;
+    note();
+    const parts: Node[] = [el('b', {}, f.name), el('span', { className: 'hint' }, `  ${kind}, ${Math.ceil(bytes.length / 1024)} KB`), field('goes to', pathIn), notes];
+    if (kind === 'sound') {
+      let id = baseId(f.name);
+      for (let k = 2; sfx.has(id) && !(pack?.audio?.sfx?.[id]?.file === path); k++) id = `${baseId(f.name)}-${k}`;
+      sfx.add(id);
+      row.id = el('input', { type: 'text', value: id, maxLength: 48 });
+      row.id.oninput = () => (row.id!.value = toId(row.id!.value));
+      parts.push(field('sound id', row.id), el('div', { className: 'hint' }, 'Actors, weapons and sound events name it by this id.'));
+    }
+    if (kind === 'image') {
+      const t = await pictureTint(bytes);
+      if (!t) parts.push(el('div', { className: 'warnline' }, 'This picture does not open: it may be damaged, or a type the browser cannot read.'));
+      else if (t.red > 0.005 || t.green > 0.005) parts.push(el('div', { className: 'warnline' }, `${Math.round(100 * Math.max(t.red, t.green))}% of it is strong ${t.red >= t.green ? 'red' : 'green'}. The laser detector reads red and green as shots, so tone those colours down before using it in play.`));
+    }
+    if (kind === 'model') parts.push(el('div', { className: 'hint' }, 'A 3D model draws an actor or pickup in world levels in place of its sprite. Name it as an actor’s model: see docs/enemy-models.md.'));
+    rows.push(row);
+    body.push(el('div', { className: 'afile' }, ...parts));
+  }
+  if (!rows.length) return setStatus(`Not a type the pack takes: ${skipped.join(', ')}. Add PNG, WebP or JPEG pictures, OGG, MP3 or WAV sounds, or GLB models.`);
+  const author = el('input', { type: 'text', value: settings()?.getItem('dfl-editor-author') ?? '', placeholder: 'your name, or who made it' });
+  const license = el('input', { type: 'text', value: 'CC0-1.0' });
+  license.setAttribute('list', 'licenses');
+  const origin = el('select');
+  for (const [v, t] of [['human', 'a person'], ['ai', 'AI'], ['unknown', 'not known']]) origin.append(el('option', { value: v }, t!));
+  const source = el('input', { type: 'text', placeholder: 'a link or a name (optional)' });
+  const msg = el('p', { className: 'warn' });
+  const dlg = el(
+    'div',
+    { className: 'dlg' },
+    el(
+      'div',
+      { className: 'card' },
+      el('h1', {}, rows.length === 1 ? 'Add a file' : `Add ${rows.length} files`),
+      el('p', {}, 'Use only art and sound you made or have the right to share. The credit goes in the manifest, which the game shows with the pack.'),
+      skipped.length ? el('p', { className: 'warn' }, `Left out (not a type the pack takes): ${skipped.join(', ')}`) : '',
+      ...body,
+      el('h3', {}, 'Credit'),
+      field('author', author),
+      field('license', license, el('datalist', { id: 'licenses' }, ...LICENSES.map((l) => el('option', { value: l })))),
+      field('made by', origin),
+      field('from', source),
+      msg,
+      el('div', { className: 'row', style: 'margin-top:10px' }, el('button', { className: 'primary', textContent: 'Add', onclick: () => done() }), el('button', { textContent: 'Cancel', onclick: () => dlg.remove() })),
+    ),
+  );
+  const done = () => {
+    const paths = rows.map((r) => r.path.value.trim());
+    const bad = paths.find((p) => !ASSET_PATH_RE.test(p));
+    if (bad !== undefined) return (msg.textContent = `${bad || '(empty)'}: needs a path under assets/ ending in its file type, in lowercase letters, digits, hyphens and underscores.`);
+    if (new Set(paths).size < paths.length) return (msg.textContent = 'Two files would go to the same place.');
+    if (paths.some((p, i) => assetKind(p) !== assetKind(rows[i]!.f.name))) return (msg.textContent = 'Keep each file’s own type at the end of its path.');
+    const ids = rows.filter((r) => r.id).map((r) => r.id!.value);
+    if (ids.some((x) => !ID_RE.test(x))) return (msg.textContent = 'Each sound needs an id.');
+    if (new Set(ids).size < ids.length) return (msg.textContent = 'Two sounds have the same id.');
+    if (!author.value.trim()) return (msg.textContent = 'Say who made it.');
+    if (!license.value.trim()) return (msg.textContent = 'Give its license.');
+    try {
+      settings()?.setItem('dfl-editor-author', author.value.trim());
+    } catch {
+      // Only forgotten.
+    }
+    const credit = { author: author.value.trim(), license: license.value.trim(), origin: origin.value as 'human' | 'ai' | 'unknown', source: source.value.trim() || undefined };
+    rows.forEach((r, i) => {
+      for (const p of addAsset(files, paths[i]!, r.bytes, credit, r.id?.value)) dirty.add(p);
+    });
+    dlg.remove();
+    readManifest();
+    void (async () => {
+      images = (await decodeImages(view())).images;
+      const r = checkPack();
+      pack = r.pack ?? pack;
+      messages = r.messages;
+      buildPalette();
+      renderProblems();
+      refresh();
+      setStatus(`Added ${paths.join(', ')}.${dir ? ' Save to write them to the folder.' : ''}`);
+    })();
+  };
+  document.body.append(dlg);
+  (author.value ? (rows[0]!.id ?? rows[0]!.path) : author).focus();
+}
+$('addFile').onclick = () => {
+  if (!files.has('manifest.json')) return setStatus('Open a pack first.');
+  const i = $<HTMLInputElement>('assetInput');
+  i.accept = ASSET_ACCEPT;
+  i.click();
+};
+$<HTMLInputElement>('assetInput').onchange = (e) => {
+  const i = e.target as HTMLInputElement;
+  const list = [...(i.files ?? [])];
+  i.value = '';
+  if (list.length) openAddFiles(list).catch((x) => setStatus(`Could not add the files: ${x}`));
 };
 
 function readManifest() {

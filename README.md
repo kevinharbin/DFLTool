@@ -174,7 +174,9 @@ A link can also have a condition, such as a score or a choice made in a level, t
 
 ### 4. Your own pictures and sounds (optional)
 
-Put them in the pack's `assets/` folder. Add each file to the manifest's `assets` with its licence, for example:
+In the editor, **Add file…** does this for you: pick pictures (PNG, WebP or JPEG), sounds (OGG, MP3 or WAV) or 3D models (GLB), check where each goes and a sound's id, and give their author, licence and where they are from. Each is put in its folder (`assets/images/`, `assets/audio/` or `assets/models/`) and listed in the manifest with that credit, and a sound gets its id in `assets/audio.json`. A picture with much strong red or green is flagged. They are then offered in the editor at once: pictures as backgrounds and textures, sounds wherever a sound is named.
+
+By hand: put them in the pack's `assets/` folder. Add each file to the manifest's `assets` with its licence, for example:
 
 ```json
 { "file": "assets/images/my-background.png", "license": "CC0-1.0", "author": "Your name", "origin": "human" }
