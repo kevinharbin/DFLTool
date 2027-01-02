@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { schemas } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { effectProblems, newEffect, newWeapon, rulesProblems, weaponProblems, withEntry, withGrenade, withoutEntry } from '../src/editor/rules-form.ts';
+import { effectProblems, newEffect, newWeapon, rulesProblems, weaponProblems, withEntry, withGrenade, withoutEntry, withSounds } from '../src/editor/rules-form.ts';
 
 const core = (f: string) => JSON.parse(readFileSync(new URL(`../../../packs/core/${f}`, import.meta.url), 'utf8'));
 
@@ -41,5 +41,13 @@ describe('the Rules dialog', () => {
     expect(weaponProblems(newWeapon('x'))).toEqual([]);
     expect(effectProblems({ count: 0, lifetime: 0 })).toHaveLength(3);
     expect(rulesProblems({ combo_steps: [{ at: 5, mult: 2 }], player: { magazine: 40 } })).toHaveLength(2);
+  });
+
+  it('sets a sound’s volume and other takes in assets/audio.json, keeping the songs', () => {
+    const a = { schema: 1, id: 'audio', sfx: { old: { file: 'assets/audio/old.ogg' } }, music: { theme: { file: 'assets/music/t.ogg' } } };
+    const f = withSounds(a, { pistol: { file: 'assets/audio/p.ogg', volume: 0.5, variations: ['assets/audio/p2.ogg'] }, old: null, full: { file: 'assets/audio/f.ogg', volume: 1, variations: [] } });
+    expect(schemas.audio.safeParse(f).success).toBe(true);
+    expect(f.sfx).toEqual({ pistol: { file: 'assets/audio/p.ogg', volume: 0.5, variations: ['assets/audio/p2.ogg'] }, full: { file: 'assets/audio/f.ogg' } });
+    expect(f.music).toEqual(a.music);
   });
 });

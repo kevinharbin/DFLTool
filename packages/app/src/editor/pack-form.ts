@@ -90,6 +90,35 @@ export function appendLevel(c: Campaign, level: string): boolean {
   return true;
 }
 
+/**
+ * Whether a campaign is a plain run of levels: it starts at its first step, each step goes on to the next
+ * with no condition, and the last ends it. Its list order is then its play order.
+ */
+export function isChain(c: Campaign): boolean {
+  if (c.start !== c.nodes[0]?.id) return false;
+  return c.nodes.every((n, i) => {
+    const next = c.nodes[i + 1];
+    if (!next) return !n.next?.length;
+    return n.next?.length === 1 && n.next[0]!.to === next.id && !n.next[0]!.when && !n.end;
+  });
+}
+
+/** Links a plain run of levels in its list order: each step to the next, the last ending it. */
+export function relinkChain(c: Campaign) {
+  c.start = c.nodes[0]!.id;
+  c.nodes.forEach((n, i) => {
+    const next = c.nodes[i + 1];
+    const label = n.next?.[0]?.label;
+    if (next) {
+      n.next = [{ to: next.id, ...(label ? { label } : {}) }];
+      delete n.end;
+    } else {
+      delete n.next;
+      n.end = true;
+    }
+  });
+}
+
 /** A level's new id in every node that plays it. */
 export function renameLevel(c: Campaign, from: string, to: string): boolean {
   let hit = false;

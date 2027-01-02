@@ -106,7 +106,9 @@ To go on with a pack saved before, **Open pack… → Open folder…** and pick 
 - A **hold until clear** keeps the camera in a scene until its enemies are down; **end scene** moves on, or jumps to another scene.
 - For a **3D world level**, open the **World** section under Level and pick a set: canyon, hangar, street or base. Every scene then gets a station. **Map** (M) shows the level from above, where you drag stations, walls and props, and **▶ Play** under a station shows the camera traveling there. **Check scene** finds enemies that cannot be shot from the station. Tick **placed in the world** on a barrel or an enemy to have it standing there before the camera arrives.
 - **Play-test from this scene** opens the game in its own window, on your pack at that scene, with hit zones and other test tools.
-- **Rules…** sets how the pack plays, for the whole pack or the open level only: the player's health, armor, magazine and reload; every scoring value, the combo steps and ranks; difficulty multipliers; and match scoring. Its other tabs make and change weapons (or the pack's own copy of a core one), the grenade, and particle effects, with a preview.
+- **Campaigns…** ↑ and ↓ change the order levels play in, when a campaign is a plain run of levels; in one that branches, its ways on decide.
+- **Pack…** also lists the pack's own files with their credits: change who made one, its license, or its credit line, or remove a file.
+- **Rules…** sets how the pack plays, for the whole pack or the open level only: the player's health, armor, magazine and reload; every scoring value, the combo steps and ranks; difficulty multipliers; and match scoring. Its other tabs make and change weapons (or the pack's own copy of a core one), the grenade, particle effects (with a preview), and sounds (volume and other takes, with a play button).
 - The **pack check** panel lists problems as you work. Click one to go to it. Errors stop the pack from loading; warnings do not.
 
 ### 3. Campaigns

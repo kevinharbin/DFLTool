@@ -8,6 +8,21 @@ type J = Record<string, unknown>;
 export const WEAPONS = 'weapons.json';
 export const PARTICLES = 'assets/particles.json';
 export const RULES = 'rules.json';
+export const AUDIO = 'assets/audio.json';
+
+/** assets/audio.json with the sounds in `sfx` put in (or, null, taken out), each tidied; songs and the rest kept. */
+export function withSounds(file: J | null, sfx: Record<string, J | null>): J {
+  const f: J = file ? structuredClone(file) : { schema: 1, id: 'audio', sfx: {} };
+  const all = (f.sfx && typeof f.sfx === 'object' ? f.sfx : (f.sfx = {})) as J;
+  for (const [id, e] of Object.entries(sfx)) {
+    if (!e) delete all[id];
+    else {
+      const t = tidy({ ...e, volume: e.volume === 1 ? undefined : e.volume }) as J;
+      all[id] = t;
+    }
+  }
+  return f;
+}
 
 /** A registry file with `entry` in place of the entry of its id, or added: weapons (a list) or presets (by id). */
 export function withEntry(file: J | null, kind: 'weapon' | 'effect', id: string, entry: J): J {
