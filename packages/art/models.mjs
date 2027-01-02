@@ -17,7 +17,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const packs = join(here, '../../packs');
 /**
  * Each model: the sprite sheet whose animations are its clips (assets/sheets/<sheet>-sheet.json), and the
- * actors and pickups drawn with it, which name it. packs: where it goes, core unless given.
+ * actors and pickups drawn with it, which name it. packs: where it goes, core unless given; use: another pack
+ * whose actors and pickups name it (a pack takes a core file it names).
  */
 const TARGETS = {
   grunt: { sheet: 'grunt', actors: ['grunt', 'dummy'] },
@@ -65,6 +66,11 @@ const TARGETS = {
   'armor-light': { sheet: 'items', pickups: ['armor-light'] },
   'armor-heavy': { sheet: 'items', pickups: ['armor-heavy'] },
   breacher: { sheet: 'items', pickups: ['breacher'] },
+  // Relay Station's: its shotgun and grenade are drawn from core's items sheet and their models go in core,
+  // named by Relay Station's pickups (use); its barrel has its own sheet, and its model goes in Relay Station.
+  'relay-shotgun': { sheet: 'items', pickups: ['shotgun'], use: 'relay-station' },
+  'relay-grenade': { sheet: 'items', pickups: ['grenade'], use: 'relay-station' },
+  'relay-barrel': { sheet: 'barrel', actors: ['barrel'], packs: ['relay-station'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
@@ -106,14 +112,15 @@ for (const n of names) {
     if (!m.assets.some((a) => a.file === file)) m.assets.push({ file, license: png?.license ?? 'CC0-1.0', author: png?.author ?? 'DFLTool', origin: png?.origin ?? 'ai', attribution: 'Built from code in packages/art (src/models.js)' });
     // The actors drawn with it name the model: a line of its own before their animations, the rest as written.
     const actors = t.actors ?? [];
+    const named = t.use ? join(packs, t.use) : pack;
     for (const id of actors) {
-      const f = join(pack, `actors/${id}.json`);
+      const f = join(named, `actors/${id}.json`);
       const text = await readFile(f, 'utf8');
       if (!JSON.parse(text).model) await writeFile(f, text.replace(/^(\s*)"animations":/m, `$1"model": "${file}",\n$1"animations":`));
     }
     // And the pickups: a line after their id.
     if (t.pickups) {
-      const f = join(pack, 'pickups.json');
+      const f = join(named, 'pickups.json');
       let text = await readFile(f, 'utf8');
       for (const id of t.pickups) {
         const p = JSON.parse(text).pickups.find((p) => p.id === id);
