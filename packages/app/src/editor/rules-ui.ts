@@ -6,7 +6,7 @@ import type { PackFiles } from '../packio.ts';
 import { readJson } from './assets.ts';
 import { choose, el, field, idClean, optNum, optPick } from './form-kit.ts';
 import { tidy } from './new-actor.ts';
-import { effectProblems, newEffect, newWeapon, PARTICLES, RULES, rulesProblems, weaponProblems, WEAPONS, withEntry, withGrenade, withoutEntry } from './rules-form.ts';
+import { AUDIO, effectProblems, newEffect, newWeapon, PARTICLES, RULES, rulesProblems, weaponProblems, WEAPONS, withEntry, withGrenade, withoutEntry, withSounds } from './rules-form.ts';
 
 type J = Record<string, unknown>;
 
@@ -66,6 +66,14 @@ export function openRules(ctx: RulesCtx) {
   const levelWas = JSON.stringify(lv?.rules ?? {});
   const ownW = readJson(files, WEAPONS) as J | null;
   const ownP = readJson(files, PARTICLES) as J | null;
+  const ownA = readJson(files, AUDIO) as J | null;
+  const ownSfx = (ownA?.sfx as Record<string, J> | undefined) ?? {};
+  const sounds = new Map<string, J>([...Object.entries((readJson(ctx.view(), AUDIO)?.sfx as Record<string, J>) ?? {}), ...Object.entries(ownSfx)].map(([k, v]) => [k, structuredClone(v)]));
+  /** Sounds changed (their entries) or taken out of the pack's own file (null). */
+  const soundEdits: Record<string, J | null> = {};
+  const audioFiles = [...ctx.view().keys()].filter((f) => /^assets\/.+\.(ogg|mp3|wav)$/.test(f)).sort();
+  let curS = [...sounds.keys()].sort()[0] ?? '';
+  let audio: HTMLAudioElement | null = null;
   const coreW = readJson(ctx.view(), WEAPONS) as J | null;
   const coreP = readJson(ctx.view(), PARTICLES) as J | null;
   const ownWeapons = new Map(((ownW?.weapons as J[]) ?? []).map((w) => [String(w.id), w]));
@@ -78,7 +86,7 @@ export function openRules(ctx: RulesCtx) {
   let grenadeTouched = false;
   const pictures = [...ctx.view().keys()].filter((f) => /^assets\/images\/.+\.(png|webp|jpg)$/.test(f)).sort();
 
-  let tab: 'rules' | 'weapons' | 'grenade' | 'effects' = 'rules';
+  let tab: 'rules' | 'weapons' | 'grenade' | 'effects' | 'sounds' = 'rules';
   let scope: 'pack' | 'level' = 'pack';
   let curW = [...weapons.keys()][0] ?? '';
   let curE = [...effects.keys()][0] ?? '';
@@ -91,6 +99,7 @@ export function openRules(ctx: RulesCtx) {
   const dlg = el('div', { className: 'dlg' }, card);
   const close = () => {
     cancelAnimationFrame(raf);
+    audio?.pause();
     dlg.remove();
   };
   card.append(el('div', { className: 'row', style: 'margin-top:10px;gap:8px' }, el('button', { className: 'primary', textContent: 'Save', onclick: () => save() }), el('button', { textContent: 'Cancel', onclick: close })));
@@ -104,13 +113,15 @@ export function openRules(ctx: RulesCtx) {
         ['weapons', 'Weapons'],
         ['grenade', 'Grenade'],
         ['effects', 'Effects'],
+        ['sounds', 'Sounds'],
       ] as const).map(([t, label]) => el('button', { className: t === tab ? 'small on' : 'small', textContent: label, onclick: () => ((tab = t), render()) })),
     );
     body.replaceChildren();
     if (tab === 'rules') rulesTab();
     else if (tab === 'weapons') weaponsTab();
     else if (tab === 'grenade') grenadeTab();
-    else effectsTab();
+    else if (tab === 'effects') effectsTab();
+    else soundsTab();
   }
 
   // ---------- Rules ----------
@@ -349,11 +360,55 @@ export function openRules(ctx: RulesCtx) {
       } })));
   }
 
+  // ---------- Sounds ----------
+  function soundsTab() {
+    body.append(el('p', { className: 'hint' }, 'The sounds actors, weapons, pickups and sound events name by id. Add new sound files with Add file…; here, set how loud each plays and other takes of it, picked at random each time.'));
+    const ids = [...sounds.keys()].sort();
+    if (!ids.length) return body.append(el('p', {}, 'No sounds yet: add one with Add file….'));
+    if (!ids.includes(curS)) curS = ids[0]!;
+    const s = sounds.get(curS)!;
+    const coreS = (readJson(coreOnly(), AUDIO)?.sfx as Record<string, J> | undefined)?.[curS];
+    const T = () => (soundEdits[curS] = s);
+    const play = () => {
+      const all = [s.file as string, ...((s.variations as string[] | undefined) ?? [])].filter(Boolean);
+      const f = all[Math.floor(Math.random() * all.length)]!;
+      const bytes = ctx.view().get(f);
+      if (!bytes) return void (msg.textContent = `${f} is not in the pack.`);
+      audio?.pause();
+      audio = new Audio(URL.createObjectURL(new Blob([bytes as BlobPart])));
+      audio.volume = Math.min(1, Math.max(0, (s.volume as number | undefined) ?? 1));
+      void audio.play();
+    };
+    body.append(el('div', { className: 'row', style: 'gap:6px;align-items:center' }, choose(ids, curS, (v) => ((curS = v), render())), el('button', { className: 'small', textContent: '▶ Play', onclick: play, title: 'A take at random, at its volume' })));
+    if (!ownSfx[curS] && coreS && !soundEdits[curS]) body.append(el('p', { className: 'hint' }, 'The core library’s sound: a change makes the pack’s own copy, used in this pack only.'));
+    const vol = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String((s.volume as number | undefined) ?? 1), style: 'width:160px' });
+    const volN = hint(` ${Math.round(100 * ((s.volume as number | undefined) ?? 1))}%`);
+    vol.oninput = () => {
+      s.volume = Number(vol.value);
+      volN.textContent = ` ${Math.round(100 * Number(vol.value))}%`;
+      T();
+    };
+    body.append(field('file', optPick(audioFiles, s.file as string, (v) => (T(), v && (s.file = v)), '(pick one)')), field('volume', vol, volN));
+    const vars = (s.variations as string[] | undefined) ?? [];
+    vars.forEach((v, i) =>
+      body.append(field(i ? '' : 'other takes', optPick(audioFiles, v, (x) => (T(), x ? (vars[i] = x) : vars.splice(i, 1), (s.variations = vars), render()), '(none)'), el('button', { className: 'small', textContent: '×', onclick: () => (T(), vars.splice(i, 1), (s.variations = vars), render()) }))),
+    );
+    body.append(field(vars.length ? '' : 'other takes', el('button', { className: 'small', textContent: '+ take', onclick: () => (T(), (s.variations = [...vars, audioFiles.find((f) => f !== s.file) ?? audioFiles[0] ?? '']), render()) })));
+    if (ownSfx[curS] || soundEdits[curS])
+      body.append(el('div', { className: 'row', style: 'margin-top:6px' }, el('button', { className: 'small', textContent: coreS ? 'Back to the core sound' : 'Delete sound', onclick: () => {
+        if (coreS) sounds.set(curS, structuredClone(coreS));
+        else sounds.delete(curS);
+        soundEdits[curS] = null;
+        render();
+      } })));
+  }
+
   function save() {
     // Check what changed.
     const bad: string[] = [...rulesProblems(packR), ...rulesProblems(levelR)];
     for (const id of touched.weapon) if (!gone.weapon.has(id)) bad.push(...weaponProblems(weapons.get(id)!).map((m) => `${id}: ${m}`));
     for (const id of touched.effect) if (!gone.effect.has(id)) bad.push(...effectProblems(effects.get(id)!).map((m) => `${id}: ${m}`));
+    for (const [id, e] of Object.entries(soundEdits)) if (e && !e.file) bad.push(`${id}: pick its file.`);
     if (bad.length) return void (msg.textContent = bad.join(' '));
     const wrote: string[] = [];
     const rulesNow = tidy(packR) as J;
@@ -384,6 +439,10 @@ export function openRules(ctx: RulesCtx) {
     if (wChanged && wf) {
       ctx.write(WEAPONS, wf);
       wrote.push(WEAPONS);
+    }
+    if (Object.keys(soundEdits).length) {
+      ctx.write(AUDIO, withSounds(ownA, soundEdits));
+      wrote.push(AUDIO);
     }
     let pf: J | null = ownP;
     let pChanged = false;

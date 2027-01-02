@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { validatePack, withCore, type PackFiles } from '@dfl/schema';
 import { readFiles } from '@dfl/schema/node';
 import { describe, expect, it } from 'vitest';
-import { appendLevel, newPackFiles, newPackProblems, orderLinks, packIdFrom, readCond, removeLevel, renameLevel, writeCond, type Campaign } from '../src/editor/pack-form.ts';
+import { appendLevel, isChain, newPackFiles, relinkChain, newPackProblems, orderLinks, packIdFrom, readCond, removeLevel, renameLevel, writeCond, type Campaign } from '../src/editor/pack-form.ts';
 
 const core = readFiles(fileURLToPath(new URL('../../../packs/core', import.meta.url)));
 const json = (f: PackFiles, p: string) => JSON.parse(new TextDecoder().decode(f.get(p)));
@@ -88,5 +88,24 @@ describe('ways on', () => {
     c.nodes[0]!.next = [{ to: 'n2' }, { to: 'n3', when: { flag: 'x' } }];
     orderLinks(c);
     expect(c.nodes[0]!.next).toEqual([{ to: 'n3', when: { flag: 'x' } }, { to: 'n2' }]);
+  });
+});
+
+describe('level order', () => {
+  it('a plain run of levels plays in its list order; moving a step relinks it', () => {
+    const c = chain('a', 'b', 'c');
+    expect(isChain(c)).toBe(true);
+    [c.nodes[0], c.nodes[1]] = [c.nodes[1]!, c.nodes[0]!];
+    relinkChain(c);
+    expect(c.start).toBe('n2');
+    expect(c.nodes.map((n) => [n.level, n.next?.[0]?.to ?? 'end'])).toEqual([['b', 'n1'], ['a', 'n3'], ['c', 'end']]);
+    expect(isChain(c)).toBe(true);
+  });
+
+  it('a campaign that branches is not a plain run', () => {
+    const c = chain('a', 'b', 'c');
+    c.nodes[0]!.next = [{ to: 'n3', when: { score_at_least: 1 } }, { to: 'n2' }];
+    expect(isChain(c)).toBe(false);
+    expect(isChain({ ...chain('a', 'b'), start: 'n2' })).toBe(false);
   });
 });

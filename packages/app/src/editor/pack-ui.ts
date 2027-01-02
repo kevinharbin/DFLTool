@@ -1,10 +1,16 @@
 // The pack's own dialogs: a new pack, the pack's details (manifest.json), and its campaigns (strings/).
 import type { PackFiles } from '../packio.ts';
+import type { Credit as FileCredit } from './assets.ts';
+
+/** A file and its credit, as the manifest's `assets` lists them. */
+type Credit = FileCredit & { file: string };
 import { readJson } from './assets.ts';
 import { choose, el, field, idClean } from './form-kit.ts';
 import type { Layer } from './model.ts';
 import {
   appendLevel,
+  isChain,
+  relinkChain,
   campaignPath,
   campaigns,
   levelFlags,
@@ -132,6 +138,52 @@ export function openPackDetails(ctx: PackCtx) {
   const a3 = el('input', { type: 'checkbox', checked: m.actors_3d !== false });
   a3.onchange = () => (a3.checked ? delete m.actors_3d : (m.actors_3d = false));
   const msg = el('p', { className: 'warn' });
+  /** Files taken out of the pack when the dialog is saved. */
+  const removed = new Set<string>();
+  /** The pack's own files and their credits (manifest assets): who made each, its license and source. */
+  function filesPart() {
+    const box = el('div');
+    const list = el('div', { style: 'max-height:320px;overflow:auto' });
+    const filter = el('input', { type: 'text', placeholder: 'filter by name', style: 'width:200px' });
+    let open = '';
+    const draw = () => {
+      list.replaceChildren();
+      const q = filter.value.trim().toLowerCase();
+      const assets = ((m.assets ??= []) as Credit[]).filter((a) => !q || a.file.toLowerCase().includes(q) || (a.author ?? '').toLowerCase().includes(q));
+      if (!assets.length) list.append(el('p', { className: 'hint' }, q ? 'None match.' : 'The pack has no files of its own yet: Add file… adds pictures, sounds and 3D models.'));
+      for (const a of assets.slice(0, 200)) {
+        const row = el('div', { className: 'afile' });
+        row.append(el('div', { className: 'row', style: 'gap:6px;align-items:center' }, el('b', { style: 'flex:1' }, a.file), el('span', { className: 'hint' }, `${a.author || '?'} · ${a.license || '?'}`), small(open === a.file ? 'Done' : 'Edit', () => ((open = open === a.file ? '' : a.file), draw()))));
+        if (open === a.file) {
+          const t = (k: keyof Credit, placeholder = '') => {
+            const i = el('input', { type: 'text', value: (a[k] as string | undefined) ?? '', placeholder });
+            i.oninput = () => (i.value.trim() ? ((a as unknown as Record<string, unknown>)[k] = i.value) : delete (a as unknown as Record<string, unknown>)[k]);
+            return i;
+          };
+          const origin = choose<string>([['human', 'a person'], ['ai', 'AI'], ['unknown', 'not known']], a.origin ?? 'unknown', (v) => (a.origin = v as Credit['origin']));
+          const uses = [...ctx.files()].filter(([f, b]) => f !== a.file && f.endsWith('.json') && f !== 'manifest.json' && new TextDecoder().decode(b).includes(`"${a.file}"`)).map(([f]) => f);
+          row.append(
+            field('author', t('author')),
+            field('license', t('license', 'CC0-1.0')),
+            field('made by', origin),
+            field('from', t('source', 'a link or a name (optional)')),
+            field('credit line', t('attribution', 'as it should read, if it must (optional)')),
+            el('div', { className: 'row', style: 'gap:6px;align-items:center' }, small('Remove file', () => {
+              if (!confirm(`Remove ${a.file} from the pack?${uses.length ? ` ${uses.join(', ')} still use${uses.length === 1 ? 's' : ''} it; the pack check will list what breaks.` : ''}`)) return;
+              removed.add(a.file);
+              m.assets = (m.assets as Credit[]).filter((x) => x !== a);
+              draw();
+            }), el('span', { className: 'hint' }, uses.length ? `Used by ${uses.join(', ')}.` : 'Nothing in the pack names it.')),
+          );
+        }
+        list.append(row);
+      }
+    };
+    filter.oninput = draw;
+    box.append(el('h3', {}, 'Files and credits'), el('p', { className: 'hint' }, 'The pack’s own pictures, sounds and models, with the credit the game shows for each.'), filter, list);
+    draw();
+    return box;
+  }
   const { dlg } = dialog(
     'Pack details',
     el('p', {}, 'How the pack shows in the game’s pack list. Its campaigns, levels and status bar have their own buttons.'),
@@ -147,15 +199,19 @@ export function openPackDetails(ctx: PackCtx) {
     field('picture', preview),
     el('p', { className: 'hint' }, 'Shown in the pack list.'),
     field('3D actors', el('label', {}, a3, ' draw actors as their 3D models in world levels, until the player chooses')),
+    filesPart(),
     msg,
     buttons(
       button('Save', () => {
         const bad = [!m.name?.trim() && 'Give the pack a name.', !/^[a-z0-9_-]{1,48}$/.test(m.id ?? '') && 'The id needs 1 to 48 lowercase letters, digits, hyphens or underscores.', !SEMVER.test(m.version ?? '') && 'The version is three numbers, such as 1.0.0.', !m.author?.trim() && 'Say who made it.', !m.modes?.length && 'Pick at least one way to play.'].filter(Boolean);
         if (bad.length) return (msg.textContent = bad.join(' '));
+        const credits = ((m.assets as Credit[] | undefined) ?? []).filter((a) => !a.author?.trim() || !a.license?.trim());
+        if (credits.length) return (msg.textContent = `Give ${credits[0]!.file} an author and a license.`);
         dlg.remove();
-        if (JSON.stringify(m) === JSON.stringify(was)) return;
+        for (const f of removed) ctx.remove(f);
+        if (JSON.stringify(m) === JSON.stringify(was)) return removed.size && ctx.done(`Removed ${[...removed].join(', ')}.`);
         ctx.write('manifest.json', m);
-        ctx.done('Pack details saved.');
+        ctx.done(removed.size ? `Pack details saved; removed ${[...removed].join(', ')}.` : 'Pack details saved.');
       }, true),
       button('Cancel', () => dlg.remove()),
     ),
@@ -230,6 +286,7 @@ export function openCampaigns(ctx: PackCtx, focusLevel?: string) {
     const nodeOpts = () => c.nodes.map((n) => [n.id, `${n.id}: ${n.level}`] as [string, string]);
     body.append(field('name', nameIn), field('id', idIn), field('starts at', choose(nodeOpts(), c.start, (v) => (c.start = v))));
     const missing = levels.filter((l) => !c.nodes.some((n) => n.level === l));
+    body.append(el('p', { className: 'hint' }, isChain(c) ? 'The levels play in this order, one after another: ↑ and ↓ change it. A way on with a condition makes it branch.' : 'This campaign branches (or skips about), so its ways on decide what plays next. ↑ and ↓ change only the numbered list of levels in the game.'));
     c.nodes.forEach((n, i) => body.append(nodeRow(c, n, i, nodeOpts, render)));
     const add = el('div', { className: 'row', style: 'gap:6px;margin-top:8px;align-items:center' });
     if (missing.length) {
@@ -238,13 +295,24 @@ export function openCampaigns(ctx: PackCtx, focusLevel?: string) {
     } else add.append(el('span', { className: 'hint' }, 'Every level of the pack is in this campaign.'));
     add.append(
       small('+ step', () => {
+        const chain = isChain(c);
         c.nodes.push({ id: freeId(c.nodes.map((y) => y.id), `n${c.nodes.length + 1}`), level: levels[0]!, end: true });
+        if (chain) relinkChain(c);
         render();
       }, 'A step for a level already in it, such as a second visit'),
     );
     body.append(add);
   };
 
+  /** Moves a step in the list; in a plain run of levels, that is its play order, so the steps are linked again. */
+  const move = (c: Campaign, i: number, d: -1 | 1, render: () => void) => {
+    const j = i + d;
+    if (j < 0 || j >= c.nodes.length) return;
+    const chain = isChain(c);
+    [c.nodes[i], c.nodes[j]] = [c.nodes[j]!, c.nodes[i]!];
+    if (chain) relinkChain(c);
+    render();
+  };
   const nodeRow = (c: Campaign, n: CNode, i: number, nodeOpts: () => [string, string][], render: () => void) => {
     const box = el('div', { className: 'afile' });
     const idIn = el('input', { type: 'text', value: n.id, maxLength: 48, style: 'width:70px' });
@@ -262,8 +330,8 @@ export function openCampaigns(ctx: PackCtx, focusLevel?: string) {
     end.onchange = () => (end.checked ? (n.end = true) : delete n.end);
     box.append(
       el('div', { className: 'row', style: 'gap:6px;align-items:center;flex-wrap:wrap' }, el('b', {}, `${i + 1}.`), idIn, el('span', {}, 'plays'), lvl, el('label', {}, end, ' can end here'),
-        small('↑', () => i > 0 && ([c.nodes[i - 1], c.nodes[i]] = [c.nodes[i]!, c.nodes[i - 1]!], render())),
-        small('↓', () => i < c.nodes.length - 1 && ([c.nodes[i + 1], c.nodes[i]] = [c.nodes[i]!, c.nodes[i + 1]!], render())),
+        small('↑', () => move(c, i, -1, render), isChain(c) ? 'Play it earlier' : 'Earlier in the game’s level list (the ways on decide what plays next)'),
+        small('↓', () => move(c, i, 1, render), isChain(c) ? 'Play it later' : 'Later in the game’s level list (the ways on decide what plays next)'),
         small('✕', () => {
           if (c.nodes.length === 1) return (msg.textContent = 'A campaign needs a step; delete the campaign instead.');
           c.nodes.splice(i, 1);
