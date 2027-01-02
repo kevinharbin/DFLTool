@@ -7,11 +7,11 @@
     "color",
     "split"
   ],
-  "par_score": 12000,
-  "par_time": 360,
+  "par_score": 15000,
+  "par_time": 420,
   "about": {
     "author": "DFLTool",
-    "description": "A walk round the training hangar, a bay for each skill: shooting, reloading, head hits, enemies that shoot back, cover, don't-shoot boards, pickups, grenades, barrels and drones, then a timed drill."
+    "description": "A walk round the training hangar, a bay for each skill: shooting and the combo, reloading, head hits, enemies that shoot back, cover, don't-shoot boards and people walking through, pickups, drops and armor, grenades, barrels, drones, a boss and a switch, then a timed drill."
   },
   "world": {
     "kit": "hangar",
@@ -272,13 +272,27 @@
         {
           "t": 4.7,
           "type": "message",
-          "text": "Good",
-          "duration": 1.4,
-          "position": "center",
-          "size": 7.5
+          "text": "Hits in a row build your combo (top right)",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
         },
         {
-          "t": 5.3,
+          "t": 4.7,
+          "type": "message",
+          "text": "It multiplies your points; a miss starts it over",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 8.3,
           "type": "end_scene",
           "goto": "next"
         }
@@ -861,7 +875,7 @@
           "type": "spawn",
           "actor": "grunt",
           "at": [
-            0.74,
+            0.26,
             0.6814
           ],
           "depth": 0.407
@@ -871,7 +885,7 @@
           "type": "spawn",
           "actor": "grunt",
           "at": [
-            0.26,
+            0.74,
             0.6814
           ],
           "depth": 0.407,
@@ -1400,13 +1414,112 @@
         {
           "t": 2,
           "type": "message",
+          "text": "People walk through too: let them pass",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2,
+          "type": "message",
+          "text": "Shoot when your shot is clear",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.266,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.734,
+            0.6361
+          ],
+          "depth": 0.639
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.13,
+            0.6719
+          ],
+          "depth": 0.456,
+          "escape": 5.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.13,
+              "y": 0.6719,
+              "depth": 0.456
+            },
+            {
+              "t": 5,
+              "x": 0.87,
+              "y": 0.6719,
+              "depth": 0.456
+            }
+          ]
+        },
+        {
+          "t": 2.6,
+          "type": "spawn",
+          "actor": "worker",
+          "at": [
+            0.87,
+            0.6719
+          ],
+          "depth": 0.456,
+          "escape": 5.5,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.87,
+              "y": 0.6719,
+              "depth": 0.456
+            },
+            {
+              "t": 5,
+              "x": 0.13,
+              "y": 0.6719,
+              "depth": 0.456
+            }
+          ],
+          "players": 2
+        },
+        {
+          "t": 2.6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90
+        },
+        {
+          "t": 2.8,
+          "type": "message",
           "text": "Good",
           "duration": 1.4,
           "position": "center",
           "size": 7.5
         },
         {
-          "t": 2.6,
+          "t": 3.4,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1516,10 +1629,21 @@
           "t": 5.3,
           "type": "message",
           "text": "Take the shotgun to this group",
-          "duration": 4,
+          "duration": 4.5,
           "at": [
             0.5,
             0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.3,
+          "type": "message",
+          "text": "It lasts 12 rounds or 30 seconds",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.19
           ],
           "size": 4.6
         },
@@ -1651,13 +1775,92 @@
         {
           "t": 5.5,
           "type": "message",
-          "text": "Good",
-          "duration": 1.4,
-          "position": "center",
-          "size": 7.5
+          "text": "Some leave a pickup when they fall",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.5,
+          "type": "message",
+          "text": "Pickups blink, then vanish: be quick",
+          "duration": 4.5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
         },
         {
           "t": 6.1,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.5,
+            0.6633
+          ],
+          "depth": 0.5,
+          "drop": "armor",
+          "players": 1
+        },
+        {
+          "t": 6.1,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.375,
+            0.6633
+          ],
+          "depth": 0.5,
+          "drop": "armor",
+          "players": 2
+        },
+        {
+          "t": 6.1,
+          "type": "spawn",
+          "actor": "dummy",
+          "at": [
+            0.625,
+            0.6633
+          ],
+          "depth": 0.5,
+          "drop": "armor",
+          "players": 2
+        },
+        {
+          "t": 6.1,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90,
+          "linger": 12
+        },
+        {
+          "t": 6.3,
+          "type": "message",
+          "text": "Armor takes hits before your health",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 6.3,
+          "type": "message",
+          "text": "Its bar is under your health bar",
+          "duration": 4,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 9.9,
           "type": "end_scene",
           "goto": "next"
         }
@@ -1685,7 +1888,7 @@
           "t": 0.2,
           "type": "message",
           "text": "Shoot the grenade to pick it up",
-          "duration": 4,
+          "duration": 5,
           "at": [
             0.5,
             0.11
@@ -1718,80 +1921,78 @@
           "players": 2
         },
         {
-          "t": 1.7,
+          "t": 0.7,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 45,
+          "linger": 40
+        },
+        {
+          "t": 0.9,
+          "type": "message",
+          "text": "To throw it, shoot the grenade button (bottom left)",
+          "duration": 7,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 0.9,
+          "type": "message",
+          "text": "then shoot where it should land",
+          "duration": 7,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 2.4,
           "type": "spawn",
           "actor": "dummy",
           "at": [
-            0.443,
+            0.285,
             0.6445
           ],
           "depth": 0.596,
           "path": [
             {
               "t": 0,
+              "x": 0.285,
+              "y": 0.6445,
+              "depth": 0.596
+            },
+            {
+              "t": 1.8,
               "x": 0.443,
               "y": 0.6445,
               "depth": 0.596,
               "dwell": 45,
               "crouch": true
             }
-          ],
-          "players": 1
+          ]
         },
         {
-          "t": 1.7,
+          "t": 2.4,
           "type": "spawn",
           "actor": "dummy",
           "at": [
-            0.375,
-            0.6445
+            0.524,
+            0.621
           ],
-          "depth": 0.596,
+          "depth": 0.716,
           "path": [
             {
               "t": 0,
-              "x": 0.375,
-              "y": 0.6445,
-              "depth": 0.596,
-              "dwell": 45,
-              "crouch": true
-            }
-          ],
-          "players": 2
-        },
-        {
-          "t": 1.7,
-          "type": "spawn",
-          "actor": "dummy",
-          "at": [
-            0.625,
-            0.6445
-          ],
-          "depth": 0.596,
-          "path": [
+              "x": 0.524,
+              "y": 0.621,
+              "depth": 0.716
+            },
             {
-              "t": 0,
-              "x": 0.625,
-              "y": 0.6445,
-              "depth": 0.596,
-              "dwell": 45,
-              "crouch": true
-            }
-          ],
-          "players": 2
-        },
-        {
-          "t": 1.7,
-          "type": "spawn",
-          "actor": "dummy",
-          "at": [
-            0.5,
-            0.6408
-          ],
-          "depth": 0.615,
-          "path": [
-            {
-              "t": 0,
+              "t": 1.2,
               "x": 0.5,
               "y": 0.6408,
               "depth": 0.615,
@@ -1802,18 +2003,24 @@
           "players": 1
         },
         {
-          "t": 1.7,
+          "t": 2.4,
           "type": "spawn",
           "actor": "dummy",
           "at": [
             0.375,
-            0.6408
+            0.621
           ],
-          "depth": 0.615,
+          "depth": 0.716,
           "path": [
             {
               "t": 0,
               "x": 0.375,
+              "y": 0.621,
+              "depth": 0.716
+            },
+            {
+              "t": 1.2,
+              "x": 0.351,
               "y": 0.6408,
               "depth": 0.615,
               "dwell": 45,
@@ -1823,18 +2030,24 @@
           "players": 2
         },
         {
-          "t": 1.7,
+          "t": 2.4,
           "type": "spawn",
           "actor": "dummy",
           "at": [
             0.625,
-            0.6408
+            0.621
           ],
-          "depth": 0.615,
+          "depth": 0.716,
           "path": [
             {
               "t": 0,
               "x": 0.625,
+              "y": 0.621,
+              "depth": 0.716
+            },
+            {
+              "t": 1.2,
+              "x": 0.649,
               "y": 0.6408,
               "depth": 0.615,
               "dwell": 45,
@@ -1844,72 +2057,35 @@
           "players": 2
         },
         {
-          "t": 1.7,
+          "t": 2.4,
           "type": "spawn",
           "actor": "dummy",
           "at": [
-            0.557,
+            0.715,
             0.6445
           ],
           "depth": 0.596,
           "path": [
             {
               "t": 0,
+              "x": 0.715,
+              "y": 0.6445,
+              "depth": 0.596
+            },
+            {
+              "t": 1.8,
               "x": 0.557,
               "y": 0.6445,
               "depth": 0.596,
               "dwell": 45,
               "crouch": true
             }
-          ],
-          "players": 1
+          ]
         },
         {
-          "t": 1.7,
-          "type": "spawn",
-          "actor": "dummy",
-          "at": [
-            0.375,
-            0.6445
-          ],
-          "depth": 0.596,
-          "path": [
-            {
-              "t": 0,
-              "x": 0.375,
-              "y": 0.6445,
-              "depth": 0.596,
-              "dwell": 45,
-              "crouch": true
-            }
-          ],
-          "players": 2
-        },
-        {
-          "t": 1.7,
-          "type": "spawn",
-          "actor": "dummy",
-          "at": [
-            0.625,
-            0.6445
-          ],
-          "depth": 0.596,
-          "path": [
-            {
-              "t": 0,
-              "x": 0.625,
-              "y": 0.6445,
-              "depth": 0.596,
-              "dwell": 45,
-              "crouch": true
-            }
-          ],
-          "players": 2
-        },
-        {
-          "t": 4.7,
+          "t": 4.6,
           "type": "message",
-          "text": "Shoot the grenade button (bottom left)",
+          "text": "They duck behind the crates",
           "duration": 6,
           "at": [
             0.5,
@@ -1918,9 +2094,9 @@
           "size": 4.6
         },
         {
-          "t": 4.7,
+          "t": 4.6,
           "type": "message",
-          "text": "then shoot where it should land: it goes over cover",
+          "text": "A grenade goes over cover and gets them all",
           "duration": 6,
           "at": [
             0.5,
@@ -1929,13 +2105,13 @@
           "size": 4.6
         },
         {
-          "t": 4.7,
+          "t": 4.6,
           "type": "hold",
           "until": "clear",
           "max_hold": 60
         },
         {
-          "t": 4.9,
+          "t": 4.8,
           "type": "message",
           "text": "Good",
           "duration": 1.4,
@@ -1943,7 +2119,7 @@
           "size": 7.5
         },
         {
-          "t": 5.5,
+          "t": 5.4,
           "type": "end_scene",
           "goto": "next"
         }
@@ -2251,13 +2427,204 @@
         {
           "t": 3.6,
           "type": "message",
-          "text": "Good",
-          "duration": 1.4,
-          "position": "center",
-          "size": 7.5
+          "text": "A big one: its health bar is at the top",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
         },
         {
-          "t": 4.2,
+          "t": 3.6,
+          "type": "message",
+          "text": "Keep hitting it; its sensor takes double",
+          "duration": 5,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 4.6,
+          "type": "spawn",
+          "actor": "gunship",
+          "at": [
+            0.5,
+            0.3859
+          ],
+          "depth": 0.813,
+          "loop": "bounce",
+          "fire_while_moving": true,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.5,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 2.5,
+              "x": 0.382,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 6,
+              "x": 0.618,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            }
+          ],
+          "players": 1
+        },
+        {
+          "t": 4.6,
+          "type": "spawn",
+          "actor": "gunship",
+          "at": [
+            0.375,
+            0.3859
+          ],
+          "depth": 0.813,
+          "loop": "bounce",
+          "fire_while_moving": true,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.375,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 2.5,
+              "x": 0.29,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 6,
+              "x": 0.46,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            }
+          ],
+          "players": 2
+        },
+        {
+          "t": 4.6,
+          "type": "spawn",
+          "actor": "gunship",
+          "at": [
+            0.625,
+            0.3859
+          ],
+          "depth": 0.813,
+          "loop": "bounce",
+          "fire_while_moving": true,
+          "path": [
+            {
+              "t": 0,
+              "x": 0.625,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 2.5,
+              "x": 0.71,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            },
+            {
+              "t": 6,
+              "x": 0.54,
+              "y": 0.3859,
+              "depth": 0.813,
+              "dwell": 3.6
+            }
+          ],
+          "players": 2
+        },
+        {
+          "t": 4.6,
+          "type": "hold",
+          "until": "clear",
+          "max_hold": 90,
+          "linger": 10
+        },
+        {
+          "t": 4.8,
+          "type": "message",
+          "text": "Bosses often leave something behind",
+          "duration": 3,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.8,
+          "type": "message",
+          "text": "Shoot the switch to open the way on",
+          "duration": 8,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.8,
+          "type": "message",
+          "text": "Switches can open hidden ways too",
+          "duration": 8,
+          "at": [
+            0.5,
+            0.19
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 5.8,
+          "type": "trigger",
+          "id": "bay-switch",
+          "sprite": {
+            "sheet": "switch-sheet",
+            "animation": "idle"
+          },
+          "at": [
+            0.692,
+            0.532
+          ],
+          "depth": 0.407,
+          "height": 0.1,
+          "goto": "drill",
+          "now": true,
+          "points": 100
+        },
+        {
+          "t": 25.8,
+          "type": "message",
+          "text": "The way opens anyway after a while",
+          "duration": 3,
+          "at": [
+            0.5,
+            0.11
+          ],
+          "size": 4.6
+        },
+        {
+          "t": 26.4,
           "type": "end_scene",
           "goto": "next"
         }

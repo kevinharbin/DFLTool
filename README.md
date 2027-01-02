@@ -248,20 +248,20 @@ Flat levels are unchanged.
 
 A pack of its own, the first tile on the game select screen (packs are listed by folder name), with one level: a walk round a training hangar. The camera follows a loop of shooting bays and turns to face each one; every bay teaches one thing with a line or two of instructions at the top, and waits until it is cleared (90 s at most, so an idle player cannot stall it):
 
-1. **Shooting:** practice plates, one at a time, then three: the white center scores double.
-2. **Reloading:** twelve plates for a magazine of 10, so RELOAD (bottom right, or R) has to be shot.
+1. **Shooting:** practice plates, one at a time, then three: the white center scores double, and hits in a row build the combo (top right), which a miss starts over.
+2. **Reloading:** plates in waves, more than a magazine of 15, so RELOAD (bottom right, or R) has to be shot.
 3. **Head hits:** training dummies (the grunt, harmless) take two body hits or one to the head; then one walking back and forth.
 4. **Shoot first:** grunts that shoot back; their click is the warning.
 5. **Cover:** grunts walk behind crates and crouch; shoot when they stand.
-6. **Don't shoot:** plates among white DON'T SHOOT boards, which cost points and health.
-7. **Pickups:** a health pack and the shotgun, then a tight group of plates for the shotgun.
-8. **Grenades:** a grenade pickup (3), then dummies crouched behind a row of crates: arm a grenade and throw it over them.
+6. **Don't shoot:** plates among white DON'T SHOOT boards, which cost points and health; then a worker walks through in front of two dummies: let them pass.
+7. **Pickups:** a health pack and the shotgun (12 rounds or 30 s), then a tight group of plates for the shotgun. Then a dummy that drops armor when it falls: pickups blink before they vanish, and armor takes hits before health (its bar is under the health bar).
+8. **Grenades:** a grenade pickup (3), held until it is taken; then how to throw one; then dummies walk in and crouch behind a row of crates (their heads would show over them standing): throw it over them.
 9. **Barrels:** dummies, then grunts, round a barrel that comes a second after them (a blast does not reach one still appearing).
-10. **Drones:** shoot the bolts down, then the drone.
+10. **Drones:** shoot the bolts down, then the drone. Then a boss, the pack's own training gunship (20 health, gentler shots than the Hangar Demo's): its health bar is at the top, and it drops a health pack (held until taken). Then a switch (the core `switch-sheet`) that goes on to the drill at once; after 20 s the bay goes on by itself.
 11. **Final drill:** a bit of everything, on a 40 s timer.
 12. **Choose:** the left sign goes round again, the right one finishes (after 20 s it finishes).
 
-Packs stand alone, so it carries its own copies of the Hangar Demo's grunt, drone, bolt, barrel, pickups, way signs, effects and sounds. The plate and board are drawn by `packages/art/practice.py` (`practice-sheet`); the actors are `plate` (kind `target`: each hit scores by zone, center double), `no-shoot` (kind `friendly`) and `dummy` (the grunt's sprite and zones, kind `target`, no attack). The level is made by `node packages/art/training-level.mjs`, which places everything in meters from each station and turns it into scene positions with the engine's camera; edit and run that rather than the JSON. A test plays it through as a player would: it reloads, takes the pickups, clears the grenade bay with grenades alone, the barrel bay with one shot at each barrel, and never hits a board.
+It uses the core library's actors (grunt, drone, worker, bolt, barrel), pickups, switch and effects, and its own `gunship` (core's, gentler). The plate and board are drawn by `packages/art/practice.py` (`practice-sheet`); the actors are `plate` (kind `target`: each hit scores by zone, center double), `no-shoot` (kind `friendly`) and `dummy` (the grunt's sprite and zones, kind `target`, no attack). The level is made by `node packages/art/training-level.mjs`, which places everything in meters from each station and turns it into scene positions with the engine's camera; edit and run that rather than the JSON. A test plays it through as a player would: it reloads, takes the pickups and the armor, clears the grenade bay with grenades alone and the barrel bay with one shot at each barrel, brings the boss down and shoots the switch, never hits a board or the worker, and clears every bay well inside its hold.
 
 A message where another still shows (the same `at`, or the same position without one) now takes its place, so instructions never print over each other when a bay is cleared quickly.
 
@@ -391,7 +391,7 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
   - The weapon lasts `duration_seconds` or `duration_rounds`, whichever runs out first.
   - A spread of pellets counts as one shot and at most one hit for accuracy.
   - The demo pack's shotgun fires 6 pellets and lasts 8 rounds or 20 seconds.
-- **Drops:** an enemy can leave a pickup where it dies (killed by a shot, a grenade or a blast, not escaped). The actor's `drops` lists pickups with a `chance` each (default 1, and optional `lifetime`, `count` and `time` as on a pickup event). They are tried in order and the first that comes up drops, so an enemy drops at most one. A spawn's `drop` names a pickup that one always leaves, in place of its actor's drops. A drop stands on the ground at the enemy's feet, and is collected and timed out like any pickup, so a hold's `linger` waits for it too. The pack check finds drops that name no pickup. In the editor, a spawn has a **drops** field for its own drop, with a hint listing its actor's drops.
+- **Drops:** an enemy can leave a pickup where it dies (killed by a shot, a grenade or a blast, not escaped). The actor's `drops` lists pickups with a `chance` each (default 1, and optional `lifetime`, `count` and `time` as on a pickup event). They are tried in order and the first that comes up drops, so an enemy drops at most one. A spawn's `drop` names a pickup that one always leaves, in place of its actor's drops. A drop stands on the ground at the enemy's feet; a flyer's, in a world level, on the floor below it rather than in the air. It is collected and timed out like any pickup, so a hold's `linger` waits for it too. The pack check finds drops that name no pickup. In the editor, a spawn has a **drops** field for its own drop, with a hint listing its actor's drops.
 - **Grenades:**
   - When weapons.json has a `grenade` block (**Rules…**, Grenade), a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
   - A thrown grenade uses no round. It goes off after half a second, where the shot landed. In a flat level everything within `radius` (a share of the picture height) takes `damage`, except an actor shielded by a blocking barrier in front of it; in a world level everything within `radius_m` meters (see **Blasts** under 3D world levels), not through walls, props or barriers. Kills score `points × score_mult`.
