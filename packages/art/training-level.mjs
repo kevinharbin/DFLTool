@@ -7,7 +7,8 @@
 // A loop of shooting bays round a hangar hall. The camera walks the loop and at each station turns to
 // face a bay, which teaches one thing: shooting, reloading, head hits, enemies that shoot back, cover,
 // don't-shoot boards, pickups and the shotgun, grenades, barrels, drones, a timed drill, and choosing a
-// way. Everything is placed in meters from its station (r to the right, a ahead) and turned into scene
+// way. Along the way it shows the combo, people walking through, drops and armor, a boss with its health
+// bar, and a switch that opens the way on. Everything is placed in meters from its station (r to the right, a ahead) and turned into scene
 // positions with the engine's own camera, so it stands on the floor where it is meant to.
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +18,11 @@ const OUT = fileURLToPath(new URL('../../packs/basic-training/levels/training.js
 const WORLD = { kit: 'hangar', seed: 3, clutter: false, speed: 6, turn_rate: 120 };
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const r4 = (v) => Math.round(v * 10000) / 10000;
+/**
+ * How high each pickup's spot stands, m, so its art rests on the floor: a pickup is drawn centered on its
+ * spot and its art fills only part of its cell (measured from the sheets, as for every pack's pickups).
+ */
+const PICKUP_LIFT = { 'health-pack': 0.2446, shotgun: 0.7497, grenade: 0.7497 };
 
 const props = [];
 const scenes = [];
@@ -67,7 +73,7 @@ function bay(id, name, at, heading, extra = {}) {
       return api;
     },
     pickup(pickup, r, a, more = {}) {
-      const p = place(r, a, 1.0);
+      const p = place(r, a, PICKUP_LIFT[pickup]);
       events.push({ t, type: 'pickup', pickup, at: [p.x, p.y], depth: p.depth, ...more });
       return api;
     },
@@ -102,10 +108,11 @@ bay('basics', 'Shooting', [0, 0], 270, { enter: { type: 'fade', time: 1 } })
   .wait(0.3).spawn('plate', 0, 7).hold()
   .say('Hit the white center for double points', 4)
   .spawn('plate', -2.5, 8).wait(0.6).spawn('plate', 2.5, 9).wait(0.6).spawn('plate', 0, 10).hold()
-  .say('Good', 1.4, 'title').end();
+  .say('Hits in a row build your combo (top right)', 4.5).say('It multiplies your points; a miss starts it over', 4.5, 1)
+  .wait(3).end();
 
 const reload = bay('reload', 'Reloading', [0, 18], 270);
-reload.at(0.2).say('Your magazine holds 10 rounds', 5).say('When it runs dry, shoot RELOAD (bottom right)', 5, 1).wait(1.5);
+reload.at(0.2).say('Your magazine holds 15 rounds', 5).say('When it runs dry, shoot RELOAD (bottom right)', 5, 1).wait(1.5);
 // Two rows, the far one's plates between the near one's, so none hides another.
 for (const [r, a] of [[-5, 8], [-3, 8], [-1, 8], [1, 8], [3, 8], [5, 8], [-8.25, 11], [-5.5, 11], [-2.75, 11], [2.75, 11], [5.5, 11], [8.25, 11]]) reload.spawn('plate', r, a).wait(0.15);
 reload.hold().say('Reload early, between targets, not in a fight', 3.5).wait(1.5).end();
@@ -139,6 +146,11 @@ bay('no-shoot', "Don't shoot", [26, 72], 0)
   .wait(1).spawn('plate', -4, 9).spawn('no-shoot', -2, 9.5).spawn('plate', 0, 10).spawn('no-shoot', 2, 9.5).spawn('plate', 4, 9).hold()
   .say('Closer together now: take your time', 4)
   .wait(0.4).spawn('no-shoot', -1.4, 8).spawn('plate', -0.6, 8.4).spawn('plate', 1.4, 9).spawn('no-shoot', 2.2, 9.3).hold()
+  .say('People walk through too: let them pass', 4.5).say('Shoot when your shot is clear', 4.5, 1)
+  // A worker crosses in front of two dummies, then goes out of the side. The dummies stand out at the
+  // sides, clear of the boards left from before (they stay for the bay).
+  .wait(0.6).spawn('dummy', -5.2, 12).spawn('dummy', 5.2, 12)
+  .spawn('worker', -6.5, 9.5, { path: [[0, -6.5, 9.5], [5, 6.5, 9.5]], escape: 5.5 }).hold()
   .say('Good', 1.4, 'title').end();
 
 // ---- East side, walking south, bays to the east ----
@@ -148,16 +160,28 @@ bay('pickups', 'Pickups', [44, 58], 90, { station: { at: [44, 58], heading: 90, 
   .wait(0.6).pickup('health-pack', -2.5, 7, { lifetime: 30 }).pickup('shotgun', 2.5, 7, { lifetime: 30, count: 12, time: 30 })
   // Two players: each half gets both, the copies nearer the middle so they do not cover the other half's.
   .pickup('shotgun', -1.6, 7, { lifetime: 30, count: 12, time: 30, players: 2 }).pickup('health-pack', 1.6, 7, { lifetime: 30, players: 2 })
-  .wait(4.5).say('Take the shotgun to this group', 4)
+  .wait(4.5).say('Take the shotgun to this group', 4.5).say('It lasts 12 rounds or 30 seconds', 4.5, 1)
   .spawn('plate', -1.2, 10).spawn('plate', 0, 10).spawn('plate', 1.2, 10).spawn('plate', -0.6, 11.5).spawn('plate', 0.6, 11.5).hold()
-  .say('Good', 1.4, 'title').end();
+  .say('Some leave a pickup when they fall', 4.5).say('Pickups blink, then vanish: be quick', 4.5, 1)
+  .wait(0.6).spawn('dummy', 0, 10, { drop: 'armor' })
+  // Until the armor is taken (or gone).
+  .raw({ type: 'hold', until: 'clear', max_hold: 90, linger: 12 }).wait(0.2)
+  .say('Armor takes hits before your health', 4).say('Its bar is under your health bar', 4, 1)
+  .wait(3).end();
 
 bay('grenades', 'Grenades', [44, 40], 90)
   .prop('crate', -1.3, 10).prop('crate', 0, 10).prop('crate', 1.3, 10)
-  .at(0.2).say('Shoot the grenade to pick it up', 4)
+  .at(0.2).say('Shoot the grenade to pick it up', 5)
   .wait(0.5).pickup('grenade', -4, 7, { lifetime: 40, count: 3 }).pickup('grenade', 4, 7, { lifetime: 40, count: 3, players: 2 })
-  .wait(1).spawn('dummy', -1.2, 11.3, { path: [[0, -1.2, 11.3, { dwell: 45, crouch: true }]] }).spawn('dummy', 0, 11.6, { path: [[0, 0, 11.6, { dwell: 45, crouch: true }]] }).spawn('dummy', 1.2, 11.3, { path: [[0, 1.2, 11.3, { dwell: 45, crouch: true }]] })
-  .wait(3).say('Shoot the grenade button (bottom left)', 6).say('then shoot where it should land: it goes over cover', 6, 1)
+  // Until it is taken (or gone): the lesson needs one in hand before anything comes.
+  .raw({ type: 'hold', until: 'clear', max_hold: 45, linger: 40 }).wait(0.2)
+  .say('To throw it, shoot the grenade button (bottom left)', 7).say('then shoot where it should land', 7, 1)
+  // They walk in and duck behind the crates, so the player sees where they went.
+  .wait(1.5)
+  .spawn('dummy', -4.5, 11.3, { path: [[0, -4.5, 11.3], [1.8, -1.2, 11.3, { dwell: 45, crouch: true }]] })
+  .spawn('dummy', 0.6, 13.5, { path: [[0, 0.6, 13.5], [1.2, 0, 11.6, { dwell: 45, crouch: true }]] })
+  .spawn('dummy', 4.5, 11.3, { path: [[0, 4.5, 11.3], [1.8, 1.2, 11.3, { dwell: 45, crouch: true }]] })
+  .wait(2.2).say('They duck behind the crates', 6).say('A grenade goes over cover and gets them all', 6, 1)
   .hold(60).say('Good', 1.4, 'title').end();
 
 bay('barrels', 'Barrels', [44, 22], 90)
@@ -172,7 +196,27 @@ bay('drones', 'Drones', [44, 4], 90)
   .at(0.2).say('Drones fire bolts at you', 5).say('Shoot the bolts down, then the drone', 5, 1)
   .wait(1.2).spawn('drone', 0, 13, { y: 4 }).hold()
   .wait(0.3).spawn('drone', -3, 12, { y: 3.5 }).wait(1.5).spawn('drone', 3, 14, { y: 4.5 }).hold()
-  .say('Good', 1.4, 'title').end();
+  .say('A big one: its health bar is at the top', 5).say('Keep hitting it; its sensor takes double', 5, 1)
+  // The training gunship (this pack's own, gentler than core's): stops left, middle and right to shoot.
+  .wait(1).spawn('gunship', 0, 16, { y: 3.6, loop: 'bounce', fire_while_moving: true, path: [[0, 0, 16, { dwell: 3.6 }], [2.5, -3.5, 16, { dwell: 3.6 }], [6, 3.5, 16, { dwell: 3.6 }]] })
+  // Its drop: held until it is taken (or gone).
+  .raw({ type: 'hold', until: 'clear', max_hold: 90, linger: 10 }).wait(0.2)
+  .say('Bosses often leave something behind', 3)
+  .wait(1).say('Shoot the switch to open the way on', 8).say('Switches can open hidden ways too', 8, 1)
+  .raw({ type: 'trigger', id: 'bay-switch', sprite: { sheet: 'switch-sheet', animation: 'idle' }, at: [0.5, 0.5], depth: 0.5, height: 0.1, goto: 'drill', now: true, points: 100 })
+  .wait(20).say('The way opens anyway after a while', 3);
+{
+  // The switch on the bay's right, at chest height; the scene goes on by itself after 20 s.
+  const s = scenes[scenes.length - 1];
+  const sw = s.events.find((e) => e.type === 'trigger');
+  const st = s.station;
+  const cam = stationCam({ at: st.at, heading: st.heading, pitch: 0, via: [] }, { speed: WORLD.speed, turn_rate: WORLD.turn_rate, eye: 1.7, fov: 55 });
+  const h = (st.heading * Math.PI) / 180;
+  const [r, a, y] = [3.2, 9, 1.4];
+  const q = sceneOfWorld(cam, [st.at[0] + Math.cos(h) * r + Math.sin(h) * a, y, st.at[1] - Math.sin(h) * r + Math.cos(h) * a]);
+  Object.assign(sw, { at: [r3(q.x), r4(q.y)], depth: r3(q.depth) });
+  s.events.push({ t: r3(sw.t + 20.6), type: 'end_scene', goto: 'next' });
+}
 
 // ---- South side, walking west, bays to the south ----
 
@@ -219,11 +263,11 @@ const level = {
   name: 'Basic Training',
   modes: ['one', 'color', 'split'],
   // A careful first run: most shots hit, nothing hurt by a board.
-  par_score: 12000,
-  par_time: 360,
+  par_score: 15000,
+  par_time: 420,
   about: {
     author: 'DFLTool',
-    description: 'A walk round the training hangar, a bay for each skill: shooting, reloading, head hits, enemies that shoot back, cover, don\'t-shoot boards, pickups, grenades, barrels and drones, then a timed drill.',
+    description: 'A walk round the training hangar, a bay for each skill: shooting and the combo, reloading, head hits, enemies that shoot back, cover, don\'t-shoot boards and people walking through, pickups, drops and armor, grenades, barrels, drones, a boss and a switch, then a timed drill.',
   },
   world: { ...WORLD, props },
   scenes,

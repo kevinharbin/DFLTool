@@ -8,7 +8,7 @@ import { forPlayers, resolveRules, type Actor, type Level, type LevelEvent, type
 import { expandPath, hasDwell, pathAt, type Expanded } from './path.ts';
 import { along, ASPECT, depthSize, ease, frameAspect, inBox, moveAnimation, moveDirection, project, spriteBox, zoneAt, zonesFor, type Box, type View } from './view.ts';
 import { expandSurvival, waveOf } from './survival.ts';
-import { axes, BLAST_DEPTH, crossesLine, distToBody, landingPoint, propBlocks, wallAlong, legOf, makeRoute, projectScene, projectWorld, propCoverAt, routeCam, sceneCam, sceneMeters, scenePoint, spriteBox3, stationCam, type Cam3, type Route, type V3 } from './world.ts';
+import { axes, BLAST_DEPTH, groundY, crossesLine, distToBody, landingPoint, propBlocks, wallAlong, legOf, makeRoute, projectScene, projectWorld, propCoverAt, routeCam, sceneCam, sceneMeters, scenePoint, spriteBox3, stationCam, type Cam3, type Route, type V3 } from './world.ts';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -1989,13 +1989,18 @@ export class Game {
     this.blasts.push({ x: b.left + c[0]! * b.w, y: b.top + c[1]! * b.h, at: this.time + ex.delay, by, at3, spec: { r: ex.radius * b.h, rm, damage: ex.damage, scoreMult: ex.score_mult, effect: ex.effect, sfx: ex.sfx, depth: this.actorPos(a).depth, label: 'blast' } });
   }
 
-  /** A killed actor's drop, on the ground where it fell: its spawn's drop, else the first of its drops whose chance comes up. */
+  /**
+   * A killed actor's drop, on the ground where it fell: its spawn's drop, else the first of its drops whose
+   * chance comes up. A flyer's, in a world level, comes down to the floor under it rather than hanging in the air.
+   */
   private dropFrom(a: ActorInst) {
     const d = a.drop ? { pickup: a.drop, lifetime: undefined, count: undefined, time: undefined } : a.def.drops?.find((x) => this.random() < x.chance);
     const def = d && this.pack.pickups?.pickups.find((p) => p.id === d.pickup);
     if (!d || !def) return;
     const p = this.actorPos(a);
-    this.pickups.push({ uid: ++this.uid, id: def.id, x: p.x, y: p.y, depth: p.depth, until: this.time + (d.lifetime ?? def.lifetime), count: d.count, seconds: d.time, dropped: true, ...(a.frame ? { frame: a.frame } : {}) });
+    const f = a.def.movement?.type === 'fly' && this.cam3() ? (a.frame ?? this.frame()) : null;
+    const y = f ? groundY(f, p.depth) : p.y;
+    this.pickups.push({ uid: ++this.uid, id: def.id, x: p.x, y, depth: p.depth, until: this.time + (d.lifetime ?? def.lifetime), count: d.count, seconds: d.time, dropped: true, ...(a.frame ? { frame: a.frame } : {}) });
   }
 
   /**

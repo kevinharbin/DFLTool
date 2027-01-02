@@ -4,7 +4,7 @@
   "name": "Basic Training",
   "version": "0.1.0",
   "author": "DFLTool",
-  "description": "Start here: a walk round a training hangar, a bay for each skill. Shooting, reloading, head hits, enemies that shoot back, cover, don't-shoot boards, pickups, grenades, barrels and drones, then a timed drill.",
+  "description": "Start here: a walk round a training hangar, a bay for each skill. Shooting and the combo, reloading, head hits, enemies that shoot back, cover, don't-shoot boards and people walking through, pickups, drops and armor, grenades, barrels, drones, a boss and a switch, then a timed drill.",
   "tags": [
     "training",
     "tutorial"
