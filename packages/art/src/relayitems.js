@@ -4,6 +4,7 @@
 // on (as its sprite shows it), muzzle to the right.
 import * as THREE from 'three';
 import { deg, mat, paint, rng } from './kit.js';
+import { buildBoom } from './barrel.js';
 
 /** Brushed gray metal, a little worn. */
 function steel(seed, base = '#8c9094') {
@@ -368,3 +369,221 @@ export function buildBreacher() {
   return { object: root, pose() {} };
 }
 export const breacherFrames = { 5: {} };
+
+/** A point of a sprite drawn `k` m to the pixel, as x and y in m: x from the middle `cx`, y up from the bottom `by`. */
+const px = (k, cx, by) => (x, y) => [(x - cx) * k, (by - y) * k];
+
+/**
+ * Relay Station's shotgun, after its Freedoom sprite (SHOT), seen from the side: a dark receiver with a
+ * light ejection slot, a pistol grip raked back with an open trigger guard, the barrel with a vented rib on
+ * top and a magazine tube under it in the pump's fore-end, a vertical front grip, and a raised block at the
+ * muzzle. It stands on its grips, about a meter long.
+ */
+export function buildRelayShotgun() {
+  const k = 1 / 152, P = px(k, 76, 52);
+  const dark = mat({ map: steel(21, '#2c2e31'), shininess: 50, specular: 0x444444 });
+  const black = mat({ color: 0x141517, shininess: 30 });
+  const light = mat({ map: steel(22, '#8c8f92'), shininess: 80, specular: 0x777777 });
+  const slate = mat({ color: 0x35525e, shininess: 40 });
+  const root = new THREE.Group();
+  /** A box between two sprite corners, `d` m deep. */
+  const box = (x0, y0, x1, y1, m, d = 0.06, z = 0) => {
+    const [a, b] = P(x0, y1), [c, e] = P(x1, y0);
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(c - a, e - b, d), m);
+    mesh.position.set((a + c) / 2, (b + e) / 2, z);
+    root.add(mesh);
+    return mesh;
+  };
+  /** A round bar along x between two sprite xs, at sprite y, of sprite radius r. */
+  const bar = (x0, x1, y, r, m) => {
+    const [a, yy] = P(x0, y), [c] = P(x1, y);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r * k, r * k, c - a, 16), m);
+    mesh.rotation.z = Math.PI / 2;
+    mesh.position.set((a + c) / 2, yy, 0);
+    root.add(mesh);
+  };
+  // The receiver and the light slot in its side (both sides: the sprite turns in 3D).
+  box(4, 3, 52, 25, dark, 0.065);
+  for (const z of [-1, 1]) box(20, 8, 34, 12, light, 0.004, z * 0.034);
+  // Barrel, rib and the dark vents along it, then the magazine tube in the fore-end.
+  bar(50, 126, 11, 4.5, dark);
+  box(50, 5, 113, 8, light, 0.03);
+  for (let x = 56; x < 110; x += 8) box(x, 5, x + 3, 8, mat({ color: 0x2e2012 }), 0.032);
+  bar(50, 120, 21, 5, black);
+  box(60, 15, 112, 27, dark, 0.07);
+  for (let x = 64; x < 110; x += 6) box(x, 17, x + 2, 26, black, 0.072);
+  // The front grip below the fore-end, and the block at the muzzle.
+  box(92, 26, 103, 44, black, 0.05);
+  box(112, 0, 127, 13, dark, 0.055);
+  box(113, 1, 126, 5, light, 0.057);
+  // The pistol grip, raked back, and the trigger guard with the slate trigger in it.
+  const grip = box(2, 24, 15, 44, dark, 0.05);
+  grip.rotation.z = deg(-30);
+  grip.position.x += 0.02;
+  box(0, 40, 12, 46, black, 0.052).rotation.z = deg(-30);
+  const [gx, gy] = P(26, 33);
+  const guard = new THREE.Mesh(new THREE.TorusGeometry(7.5 * k, 1.3 * k, 6, 20, Math.PI * 1.15), black);
+  guard.rotation.z = Math.PI * 1.02;
+  guard.position.set(gx, gy, 0);
+  root.add(guard);
+  box(26, 24, 30, 31, slate, 0.012);
+  return { object: root, pose() {} };
+}
+export const relayShotgunFrames = { 3: {} };
+
+/**
+ * Relay Station's grenade, after its Freedoom sprite (ROCK): a bright steel round standing on its base,
+ * with a pointed nose, a dark groove above a band of amber and black hazard stripes, and a lower body in
+ * rings.
+ */
+export function buildRelayGrenade() {
+  const k = 0.3 / 96;
+  const silver = mat({ map: steel(23, '#808489'), shininess: 140, specular: 0xdddddd });
+  const black = mat({ color: 0x16171a, shininess: 30 });
+  const band = mat({
+    map: paint(256, 32, (x, w, h) => {
+      x.fillStyle = '#d8a634';
+      x.fillRect(0, 0, w, h);
+      x.fillStyle = '#1b1b1d';
+      for (let i = -2; i < 20; i++) {
+        x.beginPath();
+        x.moveTo(i * 20, h);
+        x.lineTo(i * 20 + 9, h);
+        x.lineTo(i * 20 + 21, 0);
+        x.lineTo(i * 20 + 12, 0);
+        x.fill();
+      }
+      x.fillStyle = 'rgba(150,80,20,0.55)';
+      x.fillRect(0, h * 0.62, w, h * 0.38);
+    }),
+    shininess: 60,
+  });
+  const root = new THREE.Group();
+  const lathe = (pts, m, seg = 28) => {
+    const mesh = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * k, y * k)), seg), m);
+    root.add(mesh);
+    return mesh;
+  };
+  // Base, then the lower body with two shallow grooves.
+  lathe([[0, 0], [7, 0], [8, 2], [8, 7], [12, 8], [15, 10], [15.5, 20], [14, 21.5], [15.5, 23], [15.5, 32], [14, 33.5], [15.5, 35], [15.5, 42], [13, 44]], silver);
+  // The hazard band stands out a little, and the dark groove above it.
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(19 * k, 19 * k, 9 * k, 32, 1), band);
+  ring.position.y = 51.5 * k;
+  root.add(ring);
+  lathe([[13, 56], [14, 56.5], [14, 59.5], [13, 60]], black);
+  // The upper body to the nose, and its dark tip.
+  lathe([[12, 60], [15.5, 61], [16, 66], [15, 74], [12.5, 81], [9, 87], [5, 92], [2, 95]], silver);
+  lathe([[0, 96.5], [2.2, 95], [2.5, 94]], black, 12);
+  return { object: root, pose() {} };
+}
+export const relayGrenadeFrames = { 4: {} };
+
+/**
+ * Relay Station's explosive barrel, after its Freedoom sprite (BAR1): a dark steel canister on a wider base
+ * ringed in light bands, light pillars standing up its sides, a thick collar under a lid with slate vents,
+ * a recessed window with a teal light over a brown strip, and a gold shield plaque with a slate keyhole.
+ * Pose: light (the teal window and the vents: 1 bright, as the first idle frame; 0 dim, as the second),
+ * show, swell and boom (core's 3D burst, barrel.js).
+ */
+export function buildRelayBarrel() {
+  const R = 0.33, H = 1.05;
+  const dark = mat({ map: steel(24, '#1b1c1e'), shininess: 40, specular: 0x333333 });
+  const black = mat({ color: 0x0e0f10, shininess: 20 });
+  const light = mat({ map: steel(25, '#8e9194'), shininess: 80, specular: 0x777777 });
+  const slate = mat({ color: 0x2c4350, shininess: 30 });
+  const gold = mat({ color: 0xd19a38, shininess: 70, specular: 0x664422 });
+  const keyhole = mat({ color: 0x4d6a80, shininess: 40 });
+  const drum = new THREE.Group();
+  const cyl = (r0, r1, y0, y1, m, seg = 32) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, seg), m);
+    c.position.y = (y0 + y1) / 2;
+    drum.add(c);
+    return c;
+  };
+  // The base: a wide skirt, rounded in at the floor, with a light band under the body and a fainter one low.
+  const skirt = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.3, 0], [0.35, 0.03], [0.372, 0.08], [0.378, 0.2], [0.375, 0.34], [0.35, 0.41], [0, 0.41]].map(([r, y]) => new THREE.Vector2(r, y)), 36), dark);
+  drum.add(skirt);
+  cyl(0.38, 0.38, 0.32, 0.35, light);
+  cyl(0.381, 0.381, 0.15, 0.165, mat({ color: 0x4a4c4f, shininess: 40 }));
+  // The body, black, with light pillars: two flank the window and the plaque, two stand at the back.
+  cyl(R, R, 0.41, 0.82, dark);
+  for (const a of [35, -35, 145, -145].map(deg)) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.41, 0.04), light);
+    p.position.set(Math.sin(a) * (R + 0.008), 0.615, Math.cos(a) * (R + 0.008));
+    p.rotation.y = a;
+    drum.add(p);
+  }
+  // The cap: a black collar, light at its rims, a light band round its middle, and a light boss on top.
+  cyl(0.36, 0.36, 0.82, 0.85, light);
+  cyl(0.36, 0.36, 0.85, 0.895, black);
+  cyl(0.362, 0.362, 0.895, 0.925, light);
+  cyl(0.36, 0.35, 0.925, 1.02, black);
+  cyl(0.35, 0.34, 1.02, 1.03, light);
+  cyl(0.12, 0.1, 1.03, 1.05, light, 20);
+  // The window: a dark recess, a brown strip, a dull teal light, and the bright light over it (scaled away
+  // to dim it: the model's clips move parts, they do not change colors).
+  const front = (w, h, y, z, m) => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), m);
+    b.position.set(0, y, R + z);
+    drum.add(b);
+    return b;
+  };
+  front(0.38, 0.15, 0.735, 0.0, black);
+  front(0.3, 0.035, 0.7, 0.008, mat({ color: 0x4a3618, shininess: 20 }));
+  front(0.26, 0.035, 0.74, 0.008, mat({ color: 0x1d4a52, shininess: 20 }));
+  const glow = front(0.26, 0.036, 0.74, 0.012, new THREE.MeshBasicMaterial({ color: 0x3fb6c4 }));
+  // The vents along the cap's front, near its top, slate with the same light behind.
+  const vents = [];
+  for (let i = -2; i <= 2; i++) {
+    const a = i * 0.2;
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.012), slate);
+    v.position.set(Math.sin(a) * 0.362, 0.985, Math.cos(a) * 0.362);
+    v.rotation.y = a;
+    drum.add(v);
+    const g = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.01), new THREE.MeshBasicMaterial({ color: 0x5c8fb0 }));
+    g.position.set(Math.sin(a) * 0.369, 0.985, Math.cos(a) * 0.369);
+    g.rotation.y = a;
+    drum.add(g);
+    vents.push(g);
+  }
+  // The plaque: a slate frame, the gold shield and the keyhole in it.
+  front(0.3, 0.21, 0.545, 0.0, slate);
+  const shield = new THREE.Shape();
+  shield.moveTo(-0.12, 0.09);
+  shield.lineTo(0.12, 0.09);
+  shield.lineTo(0.12, -0.01);
+  shield.quadraticCurveTo(0.11, -0.07, 0, -0.1);
+  shield.quadraticCurveTo(-0.11, -0.07, -0.12, -0.01);
+  shield.closePath();
+  const sh = new THREE.Mesh(new THREE.ExtrudeGeometry(shield, { depth: 0.015, bevelEnabled: false }), gold);
+  sh.position.set(0, 0.545, R + 0.01);
+  drum.add(sh);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 16), keyhole);
+  hole.rotation.x = Math.PI / 2;
+  hole.position.set(0, 0.575, R + 0.027);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.075, 0.01), keyhole);
+  slot.position.set(0, 0.525, R + 0.027);
+  drum.add(hole, slot);
+
+  const root = new THREE.Group();
+  root.add(drum);
+  // Tipped a little toward the camera, so the lid shows as in the sprite.
+  root.rotation.x = deg(6);
+  const boom = buildBoom(0.36, H, dark, light);
+  root.add(boom.shell, boom.fire);
+  return {
+    object: root,
+    pose(p) {
+      root.visible = p.show || p.boom !== undefined;
+      drum.visible = p.show && p.boom === undefined;
+      root.scale.setScalar(p.swell ?? 1);
+      const l = Math.max(0.001, p.light ?? 1);
+      glow.scale.set(1, l, 1);
+      for (const v of vents) v.scale.set(1, l, 1);
+      boom.pose(p.boom);
+    },
+  };
+}
+/** Idle: bright, then dim. Die: from the first frame, swelling, then core's burst over the last three. */
+export const relayBarrelFrames = { 0: { show: true, light: 1 }, 1: { show: true, light: 0.001 }, 2: { show: true, light: 1, swell: 1.06, boom: 0 } };
+for (let k = 1; k <= 3; k++) relayBarrelFrames[2 + k] = { show: false, boom: k / 3 };

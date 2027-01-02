@@ -22,7 +22,7 @@ import { barrelModelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, trooperFrames, wispFrames } from './relay3d.js';
 import { buildCrawler, buildHulk, crawlerFrames, hulkFrames } from './relaybosses.js';
-import { armorFrames, armorHeavyFrames, armorLightFrames, breacherFrames, buildArmor, buildArmorHeavy, buildArmorLight, buildBreacher, buildMedkit, buildValve, medkitFrames, valveFrames } from './relayitems.js';
+import { armorFrames, armorHeavyFrames, armorLightFrames, breacherFrames, buildArmor, buildArmorHeavy, buildArmorLight, buildBreacher, buildMedkit, buildRelayBarrel, buildRelayGrenade, buildRelayShotgun, buildValve, medkitFrames, relayBarrelFrames, relayGrenadeFrames, relayShotgunFrames, valveFrames } from './relayitems.js';
 import { buildTargets, targetFrames } from './targets.js';
 import { BALLOONS, balloonFrames, bottleFrames, buildBalloon, buildBottle, buildCard, buildTin, cardFrames, tinFrames } from './midway.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
@@ -103,6 +103,10 @@ export const MODELS = {
   'armor-light': { build: buildArmorLight, frames: armorLightFrames, fit: { top: 0.3333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor-light'] },
   'armor-heavy': { build: buildArmorHeavy, frames: armorHeavyFrames, fit: { top: 0.1333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor-heavy'] },
   breacher: { build: buildBreacher, frames: breacherFrames, fit: { top: 0.3, feet: 0.9667, x: 0.52, aspect: 244 / 120 }, anims: ['breacher'] },
+  // Relay Station's own shotgun and grenade (core's items sheet), and its barrel (its own sheet), bursting in 3D as core's does.
+  'relay-shotgun': { build: buildRelayShotgun, frames: relayShotgunFrames, fit: { top: 0.5333, feet: 0.9667, x: 0.4918, aspect: 244 / 120 }, anims: ['shotgun'] },
+  'relay-grenade': { build: buildRelayGrenade, frames: relayGrenadeFrames, fit: { top: 0.1667, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['grenade'] },
+  'relay-barrel': { build: buildRelayBarrel, frames: relayBarrelFrames, fit: { top: 0.4, feet: 0.9818, x: 0.4918, aspect: 244 / 220 } },
 };
 
 /** A model's sheet view from its fit: the cell that puts its first pose where its sprite's figure stands. */

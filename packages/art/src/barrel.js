@@ -96,7 +96,7 @@ const NONE = 1e-4;
  * The 3D burst: the drum's pieces (in shell, turned as the drum is) and the fire and smoke (in fire). Its
  * pose takes the burst's progress, 0 to 1, or undefined for none.
  */
-function buildBoom(R, H, paintMat, lidMat) {
+export function buildBoom(R, H, paintMat, lidMat) {
   const r = rng(77);
   const mid = new THREE.Vector3(0, H / 2, 0);
   const shell = new THREE.Group();

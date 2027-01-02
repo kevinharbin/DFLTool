@@ -11,6 +11,7 @@
       0.9818
     ]
   },
+  "model": "assets/models/relay-barrel.glb",
   "animations": {
     "idle": "idle",
     "hit": "hit",

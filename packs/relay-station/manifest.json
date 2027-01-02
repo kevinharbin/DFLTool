@@ -53,6 +53,13 @@
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
       "origin": "human"
+    },
+    {
+      "file": "assets/models/relay-barrel.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same barrel; its burst is core's barrel's (src/barrel.js)"
     }
   ],
   "status_bar": {

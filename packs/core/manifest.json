@@ -1202,6 +1202,20 @@
       "author": "DFLTool, after sprites by contributors to the Freedoom project",
       "origin": "ai",
       "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/relay-shotgun.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/relay-grenade.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
     }
   ]
 }

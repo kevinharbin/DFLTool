@@ -4,6 +4,7 @@
   "pickups": [
     {
       "id": "shotgun",
+      "model": "assets/models/relay-shotgun.glb",
       "type": "weapon",
       "weapon": "shotgun",
       "sprite": {
@@ -17,6 +18,7 @@
     },
     {
       "id": "grenade",
+      "model": "assets/models/relay-grenade.glb",
       "type": "grenade",
       "value": 1,
       "sprite": {
