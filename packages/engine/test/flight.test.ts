@@ -172,4 +172,22 @@ describe('flying targets', () => {
   it('checks that the quota can be met', () => {
     expect(load([wave(1)], 2).errors.map((m) => m.code)).toEqual(['level/quota-too-high']);
   });
+
+  it('fly their paths faster or slower with the difficulty: Marsh Flight sets path speed 0.8 on easy and 1.25 on hard', () => {
+    const pack = validatePack(readPackDir(fileURLToPath(new URL('../../../packs/marsh-flight', import.meta.url)))).pack!;
+    expect(['easy', 'normal', 'hard'].map((d) => pack.rules?.difficulty?.[d as 'easy']?.speed_mult ?? 1)).toEqual([0.8, 1, 1.25]);
+    // One bird on a straight path, 1 picture width in 4 s, no escape: where it is after 1 s at each difficulty.
+    const { pack: p2 } = load([{ events: [{ t: 0, type: 'spawn', actor: 'bird', at: [0.1, 0.5], depth: 0.5, path: [{ t: 0, x: 0.1, y: 0.5 }, { t: 4, x: 0.9, y: 0.5 }] }, { t: 0.1, type: 'hold', until: 'clear', max_hold: 20 }] }]);
+    p2.rules = { ...p2.rules, difficulty: { easy: { speed_mult: 0.8 }, hard: { speed_mult: 1.25 } } } as typeof p2.rules;
+    const at = (difficulty: 'easy' | 'normal' | 'hard') => {
+      const g = new Game(p2, 'marsh', { difficulty });
+      run(g, 1);
+      const b = birds(g)[0]!.box;
+      return b.left + b.w / 2;
+    };
+    const [easy, normal, hard] = [at('easy'), at('normal'), at('hard')];
+    expect(normal).toBeCloseTo(0.3, 2);
+    expect(easy).toBeCloseTo(0.1 + 0.2 * 0.8, 2);
+    expect(hard).toBeCloseTo(0.1 + 0.2 * 1.25, 2);
+  });
 });

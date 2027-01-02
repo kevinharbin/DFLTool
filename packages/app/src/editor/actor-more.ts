@@ -91,11 +91,11 @@ export function moreSettings(m: MoreSpec, o: { kind: Kind; moves: boolean; refs:
   // Difficulty.
   box.append(el('h3', {}, 'Difficulty'), el('p', { className: 'hint' }, 'Multipliers for this actor on each difficulty, over the pack’s own. Empty is 1.'));
   const dif = (m.difficulty ??= {});
-  const grid = el('div', { className: 'mults', style: 'display:grid;grid-template-columns:60px repeat(4, minmax(0, 64px));gap:4px;align-items:center' }, hint(''), hint('health'), hint('aim time'), hint('damage'), hint('accuracy'));
+  const grid = el('div', { className: 'mults', style: 'display:grid;grid-template-columns:60px repeat(5, minmax(0, 64px));gap:4px;align-items:center' }, hint(''), hint('health'), hint('aim time'), hint('damage'), hint('accuracy'), hint('speed'));
   for (const d of DIFFICULTIES) {
     const row: Mults = (dif[d] ??= {});
     grid.append(hint(d));
-    for (const k of ['health_mult', 'delay_mult', 'damage_mult', 'accuracy_mult'] as const) grid.append(optNum(row[k], (v) => (row[k] = v), { min: 0.05, step: 0.05, placeholder: '1', width: '60px' }));
+    for (const k of ['health_mult', 'delay_mult', 'damage_mult', 'accuracy_mult', 'speed_mult'] as const) grid.append(optNum(row[k], (v) => (row[k] = v), { min: 0.05, step: 0.05, placeholder: '1', width: '60px' }));
   }
   box.append(grid);
 

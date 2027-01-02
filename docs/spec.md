@@ -477,7 +477,7 @@ my-pack/
 
 - Player: starting health, maximum armor, magazine size, reload time.
 - Score rules: kill points, zone multipliers, speed bonus, combo steps, penalties, end-of-level bonuses, rank thresholds (the values in 6.5.1).
-- Difficulty presets: Easy, Normal and Hard with timer, damage and score multipliers.
+- Difficulty presets: Easy, Normal and Hard with timer, damage, score, accuracy and path speed multipliers.
 - Split-screen: nothing to set in v1; zones are exactly the left and right halves.
 
 **levels/\*.json**
@@ -584,7 +584,7 @@ AssetEntry fields: file (req), license (req, an SPDX identifier such as CC0-1.0,
 | die\_fall | {pause (s, default 0.35), speed (picture heights per second, default 1.6)} | optional: when killed it stops, hangs for pause, then drops off the picture (birds, clays). A scene waits for it to fall away |
 | effects | {hit, die} particle refs |  |
 | explode | {radius (req, in the actor's own sprite heights on screen), radius\_m (meters), damage (req), delay (s, default 0.15), score\_mult (default 1), effect (particle ref), sfx (sfx ref)} | optional: it explodes when it dies, shot or caught in another blast. The blast comes from the middle of its first zone. In a 3D world level it hurts every actor whose body is within radius\_m meters all round, nearer and farther as well as to the sides (without radius\_m, radius converted at depth 0.5). In a flat level it hurts every actor whose box is within radius on screen and within 0.2 of its depth. Walls, props (columns, crates, a lift's walls) and blocking barriers stop it: an actor is spared when every line from the blast to its body (its nearest point, middle and top) is stopped, so one half behind a low crate is still caught over the top. In a flat level a blocking barrier in front of an actor, covering its middle, shields it from a blast in front of the barrier. Shooting a friendly that way is the usual penalty. Another actor that explodes goes off in turn. What it kills scores points × score\_mult, labeled blast. The player is not hurt |
-| difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult} | optional per-actor overrides |
+| difficulty | map of easy, normal, hard to {health\_mult, delay\_mult, damage\_mult, accuracy\_mult, speed\_mult} | optional per-actor overrides; speed\_mult multiplies how fast it goes along its path, over the rules' own |
 
 Zone: name (string), shape (ellipse, rect or polygon), box \[center x, center y, width, height\] relative to the sprite for ellipse and rect, points (list of vec2) for polygon, damage\_mult (default 1), score\_mult (default 1), weak (bool, default false), points\_down (int; points down for a hit here, for time-plus match scoring). Zones are tested in order; the first hit counts.
 
@@ -610,7 +610,7 @@ Pack defaults. A level may include a partial rules object that overrides them.
 | score | speed\_bonus\_factor 0.5, projectile\_points 50, grenade\_kill\_factor 0.75, pickup\_points 100, friendly\_penalty 500, accuracy\_bonus 5000, accuracy\_power 2, clear\_time\_bonus 1000, flawless\_bonus 2000, health\_bonus\_per\_point 10, friendlies\_saved 250, restart\_bonus\_cut 0.25 |
 | combo\_steps | list of {at, mult}: {0, 1}, {5, 1.5}, {10, 2}, {20, 3}, {40, 4} |
 | ranks | S 1.0, A 0.8, B 0.6, C 0.4 of par score |
-| difficulty | easy, normal, hard, each {timer\_mult, damage\_mult, score\_mult, accuracy\_mult}. Defaults (proposal): easy {1.25, 0.75, 0.75, 0.75}, normal {1, 1, 1, 1}, hard {0.8, 1.25, 1.5, 1.2} |
+| difficulty | easy, normal, hard, each {timer\_mult, damage\_mult, score\_mult, accuracy\_mult, speed\_mult}. Defaults (proposal): easy {1.25, 0.75, 0.75, 0.75, 1}, normal {1, 1, 1, 1, 1}, hard {0.8, 1.25, 1.5, 1.2, 1}. speed\_mult multiplies how fast every actor goes along its path (its dwells shorten with it); the pack check asks a shooting flyer's stops to allow for it |
 | match | {style (hit\_factor or time\_plus, default hit\_factor), start\_delay (\[min, max\] seconds, default \[1, 4\]), miss\_penalty (int, default 10), no\_shoot\_penalty (int, default 10), down\_seconds (default 1)} | optional; practical match scoring: start beep, stage clock to the last shot, misses and no-shoots as penalties, a score sheet (see the README) |
 | split | none in v1 (zones are exactly the left and right halves) |
 

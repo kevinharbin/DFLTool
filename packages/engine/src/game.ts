@@ -178,6 +178,8 @@ interface ActorInst {
   impact?: { damage: number; speed: number; chance: number };
   damageMult: number;
   delayMult: number;
+  /** How fast it goes along its path (difficulty): path time runs this many times real time. */
+  speedMult?: number;
   /** Difficulty and the actor's own override, on its attack's accuracy. */
   accuracyMult: number;
   /** The animation chosen for each state (a state may list several to pick from). */
@@ -922,6 +924,7 @@ export class Game {
       damageMult: (ov?.damage_mult ?? 1) * this.diff.damage_mult,
       accuracyMult: (ov?.accuracy_mult ?? 1) * this.diff.accuracy_mult,
       delayMult: (ov?.delay_mult ?? 1) * this.diff.timer_mult,
+      speedMult: (ov?.speed_mult ?? 1) * this.diff.speed_mult,
       anims,
       lastAttackAt: -Infinity,
       escapeAt: e.escape !== undefined ? this.time + spawnAnim + e.escape * this.diff.timer_mult : Infinity,
@@ -1241,7 +1244,7 @@ export class Game {
   private pathPos(a: ActorInst, at: number) {
     if (!a.route) return { x: a.x, y: a.y, depth: a.depth, dwelling: false, crouch: false };
     // Waiting for its spawn time: at the start of its path.
-    return pathAt(a.route, a.waiting ? 0 : at - a.born, a.x, a.y, a.depth);
+    return pathAt(a.route, a.waiting ? 0 : (at - a.born) * (a.speedMult ?? 1), a.x, a.y, a.depth);
   }
 
   /**

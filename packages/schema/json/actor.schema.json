@@ -893,6 +893,11 @@
             "accuracy_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast it moves along its path",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -915,6 +920,11 @@
             "accuracy_mult": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast it moves along its path",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -935,6 +945,11 @@
               "exclusiveMinimum": 0
             },
             "accuracy_mult": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast it moves along its path",
               "type": "number",
               "exclusiveMinimum": 0
             }

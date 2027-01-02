@@ -1,6 +1,7 @@
 // Flyers on a path stop at each point long enough to shoot (README "Flyers"): an attacking flyer
 // shoots only while stopped, its attack timer waiting while it flies, so each stop must last until its
-// next shot, at the slowest difficulty. The first stop also waits out its spawn animation.
+// next shot, at the slowest difficulty. The first stop also waits out its spawn animation. A difficulty
+// that speeds paths up shortens the stops with them, so it needs longer ones written.
 import type { ResolvedRules } from './rules.ts';
 import type { Actor, Sheet } from './schemas.ts';
 
@@ -26,8 +27,9 @@ export function flyerStop(actor: Actor | undefined, sheet: Sheet | undefined, ru
   const spawn = a ? a.frames.length / a.fps : 0;
   let need = 0;
   for (const d of ['easy', 'normal', 'hard'] as const) {
-    const m = (actor!.difficulty?.[d]?.delay_mult ?? 1) * rules.difficulty[d].timer_mult;
-    need = Math.max(need, spawn + atk.delay * m, (atk.repeat ?? atk.delay) * m);
+    const ov = actor!.difficulty?.[d];
+    const m = (ov?.delay_mult ?? 1) * rules.difficulty[d].timer_mult, speed = (ov?.speed_mult ?? 1) * rules.difficulty[d].speed_mult;
+    need = Math.max(need, (spawn + atk.delay * m) * speed, (atk.repeat ?? atk.delay) * m * speed);
   }
   return Math.ceil((need + FLYER_STOP_MARGIN) * 10 - 1e-9) / 10;
 }

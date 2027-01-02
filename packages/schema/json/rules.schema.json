@@ -170,6 +170,11 @@
               "description": "Multiplies enemy accuracy",
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast actors move along their paths (dwells shorten too)",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -193,6 +198,11 @@
               "description": "Multiplies enemy accuracy",
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast actors move along their paths (dwells shorten too)",
+              "type": "number",
+              "exclusiveMinimum": 0
             }
           },
           "additionalProperties": false
@@ -214,6 +224,11 @@
             },
             "accuracy_mult": {
               "description": "Multiplies enemy accuracy",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "speed_mult": {
+              "description": "Multiplies how fast actors move along their paths (dwells shorten too)",
               "type": "number",
               "exclusiveMinimum": 0
             }

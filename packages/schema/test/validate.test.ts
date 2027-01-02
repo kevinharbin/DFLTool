@@ -307,7 +307,7 @@ describe('rules', () => {
     expect(resolveRules({ player: { magazine: 8, reload_time: 0.6 } }, { player: { magazine: 5, reload_time: 1.2 } }).player).toMatchObject({ magazine: 5, reload_time: 1.2 });
     const r = resolveRules({ player: { health: 150 }, difficulty: { hard: { damage_mult: 2 } } }, { player: { reload_time: 1 }, combo_steps: [{ at: 0, mult: 1 }] });
     expect(r.player).toEqual({ health: 150, armor_max: 50, magazine: 15, reload_time: 1 });
-    expect(r.difficulty.hard).toEqual({ timer_mult: 0.8, damage_mult: 2, score_mult: 1.5, accuracy_mult: 1.2 });
+    expect(r.difficulty.hard).toEqual({ timer_mult: 0.8, damage_mult: 2, score_mult: 1.5, accuracy_mult: 1.2, speed_mult: 1 });
     expect(r.combo_steps).toEqual([{ at: 0, mult: 1 }]);
   });
 });

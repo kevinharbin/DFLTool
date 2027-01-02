@@ -28,5 +28,13 @@
       "at": 10,
       "mult": 2
     }
-  ]
+  ],
+  "difficulty": {
+    "easy": {
+      "speed_mult": 0.8
+    },
+    "hard": {
+      "speed_mult": 1.25
+    }
+  }
 }

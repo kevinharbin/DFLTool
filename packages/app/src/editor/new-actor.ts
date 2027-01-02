@@ -62,7 +62,7 @@ export type Pose = (typeof POSES)[number];
 
 type Opt<T> = T | undefined;
 /** Multipliers for one difficulty. */
-export type Mults = { health_mult?: number; delay_mult?: number; damage_mult?: number; accuracy_mult?: number };
+export type Mults = { health_mult?: number; delay_mult?: number; damage_mult?: number; accuracy_mult?: number; speed_mult?: number };
 export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
 /** An actor's finer settings: everything the dialog shows under More settings. */
 export interface MoreSpec {
