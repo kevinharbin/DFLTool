@@ -44,6 +44,7 @@ const TARGETS = {
   'no-shoot-classic': { sheet: 'targets', actors: ['no-shoot-classic'] },
   'no-shoot-defensive': { sheet: 'targets', actors: ['no-shoot-defensive'] },
   popper: { sheet: 'targets', actors: ['popper'] },
+  'range-plate': { sheet: 'targets', actors: ['plate'], use: 'range-day' },
   duck: { sheet: 'duck', actors: ['duck', 'duck-left'] },
   'duck-gold': { sheet: 'duck-gold', actors: ['duck-gold', 'duck-gold-left'] },
   rabbit: { sheet: 'rabbit', actors: ['rabbit', 'rabbit-left'] },

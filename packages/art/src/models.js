@@ -74,6 +74,8 @@ export const MODELS = {
   'no-shoot-classic': TARGET(2, ['no-shoot-classic', 'no-shoot-classic-turn', 'no-shoot-classic-show']),
   'no-shoot-defensive': TARGET(3, ['no-shoot-defensive', 'no-shoot-defensive-turn', 'no-shoot-defensive-show']),
   popper: TARGET(4, ['popper', 'popper-fall']),
+  // Range Day's own plate: the round steel plate on its stand, which falls back on its hinge.
+  'range-plate': TARGET(5, ['plate', 'plate-fall']),
   // The midway: tin ducks and rabbits, the bottle, the pop-up cards and the balloons (the pop is painted on
   // the sprite, not in the model).
   duck: { build: () => buildTin('duck'), frames: tinFrames(), view: TIN },

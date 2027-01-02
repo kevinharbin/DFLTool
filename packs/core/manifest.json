@@ -1216,6 +1216,13 @@
       "author": "DFLTool, after sprites by contributors to the Freedoom project",
       "origin": "ai",
       "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/range-plate.glb",
+      "license": "CC0-1.0",
+      "author": "DFLTool",
+      "origin": "ai",
+      "attribution": "Built from code in packages/art (src/models.js)"
     }
   ]
 }
