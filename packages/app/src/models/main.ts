@@ -124,6 +124,13 @@ const tagged = models.map((m) => {
   const file = m.url.slice(index.find((p) => p.id === m.pack)!.path.length);
   return { ...m, tags: tagMaps.get(m.pack)?.get(file) ?? [] };
 });
+// A model nothing draws with has no tags of its own. An alternative (trooper-alt) takes those of the model it
+// stands in for, so it shows beside it under a chip; every unused one is also under "not used".
+for (const m of tagged) {
+  if (m.tags.length) continue;
+  const of = tagged.find((o) => o !== m && o.tags.length && m.name.startsWith(`${o.name}-`));
+  m.tags = [...(of?.tags ?? []), 'not used'];
+}
 
 /** The model list, as the filter chips leave it. */
 function list(picked: Set<string>) {

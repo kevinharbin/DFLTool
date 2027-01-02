@@ -22,7 +22,7 @@ import { barrelModelFrames, buildBarrel } from './barrel.js';
 import { buildPowerup, powerupFrames } from './powerups.js';
 import { bruteFrames, buildBrute, buildWisp, huskFrames, trooperFrames, wispFrames } from './relay3d.js';
 import { buildCrawler, buildHulk, crawlerFrames, hulkFrames } from './relaybosses.js';
-import { armorFrames, breacherFrames, buildArmor, buildBreacher, buildMedkit, buildValve, medkitFrames, valveFrames } from './relayitems.js';
+import { armorFrames, armorHeavyFrames, armorLightFrames, breacherFrames, buildArmor, buildArmorHeavy, buildArmorLight, buildBreacher, buildMedkit, buildValve, medkitFrames, valveFrames } from './relayitems.js';
 import { buildTargets, targetFrames } from './targets.js';
 import { BALLOONS, balloonFrames, bottleFrames, buildBalloon, buildBottle, buildCard, buildTin, cardFrames, tinFrames } from './midway.js';
 import { birdFrames, buildBird, buildClay, clayFrames } from './birds.js';
@@ -100,6 +100,8 @@ export const MODELS = {
   valve: { build: buildValve, frames: valveFrames, view: [-0.532, 0.532, -0.532, 0.532] },
   medkit: { build: buildMedkit, frames: medkitFrames, fit: { top: 0.3, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['medkit'] },
   armor: { build: buildArmor, frames: armorFrames, fit: { top: 0.0333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor'] },
+  'armor-light': { build: buildArmorLight, frames: armorLightFrames, fit: { top: 0.3333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor-light'] },
+  'armor-heavy': { build: buildArmorHeavy, frames: armorHeavyFrames, fit: { top: 0.1333, feet: 0.9667, x: 0.5, aspect: 244 / 120 }, anims: ['armor-heavy'] },
   breacher: { build: buildBreacher, frames: breacherFrames, fit: { top: 0.3, feet: 0.9667, x: 0.52, aspect: 244 / 120 }, anims: ['breacher'] },
 };
 

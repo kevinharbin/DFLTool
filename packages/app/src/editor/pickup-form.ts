@@ -11,6 +11,8 @@ export interface PickupSpec {
   /** Health or armor given, grenades given, or points (score); a weapon pickup has none. */
   value?: number;
   weapon?: string;
+  /** Armor only: the most armor the player can hold once they take it, when above the rules' cap (heavy armor). */
+  armor_max?: number;
   sprite: { sheet: string; animation: string };
   /** Size on screen, a share of the picture height at depth 0.5. */
   height: number;
@@ -37,6 +39,7 @@ export function pickupProblems(s: PickupSpec, anims: (sheet: string) => string[]
   else if (!a.includes(s.sprite.animation)) out.push(`The sheet has no animation ${s.sprite.animation || '(none)'}.`);
   if (!(s.height > 0)) out.push('Its height must be more than 0.');
   if (!(s.lifetime > 0)) out.push('Its lifetime must be more than 0.');
+  if (s.type === 'armor' && s.armor_max !== undefined && !(s.armor_max > 0)) out.push('Its armor cap must be more than 0.');
   return out;
 }
 
@@ -54,6 +57,7 @@ export function pickupEntry(s: PickupSpec, base?: J): J {
   o.type = s.type;
   put('value', s.type === 'weapon' ? undefined : s.value);
   put('weapon', s.type === 'weapon' ? s.weapon : undefined);
+  put('armor_max', s.type === 'armor' ? s.armor_max : undefined);
   o.sprite = { sheet: s.sprite.sheet, animation: s.sprite.animation };
   // The defaults (height 0.08, points 100) are left out of a new entry, kept in an existing one that has them.
   put('height', s.height === 0.08 && !(base && 'height' in base) ? undefined : s.height);
@@ -62,7 +66,7 @@ export function pickupEntry(s: PickupSpec, base?: J): J {
   put('collect_sfx', s.collect_sfx);
   put('effect', s.effect);
   if (base) return o;
-  const order = ['id', 'model', 'type', 'value', 'weapon', 'sprite', 'height', 'lifetime', 'points', 'collect_sfx', 'effect'];
+  const order = ['id', 'model', 'type', 'value', 'armor_max', 'weapon', 'sprite', 'height', 'lifetime', 'points', 'collect_sfx', 'effect'];
   return Object.fromEntries(order.filter((k) => k in o).map((k) => [k, o[k]]));
 }
 

@@ -718,7 +718,7 @@
     },
     {
       "file": "assets/sheets/items.png",
-      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recolored",
+      "attribution": "Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, BON2, ARM2, recolored",
       "license": "BSD-3-Clause",
       "author": "Contributors to the Freedoom project",
       "source": "https://github.com/freedoom/freedoom",
@@ -1188,6 +1188,20 @@
       "author": "DFLTool",
       "origin": "ai",
       "attribution": "Built from code in packages/art (src/models.js)"
+    },
+    {
+      "file": "assets/models/armor-light.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
+    },
+    {
+      "file": "assets/models/armor-heavy.glb",
+      "license": "BSD-3-Clause",
+      "author": "DFLTool, after sprites by contributors to the Freedoom project",
+      "origin": "ai",
+      "attribution": "3D build in packages/art (src/relayitems.js) after the Freedoom sprites of the same pickup"
     }
   ]
 }

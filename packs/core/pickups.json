@@ -70,6 +70,35 @@
       "height": 0.12
     },
     {
+      "id": "armor-light",
+      "model": "assets/models/armor-light.glb",
+      "type": "armor",
+      "value": 25,
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "armor-light"
+      },
+      "lifetime": 10,
+      "points": 25,
+      "collect_sfx": "pickup",
+      "height": 0.08
+    },
+    {
+      "id": "armor-heavy",
+      "model": "assets/models/armor-heavy.glb",
+      "type": "armor",
+      "value": 100,
+      "armor_max": 100,
+      "sprite": {
+        "sheet": "items-sheet",
+        "animation": "armor-heavy"
+      },
+      "lifetime": 10,
+      "points": 100,
+      "collect_sfx": "pickup",
+      "height": 0.12
+    },
+    {
       "id": "breacher",
       "model": "assets/models/breacher.glb",
       "type": "weapon",

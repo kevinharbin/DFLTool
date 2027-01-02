@@ -1980,14 +1980,15 @@ export class Game {
     pl.combo++;
     const v = def.value ?? 0;
     if (def.type === 'health') pl.health = Math.min(this.rules.player.health, pl.health + v);
-    if (def.type === 'armor') pl.armor = Math.min(this.rules.player.armor_max, pl.armor + v);
+    // Armor up to the higher of the rules' cap and the pickup's own (heavy armor); never less than the player has.
+    if (def.type === 'armor') pl.armor = Math.max(pl.armor, Math.min(Math.max(this.rules.player.armor_max, def.armor_max ?? 0), pl.armor + v));
     if (def.type === 'weapon' && def.weapon) this.equip(pl, def.weapon, p.count, p.seconds);
     const gren = this.pack.weapons?.grenade;
     const given = p.count ?? Math.max(1, Math.round(v));
     if (def.type === 'grenade' && gren) pl.grenades = Math.min(gren.max_carried, pl.grenades + given);
     const pts = Math.round((def.points + (def.type === 'score' ? v : 0)) * this.diff.score_mult);
     pl.score += pts;
-    this.outbox.push({ type: 'points', x, y, points: pts, player: pl.index, label: def.type === 'health' ? `+${v} health` : def.type === 'weapon' ? (pl.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${given} grenade${given === 1 ? '' : 's'}` : def.type }, { type: 'tone', name: 'collect' });
+    this.outbox.push({ type: 'points', x, y, points: pts, player: pl.index, label: def.type === 'health' ? `+${v} health` : def.type === 'armor' ? `+${v} armor` : def.type === 'weapon' ? (pl.weapon?.def.name ?? 'weapon') : def.type === 'grenade' ? `+${given} grenade${given === 1 ? '' : 's'}` : def.type }, { type: 'tone', name: 'collect' });
     if (def.collect_sfx) this.outbox.push({ type: 'sound', sfx: def.collect_sfx });
     if (def.effect) this.outbox.push({ type: 'effect', particle: def.effect, x, y });
   }

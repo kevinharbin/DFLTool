@@ -805,6 +805,17 @@ function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
 }
 
 /**
+ * The armor bar's layers, widths for a bar `hw` wide: up to the rules' cap in blue, and above it (heavy armor)
+ * a paler layer over it from the same edge, so 100 armor of a 50 cap fills the bar twice over.
+ */
+function armorBars(armor: number, max: number, hw: number): [number, string][] {
+  if (armor <= 0) return [];
+  const out: [number, string][] = [[(hw * Math.min(armor, max)) / max, '#5ab0ff']];
+  if (armor > max) out.push([(hw * Math.min(armor - max, max)) / max, '#c8e6ff']);
+  return out;
+}
+
+/**
  * The health bar's corner, in picture shares, with its number and armor (drawn from 0.015 across and 0.025
  * down, about 0.18 wide and 0.05 tall). Whether a point (picture shares) is on a health bar over the picture: top left, and top right too with two
  * players, with its number, with nothing to shoot over it at that point. The bar going from cyan to gold as health runs low read as
@@ -1337,9 +1348,9 @@ function drawHud(g: Game, X: (x: number) => number, Y: (y: number) => number, P:
   // Cyan, then gold when low: no strong red or green on screen (the detector looks for them).
   ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#6fe6ff' : '#ffd060';
   ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 0.4 * u, (hw * h.health) / h.healthMax, 2.8 * u);
-  if (h.armor > 0) {
-    ctx.fillStyle = '#5ab0ff';
-    ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 4 * u, (hw * h.armor) / g.rules.player.armor_max, 1.2 * u);
+  for (const [w, color] of armorBars(h.armor, g.rules.player.armor_max, hw)) {
+    ctx.fillStyle = color;
+    ctx.fillRect(X(0.015) + 0.4 * u, Y(0.025) + 4 * u, w, 1.2 * u);
   }
   ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;
   ctx.fillStyle = '#fff';
@@ -1554,9 +1565,8 @@ function drawHud2(g: Game, X: (x: number) => number, Y: (y: number) => number, P
       const fw = (hw * h.health) / h.healthMax;
       ctx.fillStyle = h.health / h.healthMax > 0.3 ? '#6fe6ff' : '#ffd060';
       ctx.fillRect(left ? bx + 0.4 * u : bx + 0.4 * u + hw - fw, Y(0.025) + 0.4 * u, fw, 2.8 * u);
-      if (h.armor > 0) {
-        const aw = (hw * h.armor) / g.rules.player.armor_max;
-        ctx.fillStyle = '#5ab0ff';
+      for (const [aw, color] of armorBars(h.armor, g.rules.player.armor_max, hw)) {
+        ctx.fillStyle = color;
         ctx.fillRect(left ? bx + 0.4 * u : bx + 0.4 * u + hw - aw, Y(0.025) + 4 * u, aw, 1.2 * u);
       }
       ctx.font = `600 ${2.4 * u}px system-ui, sans-serif`;

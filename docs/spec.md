@@ -598,7 +598,7 @@ Projectile actors use kind projectile with health and points (default 50 (propos
 
 **Grenade** (single object under grenade): max\_carried (int, default 3 (proposal)), radius (number: share of the picture height, flat levels), radius\_m (meters all round, world levels; without it, radius at depth 0.5), damage (number), score\_mult (default 0.75), arm\_sfx, explode\_sfx, effect. It bursts where the shot lands, as a launcher round does, and walls, props and barriers stop its blast the same way. A grenade, round or exploding actor still on its fuse when the scene ends goes off in the scene it was thrown in: at once with a cut, a fade or in a flat level, or on the camera's way to the next station in a world level.
 
-**Pickup** (list under pickups): id, type (health, armor, weapon, grenade or score; req), value (health or armor amount, grenade count or score points), weapon (ref, req when type is weapon), sprite ({sheet, animation}), height (size on screen as a share of the picture height, default 0.08), lifetime (time, default 8 (proposal)), points (int, default 100), collect\_sfx, effect.
+**Pickup** (list under pickups): id, type (health, armor, weapon, grenade or score; req), value (health or armor amount, grenade count or score points), weapon (ref, req when type is weapon), sprite ({sheet, animation}), height (size on screen as a share of the picture height, default 0.08), lifetime (time, default 8 (proposal)), points (int, default 100), armor\_max (armor only: the most armor the player can hold once they take it, when more than the rules' armor\_max; it lasts until that armor is used up, and lighter armor never takes any away), collect\_sfx, effect.
 
 #### 6.11.6 rules.json
 

@@ -269,7 +269,7 @@ export function openCampaigns(ctx: PackCtx, focusLevel?: string) {
       }),
     );
     if (list.length > 1) top.append(small('Delete campaign', () => confirm(`Delete the campaign ${list[cur]!.c.name}? Its levels stay in the pack.`) && (list.splice(cur, 1), (cur = 0), render())));
-    if (list.length > 1) top.append(small('↑', () => cur > 0 && ([list[cur - 1], list[cur]] = [list[cur]!, list[cur - 1]!], cur--, render()), 'Earlier in the game’s list'), small('↓', () => cur < list.length - 1 && ([list[cur + 1], list[cur]] = [list[cur]!, list[cur + 1]!], cur++, render()), 'Later in the game’s list'));
+    if (list.length > 1) top.append(small('↑ Earlier', () => cur > 0 && ([list[cur - 1], list[cur]] = [list[cur]!, list[cur - 1]!], cur--, render()), 'Earlier in the game’s list'), small('↓ Later', () => cur < list.length - 1 && ([list[cur + 1], list[cur]] = [list[cur]!, list[cur + 1]!], cur++, render()), 'Later in the game’s list'));
     body.append(top);
     const x = list[cur];
     if (!x) return body.append(el('p', {}, 'No campaign yet: add one, or players cannot reach the levels.'));
