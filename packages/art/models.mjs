@@ -62,6 +62,8 @@ const TARGETS = {
   valve: { sheet: 'switch', actors: ['valve'] },
   medkit: { sheet: 'items', pickups: ['medkit'] },
   armor: { sheet: 'items', pickups: ['armor'] },
+  'armor-light': { sheet: 'items', pickups: ['armor-light'] },
+  'armor-heavy': { sheet: 'items', pickups: ['armor-heavy'] },
   breacher: { sheet: 'items', pickups: ['breacher'] },
 };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TARGETS);

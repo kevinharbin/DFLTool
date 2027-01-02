@@ -83,6 +83,11 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "armor_max": {
+            "description": "Armor only: how much armor the player can hold once they take it, when more than the rules' armor_max (heavy armor). It lasts until that armor is used up",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
           "collect_sfx": {
             "type": "string",
             "pattern": "^[a-z0-9_-]{1,48}$"

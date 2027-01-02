@@ -535,7 +535,8 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       left.append(
         el(
           'div',
-          { className: 'row', style: 'gap:4px;align-items:center;margin:3px 0' },
+          // One line at any width: name and frames share what is left after the rest.
+          { className: 'animrow' },
           nm,
           f,
           numIn(a.fps, (v) => (a.fps = v), { min: 1, max: 60, width: '52px' }),

@@ -109,6 +109,8 @@ table.bal td:first-child, table.bal th:first-child { text-align:left; color:var(
 a { color:var(--accent); }
 #menuBtn, #paneTabs { display:none; }
 .mults input { width:100% !important; min-width:0; }
+.animrow { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 52px auto auto auto; gap:4px; align-items:center; margin:3px 0; }
+.animrow > input[type=text] { width:100% !important; min-width:0; }
 /* Phones and narrow windows: one column that scrolls, the picture first, then the inspector, then scenes. */
 @media (max-width: 820px) {
   body { display:block; height:auto; min-height:100vh; overflow:auto; }
@@ -181,8 +183,8 @@ a { color:var(--accent); }
     <div class="row">
       <button id="addScene" class="small">Add</button>
       <button id="dupScene" class="small">Duplicate</button>
-      <button id="upScene" class="small" title="Move up">↑</button>
-      <button id="downScene" class="small" title="Move down">↓</button>
+      <button id="upScene" class="small" title="Move up">↑ Up</button>
+      <button id="downScene" class="small" title="Move down">↓ Down</button>
       <button id="delScene" class="small">Delete</button>
     </div>
     <h3>Add event at playhead</h3>
@@ -199,7 +201,7 @@ a { color:var(--accent); }
     <div id="viewWrap"><canvas id="view"></canvas><canvas id="map" hidden></canvas><div id="mapBar" hidden></div></div>
     <div id="transport">
       <button id="play" class="small" title="Space">Play</button>
-      <button id="toStart" class="small" title="Home">⏮</button>
+      <button id="toStart" class="small" title="Home">⏮ Start</button>
       <button id="mapBtn" class="small" title="M: the world level seen from above">Map</button>
       <span id="time" style="font-variant-numeric:tabular-nums;min-width:110px"></span>
       <label><input type="checkbox" id="ghosts" checked> Show later events</label>

@@ -464,3 +464,31 @@ describe('hold linger: time for pickups left once clear', () => {
     expect(validatePack(files).messages).toContainEqual(expect.objectContaining({ code: 'hold/linger-time', severity: 'warning' }));
   });
 });
+
+describe('armor', () => {
+  // Light (25), armor (50) and heavy (100, holding up to 100) from core; the rules' cap is 50.
+  const kinds = (...ids: string[]) => loadSample(arena(ids.map((id, i) => ({ t: 0, type: 'pickup', pickup: id, at: [0.15 + 0.2 * i, 0.4], lifetime: 30 }))));
+  const take = (g: Game, id: string) => {
+    const s = g.sprites().find((x) => x.kind === 'pickup' && x.id === id)!;
+    expect(g.strike(s.box.left + s.box.w / 2, s.box.top + s.box.h / 2)).toBe('pickup');
+    run(g, 0.1);
+  };
+
+  it('light and plain armor add up to the rules’ cap', () => {
+    const g = new Game(kinds('armor-light', 'armor', 'armor-light'), 'arena', { random: () => 0.99 });
+    run(g, 0.1);
+    take(g, 'armor-light');
+    expect(g.armor).toBe(25);
+    take(g, 'armor');
+    expect(g.armor).toBe(50);
+  });
+
+  it('heavy armor holds 100, and lighter armor after it never takes any away', () => {
+    const g = new Game(kinds('armor-heavy', 'armor-light'), 'arena', { random: () => 0.99 });
+    run(g, 0.1);
+    take(g, 'armor-heavy');
+    expect(g.armor).toBe(100);
+    take(g, 'armor-light');
+    expect(g.armor).toBe(100);
+  });
+});

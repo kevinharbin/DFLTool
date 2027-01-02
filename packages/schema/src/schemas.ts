@@ -348,9 +348,11 @@ function build(strict: boolean) {
     height: positive.default(0.08).describe('Size on screen, as a share of the picture height at depth 0.5'),
     lifetime: positive.default(8),
     points: count.default(100),
+    armor_max: positive.optional().describe("Armor only: how much armor the player can hold once they take it, when more than the rules' armor_max (heavy armor). It lasts until that armor is used up"),
     collect_sfx: ref.optional(),
     effect: ref.optional(),
   }).superRefine((p, ctx) => {
+    if (p.armor_max !== undefined && p.type !== 'armor') ctx.addIssue({ code: 'custom', path: ['armor_max'], message: 'armor_max is for armor pickups' });
     if (p.type === 'weapon' && !p.weapon) ctx.addIssue({ code: 'custom', path: ['weapon'], message: 'a weapon pickup needs weapon' });
   });
   const pickups = obj({ ...head, pickups: z.array(pickup) });

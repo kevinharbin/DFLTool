@@ -281,11 +281,12 @@ def main():
     for a in actors.values():
         write_json(f'actors/{a["id"]}.json', a)
 
-    # Pickups, one sheet: medkit, armor, shotgun, grenade (a rocket shell), and the Breacher (the launcher).
+    # Pickups, one sheet: medkit, armor, shotgun, grenade (a rocket shell), and the Breacher (the launcher),
+    # then light armor (the shield, BON2) and heavy armor (the suit, ARM2), added last so the first cells keep their numbers.
     items = {'medkit': [frame('medi', 'A', 0)], 'armor': [frame('arm1', c, 0) for c in 'AB'], 'shotgun': [frame('shot', 'A', 0)], 'grenade': [frame('rock', 'A', 0)],
-             'breacher': [frame('laun', 'A', 0)]}
-    sheet('items', items, {'armor': 3}, loops=('armor',))
-    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, recolored', **FREEDOOM})
+             'breacher': [frame('laun', 'A', 0)], 'armor-light': [frame('bon2', c, 0) for c in 'ABCDCB'], 'armor-heavy': [frame('arm2', c, 0) for c in 'AB']}
+    sheet('items', items, {'armor': 3, 'armor-light': 6, 'armor-heavy': 3}, loops=('armor', 'armor-light', 'armor-heavy'))
+    assets.append({'file': 'assets/sheets/items.png', 'attribution': 'Freedoom sprites MEDI, ARM1, SHOT, ROCK, LAUN, BON2, ARM2, recolored', **FREEDOOM})
 
     # The exit switch: a wall panel, its lamp blinking.
     sw = [grab(os.path.join(PAT, f'sw1s{i}.png')) for i in (0, 1)]

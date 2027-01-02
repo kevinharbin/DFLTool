@@ -4,7 +4,7 @@
 // of frames or rendered from a 3D model's clip. Saving puts its entry in the pack's own pickups.json.
 import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
-import { cellAt, choose, creditFields, renderedCredit, drawCell, el, field, fitRect, gridOf, idClean, numIn, targetPicker, type FormTarget, type Grid } from './form-kit.ts';
+import { cellAt, choose, creditFields, renderedCredit, drawCell, el, field, fitRect, gridOf, idClean, numIn, optNum, targetPicker, type FormTarget, type Grid } from './form-kit.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
 import { parseFrames, type Anim } from './new-actor.ts';
 import { PICKUP_TYPES, pickupEntry, pickupProblems, VALUE_LABEL, type PickupSpec, type PickupType } from './pickup-form.ts';
@@ -48,6 +48,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
     id: editing ? String(E.id) : id,
     type: ((E.type as PickupType | undefined) ?? 'health') as PickupType,
     value: (E.value as number | undefined) ?? 25,
+    armorMax: E.armor_max as number | undefined,
     weapon: (E.weapon as string | undefined) ?? ctx.weapons()[0] ?? '',
     height: (E.height as number | undefined) ?? 0.08,
     lifetime: (E.lifetime as number | undefined) ?? 8,
@@ -125,6 +126,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
       type: st.type,
       value: st.type === 'weapon' ? undefined : st.value,
       weapon: st.type === 'weapon' ? st.weapon : undefined,
+      armor_max: st.type === 'armor' ? st.armorMax : undefined,
       sprite,
       height: st.height,
       lifetime: st.lifetime,
@@ -206,6 +208,8 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
       const w = ctx.weapons();
       left.append(w.length ? field('weapon', choose<string>(w.includes(st.weapon) ? w : [st.weapon, ...w], st.weapon, (v) => (st.weapon = v))) : el('p', { className: 'warn' }, 'The pack has no weapons (weapons.json).'));
     } else left.append(field('gives', numIn(st.value, (v) => (st.value = v), { min: 0 }), el('span', { className: 'hint' }, ` ${VALUE_LABEL[st.type]}`)));
+    if (st.type === 'armor')
+      left.append(field('holds up to', optNum(st.armorMax, (v) => (st.armorMax = v), { min: 1, step: 10, placeholder: 'the rules’' }), el('span', { className: 'hint' }, ' armor, when more than the rules allow (heavy armor), until it is used up')));
     left.append(
       field('height', numIn(st.height, (v) => (st.height = v), { min: 0.01, max: 0.5, step: 0.01 }), el('span', { className: 'hint' }, '  of the picture, at middle depth (usual 0.08)')),
       field('lasts', numIn(st.lifetime, (v) => (st.lifetime = v), { min: 0.5, step: 0.5 }), el('span', { className: 'hint' }, ' s before it goes')),
