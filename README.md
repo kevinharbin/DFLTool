@@ -106,6 +106,7 @@ To go on with a pack saved before, **Open pack… → Open folder…** and pick 
 - A **hold until clear** keeps the camera in a scene until its enemies are down; **end scene** moves on, or jumps to another scene.
 - For a **3D world level**, open the **World** section under Level and pick a set: canyon, hangar, street or base. Every scene then gets a station. **Map** (M) shows the level from above, where you drag stations, walls and props, and **▶ Play** under a station shows the camera traveling there. **Check scene** finds enemies that cannot be shot from the station. Tick **placed in the world** on a barrel or an enemy to have it standing there before the camera arrives.
 - **Play-test from this scene** opens the game in its own window, on your pack at that scene, with hit zones and other test tools.
+- **Rules…** sets how the pack plays, for the whole pack or the open level only: the player's health, armor, magazine and reload; every scoring value, the combo steps and ranks; difficulty multipliers; and match scoring. Its other tabs make and change weapons (or the pack's own copy of a core one), the grenade, and particle effects, with a preview.
 - The **pack check** panel lists problems as you work. Click one to go to it. Errors stop the pack from loading; warnings do not.
 
 ### 3. Campaigns
@@ -271,7 +272,7 @@ Pieces for a USPSA, PCSL or IDPA style stage on an outdoor range, drawn generic 
 - `stage-2` is defensive style, from cover, scored time plus: the -0/-1/-3 zones set `points_down`.
 - `stage-1` shows them together: a start box with a port wall, a no-shoot over a target and steel, then a `move` to a second position behind drums with a swinger. Each position has a 20 second timer.
 
-Match scoring (`match` in rules.json or a level's `rules`; addition to spec 6.11.6):
+Match scoring (in the editor: **Rules…**, Match scoring, for the pack or one level; `match` in rules.json or a level's `rules`; addition to spec 6.11.6):
 - "Shooter ready", then "Standby", then a start beep after a random delay (`start_delay`, 1 to 4 seconds). The targets stand there during standby, but shots are ignored and nothing moves until the beep. A stage clock runs from the beep, like a shot timer.
 - The stage time is the time of the last shot. Each target needs as many hits as its health; any still needed at the end are misses, and so is steel left standing.
 - `style: hit_factor` (USPSA, PCSL): (points − misses × `miss_penalty` − no-shoots × `no_shoot_penalty`) ÷ time, never below 0.
@@ -373,7 +374,7 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
   The chance is capped at 1. A miss shows "missed you" by the shooter, with a whiz. A projectile's chance is set when it is fired.
 - **Shooting while moving:** a spawn or move with `fire_while_moving: true` attacks on the way between stops as well. Without it, an actor whose path has stops attacks only while stopped, and one whose path has none attacks whenever its timer comes up. In the editor it is a checkbox under the path.
 - **Flyers stop to shoot:** an enemy or boss that flies and attacks (a drone, drifter or gunship), given a path, stops at each point long enough to shoot from it and goes back and forth (`loop: "bounce"`). A stop needs its first shot (spawn animation and attack `delay`) or its next (`repeat`), whichever is longer, at the difficulty that slows attacks most, plus 0.3 s: 4.1 s for a drone or drifter, 2.7 s for the gunship. A bounce plays the path backward, so the stop at each end comes twice in a row, a shot each. The pack check warns about a stop too short (`path/flyer-stop`) or a missing bounce (`path/flyer-bounce`); in the editor, **Stops to shoot** under the path sets both. Targets that fly (birds, clay, balloons) never shoot, and keep flying through.
-- **Weapons** (weapons.json) come from a `weapon` pickup, or from the level's `loadout`:
+- **Weapons** (weapons.json; in the editor, **Rules…**, Weapons) come from a `weapon` pickup, or from the level's `loadout`:
   - Each shot fires `pellets` spread over `pellet_spread`. With `hit_radius`, a near miss within that distance still hits.
   - Damage is multiplied by `damage_mult`.
   - `magazine_bonus` adds rounds to the magazine, and `free_rounds` are shots that use none.
@@ -382,7 +383,7 @@ Additions to spec 6.11.4, 6.11.5 and 6.11.7:
   - The demo pack's shotgun fires 6 pellets and lasts 8 rounds or 20 seconds.
 - **Drops:** an enemy can leave a pickup where it dies (killed by a shot, a grenade or a blast, not escaped). The actor's `drops` lists pickups with a `chance` each (default 1, and optional `lifetime`, `count` and `time` as on a pickup event). They are tried in order and the first that comes up drops, so an enemy drops at most one. A spawn's `drop` names a pickup that one always leaves, in place of its actor's drops. A drop stands on the ground at the enemy's feet, and is collected and timed out like any pickup, so a hold's `linger` waits for it too. The pack check finds drops that name no pickup. In the editor, a spawn has a **drops** field for its own drop, with a hint listing its actor's drops.
 - **Grenades:**
-  - When weapons.json has a `grenade` block, a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
+  - When weapons.json has a `grenade` block (**Rules…**, Grenade), a grenade button sits in the bottom left, like the reload spot. Shoot it to arm a grenade (shoot it again to disarm), then shoot where it should land.
   - A thrown grenade uses no round. It goes off after half a second, where the shot landed. In a flat level everything within `radius` (a share of the picture height) takes `damage`, except an actor shielded by a blocking barrier in front of it; in a world level everything within `radius_m` meters (see **Blasts** under 3D world levels), not through walls, props or barriers. Kills score `points × score_mult`.
   - A `grenade` pickup adds `value` grenades, up to `max_carried`.
 - **Settings on each pickup:** a pickup event may set its own `count` and `time`, instead of the pickup's own values:

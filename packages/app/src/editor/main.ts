@@ -25,6 +25,7 @@ import { openPickupForm, type PickupCtx } from './pickup-ui.ts';
 import { withPickup } from './pickup-form.ts';
 import { el, field, type FormTarget } from './form-kit.ts';
 import { openCampaigns, openNewPack, openPackDetails, type PackCtx } from './pack-ui.ts';
+import { openRules } from './rules-ui.ts';
 import { appendLevel, campaignPath, campaigns, PLAY_MODES, removeLevel, renameLevel, type PlayMode } from './pack-form.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
@@ -364,6 +365,21 @@ const packCtx: PackCtx = {
   },
 };
 $('packBtn').onclick = () => files.size && openPackDetails(packCtx);
+$('rulesBtn').onclick = () =>
+  files.size &&
+  openRules({
+    files: () => files,
+    view,
+    core: () => core,
+    images: () => images,
+    sfx: () => ids().sfx.sort(),
+    particles: () => ids().particles.sort(),
+    sheets: () => ids().sheets.map((s) => s.id).sort(),
+    level: () => (level ? { id: level.id, rules: level.rules as Record<string, unknown> | undefined } : null),
+    setLevelRules: (r) => level && edit(() => put(level!, 'rules', r)),
+    write: (p, j) => writeJson(p, j),
+    done: packCtx.done,
+  });
 $('campBtn').onclick = () => files.size && openCampaigns(packCtx, level?.id);
 $('newPack').onclick = () => {
   if (dirty.size && !confirm('Start a new pack? Unsaved changes to this one are lost.')) return;
@@ -3576,7 +3592,7 @@ function updateButtons() {
   $<HTMLButtonElement>('save').disabled = dir ? !dirty.size && !removed.size : !files.size || !canPickFolder();
   $('save').textContent = dir || !files.size ? 'Save to folder' : 'Save to folder…';
   $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : canPickFolder() ? 'Pick a folder for the pack and write it there (Ctrl+S)' : 'This browser cannot write to a folder: download the pack as a zip';
-  for (const id of ['packBtn', 'campBtn']) $<HTMLButtonElement>(id).disabled = !files.size;
+  for (const id of ['packBtn', 'campBtn', 'rulesBtn']) $<HTMLButtonElement>(id).disabled = !files.size;
   for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;
   $<HTMLButtonElement>('dlZip').disabled = !files.size;
   $<HTMLButtonElement>('dlShare').disabled = !files.size;

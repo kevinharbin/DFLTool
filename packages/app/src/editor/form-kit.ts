@@ -30,6 +30,25 @@ export function choose<T extends string>(opts: readonly T[] | [T, string][], v: 
   s.onchange = () => set(s.value as T);
   return s;
 }
+/** A number box that may be left empty (undefined). */
+export function optNum(v: number | undefined, set: (v: number | undefined) => void, o: { min?: number; max?: number; step?: number; placeholder?: string; width?: string } = {}) {
+  const i = el('input', { type: 'number', value: v === undefined ? '' : String(v), step: String(o.step ?? 0.1), placeholder: o.placeholder ?? '', style: `width:${o.width ?? '70px'}` });
+  if (o.min !== undefined) i.min = String(o.min);
+  if (o.max !== undefined) i.max = String(o.max);
+  i.onchange = () => {
+    const n = i.value.trim() === '' ? undefined : Number(i.value);
+    set(n === undefined || !Number.isFinite(n) ? undefined : n);
+  };
+  return i;
+}
+/** A pick of an id, or none. */
+export function optPick(options: string[], v: string | undefined, set: (v: string | undefined) => void, none = '(none)') {
+  const s = el('select', { style: 'width:auto;max-width:190px' });
+  for (const [val, t] of [['', none], ...(v && !options.includes(v) ? [[v, v]] : []), ...options.map((o) => [o, o])]) s.append(el('option', { value: val! }, t!));
+  s.value = v ?? '';
+  s.onchange = () => set(s.value || undefined);
+  return s;
+}
 export const idClean = (t: string) => t.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 48);
 
 /** What the dialog's picker can open: a new actor or pickup, or one the pack has. */

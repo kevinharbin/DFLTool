@@ -1,29 +1,10 @@
 // The actor dialog's More settings: sounds, effects, the rest of the attack, falling, exploding, drops,
 // difficulty and the rest, edited in a MoreSpec (new-actor.ts puts it into the actor's file).
-import { el, field } from './form-kit.ts';
+import { el, field, optNum, optPick } from './form-kit.ts';
 import { DIFFICULTIES, type Kind, type MoreSpec, type Mults } from './new-actor.ts';
 
 export type MoreRefs = { sfx: string[]; particles: string[]; pickups: string[]; projectiles: string[] };
 
-/** A number box that may be left empty (undefined). */
-function optNum(v: number | undefined, set: (v: number | undefined) => void, o: { min?: number; max?: number; step?: number; placeholder?: string; width?: string } = {}) {
-  const i = el('input', { type: 'number', value: v === undefined ? '' : String(v), step: String(o.step ?? 0.1), placeholder: o.placeholder ?? '', style: `width:${o.width ?? '70px'}` });
-  if (o.min !== undefined) i.min = String(o.min);
-  if (o.max !== undefined) i.max = String(o.max);
-  i.onchange = () => {
-    const n = i.value.trim() === '' ? undefined : Number(i.value);
-    set(n === undefined || !Number.isFinite(n) ? undefined : n);
-  };
-  return i;
-}
-/** A pick of an id, or none. */
-function optPick(options: string[], v: string | undefined, set: (v: string | undefined) => void, none = '(none)') {
-  const s = el('select', { style: 'width:auto;max-width:190px' });
-  for (const [val, t] of [['', none], ...(v && !options.includes(v) ? [[v, v]] : []), ...options.map((o) => [o, o])]) s.append(el('option', { value: val! }, t!));
-  s.value = v ?? '';
-  s.onchange = () => set(s.value || undefined);
-  return s;
-}
 const hint = (t: string) => el('span', { className: 'hint' }, t);
 const check = (on: boolean, set: (v: boolean) => void, label: string) => {
   const b = el('input', { type: 'checkbox', checked: on });
