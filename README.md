@@ -88,89 +88,31 @@ Anyone can make levels for the game and share them. Levels come in a **pack**: a
 
 ### 1. Start a pack
 
-The quickest start is a copy of a pack that is close to what you want: open it in the editor (`editor.html`, **Open pack…**), press **Download pack (.zip)**, unzip it, and give it a new `id` and `name` in `manifest.json`.
+Open `editor.html`, press **Open pack…**, then **New pack…**. Give it a name, your name as author, the ways it can be played and a first picture. The editor makes the pack: its manifest, a campaign, and a first level of one scene in that picture. **Save to folder…** then asks where to put the pack folder (Chrome and Edge); other browsers download it as a zip.
 
-Or make one from nothing. Three files are enough:
+To start from a pack that is close to what you want, open it (**Open pack…**), change its id and name in **Pack…**, and save it to a new folder.
 
-`my-pack/manifest.json`:
+**Pack…** sets what the game's pack list shows: the name, id, version (raise it when you share a changed pack, with a line on what is new), author, about text, tags, the ways to play, a picture, and whether its world levels draw actors as 3D models by default.
 
-```json
-{
-  "schema": 1,
-  "id": "my-pack",
-  "name": "My Pack",
-  "version": "0.1.0",
-  "author": "Your name",
-  "description": "What the pack is, in a sentence or two.",
-  "engine_min": "0.1.0",
-  "modes": ["one"],
-  "strings": ["main"],
-  "assets": []
-}
-```
-
-`my-pack/strings/main.json` (the campaign: which levels play, in what order):
-
-```json
-{
-  "schema": 1,
-  "id": "main",
-  "name": "My Pack",
-  "start": "first",
-  "nodes": [
-    { "id": "first", "level": "level-1", "end": true }
-  ]
-}
-```
-
-`my-pack/levels/level-1.json` (one scene in the core hangar picture, one enemy):
-
-```json
-{
-  "schema": 1,
-  "id": "level-1",
-  "name": "Level 1",
-  "scenes": [
-    {
-      "id": "start",
-      "background": [{ "image": "assets/images/hangar-far.png" }],
-      "camera": [{ "t": 0, "x": 0.5, "y": 0.5 }],
-      "events": [
-        { "t": 0.5, "type": "spawn", "actor": "grunt", "at": [0.5, 0.7] },
-        { "t": 1, "type": "hold", "until": "clear", "max_hold": 30 }
-      ]
-    }
-  ]
-}
-```
-
-Ids are lowercase letters, digits, hyphens and underscores. A pack's `id` should be its own, not one of the packs already on the site.
+Ids are lowercase letters, digits, hyphens and underscores. A pack's id should be its own, not one of the packs already on the site.
 
 ### 2. Build levels in the editor
 
-Open `editor.html` and **Open pack… → Open folder…**, and pick the pack folder. In Chrome and Edge, **Save to folder** (Ctrl+S) writes your changes back into it; other browsers download the level or a zip instead.
+To go on with a pack saved before, **Open pack… → Open folder…** and pick the pack folder. In Chrome and Edge, **Save to folder** (Ctrl+S) writes your changes back into it; other browsers download the level or a zip instead.
 
-- **New level** adds a level; **Add** under Scenes adds a scene. Every scene has a background picture (or, in a 3D world level, a station where the camera stands) and a timeline of events.
+- **New level** adds a level, at the end of the campaign of the level you had open; **Add** under Scenes adds a scene.
+- Under **Level** in the inspector: **Rename…** and **Delete…** (its campaigns follow), the campaigns it is in, who made it, a line about it and credits for the level picker, and the ways it can be played if not all of the pack's. Every scene has a background picture (or, in a 3D world level, a station where the camera stands) and a timeline of events.
 - Pick an enemy, target or pickup in the **palette** and click the picture to place it at the playhead. Drag things to move them, use the mouse wheel to change how far away they are, and drag markers along the **timeline** to change when they happen. The **inspector** on the right edits everything about what is selected.
 - A **hold until clear** keeps the camera in a scene until its enemies are down; **end scene** moves on, or jumps to another scene.
 - For a **3D world level**, open the **World** section under Level and pick a set: canyon, hangar, street or base. Every scene then gets a station. **Map** (M) shows the level from above, where you drag stations, walls and props, and **▶ Play** under a station shows the camera traveling there. **Check scene** finds enemies that cannot be shot from the station. Tick **placed in the world** on a barrel or an enemy to have it standing there before the camera arrives.
 - **Play-test from this scene** opens the game in its own window, on your pack at that scene, with hit zones and other test tools.
 - The **pack check** panel lists problems as you work. Click one to go to it. Errors stop the pack from loading; warnings do not.
 
-The rest of this README and `docs/spec.md` describe every field, for anything the editor does not cover.
+### 3. Campaigns
 
-### 3. Add levels to the campaign
+A campaign is what players pick from the pack: which levels play, and in what order. **Campaigns…** edits them. Each step plays a level, then goes on to another step; a step with no way on ends the campaign. Give a step a second way on with a condition to branch: a score or health at least so much, a flag a level set, or the target the player shot in a choice. After a level the first way on whose condition holds is taken, so the editor keeps ways with a condition first and the plain one (otherwise) last. A pack can have several campaigns (**+ campaign**), listed in the game in the dialog's order.
 
-The editor does not edit campaigns yet: a new level plays only once a campaign names it. Add a node for it in `strings/main.json` and link to it from the one before. For example, for two levels in a row:
-
-```json
-"nodes": [
-  { "id": "first", "level": "level-1", "next": [{ "to": "second" }] },
-  { "id": "second", "level": "level-2", "end": true }
-]
-```
-
-A link can also have a condition, such as a score or a choice made in a level, to branch (spec 6.11.8). A pack can have several campaigns: list each in the manifest's `strings`.
+New levels join a campaign as you make them, and renaming or deleting a level changes its campaigns to match. A level in no campaign still play-tests, but players cannot reach it; the inspector says so.
 
 ### 4. Your own pictures and sounds (optional)
 

@@ -117,6 +117,8 @@ a { color:var(--accent); }
   <span class="title">Level editor</span>
   <button id="openBtn">Open pack…</button>
   <span id="packName" class="status" style="margin-left:0"></span>
+  <button id="packBtn" title="The pack's name, version, author, about text, ways to play and picture in the game's pack list">Pack…</button>
+  <button id="campBtn" title="The pack's campaigns: which levels play, in what order, and where they branch">Campaigns…</button>
   <span class="sep"></span>
   <label>Level <select id="levelSel"></select></label>
   <button id="newLevel">New level</button>
@@ -178,9 +180,9 @@ a { color:var(--accent); }
 <div id="open">
   <div class="card">
     <h1>Open a pack</h1>
-    <p>Pick a pack from this site, or a pack folder on your computer (the folder with manifest.json). In Chrome and Edge, a folder can be saved back to directly; elsewhere, download the level or the pack as a zip.</p>
+    <p>Start a new pack, or pick a pack from this site, or a pack folder on your computer (the folder with manifest.json). In Chrome and Edge, Save writes to the folder directly (a new or hosted pack asks where); elsewhere, download the pack as a zip.</p>
     <div class="row"><select id="hosted"></select><button id="openHosted" class="primary">Open</button></div>
-    <div class="row"><button id="openDir">Open folder…</button><button id="openZip">Open zip…</button><input type="file" id="zipInput" accept=".zip,application/zip" hidden><input type="file" id="dirInput" webkitdirectory multiple hidden><input type="file" id="songInput" accept=".mid,.midi,audio/midi" hidden><button id="closeOpen" hidden>Cancel</button></div>
+    <div class="row"><button id="newPack">New pack…</button><button id="openDir">Open folder…</button><button id="openZip">Open zip…</button><input type="file" id="zipInput" accept=".zip,application/zip" hidden><input type="file" id="dirInput" webkitdirectory multiple hidden><input type="file" id="songInput" accept=".mid,.midi,audio/midi" hidden><button id="closeOpen" hidden>Cancel</button></div>
     <p id="openMsg" class="warn"></p>
   </div>
 </div>

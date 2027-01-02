@@ -24,6 +24,8 @@ import { openActorForm, type ActorCtx, type Existing } from './new-actor-ui.ts';
 import { openPickupForm, type PickupCtx } from './pickup-ui.ts';
 import { withPickup } from './pickup-form.ts';
 import { el, field, type FormTarget } from './form-kit.ts';
+import { openCampaigns, openNewPack, openPackDetails, type PackCtx } from './pack-ui.ts';
+import { appendLevel, campaignPath, campaigns, PLAY_MODES, removeLevel, renameLevel, type PlayMode } from './pack-form.ts';
 import { decodeImages, download, fetchCore, fetchIndex, fetchPack, isImage, readFolder, savePlaytest, unzip, zip, type IndexEntry, type PackFiles } from '../packio.ts';
 import {
   cameraAt,
@@ -109,6 +111,8 @@ let place: { type: 'spawn' | 'pickup' | 'barrier' | 'spoint'; id: string; anim?:
 
 const history = new Map<string, { undo: string[]; redo: string[] }>();
 const dirty = new Set<string>();
+/** Files deleted from the pack since it was last saved: saving to the folder deletes them there too. */
+const removed = new Set<string>();
 
 const scene = () => level!.scenes[sceneI]!;
 /** This scene's survival points, when the level is a survival level and the scene one of its arenas. */
@@ -171,6 +175,7 @@ async function openFiles(f: PackFiles, id: string, handle: FileSystemDirectoryHa
   dir = handle;
   history.clear();
   dirty.clear();
+  removed.clear();
   sel = null;
   hudMode = false;
   manifestHist.undo.length = manifestHist.redo.length = 0;
@@ -318,12 +323,108 @@ $('newLevel').onclick = () => {
   const f = `levels/${id}.json`;
   if (files.has(f)) return alert(`${f} already exists.`);
   const bg = level?.scenes[0]?.background ?? [];
-  files.set(f, enc.encode(levelText(newLevel(id, id, bg))));
-  dirty.add(f);
+  const from = level?.id;
+  writeFile0(f, enc.encode(levelText(newLevel(id, id, bg))));
+  // It joins the campaign of the level open before it (else the first), at its end, so players can reach it.
+  const list = campaigns(files).filter((x) => x.c);
+  const into = list.find((x) => x.c!.nodes.some((n) => n.level === from)) ?? list[0];
+  if (into && appendLevel(into.c!, id)) writeJson(campaignPath(into.id), into.c);
   openLevel(f);
   validateSoon();
-  setStatus('New level. Add it to a campaign (strings/) so players can reach it; play-testing works without.');
+  setStatus(into ? `New level, added at the end of the campaign ${into.c!.name}. Campaigns… changes where it plays.` : 'New level. The pack has no campaign to add it to: make one in Campaigns… so players can reach it.');
 };
+/** Puts a file in the pack, to be saved. */
+function writeFile0(path: string, bytes: Uint8Array) {
+  files.set(path, bytes);
+  dirty.add(path);
+  removed.delete(path);
+}
+/** Takes a file out of the pack; saving to the folder deletes it there. */
+function removeFile(path: string) {
+  files.delete(path);
+  dirty.delete(path);
+  removed.add(path);
+}
+
+// ---------- The pack: new, details, campaigns; renaming and deleting levels ----------
+
+const packCtx: PackCtx = {
+  files: () => files,
+  images: () => [...view().keys()].filter((f) => /^assets\/images\/.+\.(png|webp|jpg)$/.test(f)).sort(),
+  levels: () => levelFiles().map((f) => f.slice(7, -5)),
+  write: (p, j) => writeJson(p, j),
+  remove: (p) => removeFile(p),
+  done: (status) => {
+    void reloadPack().then(() => {
+      packId = readJson(files, 'manifest.json')?.id ?? packId;
+      $('packName').textContent = `${packId}${dir ? ' (folder)' : ''}`;
+      fillLevels();
+      setStatus(status);
+    });
+  },
+};
+$('packBtn').onclick = () => files.size && openPackDetails(packCtx);
+$('campBtn').onclick = () => files.size && openCampaigns(packCtx, level?.id);
+$('newPack').onclick = () => {
+  if (dirty.size && !confirm('Start a new pack? Unsaved changes to this one are lost.')) return;
+  const pics = [...core.keys()].filter((f) => /^assets\/images\/.+\.(png|webp|jpg)$/.test(f) && !/\/(tex-|mote|spark)/.test(f)).sort();
+  openNewPack(pics, settings()?.getItem('dfl-editor-author') ?? '', (f, id) => {
+    try {
+      settings()?.setItem('dfl-editor-author', readJson(f, 'manifest.json')?.author ?? '');
+    } catch {
+      // Only the name is forgotten.
+    }
+    void openFiles(f, id, null).then(() => {
+      for (const p of f.keys()) dirty.add(p);
+      fillLevels();
+      updateButtons();
+      setStatus(`New pack ${id}. Save asks where to put its folder${canPickFolder() ? '' : '; this browser downloads it as a zip instead'}.`);
+    });
+  });
+};
+
+/** Gives the open level a new id: its file, and every campaign step that plays it. */
+function renameOpenLevel() {
+  if (!level) return;
+  const typed = prompt('New id for this level (lowercase letters, digits, hyphens and underscores):', level.id);
+  if (typed === null) return;
+  const id = toId(typed.trim());
+  if (!ID_RE.test(id) || id === level.id) return;
+  const f = `levels/${id}.json`;
+  if (files.has(f)) return alert(`${f} already exists.`);
+  const old = level.id, oldFile = levelFile;
+  level.id = id;
+  removeFile(oldFile);
+  writeFile0(f, enc.encode(levelText(level)));
+  // Its undo steps hold the old id: they go.
+  history.delete(oldFile);
+  levelFile = f;
+  for (const x of campaigns(files)) if (x.c && renameLevel(x.c, old, id)) writeJson(campaignPath(x.id), x.c);
+  fillLevels();
+  packCtx.done(`Renamed ${old} to ${id}.`);
+}
+/** Deletes the open level, and takes it out of the campaigns (their steps go on past it). */
+function deleteOpenLevel() {
+  if (!level) return;
+  const list = campaigns(files).filter((x) => x.c);
+  const only = list.find((x) => x.c!.nodes.every((n) => n.level === level!.id));
+  if (only) return alert(`${level.id} is the only level of the campaign ${only.c!.name}. Add another level to it first, or delete that campaign in Campaigns….`);
+  if (!confirm(`Delete the level ${level.id}? ${dir ? 'Saving deletes its file from the folder.' : ''}`)) return;
+  for (const x of list) {
+    const before = JSON.stringify(x.c);
+    removeLevel(x.c!, level.id);
+    if (JSON.stringify(x.c) !== before) writeJson(campaignPath(x.id), x.c);
+  }
+  const gone = level.id;
+  removeFile(levelFile);
+  history.delete(levelFile);
+  level = null;
+  levelFile = '';
+  const next = levelFiles()[0];
+  if (next) openLevel(next);
+  fillLevels();
+  packCtx.done(`Deleted ${gone}.`);
+}
 
 // ---------- Editing, undo ----------
 
@@ -2375,8 +2476,40 @@ function sceneForm(): Node[] {
     select({ kind: 'cam', key });
   })));
   out.push(el('h3', {}, 'Level'));
-  out.push(field('id', el('span', {}, l.id)));
+  out.push(field('id', el('span', {}, l.id), btn('Rename…', renameOpenLevel, 'A new id for this level, in its file name and its campaigns'), btn('Delete…', deleteOpenLevel, 'Delete this level from the pack and its campaigns')));
   out.push(field('name', txt(() => l.name, (v) => (l.name = v ?? ''))));
+  // Where players reach it.
+  const inCamps = campaigns(files).filter((x) => x.c?.nodes.some((n) => n.level === l.id)).map((x) => x.c!.name);
+  out.push(field('campaigns', el('span', { className: inCamps.length ? '' : 'warnline' }, inCamps.length ? inCamps.join(', ') : 'none: players cannot reach it'), btn('Campaigns…', () => openCampaigns(packCtx, l.id))));
+  // What the level picker shows.
+  const about = () => (l.about ?? {}) as Record<string, string | undefined>;
+  const setAbout = (k: string, v: string | undefined) => {
+    const a = { ...about() };
+    put(a, k, v?.trim() ? v : undefined);
+    put(l, 'about', Object.keys(a).length ? a : undefined);
+  };
+  out.push(field('made by', txt(() => about().author, (v) => setAbout('author', v), { optional: true, placeholder: readJson(files, 'manifest.json')?.author ?? '' })));
+  out.push(field('about', txt(() => about().description, (v) => setAbout('description', v), { optional: true, maxLength: 500, placeholder: 'a line or two for the level picker' })));
+  out.push(field('credits', txt(() => about().credits, (v) => setAbout('credits', v), { optional: true, maxLength: 1000, placeholder: 'thanks and sources (licenses are kept per file)' })));
+  // The ways to play it: the pack's unless the level picks.
+  const packModes: string[] = readJson(files, 'manifest.json')?.modes ?? ['one'];
+  const lm = (l.modes as string[] | undefined) ?? packModes;
+  const modeBox = el('div', { style: 'display:block' });
+  for (const [m, label] of PLAY_MODES) {
+    const b = el('input', { type: 'checkbox', checked: lm.includes(m) });
+    b.onchange = () => {
+      const now = PLAY_MODES.map(([x]) => x).filter((x) => (x === m ? b.checked : lm.includes(x))) as PlayMode[];
+      if (!now.length) return (b.checked = true);
+      edit(() => put(l, 'modes', JSON.stringify(now) === JSON.stringify(PLAY_MODES.map(([x]) => x).filter((x) => packModes.includes(x))) ? undefined : now));
+    };
+    modeBox.append(el('label', { style: 'display:block' }, b, ` ${label}`));
+  }
+  out.push(field('ways to play', modeBox), el('p', { className: 'hint' }, l.modes ? 'This level’s own choice.' : 'As the pack (Pack…).'));
+  if (lm.includes('split')) {
+    const mir = el('input', { type: 'checkbox', checked: !!l.mirror_spawns });
+    mir.onchange = () => edit(() => put(l, 'mirror_spawns', mir.checked || undefined));
+    out.push(field('split screen', el('label', {}, mir, ' mirror each spawn into the other half')));
+  }
   out.push(field('music', pick(ids().music, () => l.music as string | undefined, (v) => put(l, 'music', v), { optional: true }), btn('+ song', () => $('songInput').click(), 'Add a MIDI song (.mid) to the pack, and play it in this level')));
   out.push(...songForm(l.music as string | undefined));
   out.push(field('par time (s)', num(() => l.par_time as number | undefined, (v) => put(l, 'par_time', v), { min: 1, step: 1, optional: true, placeholder: 'estimated' })));
@@ -2611,8 +2744,7 @@ function readAudio(): { music?: Record<string, SongJ> } & Record<string, unknown
   return readJson(files, AUDIO) ?? {};
 }
 function writeJson(path: string, j: unknown) {
-  files.set(path, enc.encode(JSON.stringify(j, null, 2) + '\n'));
-  dirty.add(path);
+  writeFile0(path, enc.encode(JSON.stringify(j, null, 2) + '\n'));
 }
 /** Changes a song's settings in assets/audio.json, then checks the pack again. */
 function editSong(id: string, fn: (s: SongJ) => void) {
@@ -3363,8 +3495,30 @@ async function writeFile(path: string, data: Uint8Array) {
   await w.close();
 }
 
+const canPickFolder = () => 'showDirectoryPicker' in window;
 async function save() {
-  if (!dir) return setStatus('This pack was not opened from a folder this browser can write to: download the level or the pack instead.');
+  if (!dir) {
+    if (!canPickFolder()) return setStatus('This browser cannot write to a folder: download the pack as a zip instead.');
+    // A new or hosted pack, or a zip: pick a folder for it, and write all of it there.
+    const d = await (window as unknown as { showDirectoryPicker: (o: { mode: string; id?: string }) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker({ mode: 'readwrite', id: 'dfl-pack' });
+    const some = !(await (d as unknown as { keys(): AsyncIterator<string> }).keys().next()).done;
+    if (some && !confirm(`${d.name} is not empty. Write the pack into it? Files of the same name are replaced.`)) return;
+    dir = d;
+    for (const f of files.keys()) dirty.add(f);
+    removed.clear();
+    $('packName').textContent = `${packId} (folder)`;
+  }
+  for (const f of [...removed]) {
+    const parts = f.split('/');
+    try {
+      let d = dir;
+      for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p);
+      await d.removeEntry(parts[parts.length - 1]!);
+    } catch {
+      // Not in the folder (never saved there): nothing to delete.
+    }
+    removed.delete(f);
+  }
   for (const f of [...dirty]) {
     await writeFile(f, files.get(f)!);
     dirty.delete(f);
@@ -3417,8 +3571,10 @@ function updateButtons() {
   $<HTMLButtonElement>('redo').disabled = !uh?.redo.length;
   $('hudBtn').classList.toggle('on', hudMode);
   $<HTMLButtonElement>('hudBtn').disabled = !files.size;
-  $<HTMLButtonElement>('save').disabled = !dir || !dirty.size;
-  $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : 'Open a pack folder in Chrome or Edge to save to it directly';
+  $<HTMLButtonElement>('save').disabled = dir ? !dirty.size && !removed.size : !files.size || !canPickFolder();
+  $('save').textContent = dir || !files.size ? 'Save to folder' : 'Save to folder…';
+  $<HTMLButtonElement>('save').title = dir ? 'Ctrl+S' : canPickFolder() ? 'Pick a folder for the pack and write it there (Ctrl+S)' : 'This browser cannot write to a folder: download the pack as a zip';
+  for (const id of ['packBtn', 'campBtn']) $<HTMLButtonElement>(id).disabled = !files.size;
   for (const id of ['dlLevel', 'playtest', 'addScene', 'dupScene', 'delScene', 'upScene', 'downScene', 'addEv']) $<HTMLButtonElement>(id).disabled = !level;
   $<HTMLButtonElement>('dlZip').disabled = !files.size;
   $<HTMLButtonElement>('dlShare').disabled = !files.size;
@@ -3429,7 +3585,7 @@ function updateButtons() {
 }
 
 addEventListener('beforeunload', (e) => {
-  if (dirty.size) e.preventDefault();
+  if (dirty.size || removed.size) e.preventDefault();
 });
 
 function refresh() {
