@@ -48,7 +48,101 @@ export interface ActorSpec {
   movement: (typeof MOVES)[number];
   attack?: { delay: number; damage: number; accuracy: number };
   zones: ZoneSpec[];
+  /** Zones while crouched, and while a role plays (pose zones); null or absent for none (the zones above apply). */
+  crouchZones?: ZoneSpec[] | null;
+  poseZones?: Partial<Record<Pose, ZoneSpec[]>>;
   model?: string;
+  /** The finer settings (More settings in the dialog). */
+  more?: MoreSpec;
+}
+
+/** The roles that can have zones of their own (pose_zones); crouch has crouch_zones. */
+export const POSES = ['idle', 'spawn', 'attack', 'hit', 'move', 'move_left', 'move_right', 'move_toward', 'move_away', 'rise', 'sink', 'flee'] as const;
+export type Pose = (typeof POSES)[number];
+
+type Opt<T> = T | undefined;
+/** Multipliers for one difficulty. */
+export type Mults = { health_mult?: number; delay_mult?: number; damage_mult?: number; accuracy_mult?: number };
+export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+/** An actor's finer settings: everything the dialog shows under More settings. */
+export interface MoreSpec {
+  sounds?: { spawn?: string; hit?: string; die?: string; escape?: string };
+  effects?: { hit?: string; die?: string };
+  attack?: { type?: 'telegraph' | 'projectile' | 'both'; telegraph_sfx?: string; repeat?: number; projectile?: { actor: string; speed: number }; moving_accuracy?: number; crouch_accuracy?: number };
+  speed?: number;
+  die_fall?: { pause?: number; speed?: number; burst?: number };
+  explode?: { radius: number; radius_m?: number; damage: number; delay?: number; score_mult?: number; effect?: string; sfx?: string };
+  drops?: { pickup: string; chance?: number; lifetime?: number; count?: number; time?: number }[];
+  difficulty?: Partial<Record<(typeof DIFFICULTIES)[number], Mults>>;
+  shared?: boolean;
+  tags?: string[];
+  depth_scale?: number;
+}
+const ATTACK_MORE = ['type', 'telegraph_sfx', 'repeat', 'projectile', 'moving_accuracy', 'crouch_accuracy'] as const;
+
+/** An actor's finer settings as the dialog edits them. */
+export function pickMore(a: Record<string, unknown>): MoreSpec {
+  const c = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
+  const at = a.attack as Record<string, unknown> | undefined;
+  const m: MoreSpec = {
+    sounds: c(a.sounds) as MoreSpec['sounds'],
+    effects: c(a.effects) as MoreSpec['effects'],
+    die_fall: c(a.die_fall) as MoreSpec['die_fall'],
+    explode: c(a.explode) as MoreSpec['explode'],
+    drops: c(a.drops) as MoreSpec['drops'],
+    difficulty: c(a.difficulty) as MoreSpec['difficulty'],
+    shared: a.shared === true || undefined,
+    tags: c(a.tags) as string[] | undefined,
+    depth_scale: (a.sprite as Record<string, unknown> | undefined)?.depth_scale as Opt<number>,
+    speed: (a.movement as Record<string, unknown> | undefined)?.speed as Opt<number>,
+    attack: at ? (Object.fromEntries(ATTACK_MORE.filter((k) => at[k] !== undefined).map((k) => [k, c(at[k])])) as MoreSpec['attack']) : undefined,
+  };
+  return m;
+}
+
+/** Drops empty objects and lists, and undefined keys, so the file keeps only what is set. */
+function tidy(v: unknown): unknown {
+  if (Array.isArray(v)) return v.length ? v.map(tidy) : undefined;
+  if (v && typeof v === 'object') {
+    const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, tidy(x)]).filter(([, x]) => x !== undefined));
+    return Object.keys(o).length ? o : undefined;
+  }
+  return v;
+}
+
+/** Puts the finer settings into an actor's JSON: each is set, or taken out when empty. */
+export function applyMore(actor: Record<string, unknown>, m: MoreSpec) {
+  const put = (o: Record<string, unknown>, k: string, v: unknown) => {
+    const t = tidy(v);
+    if (t === undefined) delete o[k];
+    else o[k] = t;
+  };
+  for (const k of ['sounds', 'effects', 'die_fall', 'drops', 'difficulty', 'tags'] as const) put(actor, k, m[k]);
+  put(actor, 'explode', m.explode && m.explode.radius > 0 && m.explode.damage > 0 ? m.explode : undefined);
+  put(actor, 'shared', m.shared || undefined);
+  const sprite = actor.sprite as Record<string, unknown> | undefined;
+  if (sprite) put(sprite, 'depth_scale', m.depth_scale === 1 ? undefined : m.depth_scale);
+  const mv = actor.movement as Record<string, unknown> | undefined;
+  if (mv) put(mv, 'speed', m.speed);
+  const at = actor.attack as Record<string, unknown> | undefined;
+  if (at) {
+    const x = m.attack ?? {};
+    for (const k of ATTACK_MORE) put(at, k, x[k]);
+    at.type ??= 'telegraph';
+    if (at.type === 'telegraph') delete at.projectile;
+  }
+}
+
+/** What is wrong with the finer settings: messages. */
+export function moreProblems(m: MoreSpec, kind: Kind): string[] {
+  const out: string[] = [];
+  const at = m.attack;
+  if ((kind === 'enemy' || kind === 'boss') && at?.type && at.type !== 'telegraph' && !at.projectile?.actor) out.push('An attack that fires needs its projectile: pick one under More settings.');
+  if (m.explode && !(m.explode.radius > 0 && m.explode.damage > 0)) out.push('An explosion needs a radius and damage above 0.');
+  if ((m.drops ?? []).some((d) => !d.pickup)) out.push('Each drop needs a pickup.');
+  if ((m.drops?.length ?? 0) > 8) out.push('At most 8 drops.');
+  if ((m.tags ?? []).some((t) => !/^[a-z][a-z0-9 -]{0,19}$/.test(t))) out.push('Tags are short lower-case words.');
+  return out;
 }
 
 /**
@@ -131,6 +225,8 @@ export function problems(s: ActorSpec): string[] {
   if (!(s.height > 0)) out.push('Its height must be more than 0.');
   if (!(s.health >= 1)) out.push('Its health must be at least 1.');
   if ((s.kind === 'enemy' || s.kind === 'boss') && !s.attack) out.push(`An ${s.kind} needs an attack.`);
+  for (const [p, z] of [['crouched', s.crouchZones], ...Object.entries(s.poseZones ?? {})] as [string, ZoneSpec[] | null | undefined][]) if (z && !z.length) out.push(`The zones for ${p} are empty: draw one, or use the zones for all poses.`);
+  if (s.more) out.push(...moreProblems(s.more, s.kind));
   return out;
 }
 
@@ -164,21 +260,29 @@ export function actorFiles(s: ActorSpec, base?: { actor?: J; sheet?: J }): { she
   actor.animations = roles;
   actor.health = Math.round(s.health);
   actor.points = Math.round(s.points);
-  actor.zones = s.zones.map((z) => {
-    const o: J = { ...z };
-    for (const k of ['damage_mult', 'score_mult'] as const) if (o[k] === undefined || o[k] === 1) delete o[k];
-    if (!o.weak) delete o.weak;
-    return o;
-  });
+  const zones = (list: ZoneSpec[]) =>
+    list.map((z) => {
+      const o: J = { ...z };
+      for (const k of ['damage_mult', 'score_mult'] as const) if (o[k] === undefined || o[k] === 1) delete o[k];
+      if (!o.weak) delete o.weak;
+      return o;
+    });
+  actor.zones = zones(s.zones);
+  if (s.crouchZones !== undefined) set(actor, 'crouch_zones', s.crouchZones ? zones(s.crouchZones) : undefined);
+  if (s.poseZones !== undefined) {
+    const pz = Object.fromEntries(POSES.filter((p) => s.poseZones![p]).map((p) => [p, zones(s.poseZones![p]!)]));
+    set(actor, 'pose_zones', Object.keys(pz).length ? pz : undefined);
+  }
   const attacks = s.kind === 'enemy' || s.kind === 'boss';
   if (attacks && s.attack) actor.attack = { ...((actor.attack as J) ?? { type: 'telegraph' }), ...s.attack };
   else delete actor.attack;
   if (s.movement === 'none') delete actor.movement;
   else actor.movement = { ...((actor.movement as J) ?? {}), type: s.movement };
+  if (s.more) applyMore(actor, s.more);
   // Ordered as the built-in actors are: a new actor's keys come in this order, an existing one keeps its own.
   if (!base?.actor) {
-    const order = ['schema', 'id', 'kind', 'name', 'sprite', 'model', 'animations', 'health', 'points', 'zones', 'attack', 'movement'];
-    return { sheet, actor: Object.fromEntries(order.filter((k) => k in actor).map((k) => [k, actor[k]])) };
+    const order = ['schema', 'id', 'kind', 'name', 'tags', 'sprite', 'model', 'animations', 'health', 'points', 'shared', 'zones', 'crouch_zones', 'pose_zones', 'attack', 'movement', 'sounds', 'die_fall', 'effects', 'drops', 'explode', 'difficulty'];
+    return { sheet, actor: Object.fromEntries([...order, ...Object.keys(actor).filter((k) => !order.includes(k))].filter((k) => k in actor).map((k) => [k, actor[k]])) };
   }
   return { sheet, actor };
 }

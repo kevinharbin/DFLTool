@@ -57,15 +57,12 @@ Model from every view the sheet draws, not only the front. Before you start and 
 
 ## Hooking it up
 
-**The quick way, in the editor.** Add the file with **Add file…**, then press **Actors and pickups…**, pick *made from: a 3D model* and the model, pick a clip for each animation (idle at least; the editor guesses them from the clip names) and its frames per second, and press **Make sheet**. Each frame is the model at that moment of its clip, seen from the front over its `view`, under the lights of the built-in sheets (`packages/art`), drawn at twice the size and scaled down. A clip gets a frame every 1/fps from its start to its end. The sheet is saved as `assets/sheets/<id>.png` with the model's credit, its animations named as the clips. Draw the hit zones on the frame (**Fit body** boxes the idle frame), set health, points, movement and attack, and press **Create**: it writes the sheet, `actors/<id>.json` with the model, and offers the actor in the palette. Steps 1 to 3 below are then done; check it as in step 4.
+**The quick way, in the editor.** Add the file with **Add file…**, then press **Actors and pickups…**, pick *made from: a 3D model* and the model, pick a clip for each animation (idle at least; the editor guesses them from the clip names) and its frames per second, and press **Make sheet**. Each frame is the model at that moment of its clip, seen from the front over its `view`, under the lights of the built-in sheets (`packages/art`), drawn at twice the size and scaled down. A clip gets a frame every 1/fps from its start to its end. The sheet is saved as `assets/sheets/<id>.png` with the model's credit, its animations named as the clips. Draw the hit zones on the frame (**Fit body** boxes the idle frame), set health, points, movement and attack, and press **Create**: it writes the sheet, `actors/<id>.json` with the model, and offers the actor in the palette.
 
-By hand:
+**A model for an actor that already has its sheet** (drawn by hand, say): add the file with **Add file…**, open the actor in **Actors and pickups…** (or press **Edit…** beside a spawn), pick the file as its **3D model**, and save. A pickup has the same **3D model** field in the same dialog; its clip is named as its sprite's animation.
 
-1. Put the file in the pack, for example `assets/models/my-enemy.glb`.
-2. Add `"model": "assets/models/my-enemy.glb"` to the actor's JSON (`actors/my-enemy.json`). A pickup takes `model` in its `pickups.json` entry; its clip is named as its sprite's animation.
-3. List the file in `manifest.json` `assets` with its license, author and origin, as for any picture or sound.
-4. Check it:
-   - The pack check is clean.
+Then check it:
+   - The pack check is clean (it warns about any animation the model has no clip for).
    - The **3D models** page (`models.html`) shows the model with every clip.
    - In the editor, the **3D models** box under the picture draws it in place in a world level.
    - In the game, turn **3D actors** on under Options and play the level. With hit zones shown (`play.html?dev`, H), the zones should sit on the model's body.

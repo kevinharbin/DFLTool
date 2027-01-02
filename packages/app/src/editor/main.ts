@@ -2989,6 +2989,7 @@ const actorCtx: ActorCtx = {
   actors: () => (pack ? [...pack.actors.values()].filter((a) => a.kind !== 'projectile').map((a) => a.id).sort() : []),
   pickups: () => (pack?.pickups?.pickups.map((p) => p.id) ?? []).sort(),
   open: (t) => openForm(t),
+  refs: () => ({ sfx: ids().sfx.sort(), particles: ids().particles.sort(), pickups: ids().pickups.sort(), projectiles: pack ? [...pack.actors.values()].filter((a) => a.kind === 'projectile').map((a) => a.id).sort() : [] }),
   save: (json, png, actorId, editing) => {
     if (png) for (const p of addAsset(files, png.path, png.bytes, png.credit)) dirty.add(p);
     // Only what changed is written: editing a core actor's zones copies the actor, not its sheet as well.
@@ -3047,6 +3048,7 @@ const pickupCtx: PickupCtx = {
   },
   weapons: () => ids().weapons,
   sfx: () => ids().sfx.sort(),
+  particles: () => ids().particles.sort(),
   taken: (id) => !!pack?.pickups?.pickups.some((p) => p.id === id),
   actors: actorCtx.actors,
   pickups: actorCtx.pickups,

@@ -20,9 +20,11 @@ describe('the pickup form', () => {
   it('edits an existing entry and keeps what the form does not show', () => {
     const core = JSON.parse(readFileSync(new URL('../../../packs/core/pickups.json', import.meta.url), 'utf8'));
     const base = core.pickups.find((p: { id: string }) => p.id === 'health-pack');
-    const withEffect = { ...base, effect: 'sparkle' };
-    const e = pickupEntry({ ...spec, id: 'health-pack', value: 40, sprite: base.sprite, lifetime: base.lifetime, model: base.model, collect_sfx: base.collect_sfx }, withEffect);
-    expect(e).toEqual({ ...withEffect, value: 40 });
+    const withMore = { ...base, effect: 'sparkle', later_field: 1 };
+    const e = pickupEntry({ ...spec, id: 'health-pack', value: 40, sprite: base.sprite, lifetime: base.lifetime, model: base.model, collect_sfx: base.collect_sfx, effect: 'sparkle' }, withMore);
+    expect(e).toEqual({ ...withMore, value: 40 });
+    // The effect is the form's to change.
+    expect('effect' in pickupEntry({ ...spec, id: 'health-pack', sprite: base.sprite }, withMore)).toBe(false);
   });
 
   it('puts the entry in place of one of the same id, or adds it', () => {

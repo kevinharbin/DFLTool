@@ -24,6 +24,8 @@ export interface PickupCtx {
   frameSize(sheet: string, anim: string): { w: number; h: number } | null;
   weapons(): string[];
   sfx(): string[];
+  /** Particle effects the pack has. */
+  particles(): string[];
   /** Whether a pickup of this id exists (the pack's or core's). */
   taken(id: string): boolean;
   actors(): string[];
@@ -51,6 +53,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
     lifetime: (E.lifetime as number | undefined) ?? 8,
     points: (E.points as number | undefined) ?? 100,
     sfx: (E.collect_sfx as string | undefined) ?? (editing ? '' : ctx.sfx().includes('pickup') ? 'pickup' : ''),
+    effect: (E.effect as string | undefined) ?? '',
     model: (E.model as string | undefined) ?? '',
     source: 'sheet' as 'sheet' | 'picture' | 'model',
     sheet: E.sprite?.sheet ?? sheets[0]?.id ?? '',
@@ -127,6 +130,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
       lifetime: st.lifetime,
       points: st.points,
       collect_sfx: st.sfx || undefined,
+      effect: st.effect || undefined,
       model,
     };
     errors.push(...pickupProblems(s, anims));
@@ -207,6 +211,7 @@ export function openPickupForm(ctx: PickupCtx, existing?: { entry: J; own: boole
       field('lasts', numIn(st.lifetime, (v) => (st.lifetime = v), { min: 0.5, step: 0.5 }), el('span', { className: 'hint' }, ' s before it goes')),
       field('points', numIn(st.points, (v) => (st.points = v), { min: 0, step: 10 }), el('span', { className: 'hint' }, ' for taking it')),
       field('sound', choose<string>([['', '(none)'], ...ctx.sfx().map((x) => [x, x] as [string, string])], st.sfx, (v) => (st.sfx = v))),
+      field('effect', choose<string>([['', '(none)'], ...(st.effect && !ctx.particles().includes(st.effect) ? [st.effect] : []).map((x) => [x, x] as [string, string]), ...ctx.particles().map((x) => [x, x] as [string, string])], st.effect, (v) => (st.effect = v))),
       el('h3', {}, 'Sprite'),
       field(
         'from',
