@@ -155,10 +155,10 @@ export function openRules(ctx: RulesCtx) {
     }
     body.append(el('h3', {}, 'Ranks'), field('of par score', ...(['S', 'A', 'B', 'C'] as const).flatMap((k) => [hint(` ${k} `), n(['ranks', k], { min: 0, step: 0.05 })])));
     body.append(el('h3', {}, 'Difficulty'), el('p', { className: 'hint' }, 'Multipliers on each difficulty, for every actor (an actor can add its own).'));
-    const dg = el('div', { className: 'mults', style: 'display:grid;grid-template-columns:60px repeat(4, minmax(0, 74px));gap:4px;align-items:center' }, hint(''), hint('timers'), hint('damage'), hint('score'), hint('accuracy'));
+    const dg = el('div', { className: 'mults', style: 'display:grid;grid-template-columns:60px repeat(5, minmax(0, 74px));gap:4px;align-items:center' }, hint(''), hint('timers'), hint('damage'), hint('score'), hint('accuracy'), hint('path speed'));
     for (const d of ['easy', 'normal', 'hard']) {
       dg.append(hint(d));
-      for (const k of ['timer_mult', 'damage_mult', 'score_mult', 'accuracy_mult']) dg.append(n(['difficulty', d, k], { min: 0.05, step: 0.05 }));
+      for (const k of ['timer_mult', 'damage_mult', 'score_mult', 'accuracy_mult', 'speed_mult']) dg.append(n(['difficulty', d, k], { min: 0.05, step: 0.05 }));
     }
     body.append(dg);
     // Match scoring.

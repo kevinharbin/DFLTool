@@ -208,7 +208,7 @@ function build(strict: boolean) {
     if (a.type !== 'telegraph' && !a.projectile) ctx.addIssue({ code: 'custom', path: ['projectile'], message: `an attack of type ${a.type} needs a projectile block` });
   });
   const animName = z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]).describe('An animation name, or a list to pick from at random');
-  const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional(), accuracy_mult: positive.optional() });
+  const mults = obj({ health_mult: positive.optional(), delay_mult: positive.optional(), damage_mult: positive.optional(), accuracy_mult: positive.optional(), speed_mult: positive.optional().describe('Multiplies how fast it moves along its path') });
   const actor = obj({
     ...head,
     kind: z
@@ -358,7 +358,7 @@ function build(strict: boolean) {
   const pickups = obj({ ...head, pickups: z.array(pickup) });
 
   // 6.11.6 rules.json. Every field is optional here; the engine fills the rest from DEFAULT_RULES.
-  const diffPreset = obj({ timer_mult: positive.optional(), damage_mult: positive.optional(), score_mult: positive.optional(), accuracy_mult: positive.optional().describe('Multiplies enemy accuracy') });
+  const diffPreset = obj({ timer_mult: positive.optional(), damage_mult: positive.optional(), score_mult: positive.optional(), accuracy_mult: positive.optional().describe('Multiplies enemy accuracy'), speed_mult: positive.optional().describe('Multiplies how fast actors move along their paths (dwells shorten too)') });
   const rulesBody = {
     player: obj({
       health: z.number().int().positive().optional(),
