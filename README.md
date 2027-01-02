@@ -118,27 +118,10 @@ New levels join a campaign as you make them, and renaming or deleting a level ch
 
 In the editor, **Add file…** does this for you: pick pictures (PNG, WebP or JPEG), sounds (OGG, MP3 or WAV) or 3D models (GLB), check where each goes and a sound's id, and give their author, license and where they are from. Each is put in its folder (`assets/images/`, `assets/audio/` or `assets/models/`) and listed in the manifest with that credit, and a sound gets its id in `assets/audio.json`. A picture with much strong red or green is flagged. They are then offered in the editor at once: pictures as backgrounds and textures, sounds wherever a sound is named.
 
-By hand: put them in the pack's `assets/` folder. Add each file to the manifest's `assets` with its license, for example:
+Pictures are named by path wherever the editor asks for one (backgrounds, textures, sprite sheets), and sounds by their id. A pack's own songs are MIDI files: **+ song** beside a level's music adds one.
 
-```json
-{ "file": "assets/images/my-background.png", "license": "CC0-1.0", "author": "Your name", "origin": "human" }
-```
-
-- **Pictures** (PNG) go in `assets/images/`, and a level names them by path, as `"image": "assets/images/my-background.png"`.
-- **Sounds** (OGG) go in `assets/audio/`, each with an id in `assets/audio.json` that actors, weapons and sound events use. The core sounds stay available beside them:
-
-  ```json
-  {
-    "schema": 1,
-    "id": "audio",
-    "sfx": {
-      "my-boom": { "file": "assets/audio/my-boom.ogg" }
-    }
-  }
-  ```
-
-- **Your own pickups:** the same dialog (**Actors and pickups…**; pick *a new pickup*, or a pickup, at its top, or press **Edit…** beside a pickup event's pickup) makes or edits one: its type, what it gives (health, armor, grenades or points) or its weapon, its size, lifetime, points and collect sound, and its sprite: an animation of a sheet the pack has, or a new sheet from a picture of frames or rendered from a 3D model's clip (the model then draws it in world levels). It is saved in the pack's own `pickups.json`; a core pickup becomes the pack's own copy there, and what the dialog does not show (an effect) is kept.
-- **Your own enemies, targets, friendlies and objects:** in the editor, **Actors and pickups…** makes one, or edits one the pack has (pick it at the top of the dialog, or press **Edit…** beside a spawn's actor). Editing changes only what the dialog shows and keeps the rest of the actor's file (sounds, drops, explosions, zones per pose); a core library actor becomes the pack's own copy, replacing it in that pack only, and only files that changed are written. Its sprite sheet is made from a 3D model, rendered in the editor from the model's clips with the built-in sheets' camera and lights so the sprite and model match, or from a picture of frames (cells across and down, and each animation's frames such as `0-3, 8`). Draw the hit zones on the frame, set health, points, movement, size and attack, and press **Create**: it writes `assets/sheets/<id>-sheet.json` (and the rendered `assets/sheets/<id>.png`, with the model's credit) and `actors/<id>.json`, and offers it in the palette. Each sheet animation is named, with its frames, speed and loop, and each role (idle, attack, die, move_left, and so on) picks the one it plays. Finer settings (sounds, drops, explosions, zones per pose) are in the actor's file.
+- **Your own pickups:** the same dialog (**Actors and pickups…**; pick *a new pickup*, or a pickup, at its top, or press **Edit…** beside a pickup event's pickup) makes or edits one: its type, what it gives (health, armor, grenades or points) or its weapon, its size, lifetime, points and collect sound, and its sprite: an animation of a sheet the pack has, or a new sheet from a picture of frames or rendered from a 3D model's clip (the model then draws it in world levels). It also sets the particle effect where it is taken. It is saved in the pack's own `pickups.json`; a core pickup becomes the pack's own copy there.
+- **Your own enemies, targets, friendlies and objects:** in the editor, **Actors and pickups…** makes one, or edits one the pack has (pick it at the top of the dialog, or press **Edit…** beside a spawn's actor). A core library actor becomes the pack's own copy, replacing it in that pack only, and only files that changed are written. Its sprite sheet is made from a 3D model, rendered in the editor from the model's clips with the built-in sheets' camera and lights so the sprite and model match, or from a picture of frames (cells across and down, and each animation's frames such as `0-3, 8`). Draw the hit zones on the frame, set health, points, movement, size and attack, and press **Create**: it writes `assets/sheets/<id>-sheet.json` (and the rendered `assets/sheets/<id>.png`, with the model's credit) and `actors/<id>.json`, and offers it in the palette. Each sheet animation is named, with its frames, speed and loop, and each role (idle, attack, die, move_left, and so on) picks the one it plays. **Zones for** gives a pose its own hit zones where the body sits elsewhere in the frame (crouched, or a role such as move_left or attack). A sheet from a picture can still have a **3D model** to draw in world levels. **More settings** has the rest: its sounds and effects, how it attacks (aims, or fires a shot that can be shot down, a warning sound, how often), how it falls or explodes when killed, the pickups it may drop, multipliers for each difficulty, whether either player can hit it in split screen, and tags.
 - **3D models** of your own enemies, drawn in world levels in place of their sprites: see [docs/enemy-models.md](docs/enemy-models.md).
 - A file at the same path as a core file, or an actor, pickup or sound with the same id, replaces the core one for this pack only.
 

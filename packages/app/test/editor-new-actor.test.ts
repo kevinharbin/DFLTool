@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { schemas } from '@dfl/schema';
 import { describe, expect, it } from 'vitest';
-import { actorFiles, fitBox, framesText, parseFrames, problems, sheetLayout, type ActorSpec } from '../src/editor/new-actor.ts';
+import { actorFiles, applyMore, fitBox, framesText, parseFrames, pickMore, problems, sheetLayout, type ActorSpec } from '../src/editor/new-actor.ts';
 import { clipFrames } from '../src/editor/model-sheet.ts';
 
 const base: ActorSpec = {
@@ -105,5 +105,64 @@ describe('the New actor form', () => {
     expect(schemas.actor.safeParse(f.actor).success).toBe(true);
     // As a target, it loses its attack.
     expect('attack' in actorFiles({ ...spec, kind: 'target' }, { actor, sheet }).actor).toBe(false);
+  });
+});
+
+describe('the actor dialog’s finer settings and pose zones', () => {
+  it('writes sounds, a firing attack, a fall, an explosion, drops and difficulty the schema takes', () => {
+    const { actor } = actorFiles({
+      ...base,
+      more: {
+        sounds: { die: 'boom', hit: undefined },
+        effects: {},
+        attack: { type: 'projectile', projectile: { actor: 'bolt', speed: 0.5 }, telegraph_sfx: 'beep' },
+        die_fall: { pause: 0.2 },
+        explode: { radius: 1.5, damage: 20, sfx: 'boom' },
+        drops: [{ pickup: 'health-pack', chance: 0.3 }],
+        difficulty: { easy: { health_mult: 0.5 }, normal: {}, hard: {} },
+        shared: true,
+        tags: ['robot'],
+        depth_scale: 1,
+      },
+    });
+    expect(schemas.actor.safeParse(actor).success).toBe(true);
+    expect(actor).toMatchObject({
+      sounds: { die: 'boom' },
+      attack: { type: 'projectile', projectile: { actor: 'bolt', speed: 0.5 }, telegraph_sfx: 'beep', delay: 1.5 },
+      die_fall: { pause: 0.2 },
+      explode: { radius: 1.5, damage: 20, sfx: 'boom' },
+      drops: [{ pickup: 'health-pack', chance: 0.3 }],
+      difficulty: { easy: { health_mult: 0.5 } },
+      shared: true,
+      tags: ['robot'],
+    });
+    // Empty parts and defaults are left out.
+    expect('effects' in actor).toBe(false);
+    expect('depth_scale' in (actor.sprite as object)).toBe(false);
+  });
+
+  it('reads an actor’s settings back, and writing them again changes nothing', () => {
+    const core = JSON.parse(readFileSync(new URL('../../../packs/core/actors/barrel.json', import.meta.url), 'utf8'));
+    const m = pickMore(core);
+    expect(m.explode).toEqual(core.explode);
+    const again = structuredClone(core);
+    applyMore(again, m);
+    expect(again).toEqual(core);
+  });
+
+  it('a firing attack with no projectile, or a broken explosion, is a problem', () => {
+    expect(problems({ ...base, more: { attack: { type: 'both' } } }).join(' ')).toMatch(/projectile/);
+    expect(problems({ ...base, more: { explode: { radius: 0, damage: 5 } } }).join(' ')).toMatch(/explosion/);
+  });
+
+  it('writes zones for crouched and for a pose, and takes them out', () => {
+    const crouch = [{ name: 'body', shape: 'rect' as const, box: [0.5, 0.75, 0.6, 0.5] as [number, number, number, number] }];
+    const { actor } = actorFiles({ ...base, crouchZones: crouch, poseZones: { move_left: crouch } });
+    expect(schemas.actor.safeParse(actor).success).toBe(true);
+    expect(actor.crouch_zones).toEqual(crouch);
+    expect(actor.pose_zones).toEqual({ move_left: crouch });
+    const { actor: off } = actorFiles({ ...base, crouchZones: null, poseZones: {} }, { actor });
+    expect('crouch_zones' in off || 'pose_zones' in off).toBe(false);
+    expect(problems({ ...base, crouchZones: [] }).join(' ')).toMatch(/crouched are empty/);
   });
 });

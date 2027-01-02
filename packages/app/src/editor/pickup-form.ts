@@ -1,5 +1,5 @@
-// The pickup form's entry in pickups.json: made new, or merged into an existing entry so that what the form
-// does not show (an effect, ...) is kept, and put in the pack's own pickups.json in place of one of the same
+// The pickup form's entry in pickups.json: made new, or merged into an existing entry so that anything else
+// it has is kept, and put in the pack's own pickups.json in place of one of the same
 // id. Kept apart from the form so it can be tested without a browser.
 
 export const PICKUP_TYPES = ['health', 'armor', 'weapon', 'grenade', 'score'] as const;
@@ -17,6 +17,8 @@ export interface PickupSpec {
   lifetime: number;
   points: number;
   collect_sfx?: string;
+  /** A particle effect where it is taken. */
+  effect?: string;
   model?: string;
 }
 
@@ -58,8 +60,9 @@ export function pickupEntry(s: PickupSpec, base?: J): J {
   o.lifetime = s.lifetime;
   put('points', s.points === 100 && !(base && 'points' in base) ? undefined : s.points);
   put('collect_sfx', s.collect_sfx);
+  put('effect', s.effect);
   if (base) return o;
-  const order = ['id', 'model', 'type', 'value', 'weapon', 'sprite', 'height', 'lifetime', 'points', 'collect_sfx'];
+  const order = ['id', 'model', 'type', 'value', 'weapon', 'sprite', 'height', 'lifetime', 'points', 'collect_sfx', 'effect'];
   return Object.fromEntries(order.filter((k) => k in o).map((k) => [k, o[k]]));
 }
 

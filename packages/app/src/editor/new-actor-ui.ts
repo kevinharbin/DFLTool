@@ -1,11 +1,12 @@
 // The actor dialog, for a new actor or one the pack already has: a sprite sheet made from a 3D model's clips
 // (rendered here) or from a picture of frames, the sheet's animations and the one each role plays, hit zones
-// drawn on the frame, and the actor's health, points, movement and attack. Saving writes the sheet, the
-// actor (and a rendered picture, with its credit) into the pack. An existing actor keeps what the dialog
-// does not show (sounds, drops, explosions, zones per pose, ...).
+// drawn on the frame (for all poses, crouched, or one role), the actor's health, points, movement and attack,
+// and its finer settings (actor-more.ts). Saving writes the sheet, the actor (and a rendered picture, with
+// its credit) into the pack. An existing actor keeps anything else its file has.
 import type { PackFiles } from '../packio.ts';
 import type { Credit } from './assets.ts';
-import { actorFiles, fitBox, framesText, KINDS, MOVES, namesOf, parseFrames, problems, ROLES, type ActorSpec, type Anim, type Kind, type Role, type ZoneSpec } from './new-actor.ts';
+import { actorFiles, fitBox, framesText, KINDS, MOVES, namesOf, parseFrames, pickMore, POSES, problems, ROLES, type ActorSpec, type Anim, type Kind, type Pose, type Role, type ZoneSpec } from './new-actor.ts';
+import { moreSettings, type MoreRefs } from './actor-more.ts';
 import { modelInfo, renderModelSheet, type ModelInfo } from './model-sheet.ts';
 import { cellAt, choose, creditFields, renderedCredit, drawCell, el, field, fitRect, gridOf, idClean, numIn, targetPicker, type FormTarget } from './form-kit.ts';
 
@@ -39,6 +40,8 @@ export interface ActorCtx {
   pickups(): string[];
   /** Opens the dialog on something else (the picker at its top). */
   open(t: FormTarget): void;
+  /** Sounds, particle effects, pickups and projectile actors, for More settings. */
+  refs(): MoreRefs;
   /** Writes the files (only those that changed); a rendered picture comes with its credit. */
   save(json: [string, J][], png: { path: string; bytes: Uint8Array; credit: Credit } | null, actorId: string, editing: boolean): void;
 }
@@ -118,13 +121,25 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     /** A sheet rendered from the model: its picture and what it holds. */
     rendered: null as null | { model: string; png: Uint8Array; canvas: HTMLCanvasElement; grid: ActorSpec['grid']; anims: Map<string, { frames: number[]; fps: number; loop: boolean }> },
     credit: { author: ctx.defaultAuthor(), license: 'CC0-1.0', origin: 'human', source: '' } as Credit,
-    zones: (A.zones ? JSON.parse(JSON.stringify(A.zones)) : []) as ZoneSpec[],
+    zones: [] as ZoneSpec[],
+    /** Zones for all poses (''), crouched, and each role with its own (pose_zones); st.zones is the set being edited. */
+    zoneSets: {
+      '': (A.zones ? JSON.parse(JSON.stringify(A.zones)) : []) as ZoneSpec[],
+      ...(A.crouch_zones ? { crouch: JSON.parse(JSON.stringify(A.crouch_zones)) } : {}),
+      ...(A.pose_zones ? JSON.parse(JSON.stringify(A.pose_zones)) : {}),
+    } as Record<string, ZoneSpec[] | undefined>,
+    zoneKey: '' as '' | 'crouch' | Pose,
+    more: pickMore(A),
+    moreOpen: { v: false },
     selZone: -1,
     preview: 'idle' as Role,
     playing: true,
     shape: 'rect' as 'rect' | 'ellipse',
   };
 
+  st.zones = st.zoneSets['']!;
+  /** The role whose frame shows while zones of a key are drawn. */
+  const zoneRole = (k: typeof st.zoneKey): Role => (k === '' ? 'idle' : k);
   const left = el('div', { style: 'flex:1 1 380px;min-width:300px' });
   const cv = el('canvas', { width: 360, height: 400, style: 'background:#0b0d12;border:1px solid var(--line);border-radius:8px;cursor:crosshair;touch-action:none' });
   const right = el('div', { style: 'flex:0 0 370px;position:sticky;top:0;align-self:flex-start' });
@@ -187,8 +202,11 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       points: st.points,
       movement: st.movement,
       attack: st.kind === 'enemy' || st.kind === 'boss' ? st.attack : undefined,
-      zones: st.zones,
-      model: st.source === 'model' ? st.model : (A.model as string | undefined),
+      zones: st.zoneSets['']!,
+      crouchZones: st.zoneSets.crouch ?? null,
+      poseZones: Object.fromEntries(POSES.filter((p) => st.zoneSets[p]).map((p) => [p, st.zoneSets[p]!])),
+      model: st.model || undefined,
+      more: st.more,
     };
     const errors = sheetLocked ? [] : [...sh.errors];
     if (sheetLocked) {
@@ -235,7 +253,7 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       const r = await renderModelSheet(files.get(st.model)!, want);
       st.rendered = { model: st.model, png: r.png, canvas: r.canvas, grid: r.grid, anims: new Map([...r.anims].map(([n, a]) => [n, { frames: a.frames, fps: a.fps, loop: a.loop }])) };
       msg.textContent = '';
-      if (!st.zones.length) fitZone();
+      if (!st.zoneSets['']!.length) fitZone();
     } catch (e) {
       msg.textContent = `Could not render the model: ${e instanceof Error ? e.message : e}`;
     }
@@ -251,7 +269,8 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
   /** A body zone round the visible pixels of the idle frame. */
   function fitZone() {
     const sh = sheetNow();
-    const a = animFor(sh, 'idle');
+    const role = zoneRole(st.zoneKey);
+    const a = animFor(sh, role) ?? animFor(sh, 'idle');
     if (!sh.img || !sh.grid || !a) return void (msg.textContent = 'Give an idle animation first.');
     const c = frameCanvas(sh.img, sh.grid, a.frames[0]!);
     const box = fitBox(c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
@@ -394,14 +413,16 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
     left.append(el('h3', {}, 'Sprite sheet'));
     if (editing && existing!.sharedWith.length) left.append(el('p', { className: 'warnline' }, `The sheet is also used by ${existing!.sharedWith.join(', ')}: changing its animations or picture changes ${existing!.sharedWith.length > 1 ? 'them' : 'it'} too.`));
     if (sheetLocked) {
-      left.append(el('p', { className: 'hint' }, `${existing?.sheetPath ?? 'Its sheet'} lists its frames one by one, so it is left as it is: edit its file to change them. Pick the animation each role plays below.`));
+      left.append(el('p', { className: 'hint' }, `${existing?.sheetPath ?? 'Its sheet'} lists its frames one by one (not in a grid), so its frames are left as they are. Pick the animation each role plays below; to change the frames, make the sheet again from a picture of frames or a 3D model.`));
       const names = Object.keys(S?.animations ?? {});
       for (const role of ROLES) left.append(roleRow(role, names));
+      left.append(field('3D model', choose<string>([['', '(none)'], ...(st.model && !models.includes(st.model) ? [st.model] : []).map((m) => [m, m] as [string, string]), ...models.map((m) => [m, m] as [string, string])], st.model, (v) => (st.model = v))));
     } else {
       left.append(field('made from', choose<'model' | 'picture'>([['model', 'a 3D model (rendered here)'], ['picture', editing ? 'its picture of frames' : 'a picture of frames']], st.source, (v) => ((st.source = v), v === 'model' && st.model && !st.info && void pickModel(st.model), render()))));
       if (st.source === 'model') modelPart(sh);
       else picturePart(sh);
     }
+    left.append(moreSettings(st.more, { kind: st.kind, moves: st.movement !== 'none', refs: ctx.refs(), open: st.moreOpen, redraw: render }));
 
     // The preview and zones.
     right.replaceChildren();
@@ -419,7 +440,23 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
         el('button', { className: 'small', textContent: 'Fit body', title: 'A body zone round the idle frame', onclick: fitZone }),
       ),
     );
-    if (A.pose_zones || A.crouch_zones) right.append(el('p', { className: 'hint' }, 'It also has zones for some poses (crouch_zones, pose_zones) in its file; they are kept as they are.'));
+    // Zones for a pose: where the body sits elsewhere in the frame (crouched, turned, leaning out).
+    const keys: [typeof st.zoneKey, string][] = [['', 'all poses'], ...(animFor(sh, 'crouch') || st.zoneSets.crouch ? [['crouch', 'crouched'] as [typeof st.zoneKey, string]] : []), ...POSES.filter((p) => animFor(sh, p) || st.zoneSets[p]).filter((p) => p !== 'idle' || st.zoneSets.idle).map((p) => [p, p] as [typeof st.zoneKey, string])];
+    const own = st.zoneKey === '' || !!st.zoneSets[st.zoneKey];
+    const setKey = (k: typeof st.zoneKey) => {
+      st.zoneKey = k;
+      st.zones = st.zoneSets[k] ?? st.zoneSets['']!;
+      st.selZone = -1;
+      if (animFor(sh, zoneRole(k))) st.preview = zoneRole(k);
+      render();
+    };
+    if (keys.length > 1) {
+      const tail: Node[] = [];
+      if (st.zoneKey !== '' && !own) tail.push(el('button', { className: 'small', textContent: 'Own zones', title: 'Zones of its own for this pose, starting from a copy of those for all poses', onclick: () => ((st.zoneSets[st.zoneKey] = JSON.parse(JSON.stringify(st.zoneSets['']))), setKey(st.zoneKey)) }));
+      if (st.zoneKey !== '' && own) tail.push(el('button', { className: 'small', textContent: 'Use all poses’', title: 'Drop this pose’s own zones', onclick: () => (delete st.zoneSets[st.zoneKey], setKey(st.zoneKey)) }));
+      right.append(el('div', { className: 'row', style: 'gap:6px;align-items:center;margin:4px 0' }, el('span', { className: 'hint' }, 'zones for'), choose(keys, st.zoneKey, (v) => setKey(v)), ...tail));
+      if (!own) right.append(el('p', { className: 'hint' }, 'This pose uses the zones for all poses: drawing here changes those. Press Own zones to give it its own.'));
+    }
     st.zones.forEach((z, i) => {
       const nm = el('input', { type: 'text', value: z.name, style: 'width:60px' });
       nm.onchange = () => (z.name = nm.value.trim() || z.name);
@@ -478,6 +515,8 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       field('picture', choose<string>(pics.length ? pics : [''], st.picture, (v) => ((st.picture = v), (st.cell = null), render()))),
       field('cells', numIn(st.cols, (v) => ((st.cols = Math.max(1, Math.round(v))), (st.cell = null), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' across, '), numIn(st.rows, (v) => ((st.rows = Math.max(1, Math.round(v))), (st.cell = null), render()), { min: 1, width: '60px' }), el('span', { className: 'hint' }, ' down')),
       sh.grid ? el('p', { className: 'hint' }, `Each frame is ${sh.grid.frame_w} × ${sh.grid.frame_h} pixels. Frames count from 0, left to right, then down; write them as 0-3, 8.`) : '',
+      field('3D model', choose<string>([['', '(none)'], ...(st.model && !models.includes(st.model) ? [st.model] : []).map((m) => [m, m] as [string, string]), ...models.map((m) => [m, m] as [string, string])], st.model, (v) => (st.model = v))),
+      el('p', { className: 'hint' }, 'Optional: drawn in its place in world levels, with a clip named as each of its animations (docs/enemy-models.md). The sprite still decides where it is hit.'),
       el('h3', {}, 'Animations'),
     );
     st.anims.forEach((a, i) => {
@@ -551,8 +590,8 @@ export function openActorForm(ctx: ActorCtx, existing?: Existing | null) {
       'p',
       {},
       editing
-        ? `${existing!.own ? '' : 'This is the core library’s actor: saving makes the pack’s own copy, which replaces it in this pack only. '}Settings this form does not show (sounds, drops, explosions, zones per pose) are kept; they are in ${existing!.actorPath}.`
-        : 'An enemy, target, friendly or object of your own: its sprite sheet, animations, hit zones and the rest. Create adds it to the palette. Finer settings (sounds, drops, explosions, zones per pose) are in its file, actors/<id>.json.',
+        ? `${existing!.own ? '' : 'This is the core library’s actor: saving makes the pack’s own copy, which replaces it in this pack only. '}Saving writes ${existing!.actorPath}.`
+        : 'An enemy, target, friendly or object of your own: its sprite sheet, animations, hit zones, and under More settings its sounds, effects, drops and the rest. Create adds it to the palette.',
     ),
     el('div', { style: 'display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start' }, left, right),
     msg,
