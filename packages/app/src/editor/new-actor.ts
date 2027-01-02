@@ -101,7 +101,7 @@ export function pickMore(a: Record<string, unknown>): MoreSpec {
 }
 
 /** Drops empty objects and lists, and undefined keys, so the file keeps only what is set. */
-function tidy(v: unknown): unknown {
+export function tidy(v: unknown): unknown {
   if (Array.isArray(v)) return v.length ? v.map(tidy) : undefined;
   if (v && typeof v === 'object') {
     const o = Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, tidy(x)]).filter(([, x]) => x !== undefined));
