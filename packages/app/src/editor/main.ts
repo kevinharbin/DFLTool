@@ -299,6 +299,26 @@ const openErr = (e: unknown) => {
   $('openMsg').textContent = e instanceof Error ? e.message : String(e);
 };
 $('openBtn').onclick = () => ($('open').hidden = false);
+// On a phone, the inspector and the scenes-and-palette panel take turns under the picture.
+function showPane(left: boolean) {
+  document.querySelector('main')!.classList.toggle('left', left);
+  $('paneEdit').classList.toggle('on', !left);
+  $('paneLeft').classList.toggle('on', left);
+}
+$('paneEdit').onclick = () => showPane(false);
+$('paneLeft').onclick = () => showPane(true);
+// The pane tabs stay in view under the header as the page scrolls.
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--head', `${e!.target.getBoundingClientRect().height}px`)).observe(document.querySelector('header')!);
+// On a phone, the pack, file and save buttons sit behind the menu button; choosing one closes it.
+$('menuBtn').onclick = () => {
+  const h = document.querySelector('header')!;
+  $('menuBtn').textContent = h.classList.toggle('open') ? '✕ Menu' : '☰ Menu';
+};
+for (const b of document.querySelectorAll<HTMLButtonElement>('header button.more'))
+  b.addEventListener('click', () => {
+    document.querySelector('header')!.classList.remove('open');
+    $('menuBtn').textContent = '☰ Menu';
+  });
 $('closeOpen').onclick = () => ($('open').hidden = true);
 $('openHosted').onclick = () => openHosted().catch(openErr);
 $('openDir').onclick = () => openDir().catch(openErr);
@@ -508,6 +528,8 @@ $('redo').onclick = () => undoRedo(false);
 function select(s: Sel) {
   sel = s;
   if (s) hudMode = false;
+  // On a phone, what was just picked or placed shows its settings.
+  if (s) showPane(false);
   refresh();
 }
 
@@ -3866,6 +3888,8 @@ function buildMapBar() {
   const bar = $('mapBar');
   bar.replaceChildren(
     btn('Fit', () => mapView.fit(), 'Frame the whole level'),
+    btn('+', () => mapView.zoomBy(1.4), 'Zoom in (or the wheel, or pinch)'),
+    btn('−', () => mapView.zoomBy(1 / 1.4), 'Zoom out'),
     ...WORLD_PROPS.map((t) => {
       const b = btn(`+ ${t}`, () => {
         mapView.placing = mapView.placing === t ? null : t;

@@ -137,8 +137,9 @@ export function openRules(ctx: RulesCtx) {
       field('magazine', n(['player', 'magazine'], { min: 1, max: 30, step: 1 }), hint(' rounds, reload '), n(['player', 'reload_time'], { min: 0.1, max: 5, step: 0.1 }), hint(' s')),
       el('h3', {}, 'Score'),
     );
-    const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(2, 140px 80px);gap:4px 8px;align-items:center' });
-    for (const [k, label, step] of SCORE) grid.append(hint(label), n(['score', k], { min: 0, step }));
+    // Label and box in pairs, two pairs a row when they fit, one on a phone.
+    const grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill, minmax(220px, 1fr));gap:4px 16px' });
+    for (const [k, label, step] of SCORE) grid.append(el('div', { style: 'display:flex;align-items:center;justify-content:space-between;gap:8px' }, hint(label), n(['score', k], { min: 0, step })));
     body.append(grid);
     // Combo steps.
     const steps = r.combo_steps as { at: number; mult: number }[] | undefined;
@@ -154,7 +155,7 @@ export function openRules(ctx: RulesCtx) {
     }
     body.append(el('h3', {}, 'Ranks'), field('of par score', ...(['S', 'A', 'B', 'C'] as const).flatMap((k) => [hint(` ${k} `), n(['ranks', k], { min: 0, step: 0.05 })])));
     body.append(el('h3', {}, 'Difficulty'), el('p', { className: 'hint' }, 'Multipliers on each difficulty, for every actor (an actor can add its own).'));
-    const dg = el('div', { style: 'display:grid;grid-template-columns:70px repeat(4, 74px);gap:4px;align-items:center' }, hint(''), hint('timers'), hint('damage'), hint('score'), hint('accuracy'));
+    const dg = el('div', { className: 'mults', style: 'display:grid;grid-template-columns:60px repeat(4, minmax(0, 74px));gap:4px;align-items:center' }, hint(''), hint('timers'), hint('damage'), hint('score'), hint('accuracy'));
     for (const d of ['easy', 'normal', 'hard']) {
       dg.append(hint(d));
       for (const k of ['timer_mult', 'damage_mult', 'score_mult', 'accuracy_mult']) dg.append(n(['difficulty', d, k], { min: 0.05, step: 0.05 }));
