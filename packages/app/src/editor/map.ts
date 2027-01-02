@@ -194,10 +194,16 @@ export class MapView {
     private readonly host: MapHost,
   ) {
     this.x = c.getContext('2d')!;
-    c.addEventListener('pointerdown', (e) => this.down(e));
-    c.addEventListener('pointermove', (e) => this.move(e));
-    c.addEventListener('pointerup', () => this.up());
-    c.addEventListener('pointercancel', () => this.up());
+    c.addEventListener('pointerdown', (e) => (this.touchDown(e) ? undefined : this.down(e)));
+    c.addEventListener('pointermove', (e) => (this.touchMove(e) ? undefined : this.move(e)));
+    const lift = (e: PointerEvent) => {
+      const pinching = this.touches.size > 1;
+      this.touches.delete(e.pointerId);
+      if (pinching) this.pinch = null;
+      else this.up();
+    };
+    c.addEventListener('pointerup', lift);
+    c.addEventListener('pointercancel', lift);
     c.addEventListener('dblclick', (e) => this.dbl(e));
     c.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
   }
@@ -1196,6 +1202,43 @@ export class MapView {
     this.viaOf(best.l.from, best.l.to, true)!.splice(best.j, 0, [this.snap(p[0], e.shiftKey), this.snap(p[1], e.shiftKey)]);
     if (best.l.to !== this.host.sceneIndex()) this.host.setScene(best.l.to);
     this.host.commit(before);
+  }
+
+  /** Fingers on the map: two of them pinch to zoom and drag to pan. */
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private pinch: { d: number; mx: number; my: number } | null = null;
+  /** True when this touch starts a pinch (the second finger down), so it is not a click. */
+  private touchDown(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch') return false;
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.touches.size < 2) return false;
+    // The first finger's drag ends where it is.
+    this.up();
+    this.pinch = this.span();
+    return true;
+  }
+  private touchMove(e: PointerEvent): boolean {
+    if (e.pointerType !== 'touch' || !this.touches.has(e.pointerId)) return false;
+    this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (this.touches.size < 2 || !this.pinch) return false;
+    const now = this.span(), r = this.c.getBoundingClientRect();
+    // Keep the world point under the fingers' midpoint under it, at the new scale.
+    const at = (mx: number, my: number): Pt => [this.cx + (mx - r.left - this.W() / 2) / this.k, this.cz - (my - r.top - this.H() / 2) / this.k];
+    const before = at(this.pinch.mx, this.pinch.my);
+    this.k = Math.max(0.5, Math.min(60, this.k * (now.d / Math.max(1, this.pinch.d))));
+    const after = at(now.mx, now.my);
+    this.cx += before[0] - after[0];
+    this.cz += before[1] - after[1];
+    this.pinch = now;
+    return true;
+  }
+  private span() {
+    const [a, b] = [...this.touches.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+  /** Zoom about the middle of the map (the + and − buttons). */
+  zoomBy(f: number) {
+    this.k = Math.max(0.5, Math.min(60, this.k * f));
   }
 
   private wheel(e: WheelEvent) {
