@@ -4,7 +4,7 @@
  * current gun's zero and mapped into the game picture.
  */
 import { applyZero, checkZero, computeZero, LARGE_ZERO_OFFSET, zeroStrikeCounts, CHECK_MIN_SHOTS, NOISE_CAP, NOISY, ZERO_SHOTS, type DarkenResult, type NoiseResult, type Quad, type Zero } from '@dfl/detector';
-import { aboveFloor, LaserInput } from '../laser/input.ts';
+import { aboveFloor, LAG_MAX_MS, lagSeconds, LaserInput } from '../laser/input.ts';
 import { EchoGuard } from '../laser/echo.ts';
 import { describeZoom } from '../laser/zoom.ts';
 import { ContentMask } from '../laser/mask.ts';
@@ -129,8 +129,10 @@ let hooks: {
   picture: () => Picture;
   /** How far down strikes count, in picture shares: 1, or more with a status bar under the picture. */
   bottom: () => number;
-  /** A strike in play, corrected by its player's zero (player 0 is player 1). */
-  onShot: (x: number, y: number, player: number) => string | undefined;
+  /** A strike in play, corrected by its player's zero (player 0 is player 1), judged `ago` seconds back. */
+  onShot: (x: number, y: number, player: number, ago: number) => string | undefined;
+  /** What a shot there would land on, judged `ago` seconds back, without shooting. */
+  peek: (x: number, y: number, ago: number) => string | undefined;
   /** Whether a point (picture shares) is on a health bar, where nothing is shot. */
   onHealthBar: (x: number, y: number) => boolean;
   /** The level and scene being played, for the laser log. */
@@ -323,7 +325,16 @@ export function initLaser(h: typeof hooks) {
     const zx = half ? Math.min(half[1] - 1e-6, Math.max(half[0], cx)) : cx;
     const at = hooks.where();
     if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) echoes.shot(x, y, s.peak, s.ts);
-    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) log('shot', { aimed: [zx, zy], player, ...at, result: hooks.onShot(zx, zy, player) ?? 'none' });
+    if (zx >= 0 && zx <= 1 && zy >= 0 && zy <= hooks.bottom()) {
+      // Lag compensation: judged against the picture the player saw. The log also keeps what it would have
+      // landed on the other way (before the shot, which may change what is there), to weigh it up.
+      const ago = laser.lagSeconds();
+      // Off: as it would be with the measured delay (or the one set by hand, if none is measured).
+      const alt = ago > 0 ? 0 : lagSeconds({ mode: 'manual', ms: laser.delay?.ms ?? laser.lag.ms }, null);
+      const at2 = hooks.peek(zx, zy, alt);
+      const result = hooks.onShot(zx, zy, player, ago) ?? 'none';
+      log('shot', { aimed: [zx, zy], player, ...at, result, lag: Math.round(ago * 1000), ...(at2 !== undefined ? { other: { lag: Math.round(alt * 1000), at: at2 } } : {}) });
+    }
     else log('off-picture', { aimed: [zx, zy], player, ...at });
   };
   laser.onFrame = (spot) => (lastSpot = spot ? { ...spot, at: performance.now() } : lastSpot);
@@ -362,6 +373,22 @@ export function initLaser(h: typeof hooks) {
   initPlayLog();
   $('lcorners').onclick = () => void withCamera(findCorners);
   $('ldelay').onclick = () => void withCamera(measureDelay);
+  // Lag compensation: off, the measured delay, or ms set by hand.
+  const lagSel = $<HTMLSelectElement>('llag'), lagMs = $<HTMLInputElement>('llagms');
+  lagSel.onchange = () => {
+    laser.lag.mode = lagSel.value as typeof laser.lag.mode;
+    laser.saveLag();
+    showLag();
+  };
+  lagMs.onchange = () => {
+    // It shows the measured delay in the other modes: only a value set by hand is kept.
+    if (laser.lag.mode !== 'manual') return showLag();
+    const v = Number(lagMs.value);
+    if (Number.isFinite(v)) laser.lag.ms = Math.max(0, Math.min(LAG_MAX_MS, Math.round(v)));
+    laser.saveLag();
+    showLag();
+  };
+  showLag();
   $('lnoise').onclick = () => void withCamera(measureNoise);
   $('lnew').onclick = () => {
     const name = prompt('Name for this gun (for example: Glock 19 with Blackbeard)');
@@ -622,10 +649,28 @@ async function measureDelay() {
   } catch (e) {
     $('ldst').textContent = `Not measured: ${(e as Error).message}`;
   } finally {
+    showLag();
     screen = 'none';
     $('setup').hidden = false;
     refresh();
   }
+}
+
+/** The lag compensation row as the setting and the measured delay now are. */
+function showLag() {
+  const sel = $<HTMLSelectElement>('llag'), ms = $<HTMLInputElement>('llagms');
+  sel.value = laser.lag.mode;
+  ms.value = String(laser.lag.mode === 'measured' ? Math.round(laser.delay?.ms ?? 0) : laser.lag.ms);
+  ms.disabled = laser.lag.mode !== 'manual';
+  $('llagst').textContent = lagText();
+}
+
+/** Lag compensation in words: what shots are judged against. */
+export function lagText(): string {
+  const ms = Math.round(laser.lagSeconds() * 1000);
+  if (laser.lag.mode === 'off') return 'Off: shots land on the picture as it is now.';
+  if (!ms) return 'On, but no delay measured yet: shots land on the picture as it is now until Measure delay has run.';
+  return `On: shots land on the picture as it was ${ms} ms before they reached the game.`;
 }
 
 /** The measured screen-to-game delay in words, or how to measure it. */

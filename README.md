@@ -55,6 +55,12 @@ The detector reads only the part of the camera image inside the corners, at 1280
 
 The detector's default signal is **red rise**: a pixel counts when its red channel rises by the threshold more than its green channel does. On the first Pixel clip, a Blackbeard spot on a gray screen raised red by about 40 but brightness by only about 25, so the brightness detector missed every hit.
 
+## Lag compensation
+
+A shot reaches the game a little after the player saw the picture they aimed at: the TV's own processing (more when casting to the TV than on a cable, often 100 to 300 ms), the camera and the detector. A target moving across the screen has moved on by then. In **Laser setup**, **Measure delay** times the whole loop: the screen flashes black and white, and the game times how long each change takes to come back through the camera. It keeps the median on that device; measure again after changing the TV, the connection or the camera.
+
+**Lag compensation** (off until chosen) can use that measured delay or a value set by hand (up to 500 ms). With it on, the game keeps the last half second of what it drew and judges each laser shot against the picture as it was that long ago: an enemy where it stood, cover as the camera saw it. Whether a target is still there to hit (alive, not yet taken) is as it is now. Mouse and touch shots are not delayed and are judged as now. The laser log keeps, for every shot, what it landed on and what it would have landed on the other way (`other`), so a drill played with it off shows what it would have changed.
+
 ## Logging a play session
 
 To look at false strikes in the game itself: in the game, open **Laser setup**, then **Laser log**. Tick **Record the camera** to keep the camera video too (up to 10 minutes, about 7.5 MB a minute, in clips of 2½ minutes so each stays near 20 MB). Play as usual. Then press **Save log**, there or on the pause card (**Save laser log**). It downloads `laser-play-log-….json` (every strike: where it landed on the camera and the picture, peak, area, pulse length, and what the game did with it: a shot and its result, a menu press, a zero shot, or set aside by the mask) and one `laser-play-….webm` (or .mp4) per clip. Finding corners restarts the camera and also starts a new clip. Each strike carries its time in its clip. Nothing is kept after the page closes.
