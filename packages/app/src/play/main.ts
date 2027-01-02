@@ -793,7 +793,7 @@ cv.addEventListener('pointerdown', (e) => {
 });
 
 /** A strike at picture shares: on the status bar (below 1 down) it presses a panel, if that panel is a button. */
-function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
+function shoot(x: number, y: number, player = ownerOf(x), ago = 0): string | undefined {
   const g = game;
   if (!g) return;
   if (statusBar() && y > 1) {
@@ -801,7 +801,7 @@ function shoot(x: number, y: number, player = ownerOf(x)): string | undefined {
     if (b === 'reload' || b === 'grenade') return g.press(b, x, y);
     return 'bar';
   }
-  return g.strike(x, y, player);
+  return g.strike(x, y, player, ago);
 }
 
 /**
@@ -1689,6 +1689,8 @@ function frame(now: number) {
   const g = game;
   if (g && !paused) {
     const t0 = performance.now();
+    // With the laser on, the game keeps half a second of what it drew, for lag compensation and its log.
+    g.keepPast = laser.running ? 0.6 : 0;
     g.update(dt);
     for (const o of g.drain()) handle(o);
     stats.add('update', performance.now() - t0);
@@ -1710,7 +1712,7 @@ function frame(now: number) {
     const dpr = devicePixelRatio || 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // With the laser on: the camera and detector, and the measured delay from the screen to the game.
-    drawStats(ctx, stats, laser.running ? [`camera ${laser.status().text}`, delayText()] : []);
+    drawStats(ctx, stats, laser.running ? [`camera ${laser.status().text}`, delayText(), `Lag compensation: ${laser.lagSeconds() ? `${Math.round(laser.lagSeconds() * 1000)} ms` : 'off'}.`] : []);
   }
   if (laser.running && game && !paused) {
     const P = picture();
@@ -2017,6 +2019,8 @@ initLaser({
   picture,
   bottom: () => (statusBar() ? 1 + BAR : 1),
   onShot: shoot,
+  // What a shot would land on, judged `ago` seconds back: nothing on the status bar.
+  peek: (x, y, ago) => (game && !(statusBar() && y > 1) ? game.peek(x, y, ago) : undefined),
   where: () => ({ level: game?.level.id, scene: game?.scene.id }),
   onHealthBar,
   ownerOf,

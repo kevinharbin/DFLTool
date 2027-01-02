@@ -1427,6 +1427,7 @@ Functional (selection):
 Non-functional (proposed targets, to be validated):
 
 - NFR-1 End-to-end latency from laser flash to on-screen hit feedback of about 150 ms or less on target hardware, measured with video timestamps.
+- Lag compensation (built, off by default): with the laser, a strike is judged against the frame drawn the measured (or hand-set) screen-to-game delay before it arrived, up to 500 ms: positions and cover from then, and what is still alive or there from now (`Game.strike(x, y, player, ago)`; `Game.keepPast` sets how much is kept). `Game.peek` says what a strike would land on without shooting, for the laser log's comparison.
 - NFR-2 Detection rate of 95% or better and fewer than 1 false detection per 5 minutes of play in a controlled test room.
 - NFR-3 Game targets 60 fps on a Pixel 8 while detection runs, and adapts frame rate or render quality so detection is never starved.
 - NFR-4 Zeroing completes in under 2 minutes for a new user.

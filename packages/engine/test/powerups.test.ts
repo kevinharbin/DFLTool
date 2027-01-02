@@ -492,3 +492,41 @@ describe('armor', () => {
     expect(g.armor).toBe(100);
   });
 });
+
+describe('lag compensation', () => {
+  // A grunt walking across: 0.6 of the picture in 6 s (0.1 a second).
+  const p = loadSample(arena([grunt([0.2, 0.65], { path: [{ t: 0, x: 0.2, y: 0.65 }, { t: 6, x: 0.8, y: 0.65 }] })]));
+  const where = (g: Game) => body(enemies(g)[0]!);
+
+  it('judges a strike against the picture `ago` seconds back', () => {
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    g.keepPast = 0.5;
+    run(g, 1);
+    const then = where(g);
+    run(g, 0.3);
+    // Where it was 0.3 s ago is behind it now: a miss now, the body then.
+    expect(g.peek(...then)).toBe('miss');
+    expect(g.peek(...then, 0.3)).toMatch(/^grunt:/);
+    expect(g.strike(...then, 0, 0.3)).toBe('hit');
+  });
+
+  it('keeps nothing when it is off, and then judges as now', () => {
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    run(g, 1);
+    const then = where(g);
+    run(g, 0.3);
+    expect(g.peek(...then, 0.3)).toBe('miss');
+    expect(g.strike(...then, 0, 0.3)).toBe('miss');
+  });
+
+  it('cannot hit what is gone since', () => {
+    const g = new Game(p, 'arena', { random: () => 0.99 });
+    g.keepPast = 0.5;
+    run(g, 1);
+    const then = where(g);
+    run(g, 0.2);
+    while (g.hud().score === 0 || enemies(g).length) if (g.strike(...where(g)) === 'kill' || g.hud().ammo === 0) break;
+    expect(enemies(g).length).toBe(0);
+    expect(g.peek(...then, 0.2)).toBe('miss');
+  });
+});

@@ -26,6 +26,13 @@ export interface LogEntry {
   use: StrikeUse;
   /** The game's result for a shot (hit, miss, cover, arm, ...). */
   result?: string;
+  /**
+   * Lag compensation, for shots: ms it was judged back (0: as now), and what it would have landed on judged
+   * the other way (with the measured or set delay when it was off, as now when it was on): an actor id and
+   * zone, pickup, switch, choice, cover or miss.
+   */
+  lag?: number;
+  other?: { lag: number; at: string };
   player?: number;
   level?: string;
   scene?: string;

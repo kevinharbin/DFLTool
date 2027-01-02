@@ -739,6 +739,45 @@ export class Game {
     const props = this.level.world?.props, cam = this.cam3();
     return props?.length && cam ? propCoverAt(cam, props, x, y) : Infinity;
   }
+  /** Cover at a point as the strike is judged: now, or through the past frame's camera. */
+  private coverAt(x: number, y: number): number {
+    if (!this.judgeAt) return this.propCover(x, y);
+    const props = this.level.world?.props, cam = this.judgeAt.cam;
+    return props?.length && cam ? propCoverAt(cam, props, x, y) : Infinity;
+  }
+
+  /**
+   * What a strike at a point would land on, `ago` seconds back or now, without doing anything: the nearest
+   * actor (its id and zone), pickup, switch or choice there, else cover or a miss. For the laser log, to set
+   * the result with lag compensation beside the one without.
+   */
+  peek(x: number, y: number, ago = 0): string {
+    const f = this.frameAgo(ago);
+    const sprites = [...(f?.sprites ?? this.sprites())].reverse();
+    const props = this.level.world?.props, cam = f ? f.cam : this.cam3();
+    const cover = props?.length && cam ? propCoverAt(cam, props, x, y) : Infinity;
+    for (const s of sprites) {
+      if (s.alpha <= 0) continue;
+      if (s.dist !== undefined && s.dist > cover && s.kind !== 'choice') continue;
+      if (s.kind === 'choice' || s.kind === 'pickup' || s.kind === 'trigger') {
+        if (inBox(s.box, x, y)) return s.kind;
+        continue;
+      }
+      if (s.kind === 'barrier') {
+        const b = this.scene.barriers[-2 - s.uid];
+        const u = (x - s.box.left) / s.box.w, v = (y - s.box.top) / s.box.h;
+        const open = b?.openings.some(([cx, cy, w, h]) => Math.abs(u - cx) <= w / 2 && Math.abs(v - cy) <= h / 2);
+        if (b?.blocks && !open && inBox(s.box, x, y)) return 'cover';
+        continue;
+      }
+      const a = this.inst(s.uid);
+      if (!a || gone(a) || this.time < a.shootable) continue;
+      const zones = zonesFor(a.def, s);
+      const zi = zoneAt(zones, s.box, x, y);
+      if (zi >= 0) return `${a.id}:${zones[zi]!.name}`;
+    }
+    return cover < Infinity ? 'cover' : 'miss';
+  }
 
   /** The scene's camera keys at the scene clock: the flat view (a world level moves its station camera by it). */
   private flatView(): View {
@@ -970,6 +1009,40 @@ export class Game {
   }
 
   update(dt: number) {
+    this.advance(dt);
+    this.remember();
+  }
+
+  /**
+   * Lag compensation: how many seconds of what was drawn to keep (0: none), so a strike can be judged against
+   * the picture the player saw that long ago (strike's `ago`). The app sets it while the laser is on.
+   */
+  keepPast = 0;
+  private past: { time: number; sprites: Sprite[]; cam: Cam3 | null }[] = [];
+  /** While a strike is judged against the past: that frame's sprites and camera. */
+  private judgeAt: { sprites: Sprite[]; cam: Cam3 | null } | null = null;
+
+  /** Keeps this frame for strikes judged later, dropping what is older than keepPast. */
+  private remember() {
+    if (this.keepPast <= 0) {
+      if (this.past.length) this.past = [];
+      return;
+    }
+    if (this.phase !== 'playing') return;
+    this.past.push({ time: this.time, sprites: this.sprites(), cam: this.cam3() });
+    while (this.past.length > 1 && this.past[1]!.time <= this.time - this.keepPast) this.past.shift();
+  }
+
+  /** The frame on screen `ago` seconds back: the last kept at or before then (the oldest kept, if none is). */
+  private frameAgo(ago: number) {
+    if (ago <= 0 || !this.past.length) return null;
+    const when = this.time - ago;
+    let f = this.past[0]!;
+    for (const q of this.past) if (q.time <= when) f = q;
+    return f;
+  }
+
+  private advance(dt: number) {
     if (this.phase !== 'playing') return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
@@ -1571,9 +1644,17 @@ export class Game {
   }
 
   /** A shot at the picture (shares across and down) by a player (0 for player 1, the default). */
-  strike(x: number, y: number, player = 0): StrikeResult {
+  strike(x: number, y: number, player = 0, ago = 0): StrikeResult {
     const p = this.players[player];
-    const r = !p || p.down ? 'ignored' : this.resolveStrike(p, x, y);
+    // With `ago` (seconds; lag compensation), it lands on what was drawn then: an actor where it stood, cover as
+    // the camera saw it. Whether it is still there to hit (alive, not yet taken) is as it is now.
+    this.judgeAt = this.frameAgo(ago);
+    let r: StrikeResult;
+    try {
+      r = !p || p.down ? 'ignored' : this.resolveStrike(p, x, y);
+    } finally {
+      this.judgeAt = null;
+    }
     this.outbox.push({ type: 'marker', x, y, result: r, player });
     return r;
   }
@@ -1684,9 +1765,9 @@ export class Game {
   /** What is at a point, nearest first; near: a hit-radius probe, which cover does not stop. */
   private resolvePoint(p: Player, x: number, y: number, damage: number, near = false): StrikeResult {
     // Nearest first: sprites() is far to near.
-    const sprites = this.sprites().reverse();
+    const sprites = [...(this.judgeAt?.sprites ?? this.sprites())].reverse();
     // In a world level a prop in the line of fire stops the shot before anything behind it.
-    const cover = near ? Infinity : this.propCover(x, y);
+    const cover = near ? Infinity : this.coverAt(x, y);
     for (const s of sprites) {
       if (s.alpha <= 0) continue;
       if (s.dist !== undefined && s.dist > cover && s.kind !== 'choice') continue;

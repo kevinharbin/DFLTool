@@ -90,6 +90,23 @@ const keep = (k: string, v: unknown) => {
 };
 
 const DELAY_KEY = 'dfl-delay';
+const LAG_KEY = 'dfl-lag';
+
+/**
+ * Lag compensation: a laser strike is judged against the picture the player saw, this long before the game
+ * learned of it. off: judged as now; measured: the measured screen-to-game delay; manual: ms set by hand.
+ */
+export interface LagSetting {
+  mode: 'off' | 'measured' | 'manual';
+  ms: number;
+}
+/** The most a strike is judged back, ms (the game keeps a little more than this of what it drew). */
+export const LAG_MAX_MS = 500;
+/** Seconds a strike is judged back for a setting and the measured delay: 0 when off, or measured and not measured yet. */
+export function lagSeconds(lag: LagSetting, delay: SavedDelay | null): number {
+  const ms = lag.mode === 'manual' ? lag.ms : lag.mode === 'measured' ? (delay?.ms ?? 0) : 0;
+  return Math.max(0, Math.min(LAG_MAX_MS, ms)) / 1000;
+}
 
 /** A measured screen-to-game delay: median, fastest and slowest, ms, and when it was measured. */
 export interface SavedDelay {
@@ -125,6 +142,15 @@ export class LaserInput {
   onStrike: ((x: number, y: number, s: Strike) => void) | null = null;
   /** The last screen-to-game delay measured (measureDelay), kept on the device. */
   delay: SavedDelay | null = read<SavedDelay>(DELAY_KEY);
+  /** Lag compensation, kept on the device: off until chosen. */
+  lag: LagSetting = load<LagSetting>(LAG_KEY, { mode: 'off', ms: 150 });
+  saveLag() {
+    keep(LAG_KEY, this.lag);
+  }
+  /** Seconds a strike in play is judged back (0: as now). */
+  lagSeconds(): number {
+    return lagSeconds(this.lag, this.delay);
+  }
   private probe: ((mean: number, at: number) => void) | null = null;
   /** Each camera frame's spot, for the setup preview. */
   onFrame: ((spot: { x: number; y: number } | null) => void) | null = null;

@@ -260,6 +260,8 @@ ul { margin:6px 0; padding-left:20px; }
     <p class="status">The outline should sit on the edges of the picture. Drag a corner to fix it by hand.</p>
     <div class="row"><button id="lcorners">Find corners</button><span class="status" id="lcst"></span></div>
     <div class="row"><button id="ldelay">Measure delay</button><span class="status" id="ldst"></span></div>
+    <div class="row"><label>Lag compensation <select id="llag"><option value="off">Off</option><option value="measured">Use the measured delay</option><option value="manual">Set by hand</option></select></label><label><input type="number" id="llagms" min="0" max="500" step="10" style="width:80px"> ms</label><span class="status" id="llagst"></span></div>
+    <p class="status">A shot reaches the game a little after the player saw the picture: the TV's own lag (more when casting than on a cable), the camera and the detector. Lag compensation judges each shot against the picture as it was then, so a moving target is hit where the player aimed at it. Measure delay times it on this setup; measure again after changing the TV, the connection or the camera. The laser log keeps, for every shot, what it would have hit the other way.</p>
     <div class="row">
       <label>Gun <select id="lguns"></select></label><button id="lnew">New gun</button>
     </div>
